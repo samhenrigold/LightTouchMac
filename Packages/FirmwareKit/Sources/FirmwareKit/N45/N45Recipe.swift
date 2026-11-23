@@ -56,6 +56,11 @@ final class N45Board: Board {
             !keptDaemons.contains($0) && !keptWhenShipped.contains($0) && !(iPhone && iPhoneDaemons.contains($0))
         }.sorted()
     }
+    /// 2.x: only the jobs for hardware the iPod touch 1G lacks go (Bluetooth, the accessory port). The rest stay:
+    /// 2.x's lockdownd needs securityd, launches go through MobileFileIntegrity (amfid), and system sounds are
+    /// mediaserverd's.
+    static let removed2x: Set = ["com.apple.BTServer.plist", "com.apple.iapd.plist"]
+    static func removedDaemons2x(_ jobs: [String]) -> [String] { jobs.filter(removed2x.contains).sorted() }
     /// The directories of the kept jobs' StandardOutPath/StandardErrorPath that the image lacks, made (volume-relative,
     /// to own as root). 1.x's launchd does not start a job whose log file it cannot open: 1.0's BTServer
     /// (/var/logs/BTServer/stderr) never ran, and SpringBoard stalled on Bluetooth as if it were removed.
@@ -281,6 +286,10 @@ final class N45Board: Board {
         }
     }
 
+    /// 2.x's kernel command line, the machine's boot-args (iBoot-320 reads no nvram boot-args): 1.x's, plus AMFI's
+    /// leave for the guest package's ad hoc signed binaries.
+    static let bootArgs2x = N45NOR.bootArgs + " amfi_allow_any_signature=1"
+
     /// 2.x: nor.bin in the img3 layout iBoot-320 reads (N72NOR's: the 2GMI superblock, SysCfg, the all_flash img3s
     /// from 0x8000 with no SHSH wrapped, since iBoot-320 verifies them raw, and the nvram bank) and gid-blobs.bin.
     func bootFiles2x(_ c: Recipe.Context) throws -> (types: [String], blobs: [String]) {
@@ -357,7 +366,7 @@ final class N45Board: Board {
                 "AppSync",
                 recipe.options["appsync"] == true ? "the 1.x recipe has no AppSync" : "appsync off"
             )
-            let removed = Self.removedDaemons(jobs, iPhone: iPhone)
+            let removed = major >= 2 ? Self.removedDaemons2x(jobs) : Self.removedDaemons(jobs, iPhone: iPhone)
             for n in removed { try v.remove(SystemEdits.daemons + "/" + n) }
             owners += try Self.makeLogDirs(v, jobs: jobs.filter { !removed.contains($0) }).map { (0, $0) }
             for d in ["", "/AddressBook", "/Lockdown", "/Preferences"] {
@@ -543,7 +552,7 @@ final class N45Board: Board {
             "machine": ["wifi-mac": ident["wifi-mac"] ?? ""].merging(iPhone ? ["imei": ident["imei"] ?? ""] : [:]) {
                 a,
                 _ in a
-            }
+            }.merging(major >= 2 ? ["boot-args": Self.bootArgs2x] : [:]) { a, _ in a }
         ]
     }
 }

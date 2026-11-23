@@ -207,8 +207,10 @@ public nonisolated enum BootRecipe {
             usbAddress: String? = nil,
             wifi: Bool = true,
             guestPackage: String? = nil,
+            gidBlobs: String? = nil,
             machineOptions: [String: String] = [:]
         ) {
+            self.gidBlobs = gidBlobs
             self.bootrom = bootrom
             self.iBoot = iBoot
             self.nand = nand
@@ -229,6 +231,8 @@ public nonisolated enum BootRecipe {
         public var wifi = true
         /// This boot's guest-package offer directory (GuestPackage; n45-ios1 has it_boot since qemu-ios ff2f139cf9).
         public var guestPackage: String? = nil
+        /// 2.x's KBAG table (gid-blobs.bin): iBoot-320 decrypts its img3s with the GID key; 1.x has none.
+        public var gidBlobs: String? = nil
         public var machineOptions: [String: String] = [:]
     }
 
@@ -335,7 +339,8 @@ public nonisolated enum BootRecipe {
             "\(hardware.machine),bootrom=\(escape(d.bootrom)),iboot=\(escape(d.iBoot))"
             + ",nand=\(escape(d.nand))" + (d.overlay.isEmpty ? "" : ",nand-overlay=\(escape(d.overlay))")
             + (d.usbAddress.map { ",usb-tcp-addr=\($0)" } ?? "") + (d.wifi ? "" : ",wifi=off")
-            + (d.guestPackage.map { ",guest-package=\(escape($0))" } ?? "") + options(d.machineOptions)
+            + (d.guestPackage.map { ",guest-package=\(escape($0))" } ?? "")
+            + (d.gidBlobs.map { ",gid-blobs=\(escape($0))" } ?? "") + options(d.machineOptions)
         var argv: [String] = [
             "LightTouchMac", "-M", machine, "-drive", "if=pflash,format=raw,file=\(escape(d.writableNOR))",
             "-display", "none", "-no-shutdown"
