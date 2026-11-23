@@ -184,7 +184,7 @@ public enum N45NAND {
     /// the FTL context block, and LBA 0-2.
     /// `bbtMap`: the factory table carries its good-block bitmap (length at 0x34, one bit per block from 0x38, LSB first,
     /// set = good; the BBT's own block 4095 bad). iBoot-159 (C000) scans for the VFL context only in blocks the bitmap
-    /// marks good; the C002/C003 iBoots read no bitmap, and devos50's table has none.
+    /// marks good, and so does iBoot-320 (2.x, C004); the C002/C003 iBoots read no bitmap, and devos50's table has none.
     public static func metadataPages(fsPages: Int, filID: UInt32, banks: Int = banks, bbtMap: Bool = false) -> [Page:
         [UInt8]]
     {

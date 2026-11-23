@@ -533,7 +533,8 @@ final class N45Board: Board {
     nonisolated(nonsending) func store(_ c: Recipe.Context) async throws {
         let volume = try self.volume.filled("the system volume")
         let fil = try N45NAND.filID(iBoot: Data(contentsOf: c.file("iBoot.bin")))  // host file
-        let (written, meta) = try N45NAND.write(volume: volume, out: c.nand, filID: fil, banks: banks, bbtMap: iPhone)
+        let (written, meta) = try N45NAND.write(
+            volume: volume, out: c.nand, filID: fil, banks: banks, bbtMap: iPhone || major >= 2)
         c.log(
             "\(written) filesystem pages, \(meta) metadata pages generated (NAND signature 0x\(String(fil, radix: 16)))"
         )
