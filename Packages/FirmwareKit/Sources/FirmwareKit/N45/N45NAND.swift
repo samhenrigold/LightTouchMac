@@ -166,16 +166,14 @@ public enum N45NAND {
     /// The NAND signature WMR_Init wants: the driver's own version, the word it prints as "Apple NAND Driver (AND)
     /// 0x%X" and then looks for as the first word of one of bank 0's first pages ("no signature or no production
     /// format" without it). 'C00N' little-endian; the one such literal in the iBoot (the kernel's FTL carries the
-    /// same one): C002 in 3A101a-3B48b, C003 in 4A93-4B1.
+    /// same one): C002 in 3A101a-3B48b, C003 in 4A93-4B1. iBoot-320 (2.x) has only 'C00\0' and ORs in '0' plus
+    /// max(chip revision, 4) (CHIPID 0x3E500008 & 0x7F, below 4 on the S5L8900 the machine models): C004.
     public static func filID(iBoot: Data) throws -> UInt32 {
-        let ids = Set(
-            stride(from: iBoot.startIndex, to: iBoot.endIndex - 3, by: 4).compactMap { o -> UInt32? in
-                let w =
-                    UInt32(iBoot[o]) | UInt32(iBoot[o + 1]) << 8 | UInt32(iBoot[o + 2]) << 16 | UInt32(iBoot[o + 3])
-                    << 24
-                return w & 0xFFFF_FFF0 == 0x4330_3030 && w & 0xF <= 9 ? w : nil
-            }
-        )
+        let words = stride(from: iBoot.startIndex, to: iBoot.endIndex - 3, by: 4).map { o -> UInt32 in
+            UInt32(iBoot[o]) | UInt32(iBoot[o + 1]) << 8 | UInt32(iBoot[o + 2]) << 16 | UInt32(iBoot[o + 3]) << 24
+        }
+        var ids = Set(words.filter { $0 & 0xFFFF_FFF0 == 0x4330_3030 && $0 & 0xF <= 9 })
+        if ids.isEmpty, words.contains(0x4330_3000) { ids = [0x4330_3034] }
         guard ids.count == 1, let id = ids.first else {
             throw FirmwareError(.unsupported, "iBoot: \(ids.count) NAND driver versions ('C00N' literals), wanted one")
         }

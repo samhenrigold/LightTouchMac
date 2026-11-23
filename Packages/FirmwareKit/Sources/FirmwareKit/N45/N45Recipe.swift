@@ -175,7 +175,10 @@ final class N45Board: Board {
     let bootStep = "Writing the identity, NOR and boot files", volumesStep = "Building the system volume",
         keybagStep = ""
     let dataProtection = false, needsSeal = false
-    let shipped = ["nor.bin", "iBoot.bin"]
+    /// 2.x adds gid-blobs.bin: iBoot-320 decrypts each img3 KBAG with the GID key, which the machine answers from it.
+    var shipped: [String] { ["nor.bin", "iBoot.bin"] + (major >= 2 ? ["gid-blobs.bin"] : []) }
+    /// The firmware's major version: 1 boots iBoot-204's IMG2 chain, 2 iBoot-320's img3 one.
+    let major: Int
     let recipe: FirmwareEntry.Recipe, model: String, bytes: Int
     /// The original iPhone (m68ap): its identity, its NAND's chip enables.
     let iPhone: Bool
@@ -186,6 +189,7 @@ final class N45Board: Board {
 
     init(_ o: Preparer.Options) throws {
         iPhone = o.entry.board == "m68ap"
+        major = Int(o.entry.version.prefix { $0 != "." }) ?? 1
         guard let recipe = o.entry.recipe, let model = (iPhone ? Self.iPhoneModels : Self.models)[recipe.storage] else {
             throw FirmwareError(
                 .unsupported,
@@ -203,7 +207,7 @@ final class N45Board: Board {
     func check(_ c: Recipe.Context) throws {
         // 2.0 and later boot an IMG3 chain (LLB, iBoot-385+, IMG3 all_flash) that qemu-ios's ipod_touch_1g doesn't
         // model, nor their kernels' drivers: refused here, before the IPSW is hashed, instead of at N45NOR's IMG2 read.
-        guard (Int(c.e.version.prefix { $0 != "." }) ?? 1) < 2 else {
+        guard (Int(c.e.version.prefix { $0 != "." }) ?? 1) < 3 else {
             throw FirmwareError(
                 .unsupported,
                 "\(c.e.id): this machine boots iPhone OS 1.x only (\(c.e.version) is an IMG3 firmware)",
@@ -248,16 +252,22 @@ final class N45Board: Board {
         }
         kcMember = kc
         prefix = "Firmware/all_flash/all_flash.\(c.e.board).production/"
-        var images: [String: Data] = [:]
-        for n in try ipsw.names() where n.hasPrefix(prefix) && n.hasSuffix(".img2") {
-            let body = try Apple8900.body(ipsw.read(n))
-            images[try IMG2.Header(body).type] = body
+        var img3: (types: [String], blobs: [String])?
+        if major >= 2 {
+            img3 = try bootFiles2x(c)
+        } else {
+            var images: [String: Data] = [:]
+            for n in try ipsw.names() where n.hasPrefix(prefix) && n.hasSuffix(".img2") {
+                let body = try Apple8900.body(ipsw.read(n))
+                images[try IMG2.Header(body).type] = body
+            }
+            let nor = try N45NOR.build(identity: ident.filled("the identity"), images: images)
+            try nor.write(to: c.file("nor.bin"))  // host file
         }
-        let nor = try N45NOR.build(identity: ident.filled("the identity"), images: images)
-        try nor.write(to: c.file("nor.bin"))  // host file
         try iboot.write(to: c.file("iBoot.bin"))  // host file
         derived = [
-            "kernelcache_path": kcPath, "kernelcache_member": kcMember, "nor_images": N45NOR.order,
+            "kernelcache_path": kcPath, "kernelcache_member": kcMember,
+            "nor_images": N45NOR.order,
             "boot_args": N45NOR.bootArgs,
             "kernel": N72Board.firstMatch(
                 try Data(contentsOf: c.decFile("kernelcache.mach")),  // host file
@@ -265,6 +275,34 @@ final class N45Board: Board {
             ) ?? NSNull(),
             "iboot": N72Board.firstMatch(iboot, /iBoot-[0-9.]+/) ?? "?"
         ]
+        if let img3 {
+            derived["nor_images"] = img3.types
+            derived["gid_blobs"] = img3.blobs
+        }
+    }
+
+    /// 2.x: nor.bin in the img3 layout iBoot-320 reads (N72NOR's: the 2GMI superblock, SysCfg, the all_flash img3s
+    /// from 0x8000 with no SHSH wrapped, since iBoot-320 verifies them raw, and the nvram bank) and gid-blobs.bin.
+    func bootFiles2x(_ c: Recipe.Context) throws -> (types: [String], blobs: [String]) {
+        let ident = try self.ident.filled("the identity")
+        var images: [String: Data] = [:]
+        for n in try c.ipsw.names() where n.hasPrefix(prefix) && n.hasSuffix(".img3") {
+            let d = try c.ipsw.read(n)
+            images[try N72NOR.type(of: d)] = d
+        }
+        let types = N72NOR.order.filter { images[$0] != nil }
+        var nor = [UInt8](try N72NOR.build(identity: ident, images: images, types: types, wrapTypes: []))
+        nor.replaceSubrange(
+            N72NOR.nvram..<N72NOR.nvram + N72NOR.nvramBank,
+            with: try N72NOR.nvramBank(
+                [("debug-uarts", "3"), ("boot-args", N45NOR.bootArgs)]
+                    + (ident["wifi-mac"].map { [("wifiaddr", $0.uppercased())] } ?? [])
+            )
+        )
+        try Data(nor).write(to: c.file("nor.bin"))  // host file
+        let (blobs, names) = try N72Board.gidBlobs(c.ipsw, entry: c.e)
+        try blobs.write(to: c.file("gid-blobs.bin"))  // host file
+        return (types, names)
     }
 
     nonisolated(nonsending) func volumes(_ c: Recipe.Context) async throws {
