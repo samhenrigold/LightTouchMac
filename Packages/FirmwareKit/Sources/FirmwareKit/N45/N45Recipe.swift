@@ -358,10 +358,8 @@ final class N45Board: Board {
             try v.makeDirectory((kcPath as NSString).deletingLastPathComponent)
             // 1.0 ships only the restore kernelcache in the IPSW (RestoreKernelCaches "kernelcache.restore.*");
             // its system volume carries the one iBoot boots, where iBoot loads it: kept.
-            if major >= 2 {
-                // iBoot-320 unwraps the kernelcache's SHSH as it does the NOR's (bootFiles2x)
-                try v.put(try S5L8900UID.wrapped(c.ipsw.read(kcMember)), at: kcPath)
-            } else if !(Self.restoreOnly(kcMember) && v.exists(kcPath)) {
+            // iBoot-320 verifies the kernelcache's SHSH raw (a memory image; it unwraps only the NOR's)
+            if !(Self.restoreOnly(kcMember) && v.exists(kcPath)) {
                 try v.put(member: kcMember, of: c.ipsw, at: kcPath)
             }
             let jobs = try v.contentsOfDirectory(at: SystemEdits.daemons)  // no link followed

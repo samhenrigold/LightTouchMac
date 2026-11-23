@@ -119,14 +119,6 @@ enum S5L8900UID {
             [UInt8](repeating: 0, count: 16) + stride(from: 0, to: 16, by: 4).flatMap { k[$0..<$0 + 4].reversed() })
     }()
 
-    /// `img3` with its SHSH wrapped under shshKey, as a restore leaves an image this iBoot loads (NOR or kernelcache).
-    static func wrapped(_ img3: Data) throws -> Data {
-        var b = [UInt8](img3)
-        guard try N72NOR.wrapSHSH(&b, key: shshKey) else {
-            throw FirmwareError(.unsupported, "img3: no SHSH tag to wrap, or its length is not a multiple of 16")
-        }
-        return Data(b)
-    }
 }
 
 /// AES encryption rounds over the *decryption* key schedule (OpenSSL's AES_set_decrypt_key: the encryption
