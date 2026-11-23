@@ -216,6 +216,15 @@ import Testing
         #expect(try N45NAND.filID(iBoot: iboot(b4B1)) == 0x4330_3033)
     }
 
+    /// iBoot-320 (2.x) keeps only 'C00\0' and ORs in its revision floor: C004. A C00N literal still wins.
+    @Test func nandSignatureOfTheImg3IBoot() throws {
+        var b = [UInt8](repeating: 0, count: 64)
+        b.replaceSubrange(16..<20, with: [0x00, 0x30, 0x30, 0x43])
+        #expect(try N45NAND.filID(iBoot: Data(b)) == 0x4330_3034)
+        b.replaceSubrange(32..<36, with: [0x33, 0x30, 0x30, 0x43])
+        #expect(try N45NAND.filID(iBoot: Data(b)) == 0x4330_3033)
+    }
+
     @Test func nandSignatureMetadataAndRejection() throws {
         #expect(throws: FirmwareError.self) { try N45NAND.filID(iBoot: Data(count: 64)) }
         let c2 = N45NAND.metadataPages(fsPages: 100, filID: 0x4330_3032)
