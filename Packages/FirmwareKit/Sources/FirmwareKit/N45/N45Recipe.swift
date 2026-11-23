@@ -416,6 +416,7 @@ final class N45Board: Board {
                 v,
                 helpers: c.o.guestTools,
                 gles: recipe.options["gles_shim"] ?? true,
+                softwareCA: major >= 2,
                 fit: c.fit,
                 log: c.log
             )
@@ -470,6 +471,7 @@ final class N45Board: Board {
         _ v: any VolumeFiles,
         helpers: URL,
         gles: Bool,
+        softwareCA: Bool = false,
         fit: FitCheck.Log = FitCheck.Log(),
         log: (String) -> Void
     )
@@ -520,6 +522,8 @@ final class N45Board: Board {
             } else {
                 env.removeObjects(forKeys: ["LK_ENABLE_OGL", "LK_AUTO_ENABLE_OGL"])
             }
+            // 2.x composites with CoreAnimation, which would drive the MBX the machine has no engine for
+            if softwareCA { env["CA_ENABLE_OGL"] = "0" }
         }
         report["gles_engine"] = front ? "OpenGLES" : NSNull()
         log("bake: \(report)")
