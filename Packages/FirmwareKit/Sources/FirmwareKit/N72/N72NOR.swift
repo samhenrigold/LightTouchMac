@@ -43,17 +43,22 @@ public enum N72NOR {
     }
 
     /// build_nor.build over synth_base(identity): the whole NOR. `images` are the all_flash img3s by type;
-    /// `wrapTypes` nil wraps every packed image's SHSH (3.x+), ["ibot"] only iBoot's (2.x).
-    public static func build(identity id: UnitIdentity, images: [String: Data], types: [String], wrapTypes: [String]?)
-        throws -> Data
-    {
+    /// `wrapTypes` nil wraps every packed image's SHSH (3.x+), ["ibot"] only iBoot's (2.x); `key` is the wrapping key
+    /// (default the S5L8720's, wrappingKey).
+    public static func build(
+        identity id: UnitIdentity,
+        images: [String: Data],
+        types: [String],
+        wrapTypes: [String]?,
+        key: Data? = nil
+    ) throws -> Data {
         var nor = try base(id)
         let gran = 0x40
         let start = gran * 0x200
         if let w = wrapTypes, !Set(w).isSubset(of: types) {
             throw FirmwareError(.internal, "SHSH wrap types must belong to the selected image set")
         }
-        let key = try wrappingKey()
+        let key = try key ?? wrappingKey()
         var off = start
         for t in types {
             guard var img = images[t].map({ [UInt8]($0) }) else {

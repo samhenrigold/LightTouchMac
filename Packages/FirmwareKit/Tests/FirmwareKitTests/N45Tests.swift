@@ -35,6 +35,19 @@ import Testing
         )
     }
 
+    /// The SHSH wrapping key of the 2.x chain is what qemu-ios's S5L8900 engine handed iBoot-320 for its unwrap: the UID
+    /// request's output b760c3a5 9af3a98a e3606310 f3f2cc1b (its -trace ipod_touch_aes_log, 5A347), word-swapped
+    /// after 16 zero bytes; and a wrapped SHSH unwraps back under AES-256 decryption.
+    @Test func s5l8900SHSHKeyIsTheEngines() throws {
+        #expect(
+            S5L8900UID.shshKey
+                == Data(hexLiteral: "00000000000000000000000000000000a5c360b78aa9f39a106360e31bccf2f3")
+        )
+        let shsh = Data((0..<128).map { UInt8($0) })
+        let wrapped = try AESCBC.crypt(shsh, iv: Data(count: 16), key: S5L8900UID.shshKey, decrypt: false)
+        #expect(try AESCBC.crypt(wrapped, iv: Data(count: 16), key: S5L8900UID.shshKey) == shsh)
+    }
+
     /// 3.0 and later are refused by the board check, naming the piece, before the IPSW is read; 1.x and 2.x pass.
     @Test func refusesIPhoneOS3() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

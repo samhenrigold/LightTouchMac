@@ -291,7 +291,7 @@ final class N45Board: Board {
     static let bootArgs2x = N45NOR.bootArgs + " amfi_allow_any_signature=1"
 
     /// 2.x: nor.bin in the img3 layout iBoot-320 reads (N72NOR's: the 2GMI superblock, SysCfg, the all_flash img3s
-    /// from 0x8000 with no SHSH wrapped, since iBoot-320 verifies them raw, and the nvram bank) and gid-blobs.bin.
+    /// from 0x8000, each SHSH wrapped under S5L8900UID.shshKey, and the nvram bank) and gid-blobs.bin.
     func bootFiles2x(_ c: Recipe.Context) throws -> (types: [String], blobs: [String]) {
         let ident = try self.ident.filled("the identity")
         var images: [String: Data] = [:]
@@ -300,7 +300,9 @@ final class N45Board: Board {
             images[try N72NOR.type(of: d)] = d
         }
         let types = N72NOR.order.filter { images[$0] != nil }
-        var nor = [UInt8](try N72NOR.build(identity: ident, images: images, types: types, wrapTypes: []))
+        var nor = [UInt8](
+            try N72NOR.build(identity: ident, images: images, types: types, wrapTypes: nil, key: S5L8900UID.shshKey)
+        )
         nor.replaceSubrange(
             N72NOR.nvram..<N72NOR.nvram + N72NOR.nvramBank,
             with: try N72NOR.nvramBank(
@@ -356,7 +358,10 @@ final class N45Board: Board {
             try v.makeDirectory((kcPath as NSString).deletingLastPathComponent)
             // 1.0 ships only the restore kernelcache in the IPSW (RestoreKernelCaches "kernelcache.restore.*");
             // its system volume carries the one iBoot boots, where iBoot loads it: kept.
-            if !(Self.restoreOnly(kcMember) && v.exists(kcPath)) {
+            if major >= 2 {
+                // iBoot-320 unwraps the kernelcache's SHSH as it does the NOR's (bootFiles2x)
+                try v.put(try S5L8900UID.wrapped(c.ipsw.read(kcMember)), at: kcPath)
+            } else if !(Self.restoreOnly(kcMember) && v.exists(kcPath)) {
                 try v.put(member: kcMember, of: c.ipsw, at: kcPath)
             }
             let jobs = try v.contentsOfDirectory(at: SystemEdits.daemons)  // no link followed
