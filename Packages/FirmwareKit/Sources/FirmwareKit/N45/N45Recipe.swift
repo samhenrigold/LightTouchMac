@@ -206,16 +206,16 @@ final class N45Board: Board {
         bytes = recipe.systemMiB << 20
     }
 
-    /// The piece a 2.0-or-later entry is refused for (PreparationJob words it for the user).
-    static let onePiece = "iPhone OS 1.x boot chain"
+    /// The piece a 3.0-or-later entry is refused for (PreparationJob words it for the user).
+    static let onePiece = "iPhone OS 1.x and 2.x boot chains"
 
     func check(_ c: Recipe.Context) throws {
-        // 2.0 and later boot an IMG3 chain (LLB, iBoot-385+, IMG3 all_flash) that qemu-ios's ipod_touch_1g doesn't
-        // model, nor their kernels' drivers: refused here, before the IPSW is hashed, instead of at N45NOR's IMG2 read.
-        guard (Int(c.e.version.prefix { $0 != "." }) ?? 1) < 3 else {
+        // 1.x boots iBoot-204's IMG2 chain, 2.x iBoot-320's img3 one (bootFiles2x); 3.0 and later are untried on
+        // this machine: refused here, before the IPSW is hashed.
+        guard major < 3 else {
             throw FirmwareError(
                 .unsupported,
-                "\(c.e.id): this machine boots iPhone OS 1.x only (\(c.e.version) is an IMG3 firmware)",
+                "\(c.e.id): this machine boots iPhone OS 1.x and 2.x only (\(c.e.version) is later)",
                 piece: Self.onePiece
             )
         }

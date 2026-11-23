@@ -35,8 +35,8 @@ import Testing
         )
     }
 
-    /// 2.0 and later (IMG3 firmware) are refused by the board check, naming the piece, before the IPSW is read; 1.x passes.
-    @Test func refusesIMG3Firmware() throws {
+    /// 3.0 and later are refused by the board check, naming the piece, before the IPSW is read; 1.x and 2.x pass.
+    @Test func refusesIPhoneOS3() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { TemporaryTrees.remove(dir) }
@@ -44,11 +44,11 @@ import Testing
             let o = Preparer.Options(entry: try Oracle.entry(id), ipsw: dir, out: dir, helper: nil, guestTools: dir)
             try N45Board(o).check(Recipe.Context(o, recipe: o.entry.recipe!, emit: { _ in }))
         }
-        for id in ["m68ap-5A345", "m68ap-7E18", "n45ap-5A347", "n45ap-7E18"] {
+        for id in ["m68ap-7E18", "n45ap-7E18"] {
             let error = #expect(throws: FirmwareError.self, "\(id)") { try check(id) }
             #expect(error?.piece == N45Board.onePiece, "\(id)")
         }
-        for id in ["m68ap-1A543a", "m68ap-4A102", "n45ap-4A102"] { try check(id) }
+        for id in ["m68ap-1A543a", "m68ap-4A102", "n45ap-4A102", "n45ap-5A347"] { try check(id) }
     }
 
     /// iBoot-204 fills arm-io/sdio's local-mac-address only from nvram wifiaddr (its SysCfg fallback returns 0):
