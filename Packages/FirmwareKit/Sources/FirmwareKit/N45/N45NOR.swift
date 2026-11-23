@@ -109,16 +109,6 @@ enum S5L8900UID {
     static func img2VerifyEncrypt(_ d: [UInt8]) -> [UInt8] {
         verify.cbcEncrypt(d, iv: [UInt8](repeating: 0, count: 16))
     }
-
-    /// The key iBoot-320 (2.x) unwraps each img3's SHSH with: N72NOR.kdfConst through the UID (this convention's
-    /// encrypt), the result as a custom key, each word byte-swapped, after 16 zero bytes, which the engine runs as
-    /// AES-256 decryption (qemu-ios ipod_touch_aes.c aes_s5l8900_compat_go). So a standard AES-256 encryption wraps.
-    static let shshKey: Data = {
-        let k = AESCore(key: uid).cbcEncrypt([UInt8](N72NOR.kdfConst), iv: [UInt8](repeating: 0, count: 16))
-        return Data(
-            [UInt8](repeating: 0, count: 16) + stride(from: 0, to: 16, by: 4).flatMap { k[$0..<$0 + 4].reversed() })
-    }()
-
 }
 
 /// AES encryption rounds over the *decryption* key schedule (OpenSSL's AES_set_decrypt_key: the encryption

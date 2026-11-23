@@ -291,7 +291,8 @@ final class N45Board: Board {
     static let bootArgs2x = N45NOR.bootArgs + " amfi_allow_any_signature=1"
 
     /// 2.x: nor.bin in the img3 layout iBoot-320 reads (N72NOR's: the 2GMI superblock, SysCfg, the all_flash img3s
-    /// from 0x8000, each SHSH wrapped under S5L8900UID.shshKey, and the nvram bank) and gid-blobs.bin.
+    /// from 0x8000, each SHSH wrapped under the UID-derived key as on the S5L8720: the machine runs iBoot-320's AES
+    /// requests as the hardware does, with the same emulated UID) and gid-blobs.bin.
     func bootFiles2x(_ c: Recipe.Context) throws -> (types: [String], blobs: [String]) {
         let ident = try self.ident.filled("the identity")
         var images: [String: Data] = [:]
@@ -300,9 +301,7 @@ final class N45Board: Board {
             images[try N72NOR.type(of: d)] = d
         }
         let types = N72NOR.order.filter { images[$0] != nil }
-        var nor = [UInt8](
-            try N72NOR.build(identity: ident, images: images, types: types, wrapTypes: nil, key: S5L8900UID.shshKey)
-        )
+        var nor = [UInt8](try N72NOR.build(identity: ident, images: images, types: types, wrapTypes: nil))
         nor.replaceSubrange(
             N72NOR.nvram..<N72NOR.nvram + N72NOR.nvramBank,
             with: try N72NOR.nvramBank(
