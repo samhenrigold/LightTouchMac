@@ -17,12 +17,14 @@ public struct WebProxySetup: Sendable {
         guest: GuestServices,
         proxyDirectory: URL,
         stoppedTrust: (device: URL, storageKey: String)? = nil,
+        iosVersion: String? = nil,
         reportParameters: [String: String] = [:]
     ) {
         self.services = services
         self.guest = guest
         self.proxyDirectory = proxyDirectory
         self.stoppedTrust = stoppedTrust
+        self.iosVersion = iosVersion
         self.reportParameters = reportParameters
     }
     public let services: DeviceServices
@@ -32,8 +34,16 @@ public struct WebProxySetup: Sendable {
     /// iPhone OS 1.x (no agent, no MCInstall): the device directory and storage key the stopped trust is judged
     /// against (FirmwareWire.trustAnchorFile, written when the stopped device took the certificate).
     public var stoppedTrust: (device: URL, storageKey: String)? = nil
+    /// The guest's iOS version ("2.2", "3.1.3"), when known: iPhone OS 2.x has no MCInstall profile service.
+    public var iosVersion: String? = nil
     /// The device's report parameters (its board and firmware), for a failure's report.
     public var reportParameters: [String: String] = [:]
+
+    /// Configuration profiles over lockdown (`com.apple.mobile.MCInstall`) arrived in iPhone OS 3.0; 2.x has no such
+    /// service, so offering a profile there always fails.
+    public static func supportsProfile(iosVersion: String) -> Bool {
+        iosVersion.compare("3.0", options: .numeric) != .orderedAscending
+    }
 
     private var proxyFile: String { WebProxyConfiguration.file(in: proxyDirectory).path }
 
@@ -61,6 +71,7 @@ public struct WebProxySetup: Sendable {
         if let stopped = stoppedTrust {
             return Self.trusted(der, device: stopped.device, storageKey: stopped.storageKey) ? .ready : .needsRestart
         }
+        let canOfferProfile = iosVersion.map(Self.supportsProfile) ?? true
         // The agent claims its channel shortly after lockdown answers; give it a moment before falling back.
         if await guest.agent.waitAlive(seconds: 15) {
             var step = "route"
@@ -71,9 +82,14 @@ public struct WebProxySetup: Sendable {
                 logEvent("proxy: certificate trusted through the guest agent")
                 return .ready
             } catch is CancellationError { throw CancellationError() } catch {
-                logEvent("proxy: agent trust failed, offering the profile instead: \(error.localizedDescription)")
+                let fallback = canOfferProfile ? ", offering the profile instead" : ""
+                logEvent("proxy: agent trust failed\(fallback): \(error.localizedDescription)")
                 AppReports.failed("Network.proxyTrustFailed", error, reportParameters.merging(["step": step]) { $1 })
+                guard canOfferProfile else { throw error }
             }
+        }
+        guard canOfferProfile else {
+            throw DeviceToolsError.failed("Couldn’t trust the proxy certificate.")
         }
         return try await services.offerProfile(proxyFile + ".ca.der", report: reportParameters) ? .needsTap : .ready
     }

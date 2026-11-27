@@ -104,6 +104,7 @@ extension EmulatorController {
                     guest: self.guest,
                     proxyDirectory: self.proxyDirectory,
                     stoppedTrust: self.trustsStopped ? (self.instance.paths.directory, self.instance.storage.key) : nil,
+                    iosVersion: self.iosVersion,
                     reportParameters: self.analyticsParameters
                 )
                 .configure(enabled: enabled)

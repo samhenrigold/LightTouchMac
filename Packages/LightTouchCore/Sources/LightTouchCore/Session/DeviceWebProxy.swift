@@ -66,7 +66,8 @@ import Observation
 
     /// One pass of the foreground watch: when the routing changed since `applied` (the revision this boot last
     /// applied), sets the guest's proxy through `setUp` (on or off) and returns the revision applied now. Throws
-    /// CancellationError when the watch should end: cancelled, or `isCurrent` says a later boot took over.
+    /// CancellationError when the watch should end: cancelled, or `isCurrent` says a later boot took over. A failed
+    /// revision is not retried on every poll; the next change (`configure`), or the next start, tries again.
     public func apply(
         since applied: Int?,
         isCurrent: () -> Bool,
@@ -81,11 +82,13 @@ import Observation
             try Task.checkCancellation()
         } catch {
             if Task.isCancelled { throw CancellationError() }
+            guard isCurrent() else { throw CancellationError() }
+            guard revision == self.revision else { return applied }
             if status != .failed {
                 status = .failed
                 logEvent("proxy settings: \(error.localizedDescription)")
             }
-            return applied
+            return revision
         }
         guard isCurrent() else { throw CancellationError() }
         guard revision == self.revision else { return applied }

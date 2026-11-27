@@ -49,21 +49,41 @@ struct DeviceWebProxyTests {
         }
     }
 
-    @Test func aFailureIsSaidAndRetriedAChangeMidwayWaits() async throws {
+    @Test func aFailureIsNotRetriedUntilReconfiguredAChangeMidwayWaits() async throws {
         try await withScratchDirectory { directory in
             let proxy = DeviceWebProxy(directory: { directory }, shortName: "iPod")
             _ = proxy.forward()
-            var applied = try await proxy.apply(since: nil, isCurrent: { true }) { _ in throw SetupFailed() }
-            #expect(applied == nil && proxy.status == .failed)
-            applied = try await proxy.apply(since: applied, isCurrent: { true }) { _ in .ready }
-            #expect(applied == 0 && proxy.status == .ready, "the next pass tries again")
+            var attempts = 0
+            var applied = try await proxy.apply(since: nil, isCurrent: { true }) { _ in
+                attempts += 1
+                throw SetupFailed()
+            }
+            #expect(applied == 0 && proxy.status == .failed && attempts == 1)
+            applied = try await proxy.apply(since: applied, isCurrent: { true }) { _ in
+                attempts += 1
+                return .ready
+            }
+            #expect(applied == 0 && proxy.status == .failed && attempts == 1, "a failed revision is not retried")
+
+            try proxy.configure(WebProxyConfiguration())
+            applied = try await proxy.apply(since: applied, isCurrent: { true }) { _ in
+                attempts += 1
+                return .ready
+            }
+            #expect(applied == 1 && proxy.status == .ready && attempts == 2, "reconfiguring tries again")
 
             try proxy.configure(WebProxyConfiguration())
             applied = try await proxy.apply(since: applied, isCurrent: { true }) { _ in
                 try proxy.configure(WebProxyConfiguration())  // changed again while the guest was set up
                 return .ready
             }
-            #expect(applied == 0 && proxy.status == .waiting, "the newer change is still to apply")
+            #expect(applied == 1 && proxy.status == .waiting, "the newer change is still to apply")
+
+            applied = try await proxy.apply(since: applied, isCurrent: { true }) { _ in
+                try proxy.configure(WebProxyConfiguration())  // changed again before a failing setup returned
+                throw SetupFailed()
+            }
+            #expect(applied == 1 && proxy.status == .waiting, "a failure for an older change leaves the newer one")
 
             await #expect(throws: CancellationError.self) {
                 _ = try await proxy.apply(since: applied, isCurrent: { false }) { _ in .ready }
