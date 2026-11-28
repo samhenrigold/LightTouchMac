@@ -11,7 +11,11 @@ public nonisolated struct ClockRegion: Equatable, Sendable {
     public static var mac: ClockRegion {
         ClockRegion(
             Locale.autoupdatingCurrent,
-            appleLocale: CFPreferencesCopyAppValue("AppleLocale" as CFString, kCFPreferencesAnyApplication) as? String
+            appleLocale: CFPreferencesCopyAppValue("AppleLocale" as CFString, kCFPreferencesAnyApplication) as? String,
+            force24Hour: CFPreferencesCopyAppValue("AppleICUForce24HourTime" as CFString, kCFPreferencesAnyApplication)
+                as? Bool,
+            force12Hour: CFPreferencesCopyAppValue("AppleICUForce12HourTime" as CFString, kCFPreferencesAnyApplication)
+                as? Bool
         )
     }
 
@@ -29,12 +33,18 @@ public nonisolated struct ClockRegion: Equatable, Sendable {
         uses24HourClock = format.contains("H") || format.contains("k")
     }
 
-    /// `locale`'s 24-hour setting with the region formats of `appleLocale`, the user's AppleLocale preference, where
+    /// `locale`'s 24-hour setting (honoring macOS's explicit AppleICUForce24HourTime / AppleICUForce12HourTime
+    /// preferences when set) with the region formats of `appleLocale`, the user's AppleLocale preference, where
     /// there is one: in an app localized only in English, `locale` (Locale.current) carries the app's language with
     /// the user's region, en_UA for a uk_UA user, which would replace the uk_UA the device was prepared with.
-    init(_ locale: Locale, appleLocale: String?) {
+    init(_ locale: Locale, appleLocale: String?, force24Hour: Bool? = nil, force12Hour: Bool? = nil) {
         self.init(locale)
         if let appleLocale { self.locale = ClockRegion(Locale(identifier: appleLocale)).locale }
+        if force24Hour == true {
+            uses24HourClock = true
+        } else if force12Hour == true {
+            uses24HourClock = false
+        }
     }
 
     /// lockdown-tz's options.

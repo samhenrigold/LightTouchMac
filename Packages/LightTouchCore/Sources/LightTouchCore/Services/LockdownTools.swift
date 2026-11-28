@@ -89,6 +89,10 @@ extension DeviceServices {
                 )
             } catch DeviceToolsError.zoneKept(let zone) { kept = zone }
         }
+        if let agent, (try? await agent.applyTimeZone(identifier, keepClock: keepClock, region: region)) == true {
+            logEvent("timezone: lockdown kept \(kept); applied \(identifier) through the guest agent")
+            return identifier
+        }
         throw DeviceToolsError.zoneKept(kept)
     }
 

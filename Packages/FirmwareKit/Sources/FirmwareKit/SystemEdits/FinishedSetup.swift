@@ -222,12 +222,31 @@ extension SystemEdits {
         String(Locale.identifier(.icu, from: tag ?? appleLocale ?? Locale.current.identifier).prefix { $0 != "@" })
     }
 
+    /// Explicit macOS internationalization preferences carried into a device prepared for this Mac (when no explicit
+    /// `--language` tag is given, so deterministic fixture bakes stay independent of the host's settings).
+    static let macInternationalPreferenceKeys = [
+        "AppleICUForce24HourTime", "AppleICUForce12HourTime",
+        "AppleMeasurementUnits", "AppleMetricUnits", "AppleTemperatureUnit"
+    ]
+
+    static func macInternationalPreferences() -> [String: Any] {
+        var out: [String: Any] = [:]
+        for key in macInternationalPreferenceKeys {
+            if let value = CFPreferencesCopyAppValue(key as CFString, kCFPreferencesAnyApplication) {
+                out[key] = value
+            }
+        }
+        return out
+    }
+
     /// Sets the device's language and region (`deviceLanguage`, from `tag`, else the Mac's) in each user's
-    /// .GlobalPreferences under `top` (/private/var, or "" for the skeleton of it) on `v` that lists the firmware's languages: the language moved
-    /// first, AppleLocale set; with `catalog`, the firmware's keyboards, AppleKeyboards (KeyboardCatalog.keyboards)
-    /// for the language and `keyboards`, Mac input source IDs, else the Mac's enabled ones; with `formats`, the
-    /// firmware's region formats (regionFormats), AppleLocale is `tag`'s or the Mac's own locale where it has it.
-    /// Nil where the firmware has no such list.
+    /// .GlobalPreferences under `top` (/private/var, or "" for the skeleton of it) on `v`: the language moved
+    /// first (or seeded when the firmware's stock plist omits AppleLanguages, as on iOS 10), AppleLocale set; with
+    /// `catalog`, the firmware's keyboards, AppleKeyboards (KeyboardCatalog.keyboards) for the language and
+    /// `keyboards`, Mac input source IDs, else the Mac's enabled ones; with `formats`, the firmware's region formats
+    /// (regionFormats), AppleLocale is `tag`'s or the Mac's own locale where it has it. When `tag` is nil, also seeds
+    /// the Mac's explicit 24-hour clock and measurement/temperature unit preferences (`macPreferences`).
+    /// Nil where the firmware has no .GlobalPreferences plist.
     @discardableResult
     static func seedLanguage(
         _ v: any VolumeFiles,
@@ -235,28 +254,47 @@ extension SystemEdits {
         tag: String?,
         keyboards: [String]? = nil,
         catalog: KeyboardCatalog? = nil,
-        formats: Set<String>? = nil
+        formats: Set<String>? = nil,
+        macPreferences: [String: Any]? = nil
     ) throws -> (language: String, locale: String, keyboards: [String])? {
         let preferred = tag.map { [$0] } ?? Locale.preferredLanguages
         let region = tag.flatMap { Locale(identifier: $0).region?.identifier } ?? Locale.current.region?.identifier
         let locale = deviceLocale(tag: tag)
         let mac = catalog == nil ? [] : macKeyboards(keyboards)
+        let extra = tag == nil ? (macPreferences ?? macInternationalPreferences()) : [:]
         var chosen: (language: String, locale: String, keyboards: [String])?
         for path in [globalPreferences, "root/Library/Preferences/.GlobalPreferences.plist"] {
             let rel = top.isEmpty ? path : top + "/" + path
             guard v.exists(rel) else { continue }
             try rewritePlist(v, rel) { d in
-                guard var list = d["AppleLanguages"] as? [String] else { return }
-                let pick = deviceLanguage(
-                    supported: list,
-                    preferred: preferred,
-                    region: region,
-                    locale: locale,
-                    formats: formats
-                )
-                list.removeAll { $0 == pick.language }
-                d["AppleLanguages"] = [pick.language] + list
+                let pick: (language: String, locale: String)
+                if var list = d["AppleLanguages"] as? [String], !list.isEmpty {
+                    pick = deviceLanguage(
+                        supported: list,
+                        preferred: preferred,
+                        region: region,
+                        locale: locale,
+                        formats: formats
+                    )
+                    list.removeAll { $0 == pick.language }
+                    d["AppleLanguages"] = [pick.language] + list
+                } else {
+                    // iOS 10's stock .GlobalPreferences.plist omits AppleLanguages; seed it from the Mac or --language.
+                    let lang =
+                        preferred.first.flatMap { Locale(identifier: $0).language.languageCode?.identifier } ?? "en"
+                    let pickedLocale: String
+                    if let formats, formats.contains(locale) {
+                        pickedLocale = locale
+                    } else if let region, !region.isEmpty {
+                        pickedLocale = "\(lang)_\(region)"
+                    } else {
+                        pickedLocale = locale.isEmpty ? "en_US" : locale
+                    }
+                    pick = (lang, pickedLocale)
+                    d["AppleLanguages"] = [pick.language]
+                }
                 d["AppleLocale"] = pick.locale
+                for (key, value) in extra { d[key] = value }
                 let kb = catalog?.keyboards(language: pick.language, locale: pick.locale, mac: mac) ?? []
                 if !kb.isEmpty { d["AppleKeyboards"] = kb }
                 chosen = chosen ?? (pick.language, pick.locale, kb)

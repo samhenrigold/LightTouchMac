@@ -169,6 +169,41 @@ public nonisolated struct GuestServices: Sendable {
         return true
     }
 
+    /// Fallback when lockdownd/timed refuses external TimeZone updates (e.g. iOS 10 keeping America/Los_Angeles):
+    /// relink /var/db/timezone/localtime directly to the zoneinfo file, sync the wall clock unless `keepClock`, and
+    /// write the Mac's locale and 24-hour preference into mobile's .GlobalPreferences.plist. Returns true when the
+    /// timezone link was updated.
+    public func applyTimeZone(_ identifier: String, keepClock: Bool = false, region: ClockRegion? = nil) async throws
+        -> Bool
+    {
+        guard !identifier.isEmpty, !identifier.contains(".."), !identifier.hasPrefix("/"),
+            identifier.unicodeScalars.allSatisfy({
+                CharacterSet.alphanumerics.contains($0) || $0 == "_" || $0 == "/" || $0 == "-" || $0 == "+"
+            })
+        else { return false }
+        let zoneFile = "/var/db/timezone/zoneinfo/\(identifier)"
+        guard (try? await agent.get(zoneFile, limit: 1 << 20)) != nil else { return false }
+        try await agent.spawn(["/bin/ln", "-sfn", zoneFile, "/var/db/timezone/localtime"])
+        if !keepClock {
+            _ = try? await agent.perform("settime", "\(Int(Date().timeIntervalSince1970))")
+        }
+        if let region {
+            let prefsPath = "/var/mobile/Library/Preferences/.GlobalPreferences.plist"
+            var plist =
+                (try? await agent.get(prefsPath, limit: 1 << 20)).flatMap {
+                    try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any]
+                } ?? [:]
+            plist["AppleLocale"] = region.locale
+            plist["AppleICUForce24HourTime"] = region.uses24HourClock
+            plist["AppleICUForce12HourTime"] = !region.uses24HourClock
+            if let encoded = try? PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0) {
+                try? await agent.put(prefsPath, mode: 0o600, encoded)
+                try? await agent.chown(501, 501, prefsPath)
+            }
+        }
+        return true
+    }
+
     // MARK: SpringBoard and launchd
 
     /// What the era's jailbreak respring restarted: from iOS 6, where backboardd is the window server and owns HID,

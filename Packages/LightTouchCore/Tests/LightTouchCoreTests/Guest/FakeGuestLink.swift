@@ -113,6 +113,7 @@ nonisolated final class FakeGuestLink: GuestAgentLink, @unchecked Sendable {
             return (0, Data((locked ? "com.apple.springboard\nLock Screen\n" : "com.example.game\nGame\n").utf8))
         case "orientation": return (0, Data((angle + "\n").utf8))
         case "dlicon": return (0, Data())
+        case "settime": return (0, Data())
         case "statusbar":
             statusBars.append(body)
             held = body

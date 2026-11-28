@@ -377,6 +377,46 @@ enum K48Oracle {
         #expect(g["AppleLocale"] as? String == "uk_UA" && g["AppleLanguages"] as? [String] == v322)
     }
 
+    @Test func seedLanguageHandlesMinimalGlobalPreferencesAndMacInternationalPrefs() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("ltm-i10-lang-\(UUID().uuidString)")
+        defer { TemporaryTrees.remove(root) }
+        let skeleton = root.appendingPathComponent("var")
+        let global = skeleton.appendingPathComponent(SystemEdits.globalPreferences)
+        try fm.createDirectory(at: global.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // iOS 10's stock .GlobalPreferences.plist has no AppleLanguages key.
+        try PropertyListSerialization.data(fromPropertyList: [:], format: .binary, options: 0).write(to: global)
+        let macPrefs: [String: Any] = [
+            "AppleICUForce24HourTime": true,
+            "AppleMeasurementUnits": "Centimeters",
+            "AppleTemperatureUnit": "Celsius"
+        ]
+        let seeded = try #require(
+            try SystemEdits.seedLanguage(
+                MountedVolume(root: skeleton), "", tag: nil, formats: ["en_US", "en_GB"], macPreferences: macPrefs)
+        )
+        #expect(!seeded.language.isEmpty && !seeded.locale.isEmpty)
+        let g = try #require(
+            try PropertyListSerialization.propertyList(from: Data(contentsOf: global), format: nil) as? [String: Any]
+        )
+        #expect((g["AppleLanguages"] as? [String])?.first == seeded.language)
+        #expect(g["AppleLocale"] as? String == seeded.locale)
+        #expect(g["AppleICUForce24HourTime"] as? Bool == true)
+        #expect(g["AppleMeasurementUnits"] as? String == "Centimeters")
+        #expect(g["AppleTemperatureUnit"] as? String == "Celsius")
+
+        // Explicit --language tag stays deterministic and does not copy host preferences.
+        try PropertyListSerialization.data(fromPropertyList: [:], format: .binary, options: 0).write(to: global)
+        _ = try SystemEdits.seedLanguage(
+            MountedVolume(root: skeleton), "", tag: "fr-CA", formats: ["fr_CA"], macPreferences: macPrefs)
+        let explicit = try #require(
+            try PropertyListSerialization.propertyList(from: Data(contentsOf: global), format: nil) as? [String: Any]
+        )
+        #expect(explicit["AppleLanguages"] as? [String] == ["fr"])
+        #expect(explicit["AppleLocale"] as? String == "fr_CA")
+        #expect(explicit["AppleICUForce24HourTime"] == nil)
+    }
+
     /// Each firmware's ICU data, read from its own rootfs: Ukrainian (Ukraine) is a region format from 1.0 on.
     @Test(
         .enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"),

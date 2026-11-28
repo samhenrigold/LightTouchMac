@@ -28,6 +28,15 @@ struct ClockRegionTests {
         #expect(ClockRegion(Locale(identifier: "en_UA"), appleLocale: nil).locale == "en_UA")
     }
 
+    @Test func explicitMacForce24HourAnd12HourOverrides() {
+        #expect(ClockRegion(Locale(identifier: "en_US"), appleLocale: "en_US", force24Hour: true).uses24HourClock)
+        #expect(!ClockRegion(Locale(identifier: "en_GB"), appleLocale: "en_GB", force12Hour: true).uses24HourClock)
+        #expect(
+            !ClockRegion(Locale(identifier: "en_US"), appleLocale: "en_US", force24Hour: false, force12Hour: false)
+                .uses24HourClock
+        )
+    }
+
     @Test func lockdownTZArguments() {
         #expect(region("en_US").arguments == ["--locale", "en_US", "--24h", "0"])
         #expect(region("en_GB").arguments == ["--locale", "en_GB", "--24h", "1"])
