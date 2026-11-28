@@ -41,7 +41,7 @@ extension StoppedVolumeEdit {
             let jb = try SystemEdits.installJailbreak(
                 MountedVolume(root: URL(fileURLWithPath: point)),
                 bootstrap: bootstrap,
-                typeinBySubstrate: lock.board == "n72ap"
+                typeinBySubstrate: true
             )
             log(jb.afc2)
             log(jb.cydia)
