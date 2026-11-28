@@ -616,24 +616,25 @@ nonisolated enum WiFiProbe {
         if s.accessibility == true, generation == 1 {
             await accessibility(guest: GuestServices(agent: guestAgent))
         }
-        if let media = s.media, asks {
-            if generation == 1 {
-                await mediaCounts(d, agent: guestAgent, generation: generation, stage: "before", titles: [])
-                mediaTitles = await importMedia(
-                    d,
-                    agent: guestAgent,
-                    files: media,
-                    tools: s.mediaTools ?? "",
-                    version: lock?.productVersion ?? ""
-                )
-                await mediaCounts(d, agent: guestAgent, generation: generation, stage: "after", titles: mediaTitles)
+        if let media = s.media {
+            if FirstGenLibrary.usesBinaryDatabase(iosVersion: lock?.productVersion ?? "") {
+                await firstGenMedia(d, files: media, generation: generation, hash: s.mediaHash, titles: &mediaTitles)
+            } else if asks {
+                if generation == 1 {
+                    await mediaCounts(d, agent: guestAgent, generation: generation, stage: "before", titles: [])
+                    mediaTitles = await importMedia(
+                        d,
+                        agent: guestAgent,
+                        files: media,
+                        tools: s.mediaTools ?? "",
+                        version: lock?.productVersion ?? ""
+                    )
+                    await mediaCounts(d, agent: guestAgent, generation: generation, stage: "after", titles: mediaTitles)
+                }
+                // Music loads (and checks) the library; on 4.x it deleted one whose signature didn't hold.
+                if !mediaTitles.isEmpty { await openMusic(d, agent: guestAgent) }
+                await mediaCounts(d, agent: guestAgent, generation: generation, stage: "music", titles: mediaTitles)
             }
-            // Music loads (and checks) the library; on 4.x it deleted one whose signature didn't hold.
-            if !mediaTitles.isEmpty { await openMusic(d, agent: guestAgent) }
-            await mediaCounts(d, agent: guestAgent, generation: generation, stage: "music", titles: mediaTitles)
-        }
-        if let media = s.media, !asks, (lock?.productVersion ?? "").hasPrefix("1.") {
-            await firstGenMedia(d, files: media, generation: generation, hash: s.mediaHash, titles: &mediaTitles)
         }
         if let argv = s.spawn, generation == 1, asks {
             let output: String

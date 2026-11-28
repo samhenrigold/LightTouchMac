@@ -132,8 +132,8 @@ public protocol AppsHost: AnyObject {
     ) async throws {
         guard canQueueInstall else { throw DeviceToolsError.failed("The device is not ready for media import.") }
         try await holdingDevice {
-            // iPhone OS 1.x has no guest agent: its libraries are written over AFC alone.
-            if host.iosVersion.hasPrefix("1.") {
+            // iPhone OS 1.x and 2.x predate 3.1's SQLite MusicLibrary import API: write iTunesDB/Photo Database over AFC.
+            if FirstGenLibrary.usesBinaryDatabase(iosVersion: host.iosVersion) {
                 return try await FirstGenLibrary(services: try services).add(
                     media,
                     progress: progress,

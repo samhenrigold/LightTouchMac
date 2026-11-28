@@ -42,4 +42,13 @@ struct FirstGenLibraryTests {
             #expect(plain.title == "plain" && plain.artist == nil)
         }
     }
+
+    @Test func usesBinaryDatabaseForIOS1And2Only() {
+        for version in ["1.0", "1.1.4", "2.0", "2.1.1", "2.2", "2.2.1"] {
+            #expect(FirstGenLibrary.usesBinaryDatabase(iosVersion: version), "\(version)")
+        }
+        for version in ["3.0", "3.1.3", "4.2.1", "5.1.1", "6.1.6", "7.1.2", "10.3.4", ""] {
+            #expect(!FirstGenLibrary.usesBinaryDatabase(iosVersion: version), "\(version)")
+        }
+    }
 }

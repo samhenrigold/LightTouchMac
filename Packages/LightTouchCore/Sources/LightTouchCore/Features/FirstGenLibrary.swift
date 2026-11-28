@@ -14,6 +14,12 @@ public struct FirstGenLibrary: Sendable {
     public init(services: DeviceServices) { self.services = services }
     public let services: DeviceServices
 
+    /// Whether `iosVersion` uses the binary iTunesDB / Photo Database over AFC (iPhone OS 1.x and 2.x, which predate
+    /// 3.1's SQLite MusicLibrary import API) rather than the on-device `itmedia`/`itphoto` helpers.
+    public static func usesBinaryDatabase(iosVersion: String) -> Bool {
+        iosVersion.hasPrefix("1.") || iosVersion.hasPrefix("2.")
+    }
+
     static let database = "iTunes_Control/iTunes/iTunesDB"
     static let photos = "DCIM/100APPLE"
     static let photoDatabase = "Photos/Photo Database"
