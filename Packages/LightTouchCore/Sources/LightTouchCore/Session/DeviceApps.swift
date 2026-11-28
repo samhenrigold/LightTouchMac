@@ -134,7 +134,7 @@ public protocol AppsHost: AnyObject {
         try await holdingDevice {
             // iPhone OS 1.x and 2.x predate 3.1's SQLite MusicLibrary import API: write iTunesDB/Photo Database over AFC.
             if FirstGenLibrary.usesBinaryDatabase(iosVersion: host.iosVersion) {
-                return try await FirstGenLibrary(services: try services).add(
+                return try await FirstGenLibrary(services: try services, guest: host.guest).add(
                     media,
                     progress: progress,
                     willCommit: willCommit

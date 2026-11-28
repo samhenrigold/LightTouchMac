@@ -11,8 +11,12 @@ import HostServiceWire
 import ImageIO
 
 public struct FirstGenLibrary: Sendable {
-    public init(services: DeviceServices) { self.services = services }
+    public init(services: DeviceServices, guest: GuestServices? = nil) {
+        self.services = services
+        self.guest = guest
+    }
     public let services: DeviceServices
+    public let guest: GuestServices?
 
     /// Whether `iosVersion` uses the binary iTunesDB / Photo Database over AFC (iPhone OS 1.x and 2.x, which predate
     /// 3.1's SQLite MusicLibrary import API) rather than the on-device `itmedia`/`itphoto` helpers.
@@ -161,9 +165,42 @@ public struct FirstGenLibrary: Sendable {
 
     /// Writes the database, signed for this device where lockdown names its FireWire ID (`signing`).
     func publish(_ database: Data, signing: Bool = true) async throws {
+        try await ensureLegacyDatabaseVersion()
         var database = database
         if signing, let id = try await fireWireID() { database = ITunesDB.signed(database, fireWireID: id) }
         try await sync(database, to: Self.database)
+    }
+
+    private static let checkpointPath = "/System/Library/Lockdown/Checkpoint.xml"
+
+    /// iPhone OS 2.x ships `DBVersion = 4` in Checkpoint.xml, which makes MusicLibrary's ReadDulcimerDB require
+    /// FairPlay's hash72 / iTunesDB.p7b signature; lowering DBVersion to 2 tells ReadDulcimerDB to accept the
+    /// binary iTunesDB we write (matching 1.x). Idempotent and persisted on `/`.
+    private func ensureLegacyDatabaseVersion() async throws {
+        guard let agent = guest?.agent,
+            let raw = try? await services.lockdownValue("DBVersion", domain: "com.apple.mobile.iTunes"),
+            let version = Int(raw), version > 2,
+            let data = try await agent.get(Self.checkpointPath, limit: 1 << 20),
+            var plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        else { return }
+        if (plist["DBVersion"] as? Int) != 2 {
+            plist["DBVersion"] = 2
+            let updated = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            try await agent.put(Self.checkpointPath, mode: 0o644, updated)
+        }
+        if let after = try? await services.lockdownValue("DBVersion", domain: "com.apple.mobile.iTunes"),
+            let v = Int(after), v > 2
+        {
+            _ = try? await agent.spawn([GuestServices.launchctl, "stop", "com.apple.mobile.lockdown"])
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(250))
+                if let reloaded = try? await services.lockdownValue("DBVersion", domain: "com.apple.mobile.iTunes"),
+                    Int(reloaded) == 2
+                {
+                    break
+                }
+            }
+        }
     }
 
     /// `data` written to `remote` as iTunes syncs a library file (syncLibraryFile).

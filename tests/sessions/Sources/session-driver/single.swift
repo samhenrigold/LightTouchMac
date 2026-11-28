@@ -618,7 +618,14 @@ nonisolated enum WiFiProbe {
         }
         if let media = s.media {
             if FirstGenLibrary.usesBinaryDatabase(iosVersion: lock?.productVersion ?? "") {
-                await firstGenMedia(d, files: media, generation: generation, hash: s.mediaHash, titles: &mediaTitles)
+                await firstGenMedia(
+                    d,
+                    guest: asks ? GuestServices(agent: guestAgent) : nil,
+                    files: media,
+                    generation: generation,
+                    hash: s.mediaHash,
+                    titles: &mediaTitles
+                )
             } else if asks {
                 if generation == 1 {
                     await mediaCounts(d, agent: guestAgent, generation: generation, stage: "before", titles: [])

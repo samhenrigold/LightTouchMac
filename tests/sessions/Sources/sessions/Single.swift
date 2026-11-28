@@ -519,7 +519,7 @@ func single(_ args: SingleCheck) -> Never {
         )
     }
     judgeSystemSound(r, d, events: events, board: base.board)
-    if !args.media.isEmpty, base.major == 1 {
+    if !args.media.isEmpty, base.major <= 2 {
         judgeFirstGenMedia(r, d, events: events, wrongHash: args.mediaHash == "wrong")
     } else if !args.media.isEmpty {
         judgeMedia(r, d, events: events, reboot: args.reboot, major: base.major)

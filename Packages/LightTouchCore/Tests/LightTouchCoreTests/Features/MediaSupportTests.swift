@@ -37,9 +37,16 @@ struct MediaSupportTests {
             "n90ap-11D201", "n90ap-11D257"
         ].map { ($0, all) }
     )
-    /// iPhone OS 1.x through FirstGenLibrary (`sessions single --media` with a song, a movie and a photo, each shown
-    /// in Music, Videos or Photos: the iPhone's Camera Roll, the iPod touch's Photo Library, iTunes' Photo Database).
-    static let firstGeneration: [String: Set<String>] = ["m68ap-1A543a": all, "n45ap-4A102": all]
+    /// iPhone OS 1.x and 2.x through FirstGenLibrary (`sessions single --media` with a song, a movie and a photo, each
+    /// shown in Music, Videos or Photos: the iPhone's Camera Roll, the iPod touch's Photo Library, iTunes' Photo
+    /// Database; verified on m68ap-1A543a, n45ap-4A102 and n72ap-5H11a including cold reboot).
+    static let firstGeneration: [String: Set<String>] = Dictionary(
+        uniqueKeysWithValues: [
+            "m68ap-1A543a", "m68ap-1C25", "m68ap-1C28", "m68ap-3A109a", "m68ap-3B48b", "m68ap-4A93", "m68ap-4A102",
+            "n45ap-3A101a", "n45ap-3A110a", "n45ap-3B48b", "n45ap-4A93", "n45ap-4A102", "n45ap-4B1",
+            "n72ap-5F138", "n72ap-5G77a", "n72ap-5H11a"
+        ].map { ($0, all) }
+    )
     static let nouns = ["Music": "music", "Videos": "videos", "Photos": "photos"]
 
     struct Entry: Decodable {

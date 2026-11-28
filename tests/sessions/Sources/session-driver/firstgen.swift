@@ -14,11 +14,13 @@ import SessionKit
 /// back (`firstGenLibrary`), and Music's and Photos' screens (`firstGenScreen`). `hash` "wrong" signs the database
 /// for another device after the import (the negative check: 1.1.x must not list it), "none" leaves it unsigned;
 /// LTM_FIRSTGEN_DB_VERSION writes it again at another mhbd version (the boot probe's). `titles`: boot 1's imports.
-@MainActor func firstGenMedia(_ d: Device, files: [String], generation: Int, hash: String?, titles: inout [String])
+@MainActor func firstGenMedia(
+    _ d: Device, guest: GuestServices? = nil, files: [String], generation: Int, hash: String?, titles: inout [String]
+)
     async
 {
     let version = ProcessInfo.processInfo.environment["LTM_FIRSTGEN_DB_VERSION"].flatMap { UInt32($0, radix: 16) }
-    let library = FirstGenLibrary(services: d.services)
+    let library = FirstGenLibrary(services: d.services, guest: guest)
     if generation == 1 {
         var facts: [String: Any] = ["device": d.name]
         for (key, domain) in [

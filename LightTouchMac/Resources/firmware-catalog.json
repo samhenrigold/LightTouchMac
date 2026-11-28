@@ -833,6 +833,7 @@
   "build": "3A101a",
   "released": "2007-09-14",
   "status": "experimental",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPod/SBML/osx/bundles/061-3882.20070910.N8uyT/iPod1,1_1.1_3A101a_Restore.ipsw", "sha1": "9b0d83c7f8b4328174a3f31e0e93f60e591ae143", "bytes": 157890186, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_1.1_3A101a_Restore.ipsw", "sha1": "9b0d83c7f8b4328174a3f31e0e93f60e591ae143", "bytes": 157890186}]},
   "keys": {
    "rootfs": {"file": "022-3601-4.dmg", "key": "6f021b478cc21ff77f775850c0efc2e66fd015f6a6894be079ee1351dce9af069f915f3d"}
@@ -849,6 +850,7 @@
   "build": "3A110a",
   "released": "2007-09-27",
   "status": "experimental",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPod/SBML/osx/bundles/061-3932.20070927.p23dD/iPod1,1_1.1.1_3A110a_Restore.ipsw", "sha1": "84bbc6ea8bf29745195bc9926c1874f7c2a36f32", "bytes": 157906686, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_1.1.1_3A110a_Restore.ipsw", "sha1": "84bbc6ea8bf29745195bc9926c1874f7c2a36f32", "bytes": 157906686}]},
   "keys": {
    "rootfs": {"file": "022-3642-8.dmg", "key": "d45b837ddd85bdae0ec82a033ba00ea03ceb8c827040034f7554c65d6376472844b8dc6a"}
@@ -865,6 +867,7 @@
   "build": "3B48b",
   "released": "2007-11-12",
   "status": "untested",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPod/SBML/osx/bundles/061-4036.20071107.9g3DF/iPod1,1_1.1.2_3B48b_Restore.ipsw", "sha1": "108d8ffe9ea75e61cd5e57170ad388b7fa00d923", "bytes": 165567897, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_1.1.2_3B48b_Restore.ipsw", "sha1": "108d8ffe9ea75e61cd5e57170ad388b7fa00d923", "bytes": 165567897}]},
   "keys": {
    "rootfs": {"file": "022-3724-1.dmg", "key": "70e11d7209602ada5b15fbecc1709ad4910d0ad010bb9a9125b78f9f50e25f3e05c595e2"}
@@ -881,6 +884,7 @@
   "build": "4A93",
   "released": "2008-01-15",
   "status": "experimental",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPod/SBML/osx/061-4060.20080115.9Iuh5/iPod1,1_1.1.3_4A93_Restore.ipsw", "sha1": "8dca23eec69d5ae58fbf3d4a23276e46cbb2e3c6", "bytes": 173511411, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_1.1.3_4A93_Restore.ipsw", "sha1": "8dca23eec69d5ae58fbf3d4a23276e46cbb2e3c6", "bytes": 173511411}]},
   "keys": {
    "rootfs": {"file": "022-3742-100.dmg", "key": "11070c11d93b9be5069b643204451ed95aad37df7b332d10e48fd3d23c62fca517055816"}
@@ -914,6 +918,7 @@
   "build": "4B1",
   "released": "2008-07-15",
   "status": "experimental",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPod/SBML/osx/bundles/061-4841.20080714.bgy8O/iPod1,1_1.1.5_4B1_Restore.ipsw", "sha1": "1b818911316e4248ee01d3ec67f9d39afc3db240", "bytes": 173519637, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_1.1.5_4B1_Restore.ipsw", "sha1": "1b818911316e4248ee01d3ec67f9d39afc3db240", "bytes": 173519637}]},
   "keys": {
    "rootfs": {"file": "018-3755-1.dmg", "key": "c7973558e8f6af22e38d4573737d1533f1d5eec202bf86a32d941975d76f8906c7f0afe4"}
@@ -1447,6 +1452,7 @@
   "build": "5F138",
   "released": "2008-09-09",
   "status": "experimental",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPod/SBML/osx/bundles/061-5494.20080909.8i9o0/iPod2,1_2.1.1_5F138_Restore.ipsw", "sha1": "c3c700be49ad227d1152188e7c1e46b8958fd1e4", "bytes": 282083944, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod2,1_2.1.1_5F138_Restore.ipsw", "sha1": "c3c700be49ad227d1152188e7c1e46b8958fd1e4", "bytes": 282083944}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8720x.img3", "iv": "64238fb03291422522b5dd283fc3895c", "key": "859fd4d382b8385156fc581a7f1d9722"},
@@ -1476,6 +1482,7 @@
   "build": "5G77a",
   "released": "2008-11-21",
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPod/SBML/osx/061-5358.20081120.Gtghy/iPod2,1_2.2_5G77a_Restore.ipsw", "sha1": "34a0a489605f34d6cc6c9954edcaaf9a050deedc", "bytes": 291123491, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod2,1_2.2_5G77a_Restore.ipsw", "sha1": "34a0a489605f34d6cc6c9954edcaaf9a050deedc", "bytes": 291123491}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8720x.img3", "iv": "84fdb401700547796d1db8a4e4dc1765", "key": "992dec77ad422af79ebecc34bf110053"},
@@ -1505,6 +1512,7 @@
   "build": "5H11a",
   "released": "2009-01-27",
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-5863.20090127.rt56K/iPod2,1_2.2.1_5H11a_Restore.ipsw", "sha1": "9af5625ea34acdd8abeb6fce71a72651d0c815d5", "bytes": 291140244, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod2,1_2.2.1_5H11a_Restore.ipsw", "sha1": "9af5625ea34acdd8abeb6fce71a72651d0c815d5", "bytes": 291140244}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8720x.img3", "iv": "62940272d1a3a34106e5bbf6d7c166ea", "key": "e8fdd305f48de7c4f086ad17eec180e8"},
@@ -5666,6 +5674,7 @@
   "build": "1C25",
   "released": "2007-07-31",
   "status": "untested",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-3614.20070731.Nt6Y7/iPhone1,1_1.0.1_1C25_Restore.ipsw", "sha1": "a00b85a7a55d62a94be5fbf5effbc42fd63f3097", "bytes": 95627958, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_1.0.1_1C25_Restore.ipsw", "sha1": "a00b85a7a55d62a94be5fbf5effbc42fd63f3097", "bytes": 95627958}]},
   "keys": {
    "rootfs": {"file": "694-5281-6.dmg", "key": "7d5962d0b582ec2557c2cade50de90f4353a1c1de07b74212513fef9cc71fb890574bfe5"}
@@ -5682,6 +5691,7 @@
   "build": "1C28",
   "released": "2007-08-21",
   "status": "untested",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-3823.20070821.vormd/iPhone1,1_1.0.2_1C28_Restore.ipsw", "sha1": "7f5c0ff1f84a0202b75a55c3fcb362e415334d1e", "bytes": 95627324, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_1.0.2_1C28_Restore.ipsw", "sha1": "7f5c0ff1f84a0202b75a55c3fcb362e415334d1e", "bytes": 95627324}]},
   "keys": {
    "rootfs": {"file": "694-5298-5.dmg", "key": "7d5962d0b582ec2557c2cade50de90f4353a1c1de07b74212513fef9cc71fb890574bfe5"}
@@ -5698,6 +5708,7 @@
   "build": "3A109a",
   "released": "2007-09-27",
   "status": "untested",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-3883.20070927.In76t/iPhone1,1_1.1.1_3A109a_Restore.ipsw", "sha1": "d441dd1c71ce18f25d8fc4faa71c1e6eaa02d02c", "bytes": 159668150, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_1.1.1_3A109a_Restore.ipsw", "sha1": "d441dd1c71ce18f25d8fc4faa71c1e6eaa02d02c", "bytes": 159668150}]},
   "keys": {
    "rootfs": {"file": "022-3602-17.dmg", "key": "f45de7637a62b200950e550f4144696d7ff3dc5f0b19c8efdf194c88f3bc2fa808fea3b3"}
@@ -5714,6 +5725,7 @@
   "build": "3B48b",
   "released": "2007-11-12",
   "status": "untested",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-4037.20071107.5Bghn/iPhone1,1_1.1.2_3B48b_Restore.ipsw", "sha1": "797c02e7d660940e8d9a16cc7229ccf3f67dd8b1", "bytes": 167927501, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_1.1.2_3B48b_Restore.ipsw", "sha1": "797c02e7d660940e8d9a16cc7229ccf3f67dd8b1", "bytes": 167927501}]},
   "keys": {
    "rootfs": {"file": "022-3725-1.dmg", "key": "70e11d7209602ada5b15fbecc1709ad4910d0ad010bb9a9125b78f9f50e25f3e05c595e2"}
@@ -5730,6 +5742,7 @@
   "build": "4A93",
   "released": "2008-01-15",
   "status": "untested",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-4061.20080115.4Fvn7/iPhone1,1_1.1.3_4A93_Restore.ipsw", "sha1": "b3dec7580bd00dc4faf28449d9618ef40aeacc96", "bytes": 169950551, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_1.1.3_4A93_Restore.ipsw", "sha1": "b3dec7580bd00dc4faf28449d9618ef40aeacc96", "bytes": 169950551}]},
   "keys": {
    "rootfs": {"file": "022-3743-100.dmg", "key": "11070c11d93b9be5069b643204451ed95aad37df7b332d10e48fd3d23c62fca517055816"}
@@ -5746,6 +5759,7 @@
   "build": "4A102",
   "released": "2008-02-26",
   "status": "untested",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-4313.20080226.Sw39i/iPhone1,1_1.1.4_4A102_Restore.ipsw", "sha1": "000811bac096011b50ebf6ec1ec2285b62fda4cb", "bytes": 169946442, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_1.1.4_4A102_Restore.ipsw", "sha1": "000811bac096011b50ebf6ec1ec2285b62fda4cb", "bytes": 169946442}]},
   "keys": {
    "rootfs": {"file": "022-3894-4.dmg", "key": "d0a0c0977bd4b6350b256d6650ec9eca419b6f961f593e74b7e5b93e010b698ca6cca1fe"}
