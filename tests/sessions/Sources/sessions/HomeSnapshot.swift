@@ -23,8 +23,6 @@ func homeScenario(
     guard inputs.fromSnapshot else {
         return with(preparedScenario(base, tools: tools, work: work, name: name, steps: cold + steps), extra)
     }
-    // ANGLE keeps no GL state a snapshot holds; the restore boots CGL (PreparedDeviceBoot).
-    if extra["angle"] as? Bool == true { die("--from-snapshot resumes on CGL: not with --angle") }
     let overlay = work.appendingPathComponent("\(name)/overlay")
     if FileManager.default.fileExists(atPath: overlay.path) {
         die("--from-snapshot resumes the overlay it was saved with: not with --overlay")

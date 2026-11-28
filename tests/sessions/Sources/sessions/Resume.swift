@@ -13,6 +13,7 @@ struct ResumeCheck: ParsableCommand {
     )
     @Argument var base: String
     @Option(help: "Resumes from the one snapshot.") var resumes = 1
+    @Flag(help: "Boot with Settings ▸ General's experimental ANGLE renderer on.") var angle = false
     @OptionGroup var inputs: Inputs
 
     func run() { resumeCheck(self) }
@@ -49,6 +50,10 @@ func resumeCheck(_ args: ResumeCheck) -> Never {
         ]
     )
     withUSB(&coldScenario, tools)
+    if args.angle, var prepared = coldScenario["prepared"] as? [String: Any] {
+        prepared["angle"] = true
+        coldScenario["prepared"] = prepared
+    }
     let c = HelperDriver(
         "cold",
         tools: tools,
@@ -100,6 +105,7 @@ func resumeCheck(_ args: ResumeCheck) -> Never {
         withUSB(&scenario, tools)
         if var prepared = scenario["prepared"] as? [String: Any] {
             prepared["restore"] = snapshot.path
+            if args.angle { prepared["angle"] = true }
             scenario["prepared"] = prepared
         }
         let start = Date()

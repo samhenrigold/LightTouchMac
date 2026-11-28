@@ -84,8 +84,8 @@ struct BootTests {
         }
     }
 
-    /// Settings ▸ General's experimental ANGLE renderer: every board's machine gets gl-renderer=angle; a boot without it,
-    /// or one resuming a snapshot, names no renderer (the emulator's default, CGL).
+    /// Settings ▸ General's experimental ANGLE renderer: every board's machine gets gl-renderer=angle on both cold
+    /// boots and snapshot resumes; a boot without it names no renderer (the emulator's default, CGL).
     @Test func angleReachesEachBoardsMachine() throws {
         for board in [Board.m68, .n72, .n88, .k48, .n81, .n90] {
             let f = try Fixture(board: board, strategy: board == .m68 ? "iboot" : board == .n72 ? "bootrom" : "kboot")
@@ -106,8 +106,7 @@ struct BootTests {
             }
             #expect(try machine(true).contains(",gl-renderer=angle"), "\(board)")
             #expect(try !machine(false).contains("gl-renderer"), "\(board)")
-            // a snapshot resumes on CGL, whose GL state it holds
-            #expect(try !machine(true, restore: ["-incoming", "file:/s"]).contains("gl-renderer"), "\(board)")
+            #expect(try machine(true, restore: ["-incoming", "file:/s"]).contains(",gl-renderer=angle"), "\(board)")
         }
     }
 
