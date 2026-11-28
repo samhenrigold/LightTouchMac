@@ -128,9 +128,78 @@ struct DeviceProcessTests {
             }
             #expect(await failed.waitForExit(timeout: 3))
             #expect(completions == 1 && deaths == 1 && !configured && !wrongFailure && failed.link.pid == 0)
+            #expect(failed.preparationError is Failure)
+            #expect(failed.termination == nil)
             let after = try StorageLease(leasePath)
             after.close()
         }
+    }
+
+    @Test func deathTelemetryReportsStructuredExitSignalAndPreparationCauseWithoutPII() {
+        let signaled = DeviceProcess.deathTelemetry(
+            death: .unexpected,
+            termination: .signaled(11),
+            qemuExitCode: nil,
+            preparationError: nil
+        )
+        #expect(signaled.error == nil)
+        #expect(
+            signaled.parameters == [
+                "death": "unexpected",
+                "termination": "signaled",
+                "signal": "11"
+            ]
+        )
+
+        let exited = DeviceProcess.deathTelemetry(
+            death: .unexpected,
+            termination: .exited(75),
+            qemuExitCode: 1,
+            preparationError: nil
+        )
+        #expect(exited.error == nil)
+        #expect(
+            exited.parameters == [
+                "death": "unexpected",
+                "termination": "exited",
+                "exitCode": "75",
+                "qemuExit": "1"
+            ]
+        )
+
+        let prep = DeviceProcess.deathTelemetry(
+            death: .startFailed(.helperFailure("device preparation failed: /Users/alice/secret")),
+            termination: nil,
+            qemuExitCode: nil,
+            preparationError: Failure.controlled
+        )
+        #expect(prep.error is Failure)
+        #expect(
+            prep.parameters == [
+                "death": "startFailed",
+                "termination": "notSpawned",
+                "reason": "preparationFailed"
+            ]
+        )
+        #expect(!prep.parameters.values.contains { $0.contains("alice") || $0.contains("secret") })
+
+        let lease = DeviceProcess.deathTelemetry(
+            death: .startFailed(.helperFailure(DeviceLinkWire.leaseRefusal)),
+            termination: .exited(75),
+            qemuExitCode: nil,
+            preparationError: nil
+        )
+        #expect(lease.parameters["reason"] == "leaseRefused")
+        #expect(lease.parameters["exitCode"] == "75")
+
+        let timedOut = DeviceProcess.deathTelemetry(
+            death: .startFailed(.timedOut),
+            termination: .signaled(9),
+            qemuExitCode: nil,
+            preparationError: nil
+        )
+        #expect(timedOut.parameters["reason"] == "timedOut")
+        #expect(timedOut.parameters["signal"] == "9")
     }
 
     @Test(arguments: [false, true])

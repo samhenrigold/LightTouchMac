@@ -445,8 +445,9 @@ final class DeviceLibraryViewController: NSViewController, NSOutlineViewDataSour
 
     private func finishRename(_ control: NSControl) {
         let index = outline.row(for: control)
-        (outline.view(atColumn: 0, row: max(index, 0), makeIfNecessary: false) as? DeviceRowCell)?.endEditing()
-        guard index >= 0, let entry = entry(at: index) else { return }
+        guard index >= 0 else { return }
+        (outline.view(atColumn: 0, row: index, makeIfNecessary: false) as? DeviceRowCell)?.endEditing()
+        guard let entry = entry(at: index) else { return }
         if !cancelledRename {
             list.rename(entry.id, to: control.stringValue, defaultTitle: SidebarList.label(for: entry, name: nil).title)
         }

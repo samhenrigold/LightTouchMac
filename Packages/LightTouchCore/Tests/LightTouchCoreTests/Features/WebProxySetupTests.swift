@@ -156,6 +156,34 @@ import Testing
             #expect(reports.first?.1["step"] == "trust")
         }
     }
+
+    @Test func stoppedTrustAnchorFailureDoesNotBlockBootAndStillPropagatesCancellation() async throws {
+        let reported = LockedBox<[(String, [String: String])]>([])
+        let previousSink = AppReports.sink
+        AppReports.sink = { _, id, _, parameters, _ in
+            guard parameters["firmware"] == "m68ap-1A543a" else { return }
+            reported.withLock { $0.append((id, parameters)) }
+        }
+        defer { AppReports.sink = previousSink }
+
+        let written = try await WebProxySetup.trustStoppedAnchor(
+            reportParameters: ["board": "m68ap", "firmware": "m68ap-1A543a"]
+        ) {
+            throw DeviceToolsError.failed("FTL was not shut down cleanly")
+        }
+        #expect(!written)
+        let reports = reported.withLock { $0 }
+        #expect(reports.map(\.0) == ["Network.proxyTrustFailed"])
+        #expect(reports.first?.1["step"] == "stopped")
+
+        await #expect(throws: CancellationError.self) {
+            _ = try await WebProxySetup.trustStoppedAnchor(
+                reportParameters: ["board": "m68ap", "firmware": "m68ap-1A543a"]
+            ) {
+                throw CancellationError()
+            }
+        }
+    }
 }
 
 private nonisolated final class LockedBox<Value>: @unchecked Sendable {

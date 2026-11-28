@@ -158,8 +158,14 @@ extension EmulatorController {
                 let recovery = aborted == BootWatch.recoveryReason(profile)
                 Analytics.failure(recovery ? "Device.recoveryMode" : "Device.bootTimedOut", nil, parameters)
             } else if let death = process?.death, death != .stopped {
-                if case .startFailed(let error) = death { parameters["errorCode"] = "\((error as NSError).code)" }
-                Analytics.failure("Device.helperDied", nil, parameters)
+                let telemetry = DeviceProcess.deathTelemetry(
+                    death: death,
+                    termination: process?.termination,
+                    qemuExitCode: process?.qemuExitCode,
+                    preparationError: process?.preparationError
+                )
+                parameters.merge(telemetry.parameters) { $1 }
+                Analytics.failure("Device.helperDied", telemetry.error, parameters)
             }
         } else if !state.isDead {
             // how long devices run, and on what

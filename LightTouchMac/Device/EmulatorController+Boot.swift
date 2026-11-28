@@ -77,12 +77,12 @@ extension EmulatorController {
                 let ca = URL(fileURLWithPath: WebProxyConfiguration.file(in: self.proxyDirectory).path + ".ca.der")
                 if self.trustsStopped, FileManager.default.fileExists(atPath: ca.path) {
                     self.readiness.setStatus("Trusting the proxy certificate…")
-                    if try await FirmwareTool.trustAnchor(
-                        device: self.instance.paths.directory,
-                        certificate: ca,
-                        executable: executable
-                    ) {
-                        logEvent("proxy: certificate written into the stopped device's trust store")
+                    _ = try await WebProxySetup.trustStoppedAnchor(reportParameters: self.analyticsParameters) {
+                        try await FirmwareTool.trustAnchor(
+                            device: self.instance.paths.directory,
+                            certificate: ca,
+                            executable: executable
+                        )
                     }
                     try Task.checkCancellation()
                 }

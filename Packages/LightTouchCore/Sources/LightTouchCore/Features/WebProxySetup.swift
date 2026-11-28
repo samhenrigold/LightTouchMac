@@ -118,4 +118,25 @@ public struct WebProxySetup: Sendable {
         let sha1 = Insecure.SHA1.hash(data: der).map { String(format: "%02x", $0) }.joined()
         return marker["sha1"] == sha1 && marker["key"] == storageKey
     }
+
+    /// iPhone OS 1.x: writes the proxy CA into a stopped device before boot. A stopped edit refuses an FTL the guest
+    /// did not shut down cleanly (for example after Stop), so a non-cancellation failure logs, reports
+    /// `Network.proxyTrustFailed` (`step: "stopped"`), and lets the device start so a clean Shut Down can leave the
+    /// FTL ready for the next start.
+    public static func trustStoppedAnchor(
+        reportParameters: [String: String] = [:],
+        write: () async throws -> Bool
+    ) async throws -> Bool {
+        do {
+            let written = try await write()
+            if written { logEvent("proxy: certificate written into the stopped device's trust store") }
+            return written
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            logEvent("proxy: couldn't write certificate into the stopped device's trust store: \(error)")
+            AppReports.failed("Network.proxyTrustFailed", error, reportParameters.merging(["step": "stopped"]) { $1 })
+            return false
+        }
+    }
 }

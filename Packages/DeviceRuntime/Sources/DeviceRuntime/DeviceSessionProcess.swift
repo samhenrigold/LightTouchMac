@@ -39,10 +39,12 @@ public enum DeviceProcessDeath: Equatable {
     public var onDeath: ((DeviceProcessDeath) -> Void)?
     public var onTermination: ((pid_t, DeviceTermination, Int32?) -> Void)?
     public private(set) var death: DeviceProcessDeath?
+    public private(set) var termination: DeviceTermination?
+    public private(set) var qemuExitCode: Int32?
+    public private(set) var preparationError: (any Error)?
     public var isDead: Bool { death != nil }
     public var info: HelperInfo? { link.info }
     public var status: SharedStatus? { link.status }
-    private var qemuExitCode: Int32?
     private var startFailure: DeviceLinkError?
     private var stopRequested = false
     private var killRequested = false
@@ -89,6 +91,7 @@ public enum DeviceProcessDeath: Equatable {
                     completion(.failure(.closed("device start cancelled before helper launch")))
                     self.died(.stopped)
                 } else {
+                    self.preparationError = error
                     self.failStart(.helperFailure("device preparation failed: \(error)"), completion)
                 }
             }
@@ -198,6 +201,7 @@ public enum DeviceProcessDeath: Equatable {
     }
 
     private func terminated(_ termination: DeviceTermination) {
+        self.termination = termination
         onTermination?(helperPID, termination, qemuExitCode)
         died(
             cancelledBeforeBoot

@@ -16,8 +16,24 @@ import HostRuntime
     public var isDead: Bool { process.isDead }
     /// How the helper ended, once it has: deathReason's classification.
     public var death: DeviceProcessDeath? { process.death }
+    /// How the helper process terminated, if it was spawned and reaped.
+    public var termination: DeviceTermination? { process.termination }
+    /// QEMU's own exit code from the helper's last event, if any.
+    public var qemuExitCode: Int32? { process.qemuExitCode }
+    /// The underlying error thrown by stopped-storage preparation before spawn, if any.
+    public var preparationError: (any Error)? { process.preparationError }
     /// How the helper's process ended ("signaled(11), QEMU exit none"), once it has.
     public private(set) var exitStatus: String?
+    /// Structured, PII-free telemetry fields and underlying error for `Device.helperDied`.
+    public var deathTelemetry: (error: (any Error)?, parameters: [String: String])? {
+        guard let death else { return nil }
+        return Self.deathTelemetry(
+            death: death,
+            termination: termination,
+            qemuExitCode: qemuExitCode,
+            preparationError: preparationError
+        )
+    }
     public var onAudio: ((LinkEvent) -> Void)? {
         get { process.onAudio }
         set { process.onAudio = newValue }
@@ -100,6 +116,65 @@ import HostRuntime
         case .stopped: profile.stoppedReason
         case .unexpected: "The \(profile.shortName) stopped unexpectedly."
         }
+    }
+
+    /// Structured, PII-free telemetry for a helper's death: process termination (`exitCode`/`signal`/`termination`),
+    /// QEMU exit code, death classification, start-failure reason, and the underlying error (the preparation error
+    /// itself rather than its `DeviceLinkError.helperFailure` wrapper).
+    public static func deathTelemetry(
+        death: DeviceProcessDeath,
+        termination: DeviceTermination?,
+        qemuExitCode: Int32?,
+        preparationError: (any Error)?
+    ) -> (error: (any Error)?, parameters: [String: String]) {
+        var parameters: [String: String] = [:]
+        switch termination {
+        case .exited(let code):
+            parameters["termination"] = "exited"
+            parameters["exitCode"] = String(code)
+        case .signaled(let sig):
+            parameters["termination"] = "signaled"
+            parameters["signal"] = String(sig)
+        case .unknown:
+            parameters["termination"] = "unknown"
+        case nil:
+            parameters["termination"] = "notSpawned"
+        }
+        if let qemuExitCode { parameters["qemuExit"] = String(qemuExitCode) }
+        var error: (any Error)?
+        switch death {
+        case .stopped:
+            parameters["death"] = "stopped"
+        case .unexpected:
+            parameters["death"] = "unexpected"
+        case .startFailed(let linkError):
+            parameters["death"] = "startFailed"
+            if let preparationError {
+                parameters["reason"] = "preparationFailed"
+                error = preparationError
+            } else {
+                error = linkError
+                switch linkError {
+                case .spawnFailed(let code):
+                    parameters["reason"] = "spawnFailed"
+                    parameters["errno"] = String(code)
+                case .rendezvous: parameters["reason"] = "rendezvous"
+                case .rejected: parameters["reason"] = "rejected"
+                case .timedOut: parameters["reason"] = "timedOut"
+                case .protocolMismatch: parameters["reason"] = "protocolMismatch"
+                case .helperFailure(let message):
+                    if message == DeviceLinkWire.leaseRefusal {
+                        parameters["reason"] = "leaseRefused"
+                    } else if message == "not booted" {
+                        parameters["reason"] = "notBooted"
+                    } else {
+                        parameters["reason"] = "helperFailure"
+                    }
+                case .closed: parameters["reason"] = "closed"
+                }
+            }
+        }
+        return (error, parameters)
     }
 
     private func checkBoard(_ info: HelperInfo) {
