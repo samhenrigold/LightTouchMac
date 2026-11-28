@@ -289,7 +289,13 @@ import Testing
             let sha1 = iPad32.source.sha1!
             try StorageLocations.privateDirectory(cache.appendingPathComponent("\(sha1).tmp"))
             run = try await f.prepare(iPad32, mode: "error")
-            #expect(run.events.last == .failed("Light Touch doesn’t have the keys for this firmware."))
+            #expect(
+                run.events.last
+                    == .failed(
+                        "Light Touch doesn’t have the keys for this firmware.",
+                        .init(reason: "preparerError", code: "key_missing")
+                    )
+            )
             #expect(
                 fm.fileExists(atPath: cache.appendingPathComponent("\(sha1).tmp").path)
                     && fm.fileExists(atPath: cache.appendingPathComponent("decrypted-v2/\(sha1)").path)
@@ -298,18 +304,33 @@ import Testing
             try Data("ipsw".utf8).write(to: ipsw)
             run = try await f.prepare(iPad32, mode: "sha")
             #expect(
-                run.events.last == .failed("This IPSW doesn’t match the one Light Touch knows.")
+                run.events.last
+                    == .failed(
+                        "This IPSW doesn’t match the one Light Touch knows.",
+                        .init(reason: "preparerError", code: "sha_mismatch")
+                    )
                     && !fm.fileExists(atPath: ipsw.path)
             )
             run = try await f.prepare(iPad32, mode: "crash")
-            #expect(run.events.last == .failed("Preparation stopped unexpectedly."))
+            if case .failed(let message, let failure)? = run.events.last {
+                #expect(
+                    message == "Preparation stopped unexpectedly." && failure?.reason == "preparerExited"
+                        && (failure?.exitStatus ?? 0) != 0
+                )
+            } else {
+                Issue.record("crash did not fail: \(run.events)")
+            }
             run = try await f.prepare(iPad32, mode: "incomplete")
-            #expect(
-                run.events.last
-                    == .failed(
-                        "Couldn’t save the prepared device: The prepared device is incomplete (device.lock.json is missing)."
-                    )
-            )
+            if case .failed(let message, let failure)? = run.events.last {
+                #expect(
+                    message
+                        == "Couldn’t save the prepared device: The prepared device is incomplete (device.lock.json is missing)."
+                        && failure?.reason == "publishFailed"
+                        && failure?.errorParameters["errorDomain"] != nil
+                )
+            } else {
+                Issue.record("incomplete did not fail: \(run.events)")
+            }
             #expect(Set(f.devices) == before && f.leftovers.isEmpty)
 
             // Cancel: SIGTERM mid-way (a read-only nand/ in staging), staging removed, nothing published or touched.

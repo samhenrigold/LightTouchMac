@@ -68,6 +68,38 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
         public var hfs: HFSRoute?
     }
 
+    /// Structured, PII-free cause of a failed preparation, for Firmware.preparationFailed reports.
+    public struct Failure: Sendable, Equatable {
+        public var reason: String
+        public var code: String?
+        public var piece: String?
+        public var exitStatus: Int32?
+        public var errorParameters: [String: String]
+
+        public init(
+            reason: String,
+            code: String? = nil,
+            piece: String? = nil,
+            exitStatus: Int32? = nil,
+            errorParameters: [String: String] = [:]
+        ) {
+            self.reason = reason
+            self.code = code
+            self.piece = piece
+            self.exitStatus = exitStatus
+            self.errorParameters = errorParameters
+        }
+
+        public var reportParameters: [String: String] {
+            var parameters = errorParameters
+            parameters["reason"] = reason
+            if let code { parameters["code"] = code }
+            if let piece { parameters["piece"] = piece }
+            if let exitStatus { parameters["exitStatus"] = String(exitStatus) }
+            return parameters
+        }
+    }
+
     public enum Event: Sendable, Equatable {
         /// The preparer's expected seconds per step (empty if it gave none), before the first step.
         case begin(seconds: [Double])
@@ -76,7 +108,7 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
         case progress(Double, detail: String?)
         case warning(String)
         case published(DeviceInstance)
-        case failed(String)
+        case failed(String, Failure? = nil)
         case cancelled
     }
 
@@ -213,7 +245,12 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
             lock.withLock { self.task = task }
             if lock.withLock({ cancelled }) { task.cancel() }
         } catch {
-            finish(.failed("Couldn’t start preparing the device: \(error.localizedDescription)"))
+            finish(
+                .failed(
+                    "Couldn’t start preparing the device: \(error.localizedDescription)",
+                    Failure(reason: "launchFailed", errorParameters: AppReports.errorParameters(for: error))
+                )
+            )
         }
     }
 
@@ -247,23 +284,41 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
                 }
         } catch {
             if lock.withLock({ cancelled }) { return finish(.cancelled) }
-            return finish(.failed("Couldn’t start preparing the device: \(error.localizedDescription)"))
+            return finish(
+                .failed(
+                    "Couldn’t start preparing the device: \(error.localizedDescription)",
+                    Failure(reason: "launchFailed", errorParameters: AppReports.errorParameters(for: error))
+                )
+            )
         }
         if lock.withLock({ cancelled }) { return finish(.cancelled) }
         switch lock.withLock({ outcome }) {
         case .done(let lockName)? where status == 0:
             do { finish(.published(try publish(lock: lockName))) } catch {
-                finish(.failed("Couldn’t save the prepared device: \(error.localizedDescription)"))
+                finish(
+                    .failed(
+                        "Couldn’t save the prepared device: \(error.localizedDescription)",
+                        Failure(reason: "publishFailed", errorParameters: AppReports.errorParameters(for: error))
+                    )
+                )
             }
         case .error(let code, let detail, let piece)?:
             // A cached or imported IPSW that fails its SHA is never used again (a reference: the link, not the file).
             if code == "sha_mismatch" { try? FileManager.default.removeItem(at: request.ipsw) }
             finish(
-                .failed(Self.message(code: code, detail: detail, piece: piece, beta: request.entry.prerelease != nil))
+                .failed(
+                    Self.message(code: code, detail: detail, piece: piece, beta: request.entry.prerelease != nil),
+                    Failure(reason: "preparerError", code: code, piece: piece)
+                )
             )
         default:
             logEvent("firmware: firmwarekit exited \(status) without a result")
-            finish(.failed("Preparation stopped unexpectedly."))
+            finish(
+                .failed(
+                    "Preparation stopped unexpectedly.",
+                    Failure(reason: "preparerExited", exitStatus: status)
+                )
+            )
         }
     }
 

@@ -1,3 +1,5 @@
+import Crypto
+import Darwin
 import Foundation
 import Testing
 
@@ -249,6 +251,48 @@ import Testing
         let lines = text.split(separator: "\n").map { Self.object($0) }
         #expect(lines.allSatisfy { $0 != nil }, "stdout is JSON Lines only: \(text)")
         return Run(lines: lines.compactMap { $0 }, status: p.terminationStatus, staging: staging)
+    }
+
+    /// Hashing sparse NAND banks concurrently keeps resident memory bounded instead of accumulating autoreleased
+    /// FileHandle chunks (which OOM-killed firmwarekit on 8 GB Macs during n42ap's 17.9 GB PPN store hashing).
+    @Test func nandListingStaysBoundedInMemory() throws {
+        func residentBytes() -> UInt64 {
+            var info = mach_task_basic_info()
+            var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size) / 4
+            let kr = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: 1) {
+                    task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
+                }
+            }
+            return kr == KERN_SUCCESS ? info.resident_size : 0
+        }
+        try Oracle.withTemp { dir in
+            let fileBytes = 512 << 20
+            let names = ["bus0-ce0.pages", "bus1-ce0.pages"]
+            for name in names {
+                let url = dir.appendingPathComponent(name)
+                FileManager.default.createFile(atPath: url.path, contents: nil)
+                #expect(truncate(url.path, off_t(fileBytes)) == 0)
+            }
+            var expected = SHA256()
+            let zeros = Data(count: 1 << 20)
+            for _ in 0..<(fileBytes / zeros.count) { expected.update(data: zeros) }
+            let zeroHash = expected.finalize().hexString
+            // Measure across three back-to-back passes and take the minimum growth so unrelated parallel test suites
+            // allocating in the same process cannot cause a false failure, while an autorelease leak grows every pass.
+            var minGrowth = UInt64.max
+            for _ in 0..<3 {
+                let total = ByteCount(total: fileBytes * names.count)
+                let before = residentBytes()
+                let result = try Preparer.nandListing(dir, files: names, count: total.add)
+                let after = residentBytes()
+                #expect(result.files["bus0-ce0.pages"] == zeroHash)
+                #expect(result.files["bus1-ce0.pages"] == zeroHash)
+                #expect(total.fraction == 1)
+                minGrowth = min(minGrowth, after > before ? after - before : 0)
+            }
+            #expect(minGrowth < 256 << 20, "RSS grew by at least \(minGrowth / (1 << 20)) MiB per 1 GiB hash pass")
+        }
     }
 
     @Test(.enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"))

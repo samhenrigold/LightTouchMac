@@ -391,13 +391,29 @@ public enum Preparer {
 
     // MARK: - Files
 
+    /// Hashes `url` using POSIX read(2) into one reused buffer: FileHandle.read(upToCount:) returns an autoreleased
+    /// NSData per chunk, which inside DispatchQueue.concurrentPerform accumulates the full 16–18 GB sparse NAND in
+    /// resident memory and OOM-kills firmwarekit on 8 GB Macs.
     static func digest<H: HashFunction>(_ url: URL, _ h: H, count: ((Int) -> Void)? = nil) throws -> String {
         var h = h
-        let f = try FileHandle(forReadingFrom: url)
-        defer { try? f.close() }
-        while let chunk = try f.read(upToCount: 1 << 22), !chunk.isEmpty {
-            h.update(data: chunk)
-            count?(chunk.count)
+        let fd = open(url.path, O_RDONLY)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(fd) }
+        var buffer = [UInt8](repeating: 0, count: 1 << 22)
+        while true {
+            let n = buffer.withUnsafeMutableBytes { raw in
+                var rc: ssize_t
+                repeat {
+                    rc = read(fd, raw.baseAddress, raw.count)
+                } while rc < 0 && errno == EINTR
+                return rc
+            }
+            if n < 0 { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            if n == 0 { break }
+            buffer.withUnsafeBytes { raw in
+                h.update(bufferPointer: UnsafeRawBufferPointer(rebasing: raw[..<n]))
+            }
+            count?(n)
         }
         return h.finalize().hexString
     }

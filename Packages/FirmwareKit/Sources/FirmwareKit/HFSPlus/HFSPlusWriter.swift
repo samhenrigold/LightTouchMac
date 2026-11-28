@@ -209,7 +209,14 @@ public final class HFSPlusWriter: VolumeFiles {
         let size = Int(try h.seekToEnd())
         try h.seek(toOffset: 0)
         try put(at: path, mode: mode, size: size) { body in
-            while let chunk = try h.read(upToCount: 1 << 22), !chunk.isEmpty { try body(chunk) }
+            while true {
+                let done: Bool = try autoreleasepool {
+                    guard let chunk = try h.read(upToCount: 1 << 22), !chunk.isEmpty else { return true }
+                    try body(chunk)
+                    return false
+                }
+                if done { break }
+            }
         }
     }
 

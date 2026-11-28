@@ -139,40 +139,44 @@ public enum A6RestoreStream {
         while position < size {
             try Task.checkCancellation()
             let amount = Int(min(65536, size - position))
-            let oldSize = Int(position < baseSize ? min(UInt64(amount), baseSize - position) : 0)
-            let old = try read(source, oldSize)
-            let new = try read(target, amount)
-            beforeHash.update(data: old)
-            afterHash.update(data: new)
-            var run: Int?
-            for index in stride(from: 0, through: amount, by: 4096) {
-                var changed = false
-                if index < amount {
-                    changed = index >= oldSize || old[index..<(index + 4096)] != new[index..<(index + 4096)]
-                    if let allocation = targetUsed {
-                        let block = Int(position / 4096) + index / 4096
-                        let used = allocation.used(block)
-                        let newlyUsed = used && !(baseUsed?.used(block) ?? false)
-                        let repair =
-                            used && options.repairAllocatedZeroes && new[index..<(index + 4096)].allSatisfy { $0 == 0 }
-                        if (newlyUsed || repair) && !changed { forced += 1 }
-                        changed =
-                            (options.verifyAllocated || options.allocatedOnly) ? used : changed || newlyUsed || repair
+            try autoreleasepool {
+                let oldSize = Int(position < baseSize ? min(UInt64(amount), baseSize - position) : 0)
+                let old = try read(source, oldSize)
+                let new = try read(target, amount)
+                beforeHash.update(data: old)
+                afterHash.update(data: new)
+                var run: Int?
+                for index in stride(from: 0, through: amount, by: 4096) {
+                    var changed = false
+                    if index < amount {
+                        changed = index >= oldSize || old[index..<(index + 4096)] != new[index..<(index + 4096)]
+                        if let allocation = targetUsed {
+                            let block = Int(position / 4096) + index / 4096
+                            let used = allocation.used(block)
+                            let newlyUsed = used && !(baseUsed?.used(block) ?? false)
+                            let repair =
+                                used && options.repairAllocatedZeroes
+                                && new[index..<(index + 4096)].allSatisfy { $0 == 0 }
+                            if (newlyUsed || repair) && !changed { forced += 1 }
+                            changed =
+                                (options.verifyAllocated || options.allocatedOnly)
+                                ? used : changed || newlyUsed || repair
+                        }
                     }
-                }
-                if changed && run == nil { run = index }
-                if !changed, let start = run {
-                    guard records < 1_000_000 else { throw invalid("too many native records") }
-                    let bytes = new.subdata(in: start..<index)
-                    var record = Data()
-                    append(offset + position + UInt64(start), to: &record)
-                    append(UInt32(bytes.count), to: &record)
-                    append(crc(Array(bytes)[...]), to: &record)
-                    try stream.write(contentsOf: record)
-                    try stream.write(contentsOf: bytes)
-                    records += 1
-                    payload += UInt64(bytes.count)
-                    run = nil
+                    if changed && run == nil { run = index }
+                    if !changed, let start = run {
+                        guard records < 1_000_000 else { throw invalid("too many native records") }
+                        let bytes = new.subdata(in: start..<index)
+                        var record = Data()
+                        append(offset + position + UInt64(start), to: &record)
+                        append(UInt32(bytes.count), to: &record)
+                        append(crc(Array(bytes)[...]), to: &record)
+                        try stream.write(contentsOf: record)
+                        try stream.write(contentsOf: bytes)
+                        records += 1
+                        payload += UInt64(bytes.count)
+                        run = nil
+                    }
                 }
             }
             position += UInt64(amount)
@@ -246,9 +250,14 @@ public enum A6RestoreStream {
             let source = try FileHandle(forReadingFrom: part)
             do {
                 try source.seek(toOffset: 24)
-                while let block = try source.read(upToCount: 65536), !block.isEmpty {
+                while true {
                     try Task.checkCancellation()
-                    try stream.write(contentsOf: block)
+                    let done: Bool = try autoreleasepool {
+                        guard let block = try source.read(upToCount: 65536), !block.isEmpty else { return true }
+                        try stream.write(contentsOf: block)
+                        return false
+                    }
+                    if done { break }
                 }
                 try source.close()
             } catch {

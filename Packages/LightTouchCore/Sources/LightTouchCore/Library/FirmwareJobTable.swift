@@ -346,7 +346,7 @@ public nonisolated struct FirmwareJobTable: Equatable, Sendable {
                 }
             case .warning: break
             case .published, .cancelled: jobs[id] = nil
-            case .failed(let message): fail(id, message)
+            case .failed(let message, _): fail(id, message)
             }
         case .cancelling(let current, let retry)? where current == job:
             switch event {

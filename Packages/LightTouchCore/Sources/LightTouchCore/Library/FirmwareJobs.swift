@@ -415,15 +415,13 @@ import HostRuntime
                 if let sha1 = catalog.entry(id: id)?.source.sha1 { pruneDecrypted(sha1) }
                 library.reload()
                 NotificationCenter.default.post(name: Self.didPublishNotification, object: id)
-            case .failed(let message):
+            case .failed(let message, let failure):
                 preparations[job] = nil
                 started[job] = nil
                 logEvent("firmware: \(id): \(message)")
-                AppReports.failed(
-                    "Firmware.preparationFailed",
-                    nil,
-                    ["firmware": id, "step": steps.removeValue(forKey: id) ?? "starting"]
-                )
+                var parameters = ["firmware": id, "step": steps.removeValue(forKey: id) ?? "starting"]
+                if let failure { parameters.merge(failure.reportParameters) { $1 } }
+                AppReports.failed("Firmware.preparationFailed", nil, parameters)
             case .cancelled:
                 preparations[job] = nil
                 started[job] = nil

@@ -50,11 +50,13 @@ public enum UDIF {
         defer { try? o.close() }
         var left = len
         while left > 0 {
-            guard let chunk = try f.read(upToCount: min(left, 1 << 24)), !chunk.isEmpty else {
-                throw FirmwareError(.unsupported, "\(raw.lastPathComponent) ends inside its HFS partition")
+            try autoreleasepool {
+                guard let chunk = try f.read(upToCount: min(left, 1 << 24)), !chunk.isEmpty else {
+                    throw FirmwareError(.unsupported, "\(raw.lastPathComponent) ends inside its HFS partition")
+                }
+                try o.write(contentsOf: chunk)
+                left -= chunk.count
             }
-            try o.write(contentsOf: chunk)
-            left -= chunk.count
         }
     }
 }
