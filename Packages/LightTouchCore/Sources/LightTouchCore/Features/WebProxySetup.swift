@@ -39,10 +39,12 @@ public struct WebProxySetup: Sendable {
     /// The device's report parameters (its board and firmware), for a failure's report.
     public var reportParameters: [String: String] = [:]
 
-    /// Configuration profiles over lockdown (`com.apple.mobile.MCInstall`) arrived in iPhone OS 3.0; 2.x has no such
-    /// service, so offering a profile there always fails.
+    /// Configuration profiles over lockdown (`com.apple.mobile.MCInstall`) arrived in iPhone OS 3.0 (2.x has no such
+    /// service) and fail for unsupervised root-CA installation on iOS 10+, so offering a profile outside 3.0–9.x
+    /// always fails.
     public static func supportsProfile(iosVersion: String) -> Bool {
         iosVersion.compare("3.0", options: .numeric) != .orderedAscending
+            && iosVersion.compare("10.0", options: .numeric) == .orderedAscending
     }
 
     private var proxyFile: String { WebProxyConfiguration.file(in: proxyDirectory).path }

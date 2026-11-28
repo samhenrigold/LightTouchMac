@@ -69,7 +69,7 @@ final class N42Board: Board {
         self.hardware = hardware
         let missing = [
             Self.initializer, Self.mobileGestalt, "launchd-cache-template", "it_agent", "httpget-armv7",
-            "libappsync.dylib"
+            "itproxy-armv7", "ittrust-armv7", "libappsync.dylib"
         ]
         .filter { !FileManager.default.fileExists(atPath: c.o.guestTools.appendingPathComponent($0).path) }
         guard missing.isEmpty else {

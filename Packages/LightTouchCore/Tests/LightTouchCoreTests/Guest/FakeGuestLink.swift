@@ -71,6 +71,7 @@ nonisolated final class FakeGuestLink: GuestAgentLink, @unchecked Sendable {
             if let (status, out) = spawnOutput[argv[0]] { return (status, Data(out.utf8)) }
             if argv[0].hasPrefix("/tmp/") && files[argv[0]] == nil { return (-2, Data()) }
             if argv[0].hasPrefix("/usr/local/lighttouch/") && files[argv[0]] == nil { return (-2, Data()) }
+            if argv[0].hasPrefix("/usr/local/bin/ltm-") && files[argv[0]] == nil { return (-2, Data()) }
             return (0, Data())
         case "exec":
             shells.append(args)

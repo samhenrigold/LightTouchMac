@@ -24,7 +24,9 @@ func httpget(_ args: Inputs, major: Int = 0) -> URL {
 /// proxy; a restart on the same overlay, unlocked, shows the Home screen and no profile screen after the trust runs again.
 func proxyTrust(_ args: ProxyTrustCheck) -> Never {
     let base = Base(args.base, args.inputs)
-    guard ["n72ap", "k48ap"].contains(base.board) else { die("proxy-trust boots an n72ap or k48ap base") }
+    guard ["n72ap", "k48ap", "n42ap"].contains(base.board) else {
+        die("proxy-trust boots an n72ap, k48ap or n42ap base")
+    }
     let b = base.driverBoard
     let ipad = b == "ipad"
     let work = workDirectory(args.inputs, "proxy-trust")
@@ -39,7 +41,7 @@ func proxyTrust(_ args: ProxyTrustCheck) -> Never {
     }
     config["proxy"] = [
         "board": b, "base": base.url.path, "itpack": packs.appendingPathComponent("armv6.itpack").path,
-        "httpget": httpget(args.inputs).path, "url": url
+        "httpget": httpget(args.inputs, major: base.major).path, "url": url
     ]
     let (e, status) = sessionDriver(
         config,
@@ -73,11 +75,11 @@ func proxyTrust(_ args: ProxyTrustCheck) -> Never {
     let untrusted = e.one("httpget", ["label": "untrusted"])
     let before = untrusted.string("output") ?? ""
     r.check(
-        !untrusted.isEmpty && !untrusted.bool("ok") && before.hasPrefix("ERROR")
+        !untrusted.isEmpty && !untrusted.bool("ok") && before.contains("ERROR")
             && ["-1200", "-1202", "-1003"].contains { before.contains($0) },
         "\(b): HTTPS through the proxy refused before the trust: \(clip(before, 90))"
     )
-    let trust = e.one("trust", ["generation": 1])
+    let trust = e.find("trust", ["generation": 1]).first { $0["ok"] != nil } ?? [:]
     r.check(
         trust.bool("ok"),
         "\(b): certificate trusted through the agent in \(format(trust.double("seconds"))) s"
@@ -114,7 +116,10 @@ func proxyTrust(_ args: ProxyTrustCheck) -> Never {
         "\(b): clean halt, helper exited in \(format(e.one("quit").double("seconds"))) s"
     )
     r.check(e.one("agent", ["generation": 2]).bool("alive"), "\(b): restarted on the same overlay, agent up")
-    r.check(e.one("trust", ["generation": 2]).bool("ok"), "\(b): the trust runs again after the restart, silently")
+    r.check(
+        (e.find("trust", ["generation": 2]).first { $0["ok"] != nil } ?? [:]).bool("ok"),
+        "\(b): the trust runs again after the restart, silently"
+    )
     // The lock screen is SpringBoard too (it_agent answers `com.apple.springboard / Lock Screen`).
     let rebooted = e.one("front", ["label": "rebooted"])
     r.check(

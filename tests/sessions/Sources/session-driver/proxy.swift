@@ -51,7 +51,12 @@ nonisolated enum ProxyProbe {
 
 @MainActor func runProxy(_ p: ProxyConfig) async {
     let ipad = p.board == "ipad"
-    let d = Device(name: p.board, profile: ipad ? .k48 : .n72, base: URL(fileURLWithPath: p.base))
+    let iphone5 = p.board == "iphone5"
+    let d = Device(
+        name: p.board,
+        profile: iphone5 ? .n42 : (ipad ? .k48 : .n72),
+        base: URL(fileURLWithPath: p.base)
+    )
     d.restricted = p.restricted ?? false
     // The proxy's files, as WebProxyConfiguration keeps them per device: routing (direct) and the CA.
     let proxyDir = work.appendingPathComponent("\(p.board)/proxy")
@@ -87,7 +92,8 @@ nonisolated enum ProxyProbe {
         await waitLit(d, ipad ? 0.2 : 0.03, 240)
         // From the helper's hello on (its pid), before the guest has a network.
         if generation == 1 { forks = ForkWatch(pid: d.helloPID ?? d.process.link.pid) }
-        await waitUSB(d, expecting: ipad ? "iPad1,1" : "iPod2,1", 300)
+        if iphone5 { await d.trustThisComputer(generation, 300) }
+        await waitUSB(d, expecting: iphone5 ? "iPhone5,2" : (ipad ? "iPad1,1" : "iPod2,1"), 300)
         let alive = await agent.waitAlive(seconds: 90)
         let packaged = d.process.status?.guestPackage != nil
         emit(

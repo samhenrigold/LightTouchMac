@@ -41,6 +41,7 @@ public nonisolated struct GuestServices: Sendable {
     public var packaged = false
 
     public static let packageBin = "/usr/local/lighttouch/current/bin"
+    public static let bakedBin = "/usr/local/bin"
     public static let launchctl = "/bin/launchctl"
 
     // MARK: Media
@@ -114,7 +115,9 @@ public nonisolated struct GuestServices: Sendable {
     /// Where earlier preparations baked it; 4.x's Safari sandbox can't read it there (re-prepare to fix Safari).
     public static let legacyProxyPAC = "/usr/local/share/ltm/proxy.pac"
 
-    /// A guest tool's output: the package's copy, or the app's uploaded to /tmp for the one run.
+    /// A guest tool's output: the package's copy, a copy baked into the system image (iOS 10, where the root is
+    /// read-only and the sandbox only lets it_agent exec from the system volume), or the app's uploaded to /tmp for
+    /// the one run.
     private func runTool(_ name: String, _ arguments: [String], localTool: (String) throws -> Data) async throws
         -> String
     {
@@ -126,6 +129,12 @@ public nonisolated struct GuestServices: Sendable {
                 )
             } catch let error as GuestAgentError where error.status == GuestAgentError.notFound {}
         }
+        do {
+            return String(
+                decoding: try await agent.spawn(["\(Self.bakedBin)/ltm-\(name)"] + arguments),
+                as: UTF8.self
+            )
+        } catch let error as GuestAgentError where error.status == GuestAgentError.notFound {}
         let executable = "/tmp/ltm-\(name)-\(UUID().uuidString)"
         try await agent.put(executable, mode: 0o755, try localTool(name))
         let output: Data

@@ -88,8 +88,8 @@ public struct Vendor {
         "OpenGLES", "gles-names.h", "OpenGLES-1x", "opengles-1x.exports", "armv6.itpack", "armv7.itpack",
         "sblaunch", "sbdlicon", "it_agent", "it_typein.dylib", "it_typein-armv7.dylib", "it_keybag-armv6",
         // the iPhone 5 recipe's restore initializer, its MobileGestalt worker, the launchd cache template and the
-        // armv7 httpget its image carries
-        "it_initialize", "it_mobilegestalt", "launchd-cache-template", "httpget-armv7"
+        // armv7 guest tools its image carries
+        "it_initialize", "it_mobilegestalt", "launchd-cache-template", "httpget-armv7", "itproxy-armv7", "ittrust-armv7"
     ]
     static let guestPackageMinSerial = 16
     static let tools = [
