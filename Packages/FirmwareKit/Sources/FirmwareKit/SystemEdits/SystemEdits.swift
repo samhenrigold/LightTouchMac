@@ -280,11 +280,13 @@ public enum SystemEdits {
             if !quiet { tools.removeAll { $0.name == msm.name } }
             let typeIn = Helpers.typeIn
             let typeInURL = helpers.appendingPathComponent(pick(typeIn.name))
-            let hasTypeIn = o.guestTools && fm.fileExists(atPath: typeInURL.path) && v.exists(springBoardJob)
+            let hasTypeIn =
+                o.guestTools && fm.fileExists(atPath: typeInURL.path) && v.exists(springBoardJob)  // host file
             if hasTypeIn {
                 let springBoard = try stockProgram(v, springBoardJob, label: "com.apple.SpringBoard")
+                let typeInData = try Data(contentsOf: typeInURL)  // host file
                 try fit.check(
-                    FitCheck.loads(pick(typeIn.name), Data(contentsOf: typeInURL), on: fw, host: springBoard),
+                    FitCheck.loads(pick(typeIn.name), typeInData, on: fw, host: springBoard),
                     required: true
                 )
                 tools.append(typeIn)
