@@ -8,8 +8,19 @@ import Foundation
 public nonisolated enum AppMove {
     /// The bundle can't be updated where it is: translocated, or on a read-only volume.
     public static func isStuck(_ bundle: URL) -> Bool {
-        bundle.path.contains("/AppTranslocation/")
-            || (try? bundle.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true
+        !shouldStartUpdater(for: bundle)
+    }
+
+    /// Whether Sparkle should start for `bundle` once the launch is past `offerMoveToApplications`: false while the
+    /// copy is still translocated or on a read-only volume (a disk image), where scheduled checks only fail with
+    /// SURunningTranslocated or SURunningFromDiskImageError.
+    public static func shouldStartUpdater(
+        for bundle: URL,
+        isReadOnly: (URL) -> Bool = {
+            (try? $0.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true
+        }
+    ) -> Bool {
+        !bundle.path.contains("/AppTranslocation/") && !isReadOnly(bundle)
     }
 
     /// Where the copy goes: /Applications when this user can write there (and replace a copy already there), else

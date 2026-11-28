@@ -98,14 +98,8 @@ enum Analytics {
     ) {
         guard startIfOn() else { return }
         var parameters = context.merging(parameters) { $1 }
-        if let error = error as NSError? {
-            parameters["errorDomain"] = error.domain
-            parameters["errorCode"] = String(error.code)
-            // what a wrapping error (Sparkle's download error) wraps: the network's, the disk's
-            if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError {
-                parameters["underlyingDomain"] = underlying.domain
-                parameters["underlyingCode"] = String(underlying.code)
-            }
+        if let error {
+            parameters.merge(AppReports.errorParameters(for: error)) { $1 }
         }
         parameters["breadcrumbs"] = lastRun ? self.lastRun : trail(steps)
         breadcrumb([id, parameters["board"]].compactMap { $0 }.joined(separator: " "))

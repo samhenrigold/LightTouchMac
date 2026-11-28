@@ -15,6 +15,17 @@ struct AppMoveTests {
         #expect(!AppMove.isStuck(FileManager.default.temporaryDirectory.appendingPathComponent("Light Touch.app")))
     }
 
+    @Test func updaterStartsOnlyWhenTheBundleIsNeitherTranslocatedNorOnAReadOnlyVolume() {
+        let normal = URL(fileURLWithPath: "/Applications/Light Touch.app")
+        let translocated = URL(
+            fileURLWithPath: "/private/var/folders/xy/T/AppTranslocation/0A1B2C3D/d/Light Touch.app"
+        )
+        let diskImage = URL(fileURLWithPath: "/Volumes/Light Touch/Light Touch.app")
+        #expect(AppMove.shouldStartUpdater(for: normal) { _ in false })
+        #expect(!AppMove.shouldStartUpdater(for: translocated) { _ in false })
+        #expect(!AppMove.shouldStartUpdater(for: diskImage) { _ in true })
+    }
+
     @Test func applicationsUnlessItOrTheCopyThereCantBeWritten() {
         let bundle = URL(fileURLWithPath: "/x/AppTranslocation/1/d/Light Touch.app")
         let system = FileManager.default.temporaryDirectory.appendingPathComponent("system-\(UUID().uuidString)")

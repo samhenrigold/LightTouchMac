@@ -22,9 +22,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// The selected device when it isn't running: its settings for its next start.
     private var stoppedSelection: DeviceInstance? { emulator == nil ? windowController?.selectedInstance : nil }
     private var helpController: HelpWindowController?
-    /// Light Touch ▸ Check for Updates… and Sparkle's scheduled checks.
+    /// Light Touch ▸ Check for Updates… and Sparkle's scheduled checks; started in `finishLaunching` after
+    /// `offerMoveToApplications` completes, and only when the bundle isn't translocated or on a disk image.
     let updaterController = SPUStandardUpdaterController(
-        startingUpdater: true,
+        startingUpdater: false,
         updaterDelegate: Analytics.updates,
         userDriverDelegate: nil
     )
@@ -317,6 +318,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         ClipboardSharing.shared.start()
         controller.selectLaunchDevice()
         Analytics.libraryOpened(host.library.instances)
+        if AppMove.shouldStartUpdater(for: Bundle.main.bundleURL) { updaterController.startUpdater() }
         dockProgress.start()
         if !pendingOpen.isEmpty {
             controller.open(pendingOpen)
