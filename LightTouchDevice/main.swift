@@ -21,6 +21,10 @@ let launch: HelperLaunch = {
     }
 }()
 
+/// atexit runs on whichever thread called exit(_:), not necessarily main; keep it nonisolated so Swift never inserts
+/// a MainActor executor assertion on the C callback thunk.
+nonisolated func releaseSandboxExtensions() { SandboxExtension.releaseAll() }
+
 // A sandboxed helper's grants from DeviceLink, firmwarekit or DeviceInfo.list, on standard input (a pipe they close), before anything
 // opens a file (HostRuntime SandboxExtension); given back at exit. Unsandboxed, standard input is /dev/null.
 switch launch.mode {
@@ -31,7 +35,7 @@ case .connect, .oneshot, .machines:
             "sandbox: \(tokens - refused.count) of \(tokens) grants taken\(refused.isEmpty ? "" : "; refused: \(refused)")"
         )
     }
-    atexit { SandboxExtension.releaseAll() }
+    atexit(releaseSandboxExtensions)
 case .headless: break
 }
 
@@ -136,7 +140,7 @@ case .machines:
     let linkQueue = DispatchQueue(label: "LightTouch.link")
     // nonisolated(unsafe): assigned once, below, before the channel reads its first message; only read after.
     nonisolated(unsafe) var channel: LinkChannel<AppMessage, HelperMessage>?
-    func shutdown(_ reason: String) {
+    @Sendable func shutdown(_ reason: String) {
         guard let host else { exit(0) }
         host.halt(reason: reason)
     }

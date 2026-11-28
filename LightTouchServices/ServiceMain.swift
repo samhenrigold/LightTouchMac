@@ -44,9 +44,7 @@ nonisolated func logEvent(_ message: String) {
         // never the independently owned QEMU process.
         let parent = getppid()
         guard parent > 1 else { exit(0) }
-        let parentWatch = DispatchSource.makeProcessSource(identifier: parent, eventMask: .exit, queue: .global())
-        parentWatch.setEventHandler { exit(0) }
-        parentWatch.resume()
+        let parentWatch = watchParent(parent)
         defer { parentWatch.cancel() }
         if getppid() != parent { exit(0) }  // it went before the source was watching
         let socket = args[1]
@@ -67,6 +65,15 @@ nonisolated func logEvent(_ message: String) {
             }
             SandboxExtension.releaseAll()
         }
+    }
+
+    /// Runs on a global queue (the main thread blocks in readLine()), so keep it nonisolated to avoid a MainActor
+    /// executor check when the parent exits.
+    nonisolated private static func watchParent(_ parent: pid_t) -> any DispatchSourceProcess {
+        let source = DispatchSource.makeProcessSource(identifier: parent, eventMask: .exit, queue: .global())
+        source.setEventHandler { exit(0) }
+        source.resume()
+        return source
     }
 
     static func execute(

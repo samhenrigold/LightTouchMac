@@ -659,8 +659,8 @@ final class DeviceFilesViewController: NSViewController, NSBrowserDelegate, NSMe
     ) {
         let handler = UncheckedHandler(completionHandler)
         let promised = provider.userInfo as? DeviceFile
-        MainActor.assumeIsolated {
-            guard let file = promised, let services else {
+        Task { @MainActor [weak self] in
+            guard let self, let file = promised, let services else {
                 handler.call(CocoaError(.fileReadUnknown))
                 return
             }

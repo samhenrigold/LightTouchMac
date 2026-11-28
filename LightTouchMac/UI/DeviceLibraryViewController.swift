@@ -210,9 +210,13 @@ final class DeviceLibraryViewController: NSViewController, NSOutlineViewDataSour
         list.save(defaults)
         NotificationCenter.default.post(name: SidebarList.didChangeNotification, object: nil)
         let selected = selectedEntry?.id
-        items = list.entries(in: host.catalog).map { Entry($0) }
+        // NSOutlineView holds unretained pointers to its items; reuse unchanged Entry objects and keep removed ones
+        // alive until reloadData() has finished replacing its item table.
+        let previous = items
+        let existing = Dictionary(uniqueKeysWithValues: previous.map { ($0.entry.id, $0) })
+        items = list.entries(in: host.catalog).map { existing[$0.id] ?? Entry($0) }
         rows = [:]
-        outline.reloadData()
+        withExtendedLifetime(previous) { outline.reloadData() }
         if let selected, let index = items.firstIndex(where: { $0.entry.id == selected }) {
             outline.selectRowIndexes([index], byExtendingSelection: false)
         } else {

@@ -13,11 +13,11 @@ final class DeviceHost: @unchecked Sendable {
     let ring: FrameRingWriter
 
     /// A new ring exists; send it to the reader BEFORE it is activated.
-    var onRingChanged: ((FrameRingWriter) -> Void)?
-    var onEvent: ((LinkEvent) -> Void)?
+    var onRingChanged: (@Sendable (FrameRingWriter) -> Void)?
+    var onEvent: (@Sendable (LinkEvent) -> Void)?
     /// QEMU returned (or the shutdown gave up). Default: exit with the code.
-    var onExit: ((Int32) -> Void)?
-    var bootStorageAuthority: ((StorageBootProof) throws -> Void)?
+    var onExit: (@Sendable (Int32) -> Void)?
+    var bootStorageAuthority: (@Sendable (StorageBootProof) throws -> Void)?
     /// A sandboxed helper's USB cable (USBBridge): QEMU's usb-tcp-addr points at it. Set before the boot.
     var usbBridge: USBBridge?
 
@@ -601,13 +601,13 @@ final class AgentDispatcher: @unchecked Sendable {
 /// Pushes qemu_ios_audio_capture_read packets as `.audio` events.
 final class AudioPump: @unchecked Sendable {
     private let qemu: Qemu
-    private let emit: (LinkEvent) -> Void
+    private let emit: @Sendable (LinkEvent) -> Void
     private let queue = DispatchQueue(label: "LightTouch.audio", qos: .userInitiated)
     private var generation: UInt64 = 0
     private var stopAt: Date?
     private var timer: DispatchSourceTimer?
 
-    init(qemu: Qemu, emit: @escaping (LinkEvent) -> Void) {
+    init(qemu: Qemu, emit: @escaping @Sendable (LinkEvent) -> Void) {
         self.qemu = qemu
         self.emit = emit
     }

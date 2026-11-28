@@ -48,4 +48,25 @@ struct LinkChannelTests {
         var byte: UInt8 = 0
         #expect(read(next[0], &byte, 1) == -1 && errno == EAGAIN)
     }
+
+    @MainActor @Test func callbacksCreatedOnMainActorRunOnBackgroundQueueWithoutTrapping() throws {
+        var sv: [Int32] = [-1, -1]
+        #expect(socketpair(AF_UNIX, SOCK_STREAM, 0, &sv) == 0)
+        defer { close(sv[1]) }
+        let queue = DispatchQueue(label: "link.background")
+        let gotMessage = DispatchSemaphore(value: 0)
+        let gotClose = DispatchSemaphore(value: 0)
+        let channel = LinkChannel<HelperMessage, AppMessage>(
+            fd: sv[0],
+            queue: queue,
+            onMessage: { _ in gotMessage.signal() },
+            onClose: { _ in gotClose.signal() }
+        )
+        let frame = try LinkChannel<AppMessage, HelperMessage>.frame(.event(.qemuExited(0)))
+        _ = frame.withUnsafeBytes { write(sv[1], $0.baseAddress, $0.count) }
+        #expect(gotMessage.wait(timeout: .now() + 5) == .success)
+        shutdown(sv[1], SHUT_WR)
+        #expect(gotClose.wait(timeout: .now() + 5) == .success)
+        _ = channel
+    }
 }

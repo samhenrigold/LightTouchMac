@@ -202,8 +202,8 @@ nonisolated public final class LinkChannel<
     public init(
         fd: Int32,
         queue: DispatchQueue,
-        onMessage: @escaping (Incoming) -> Void,
-        onClose: @escaping (Error?) -> Void
+        onMessage: @escaping @Sendable (Incoming) -> Void,
+        onClose: @escaping @Sendable (Error?) -> Void
     ) {
         self.fd = fd
         self.queue = queue
@@ -232,8 +232,8 @@ nonisolated public final class LinkChannel<
         source.resume()
     }
 
-    private var onCloseHandler: ((Error?) -> Void)?
-    private let onMessage: (Incoming) -> Void
+    private var onCloseHandler: (@Sendable (Error?) -> Void)?
+    private let onMessage: @Sendable (Incoming) -> Void
 
     private func deliverFrames() {
         do {
