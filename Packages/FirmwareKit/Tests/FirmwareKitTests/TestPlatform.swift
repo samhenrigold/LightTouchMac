@@ -1,12 +1,8 @@
 #if os(Windows)
+    import CFirmwareZlib
     import Foundation
-    import ucrt
     import WinSDK
-
-    let R_OK: Int32 = 4
-    let W_OK: Int32 = 2
-    let F_OK: Int32 = 0
-    let UF_IMMUTABLE: UInt32 = 2
+    import ucrt
 
     @inline(__always)
     func access(_ path: String, _ mode: Int32) -> Int32 {
@@ -28,9 +24,8 @@
         _putenv_s(name, value)
     }
 #elseif os(Linux)
+    import CFirmwareZlib
     import Glibc
-
-    let UF_IMMUTABLE: UInt32 = 2
 
     @discardableResult
     func lchflags(_ path: String, _ flags: UInt32) -> Int32 {

@@ -20,6 +20,7 @@ let package = Package(
     dependencies: [
         .package(path: "../HostRuntime"),
         .package(path: "../ZipArchive"),
+        .package(path: "../LegacyStore"),
         .package(path: "../FirmwareKit"),
         .package(path: "../DeviceServices"),
         .package(path: "../DeviceRuntime"),
@@ -34,6 +35,7 @@ let package = Package(
             dependencies: [
                 .product(name: "HostRuntime", package: "HostRuntime"),
                 .product(name: "ZipArchive", package: "ZipArchive"),
+                .product(name: "LegacyStore", package: "LegacyStore"),
                 .product(name: "FirmwareSchema", package: "FirmwareKit"),
                 .product(name: "HostServiceWire", package: "DeviceServices"),
                 .product(name: "HostServiceClient", package: "DeviceServices"),

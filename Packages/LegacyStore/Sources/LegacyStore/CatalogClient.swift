@@ -167,10 +167,16 @@ public enum CatalogClient {
         }
         return url
     }()
-    /// Where downloads are staged; nil is Bundled.workDirectory. Tests point it at a temporary directory.
+    /// Where downloads are staged; nil uses `defaultScratchDirectory()`. Tests point it at a temporary directory.
     public static var scratchDirectory: URL?
+    /// Fallback scratch directory when `scratchDirectory` is nil; the host app points this at its work directory.
+    public static var defaultScratchDirectory: () -> URL = { FileManager.default.temporaryDirectory }
     /// Where the client's diagnostics go (HTTP statuses, undecodable responses): app.log, or a test's own record.
-    public static var log: (String) -> Void = { logEvent($0) }
+    public static var log: (String) -> Void = { _ in }
+    /// Optional host IPA cache lookup by lowercase MD5 hex.
+    public static var lookupCachedIPA: (String) -> URL? = { _ in nil }
+    /// Clones or copies a cached IPA into the download destination.
+    public static var cloneCachedIPA: (URL, URL) throws -> Void = { try FileManager.default.copyItem(at: $0, to: $1) }
 
     private static let userAgent: String = {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
@@ -312,7 +318,7 @@ public enum CatalogClient {
         // A 2.1 server judged this copy for this device and named its bytes:
         // a copy the library already holds needs no second request. Otherwise
         // the copy record is checked here, against this device.
-        let known = current.compat?.compatible == true ? current.md5.flatMap(IPALibrary.stored(md5:)) : nil
+        let known = current.compat?.compatible == true ? current.md5.flatMap(lookupCachedIPA) : nil
         var details: CatalogCopy?
         if known == nil {
             let copy = try await copyDetails(app.ipaID)
@@ -324,7 +330,7 @@ public enum CatalogClient {
             }
             details = copy
         }
-        let dir = (scratchDirectory ?? Bundled.workDirectory).appendingPathComponent(
+        let dir = (scratchDirectory ?? defaultScratchDirectory()).appendingPathComponent(
             "catalog-\(app.ipaID)-\(UUID().uuidString)",
             isDirectory: true
         )
@@ -332,8 +338,8 @@ public enum CatalogClient {
         let file = dir.appendingPathComponent("\(safeName.isEmpty ? "App" : safeName).ipa")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         do {
-            if let stored = known ?? details?.md5.flatMap(IPALibrary.stored(md5:)) {
-                try IPALibrary.clone(stored, to: file)
+            if let stored = known ?? details?.md5.flatMap(lookupCachedIPA) {
+                try cloneCachedIPA(stored, file)
             } else if let details {
                 guard acceptsDownload(current.downloadURL) else {
                     log("Legacy Store: refused download_url \(current.downloadURL.absoluteString)")

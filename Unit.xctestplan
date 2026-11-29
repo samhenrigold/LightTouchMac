@@ -18,6 +18,13 @@
     },
     {
       "target": {
+        "containerPath": "container:Packages\/LegacyStore",
+        "identifier": "LegacyStoreTests",
+        "name": "LegacyStoreTests"
+      }
+    },
+    {
+      "target": {
         "containerPath": "container:Packages\/ZipArchive",
         "identifier": "ZipArchiveTests",
         "name": "ZipArchiveTests"

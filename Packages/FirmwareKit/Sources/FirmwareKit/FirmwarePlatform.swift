@@ -1,27 +1,10 @@
 import Foundation
 
 #if os(Windows)
+    @_exported import CFirmwareZlib
     import HostRuntime
     import WinSDK
     import ucrt
-
-    public typealias mode_t = UInt16
-    typealias off_t = Int64
-    typealias ssize_t = Int
-    typealias copyfile_flags_t = UInt32
-
-    let COPYFILE_CLONE: UInt32 = 0
-    let CLONE_NOFOLLOW: UInt32 = 0
-    let UF_IMMUTABLE: UInt32 = 0x2
-    let UF_COMPRESSED: UInt32 = 0x20
-    let SEEK_DATA: Int32 = 3
-    let SEEK_HOLE: Int32 = 4
-    let S_IFMT: mode_t = 0o170000
-    let S_IFDIR: mode_t = 0o040000
-    let S_IFREG: mode_t = 0o100000
-    let S_IFLNK: mode_t = 0o120000
-    let O_CLOEXEC: Int32 = 0
-    let O_NOFOLLOW: Int32 = 0
 
     func lseek(_ fd: Int32, _ offset: off_t, _ whence: Int32) -> off_t {
         if whence == SEEK_DATA || whence == SEEK_HOLE {
@@ -220,17 +203,10 @@ import Foundation
         clonefile(src, dst, flags)
     }
 #elseif os(Linux)
+    @_exported import CFirmwareZlib
     import Foundation
     import Glibc
     import HostRuntime
-
-    typealias copyfile_flags_t = UInt32
-    let COPYFILE_CLONE: UInt32 = 0
-    let CLONE_NOFOLLOW: UInt32 = 0
-    let UF_IMMUTABLE: UInt32 = 0x2
-    let UF_COMPRESSED: UInt32 = 0x20
-    let SEEK_DATA: Int32 = 3
-    let SEEK_HOLE: Int32 = 4
 
     func autoreleasepool<T>(_ body: () throws -> T) rethrows -> T {
         try body()

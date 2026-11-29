@@ -218,6 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return
         }
         Analytics.launch()
+        LegacyStoreHost.configure()
         do { try Bundled.requireStorage() } catch {
             let alert = NSAlert()
             if (error as? CocoaError)?.code == .fileLocking {

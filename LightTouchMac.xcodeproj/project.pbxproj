@@ -455,6 +455,7 @@
 				A1D0C0DE3E000000000000004 /* XCLocalSwiftPackageReference "tests/offline" */,
 				EA17D84B3023A55900BDF83E /* XCRemoteSwiftPackageReference "swift-subprocess" */,
 				A1D0C0DE37000000000000001 /* XCLocalSwiftPackageReference "Packages/ZipArchive" */,
+				A1D0C0DE41000000000000001 /* XCLocalSwiftPackageReference "Packages/LegacyStore" */,
 				A1D0C0DE3D000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				A1D0C0DE40000000000000001 /* XCRemoteSwiftPackageReference "SwiftSDK" */,
 			);
@@ -702,6 +703,10 @@
 		A1D0C0DE37000000000000001 /* XCLocalSwiftPackageReference "Packages/ZipArchive" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/ZipArchive;
+		};
+		A1D0C0DE41000000000000001 /* XCLocalSwiftPackageReference "Packages/LegacyStore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/LegacyStore;
 		};
 		A1D0C0DE3E000000000000004 /* XCLocalSwiftPackageReference "tests/offline" */ = {
 			isa = XCLocalSwiftPackageReference;

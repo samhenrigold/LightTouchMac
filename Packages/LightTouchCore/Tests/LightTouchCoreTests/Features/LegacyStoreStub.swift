@@ -55,6 +55,7 @@ nonisolated final class LegacyStoreStub: URLProtocol, @unchecked Sendable {
             seen = []
         }
         URLProtocol.registerClass(LegacyStoreStub.self)
+        LegacyStoreHost.configure()
         let before = (CatalogClient.baseURL, CatalogClient.scratchDirectory, CatalogClient.log, IPALibrary.stateRoot)
         CatalogClient.baseURL = URL(string: "http://catalog.test")!
         CatalogClient.scratchDirectory = state.appendingPathComponent("work", isDirectory: true)
