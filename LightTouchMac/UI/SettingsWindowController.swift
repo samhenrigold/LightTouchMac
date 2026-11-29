@@ -1,6 +1,7 @@
 import Cocoa
 import HostRuntime
 import LightTouchCore
+import LightTouchPresentation
 import SwiftUI
 
 /// Settings…: one window, a toolbar button per pane, the window sized to the selected pane (AppKit, from each

@@ -3,12 +3,26 @@ import Foundation
 import HostRuntime
 import LegacyStore
 import LightTouchCore
+import LightTouchPresentation
 import Testing
+
+private func loadShippedCatalog() throws -> FirmwareCatalog {
+    let here = URL(fileURLWithPath: #filePath)
+    let repoRoot =
+        here
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+    let catalogURL = repoRoot.appendingPathComponent("LightTouchMac/Resources/firmware-catalog.json")
+    return try FirmwareCatalog.load(from: catalogURL)
+}
 
 @MainActor
 struct PresentationModelsTests {
     @Test func deviceCreationFiltersExperimentalAndPicked() throws {
-        let catalog = try FirmwareCatalog.load(from: LibraryFixtures.shippedCatalog)
+        let catalog = try loadShippedCatalog()
         let model = DeviceCreationModel(
             catalog: catalog,
             added: [],
@@ -28,7 +42,7 @@ struct PresentationModelsTests {
     }
 
     @Test func deviceCreationExcludesAddedFromPicked() throws {
-        let catalog = try FirmwareCatalog.load(from: LibraryFixtures.shippedCatalog)
+        let catalog = try loadShippedCatalog()
         guard let first = catalog.entries.first(where: DeviceCreationModel.isStable) else { return }
         let model = DeviceCreationModel(
             catalog: catalog,
@@ -98,7 +112,7 @@ struct PresentationModelsTests {
     }
 
     @Test func deviceLibraryModelAddsRenamesAndRemovesEntries() throws {
-        let catalog = try FirmwareCatalog.load(from: LibraryFixtures.shippedCatalog)
+        let catalog = try loadShippedCatalog()
         guard let entry = catalog.entries.first(where: DeviceCreationModel.isStable) else { return }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
             "ltm-library-model-\(UUID().uuidString)",

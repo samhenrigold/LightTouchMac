@@ -4,6 +4,7 @@
 import FirmwareSchema
 import Foundation
 import HostRuntime
+import LightTouchCore
 import Observation
 
 @MainActor @Observable public final class DeviceLibraryModel {

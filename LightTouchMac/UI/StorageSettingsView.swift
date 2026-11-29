@@ -1,6 +1,7 @@
 import Cocoa
 import FirmwareSchema
 import LightTouchCore
+import LightTouchPresentation
 import SwiftUI
 import UniformTypeIdentifiers
 

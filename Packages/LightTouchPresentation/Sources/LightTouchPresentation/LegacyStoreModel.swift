@@ -3,6 +3,7 @@
 
 import Foundation
 import LegacyStore
+import LightTouchCore
 import Observation
 
 @MainActor @Observable public final class LegacyStoreModel {
