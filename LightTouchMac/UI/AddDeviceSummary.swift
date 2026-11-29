@@ -13,9 +13,8 @@ struct AddDeviceSummary: View {
     /// Entries the bundled guest tools have a package for (GuestPackage.packaged).
     let guestPackaged: Set<String>
 
-    /// What Add will download: the picked IPSWs that aren't here and don't ship with the app.
     static func downloadBytes(_ entries: [FirmwareCatalog.Entry], downloaded: Set<String>) -> Int64 {
-        entries.filter { $0.bundled == nil && !downloaded.contains($0.id) }.map(AddDeviceRow.downloadBytes).reduce(0, +)
+        DeviceCreationModel.downloadBytes(entries, downloaded: downloaded)
     }
 
     var body: some View {
@@ -87,10 +86,8 @@ struct AddDeviceSummary: View {
             .formatted(date: .long, time: .omitted)
     }
 
-    /// Where the IPSW comes from: Apple, or the mirror's host (archive.org).
     private func source(_ entry: FirmwareCatalog.Entry) -> String? {
-        guard entry.bundled == nil, let host = entry.source.url?.host() else { return nil }
-        return host.hasSuffix("apple.com") ? "Apple" : host
+        DeviceCreationModel.sourceName(entry)
     }
 
     private func download(_ entry: FirmwareCatalog.Entry) -> String {
