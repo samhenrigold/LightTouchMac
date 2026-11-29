@@ -72,19 +72,21 @@ extension EmulatorController {
                 // The boot configuration (on main, after the helper's hello) reads the unpacked guest tools: their
                 // first read hashes guest.aar, so it happens here, off the main thread.
                 await Self.unpackGuestTools()
-                // 1.x has no agent to trust the web proxy's CA: once it exists, the stopped device takes it as an anchor.
-                let ca = URL(fileURLWithPath: WebProxyConfiguration.file(in: self.proxyDirectory).path + ".ca.der")
-                if self.trustsStopped, FileManager.default.fileExists(atPath: ca.path) {
-                    self.readiness.setStatus("Trusting the proxy certificate…")
-                    _ = try await WebProxySetup.trustStoppedAnchor(reportParameters: self.analyticsParameters) {
-                        try await FirmwareTool.trustAnchor(
-                            device: self.instance.paths.directory,
-                            certificate: ca,
-                            executable: executable
-                        )
+                #if os(macOS)
+                    // 1.x has no agent to trust the web proxy's CA: once it exists, the stopped device takes it as an anchor.
+                    let ca = URL(fileURLWithPath: WebProxyConfiguration.file(in: self.proxyDirectory).path + ".ca.der")
+                    if self.trustsStopped, FileManager.default.fileExists(atPath: ca.path) {
+                        self.readiness.setStatus("Trusting the proxy certificate…")
+                        _ = try await WebProxySetup.trustStoppedAnchor(reportParameters: self.analyticsParameters) {
+                            try await FirmwareTool.trustAnchor(
+                                device: self.instance.paths.directory,
+                                certificate: ca,
+                                executable: executable
+                            )
+                        }
+                        try Task.checkCancellation()
                     }
-                    try Task.checkCancellation()
-                }
+                #endif
                 // 1.x has no agent to write the tweaks' keys either: the stopped device takes them.
                 let device = self.instance.paths.directory
                 await self.tweaks.writeStopped {
