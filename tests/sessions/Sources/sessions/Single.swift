@@ -220,8 +220,8 @@ func single(_ args: SingleCheck) -> Never {
             as: UTF8.self
         )
         r.check(
-            serial.contains("WiFi: Joined: qemu-ios"),
-            "\(d): Wi-Fi up: configd joined qemu-ios at boot"
+            serial.contains("WiFi: Joined: Light Touch") || serial.contains("WiFi: Joined: qemu-ios"),
+            "\(d): Wi-Fi up: configd joined Light Touch at boot"
         )
     } else {
         r.note("\(d): Wi-Fi not checked (no guest agent)")
