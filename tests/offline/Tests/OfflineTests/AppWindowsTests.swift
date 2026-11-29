@@ -1,5 +1,6 @@
 import AppKit
 import HostRuntime
+import LightTouchPresentation
 import ObjectiveC
 import SwiftUI
 import Testing
@@ -10,6 +11,8 @@ import Testing
 extension SharedState {
     /// Sheets, panels and windows of the app, laid out offscreen (never ordered in).
     @Suite(.serialized) struct AppWindowsTests {
+        typealias DeviceSessionHost = LightTouchCore.DeviceSessionHost
+
         init() {
             _ = NSApplication.shared
             NSApp.setActivationPolicy(.prohibited)

@@ -46,6 +46,8 @@ struct AddDeviceView: View {
         self.onCancel = onCancel
     }
 
+    var groups: [Group] { model.groups }
+
     static func isStable(_ entry: FirmwareCatalog.Entry) -> Bool {
         DeviceCreationModel.isStable(entry)
     }
@@ -58,7 +60,7 @@ struct AddDeviceView: View {
         DeviceCreationModel.picked(groups, selection: selection, added: added)
     }
 
-    private func icon(for group: Group) -> NSImage {
+    func icon(for group: Group) -> NSImage {
         group.entries.first?.profile?.icon
             ?? Board.icon(modelCode: group.productType, fallbackSymbol: "questionmark.square.dashed")
     }

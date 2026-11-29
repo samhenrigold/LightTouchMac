@@ -12,7 +12,7 @@ enum DeviceSessionHost { static let didChangeNotification = Notification.Name("D
 enum VibrationSound { static let key = "PlayVibrationSound" }
 enum Analytics { static let key = "shareUsageReports" }
 
-final class EmulatorController {
+final class EmulatorController: CarrierBackend {
     struct Instance { let name = "iPhone" }
     let instance = Instance()
     var carrierSettings = CarrierSettings()

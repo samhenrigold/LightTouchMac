@@ -17,6 +17,8 @@ extension SharedState {
     /// while a slow removal runs off the main actor (which answers the removal meanwhile); a failed removal keeps its row with
     /// one alert; an empty sidebar offers Add Device…; the sheet lists every catalog entry once, grouped by device.
     @Suite struct SidebarTests {
+        typealias DeviceSessionHost = Sidebar.DeviceSessionHost
+
         final class Delegate: DeviceLibraryDelegate {
             var deletes: [String] = []
             var allowed: Set<DeviceAction> = Set(DeviceAction.allCases)
@@ -610,8 +612,8 @@ extension SharedState {
                 fail("sheet groups: \(sheet.groups.map(\.name))")
             }
             // macOS draws the iPod touch 3G (iPod3,1) with the 2G's picture, the same chassis: those two may match.
-            let art = Dictionary(uniqueKeysWithValues: sheet.groups.map { ($0.id, pixels($0.icon)) })
-            if sheet.groups.contains(where: \.icon.isTemplate)
+            let art = Dictionary(uniqueKeysWithValues: sheet.groups.map { ($0.id, pixels(sheet.icon(for: $0))) })
+            if sheet.groups.contains(where: { sheet.icon(for: $0).isTemplate })
                 || Set(art.filter { $0.key != "n18ap" }.values).count != sheet.groups.count - 1
                 || art["n18ap"] != art["n72ap"]
             {
