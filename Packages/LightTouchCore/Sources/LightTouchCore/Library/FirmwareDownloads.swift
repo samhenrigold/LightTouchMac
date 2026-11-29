@@ -12,6 +12,10 @@
 import FirmwareSchema
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     public enum Event: Sendable, Equatable {
         case progress(Double)
@@ -42,9 +46,17 @@ public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDe
     /// download (sha1, file, the URL it came from) into the IPSW: a "rar" source or mirror is unwrapped; nil: size and
     /// sha1 checked.
     /// Events arrive on a private serial queue.
+    public static func defaultConfiguration() -> URLSessionConfiguration {
+        #if os(macOS)
+            .background(withIdentifier: identifier)
+        #else
+            .default
+        #endif
+    }
+
     public init(
         store: IPSWStore,
-        configuration: URLSessionConfiguration = .background(withIdentifier: identifier),
+        configuration: URLSessionConfiguration = FirmwareDownloads.defaultConfiguration(),
         expectedBytes: @escaping @Sendable (String) -> Int64?,
         sources: @escaping @Sendable (String) -> [URL] = { _ in [] },
         install: (@Sendable (String, URL, URL?) throws -> URL)? = nil,
@@ -201,7 +213,11 @@ public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDe
         if nsError.domain == NSURLErrorDomain, Self.unreachable.contains(nsError.code), next(after: task, sha1: sha1) {
             return
         }
-        if let data = nsError.userInfo[NSURLSessionDownloadTaskResumeData] as? Data { saveResumeData(data, sha1: sha1) }
+        #if os(macOS)
+            if let data = nsError.userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
+                saveResumeData(data, sha1: sha1)
+            }
+        #endif
         onEvent(sha1, .failed(.failed("The download stopped: \(error.localizedDescription)")))
     }
 }

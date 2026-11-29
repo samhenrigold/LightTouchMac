@@ -1,8 +1,16 @@
-import Darwin
 import Foundation
 import Testing
 
 @testable import FirmwareKit
+
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#elseif canImport(WinSDK)
+    import ucrt
+    import WinSDK
+#endif
 
 /// Which bytes of a NAND file hold data decides what a migration copies and a pack keeps, so a volume that can't say
 /// (lseek's ENOTSUP on an App Translocation mount, or any other failure) must leave the rest counted as data.
@@ -13,7 +21,7 @@ struct K48NANDExtentsTests {
         defer { TemporaryTrees.remove(url) }
         let fd = open(url.path, O_RDONLY)
         #expect(fd >= 0)
-        defer { close(fd) }
+        defer { POSIXFD.close(fd) }
         try body(fd)
     }
 

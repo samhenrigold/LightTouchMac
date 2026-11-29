@@ -25,9 +25,15 @@ public enum VolumeMount {
     /// offline through HFSPlusWriter and UDIFReader.
     public typealias Backend = HFSRoute
 
-    /// FIRMWAREKIT_HFS=writer|kernel, else kernel; create and unpack-base bind their --hfs here for the run.
-    @TaskLocal public static var backend: Backend =
-        ProcessInfo.processInfo.environment["FIRMWAREKIT_HFS"].flatMap(Backend.init) ?? .kernel
+    /// FIRMWAREKIT_HFS=writer|kernel, else kernel on macOS and writer elsewhere; create and unpack-base bind their
+    /// --hfs here for the run.
+    #if os(macOS)
+        @TaskLocal public static var backend: Backend =
+            ProcessInfo.processInfo.environment["FIRMWAREKIT_HFS"].flatMap(Backend.init) ?? .kernel
+    #else
+        @TaskLocal public static var backend: Backend =
+            ProcessInfo.processInfo.environment["FIRMWAREKIT_HFS"].flatMap(Backend.init) ?? .writer
+    #endif
 
     /// What macOS drops on a mounted volume; removed from its root before unmounting.
     public static let junk = [".fseventsd", ".Spotlight-V100", ".Trashes", ".TemporaryItems", ".DS_Store"]

@@ -4,6 +4,7 @@
 // the link socket as fd 3 (Foundation's Process cannot pass an extra descriptor).
 #ifndef LTM_LINK_H
 #define LTM_LINK_H
+#ifdef __APPLE__
 
 #include <stdint.h>
 #include <mach/mach.h>
@@ -47,4 +48,7 @@ int ltm_send_fd(int sock, char byte, int fd);
 // The byte and the descriptor ltm_send_fd sent (*fd -1 without one). 1, 0 at end of file, or -errno.
 int ltm_recv_fd(int sock, char *byte, int *fd);
 
+#else
+void ltm_link_stub(void);
+#endif
 #endif

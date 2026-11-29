@@ -35,9 +35,16 @@ import Testing
             try img.write(to: src)
             try VFDecrypt.decrypt(input: src, output: out, key: key)
             #expect(try Data(contentsOf: out) == plain.prefix(size))
-            let input = try FileHandle(forReadingFrom: src)
-            defer { try? input.close() }
-            try RootFilesystemImage.extract(from: input.fileDescriptor, output: out) { key }
+            #if os(Windows)
+                let fd = open(src.path, O_RDONLY)
+                try #require(fd >= 0)
+                defer { closeFD(fd) }
+                try RootFilesystemImage.extract(from: fd, output: out) { key }
+            #else
+                let input = try FileHandle(forReadingFrom: src)
+                defer { try? input.close() }
+                try RootFilesystemImage.extract(from: input.fileDescriptor, output: out) { key }
+            #endif
             #expect(try Data(contentsOf: out) == plain.prefix(size))
         }
     }
@@ -68,7 +75,13 @@ import Testing
         try Oracle.withTemp { dir in
             let out = dir.appendingPathComponent("rootfs.dmg")
             try Oracle.time("vfdecrypt (streamed from the IPSW) \(fw.entryID)") {
-                try ipsw.stream(os) { try VFDecrypt.decrypt(from: $0.fileDescriptor, output: out, key: key) }
+                #if os(Windows)
+                    let enc = dir.appendingPathComponent("enc.dmg")
+                    try ipsw.extract(os, to: enc)
+                    try VFDecrypt.decrypt(input: enc, output: out, key: key)
+                #else
+                    try ipsw.stream(os) { try VFDecrypt.decrypt(from: $0.fileDescriptor, output: out, key: key) }
+                #endif
             }
             #expect(try Oracle.sha256(file: out) == fw.rootfsDMG)
         }

@@ -2,9 +2,13 @@
 // process (HostServiceWorkers); nothing here touches libimobiledevice, and blocking library calls never enter
 // the GUI. What the helper does for each is LightTouchServices/Engine.
 
-import CoreServices
 import Foundation
+import HostRuntime
 import HostServiceWire
+
+#if canImport(CoreServices)
+    import CoreServices
+#endif
 
 extension DeviceServices {
     // MARK: - Attachment and lockdown
@@ -197,9 +201,7 @@ extension DeviceServices {
         }
         try Task.checkCancellation()
         try Self.quarantine(candidate, from: file.path, root: afcRoot)
-        guard Darwin.rename(candidate.path, destination.path) == 0 else {
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
+        try PlatformFS.atomicRename(from: candidate, to: destination)
     }
 
     /// Marks `url` as downloaded by Light Touch from the device's `path` (of `root`) before it gets its final name, so
@@ -207,23 +209,29 @@ extension DeviceServices {
     /// its Safari, may own it), and Gatekeeper checks a quarantined file when it is opened, an app in a zip included.
     /// Throws where the mark can't be set, and the file is then not published.
     public static func quarantine(_ url: URL, from path: String, root: AFCRoot) throws {
-        var origin = URLComponents()
-        origin.scheme = "x-light-touch-device"
-        origin.path =
-            switch root {
-            case .media: "/Media/" + path
-            case .fileSystem: "/" + path
-            case .app(let id): "/" + id + "/" + path
-            }
-        var properties: [String: Any] = [
-            kLSQuarantineAgentNameKey as String: "Light Touch",
-            kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload as String
-        ]
-        properties[kLSQuarantineDataURLKey as String] = origin.url
-        var values = URLResourceValues()
-        values.quarantineProperties = properties
-        var marked = url
-        try marked.setResourceValues(values)
+        #if os(macOS)
+            var origin = URLComponents()
+            origin.scheme = "x-light-touch-device"
+            origin.path =
+                switch root {
+                case .media: "/Media/" + path
+                case .fileSystem: "/" + path
+                case .app(let id): "/" + id + "/" + path
+                }
+            var properties: [String: Any] = [
+                kLSQuarantineAgentNameKey as String: "Light Touch",
+                kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload as String
+            ]
+            properties[kLSQuarantineDataURLKey as String] = origin.url
+            var values = URLResourceValues()
+            values.quarantineProperties = properties
+            var marked = url
+            try marked.setResourceValues(values)
+        #elseif os(Windows)
+            // Mark-of-the-Web (NTFS alternate data stream): matches Gatekeeper quarantine on macOS.
+            let motw = URL(fileURLWithPath: url.path + ":Zone.Identifier")
+            try? Data("[ZoneTransfer]\r\nZoneId=3\r\n".utf8).write(to: motw)
+        #endif
     }
 
     /// The Files browser's edits (of afcRoot): `path` and everything in it.

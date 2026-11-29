@@ -8,7 +8,12 @@ import Foundation
 import HostRuntime
 import HostServiceWire
 import Subprocess
-import System
+
+#if canImport(System)
+    import System
+#else
+    import SystemPackage
+#endif
 
 extension DeviceServices {
     /// Complete activation acknowledgment and an old iPod's first host connection.
@@ -191,7 +196,7 @@ extension DeviceServices {
                     if let grants {
                         let (data, refused) = SandboxExtension.standardInput(
                             grants,
-                            for: execution.processIdentifier.value
+                            for: Int32(execution.processIdentifier.value)
                         )
                         if !refused.isEmpty { logEvent("lockdown: grants refused: \(refused)") }
                         _ = try? await execution.standardInputWriter.write(Array(data))
@@ -200,8 +205,10 @@ extension DeviceServices {
                 }
                 let status: Int32 =
                     switch child.terminationStatus {
-                    case .exited(let code): code
-                    case .signaled(let signal): -signal
+                    case .exited(let code): Int32(truncatingIfNeeded: code)
+                    #if !os(Windows)
+                        case .signaled(let signal): -Int32(truncatingIfNeeded: signal)
+                    #endif
                     }
                 return (status, child.standardOutput, child.standardError)
             }

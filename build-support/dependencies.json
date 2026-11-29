@@ -369,7 +369,7 @@
       "url": "https://github.com/apple/swift-system/archive/refs/tags/1.8.1.tar.gz",
       "sha256": "5610bea8f1f390895137247e7e6aa6bf89a6cd108d75d3368aba5da3f06f0d7a",
       "license": "Apache-2.0 WITH Swift-exception",
-      "checksum_source": "SHA-256 calculated from this GitHub archive on 2026-10-21. Not pinned by any manifest: swift-subprocess depends on it (Package.resolved pins the version), so it is linked wherever Subprocess is and scripts/vendor ships its license."
+      "checksum_source": "SHA-256 calculated from this GitHub archive on 2026-10-21. Pinned exact in Packages/DeviceServices/Package.swift, Packages/FirmwareKit/Package.swift and Packages/LightTouchCore/Package.swift (also depended on by swift-subprocess), so SystemPackage is available on Linux and Windows and scripts/vendor ships its license."
     }
   ]
 }

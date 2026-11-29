@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 
 /// Preparation and launch assembly shared by the GUI and headless session callers.
@@ -264,19 +263,12 @@ public struct PreparedDeviceBoot {
         // APFS, and a copy would allocate every chip's full size.
         for name in try fm.contentsOfDirectory(atPath: base.path) {
             let source = base.appendingPathComponent(name)
-            guard clonefile(source.path, staged.appendingPathComponent(name).path, 0) == 0 else {
-                throw CocoaError(
-                    .fileWriteUnknown,
-                    userInfo: [
-                        NSFilePathErrorKey: source.path,
-                        NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-                    ]
-                )
-            }
+            let dest = staged.appendingPathComponent(name)
+            try PlatformFS.cloneFile(from: source, to: dest)
             // a clone keeps the base's uchg and read-only mode, and QEMU couldn't open it for writing
-            try writable(staged.appendingPathComponent(name), mode: 0o644)
+            try writable(dest, mode: 0o644)
         }
-        guard rename(staged.path, live.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        try PlatformFS.atomicRename(from: staged, to: live)
         return live
     }
 
@@ -288,17 +280,12 @@ public struct PreparedDeviceBoot {
         let chips = ((try? FileManager.default.contentsOfDirectory(atPath: live.path)) ?? [])
             .filter { $0.hasSuffix(".pages") }.map { live.appendingPathComponent($0) }
         for url in chips + [writableNOR].compactMap({ $0 }) {
-            let fd = open(url.path, O_RDONLY)
-            guard fd >= 0 else { continue }
-            _ = fcntl(fd, F_FULLFSYNC)
-            close(fd)
+            PlatformFS.syncFile(url)
         }
     }
 
-    private static func writable(_ url: URL, mode: mode_t) throws {
-        guard chflags(url.path, 0) == 0, chmod(url.path, mode) == 0 else {
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
+    private static func writable(_ url: URL, mode: Int) throws {
+        try PlatformFS.makeWritable(url, mode: mode)
     }
 
     private static func removeClone(_ url: URL) throws {

@@ -4,7 +4,11 @@
 // buffers with a motor's buzz, ramped in and out so it neither clicks nor cuts off.
 
 import Foundation
-import os
+import HostRuntime
+
+#if canImport(os)
+    import os
+#endif
 
 nonisolated public final class VibrationBuzz: Sendable {
     public static let sampleRate = 44_100.0

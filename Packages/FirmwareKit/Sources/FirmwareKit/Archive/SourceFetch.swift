@@ -9,6 +9,10 @@ import Crypto
 import FirmwareSchema
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 public enum SourceFetch {
     /// The URL that served the IPSW now at `out`; the last alternative's error when none did.
     @discardableResult

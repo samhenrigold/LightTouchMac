@@ -1,9 +1,12 @@
 // What the app derives from a board: HostRuntime's Board (the app's facts) and its DeviceInfo (the emulator's).
 // Screen geometry, art, budgets and controls; nothing here lists boards.
 
-import CoreGraphics
 import Foundation
 import HostRuntime
+
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 
 nonisolated extension Board {
     /// A requested stop's reason (the dead overlay, the session's phase); tests compare it.

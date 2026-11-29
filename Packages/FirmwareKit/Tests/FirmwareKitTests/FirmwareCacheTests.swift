@@ -1,8 +1,16 @@
-import Darwin
 import Foundation
 import Testing
 
 @testable import FirmwareKit
+
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#elseif canImport(WinSDK)
+    import ucrt
+    import WinSDK
+#endif
 
 struct FirmwareCacheTests {
     @Test func pruningCannotDeleteActiveReadersOrReplaceLockInode() throws {

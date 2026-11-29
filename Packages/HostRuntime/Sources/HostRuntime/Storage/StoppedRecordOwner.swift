@@ -41,15 +41,30 @@ public nonisolated struct StorageRecordPaths: Sendable {
         }
         self.relativeRoot = relativeRoot
         id = (record["id"] as? String).flatMap(UUID.init(uuidString:))
-        absoluteStyle = path.hasPrefix("/")
+        absoluteStyle = Self.isAbsolutePath(path)
         self.base = Self.resolve(path, relativeRoot: relativeRoot)
         self.overlay = Self.resolve(overlay, relativeRoot: relativeRoot)
         snapshot = (storage["snapshot"] as? String).map { Self.resolve($0, relativeRoot: relativeRoot) }
         writableNOR = (storage["writableNOR"] as? String).map { Self.resolve($0, relativeRoot: relativeRoot) }
         usbmuxConf = (storage["usbmuxConf"] as? String).map { Self.resolve($0, relativeRoot: relativeRoot) }
     }
+    public static func isAbsolutePath(_ path: String) -> Bool {
+        if path.hasPrefix("/") { return true }
+        #if os(Windows)
+            if path.hasPrefix("\\") { return true }
+            let chars = Array(path.utf8)
+            if chars.count >= 3,
+                (chars[0] >= 65 && chars[0] <= 90) || (chars[0] >= 97 && chars[0] <= 122),
+                chars[1] == 58,  // ':'
+                chars[2] == 47 || chars[2] == 92  // '/' or '\'
+            {
+                return true
+            }
+        #endif
+        return false
+    }
     public static func resolve(_ path: String, relativeRoot: URL) -> URL {
-        path.hasPrefix("/") ? URL(fileURLWithPath: path) : relativeRoot.appendingPathComponent(path)
+        isAbsolutePath(path) ? URL(fileURLWithPath: path) : relativeRoot.appendingPathComponent(path)
     }
     public func recordPath(_ url: URL) throws -> String {
         if absoluteStyle { return url.path }

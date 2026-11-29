@@ -24,12 +24,13 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../HostRuntime"),
-        .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.20"),
+        .package(path: "../ZipArchive"),
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", exact: "1.0.2"),
         .package(url: "https://github.com/mtgto/Unrar.swift.git", exact: "0.5.4"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", exact: "1.8.2"),
         .package(url: "https://github.com/apple/swift-binary-parsing.git", exact: "0.0.4"),
-        .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.0.3")
+        .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.0.3"),
+        .package(url: "https://github.com/apple/swift-system.git", exact: "1.8.1")
     ],
     targets: [
         .target(
@@ -41,19 +42,25 @@ let package = Package(
         ),
         .target(name: "CActivation", cSettings: [.define("LT_ACTIVATION_LIBRARY")]),
         .target(name: "CSQLiteDefense", linkerSettings: [.linkedLibrary("sqlite3")]),
+        .target(name: "CFirmwareZlib", linkerSettings: [.linkedLibrary("z")]),
         .target(
             name: "FirmwareKit",
             dependencies: [
-                "CActivation", "CSQLiteDefense", "FirmwareSchema",
+                "CActivation", "CSQLiteDefense", "CFirmwareZlib", "FirmwareSchema",
                 .product(name: "HostRuntime", package: "HostRuntime"),
-                .product(name: "ZIPFoundation", package: "ZIPFoundation"),
+                .product(name: "ZipArchive", package: "ZipArchive"),
                 .product(name: "Subprocess", package: "swift-subprocess"),
-                .product(name: "Unrar", package: "Unrar.swift"),
+                .product(
+                    name: "Unrar", package: "Unrar.swift",
+                    condition: .when(platforms: [.macOS, .linux])),
                 .product(name: "BinaryParsing", package: "swift-binary-parsing"),
                 .product(name: "Crypto", package: "swift-crypto"),
                 // AES-CBC off Apple platforms (AESCBC: CommonCrypto on them, which keeps BoringSSL out of the app)
                 .product(
                     name: "CryptoExtras", package: "swift-crypto",
+                    condition: .when(platforms: [.linux, .windows, .android, .openbsd])),
+                .product(
+                    name: "SystemPackage", package: "swift-system",
                     condition: .when(platforms: [.linux, .windows, .android, .openbsd]))
             ]
         ),
@@ -70,9 +77,11 @@ let package = Package(
         .testTarget(
             name: "FirmwareKitTests",
             dependencies: [
-                "FirmwareKit", "FirmwareSchema", .product(name: "HostRuntime", package: "HostRuntime"),
-                .product(name: "Crypto", package: "swift-crypto"),
-                .product(name: "ZIPFoundation", package: "ZIPFoundation")
+                "FirmwareKit", "FirmwareSchema", "CSQLiteDefense",
+                .target(name: "CFirmwareZlib", condition: .when(platforms: [.linux, .windows, .android, .openbsd])),
+                .product(name: "HostRuntime", package: "HostRuntime"),
+                .product(name: "ZipArchive", package: "ZipArchive"),
+                .product(name: "Crypto", package: "swift-crypto")
             ],
             exclude: ["iboot-trees"]  // KBootIBootTests reads them from the source tree
         )

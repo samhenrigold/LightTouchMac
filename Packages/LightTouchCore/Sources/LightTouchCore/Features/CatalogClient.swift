@@ -14,6 +14,10 @@
 
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 public nonisolated struct CatalogApp: Codable, Sendable {
     public init(
         bundleID: String? = nil,

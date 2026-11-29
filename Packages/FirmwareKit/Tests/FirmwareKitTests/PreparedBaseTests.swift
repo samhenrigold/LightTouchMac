@@ -1,9 +1,14 @@
 import Crypto
 import Foundation
 import Testing
-import zlib
 
 @testable import FirmwareKit
+
+#if canImport(zlib)
+    import zlib
+#else
+    import CFirmwareZlib
+#endif
 
 /// The built-in device's packed base: pack, unpack and a fresh identity give what `create --seed` gives, and a rebuild
 /// changes only the files and chunks whose content changed.

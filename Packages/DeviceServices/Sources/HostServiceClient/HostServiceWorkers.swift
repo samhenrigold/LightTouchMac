@@ -2,7 +2,12 @@ import Foundation
 import HostRuntime
 import HostServiceWire
 import Subprocess
-import System
+
+#if canImport(System)
+    import System
+#else
+    import SystemPackage
+#endif
 
 /// One command owner per endpoint. Blocking library calls never enter the GUI.
 /// A deadline kills and reaps its process before a replacement accepts work.
@@ -178,7 +183,7 @@ actor HostServiceWorker {
                                 // the unreaped worker's own grants for this request (ServicesSandbox)
                                 if sandboxed {
                                     let grants = request.operation.grants
-                                    request.tokens = SandboxExtension.issue(grants, to: .pid(pid)).tokens
+                                    request.tokens = SandboxExtension.issue(grants, to: .pid(Int32(pid))).tokens
                                 }
                                 let bytes = try JSONEncoder().encode(request) + Data([10])
                                 _ = try await execution.standardInputWriter.write(bytes)

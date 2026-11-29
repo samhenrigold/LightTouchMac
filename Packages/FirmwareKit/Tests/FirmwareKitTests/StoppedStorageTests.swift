@@ -1,26 +1,37 @@
-import Darwin
 import Foundation
 import Testing
 
 @testable import FirmwareKit
 
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#elseif canImport(WinSDK)
+    import ucrt
+    import WinSDK
+#endif
+
 struct StoppedStorageTests {
-    @Test func runningHelperRefusesExportBeforeCreatingOutput() async throws {
-        let dir = try Fixtures.tempDir("storage-lease")
-        defer { TemporaryTrees.remove(dir) }
-        let path = dir.appendingPathComponent("work/lease")
-        try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
-        // Exactly the flags used by LightTouchDevice, on an independent descriptor.
-        let fd = open(path.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
-        #expect(fd >= 0)
-        defer { close(fd) }
-        #expect(flock(fd, LOCK_EX | LOCK_NB) == 0)
-        let out = dir.appendingPathComponent("export")
-        await #expect(throws: FirmwareError.self) {
-            try await VolumeExport.export(.init(device: dir), out: out)
+    #if !os(Windows)
+        @Test func runningHelperRefusesExportBeforeCreatingOutput() async throws {
+            let dir = try Fixtures.tempDir("storage-lease")
+            defer { TemporaryTrees.remove(dir) }
+            let path = dir.appendingPathComponent("work/lease")
+            try FileManager.default.createDirectory(
+                at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+            // Exactly the flags used by LightTouchDevice, on an independent descriptor.
+            let fd = open(path.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+            #expect(fd >= 0)
+            defer { close(fd) }
+            #expect(flock(fd, LOCK_EX | LOCK_NB) == 0)
+            let out = dir.appendingPathComponent("export")
+            await #expect(throws: FirmwareError.self) {
+                try await VolumeExport.export(.init(device: dir), out: out)
+            }
+            #expect(FileManager.default.fileExists(atPath: out.path) == false)
         }
-        #expect(FileManager.default.fileExists(atPath: out.path) == false)
-    }
+    #endif
 
     @Test func releasedLeaseIsReusableAndPendingEditRefusesAccess() throws {
         let dir = try Fixtures.tempDir("storage-edit")

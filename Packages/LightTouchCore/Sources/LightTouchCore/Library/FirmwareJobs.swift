@@ -15,6 +15,10 @@ import FirmwareSchema
 import Foundation
 import HostRuntime
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The app's instance is FirmwareJobs.shared (FirmwareJobs+App.swift); tests make their own over temporary roots.
 @MainActor public final class FirmwareJobs {
     /// Posted on the main actor after `jobs` changes.
@@ -117,7 +121,7 @@ import HostRuntime
     public init(
         catalog: FirmwareCatalog = .bundled,
         store: IPSWStore = .shared,
-        configuration: URLSessionConfiguration = .background(withIdentifier: FirmwareDownloads.identifier),
+        configuration: URLSessionConfiguration = FirmwareDownloads.defaultConfiguration(),
         state: URL = Bundled.stateDirectory,
         logs: URL = Bundled.logsDirectory,
         caches: URL = IPSWStore.cachesDirectory,

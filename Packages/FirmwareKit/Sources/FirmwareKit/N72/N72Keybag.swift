@@ -216,31 +216,41 @@ final class GDBRemote {
     /// Connects to the stub's Unix socket (in the user's own 0700 temporary directory, which no sandboxed helper
     /// reaches), retrying for up to 10 s while the helper starts QEMU.
     init(socket path: String) throws {
-        var a = sockaddr_un()
-        a.sun_family = sa_family_t(AF_UNIX)
-        let bytes = Array(path.utf8)
-        guard bytes.count < MemoryLayout.size(ofValue: a.sun_path) else {
-            throw FirmwareError(.internal, "gdbstub socket path too long: \(path)")
-        }
-        withUnsafeMutableBytes(of: &a.sun_path) { $0.copyBytes(from: bytes) }
-        a.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
-        for _ in 0..<100 {
-            let s = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
-            let ok = withUnsafePointer(to: &a) {
-                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    connect(s, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) == 0
+        #if os(Windows)
+            throw FirmwareError(.oneshotFailed, "gdbstub Unix socket is not yet supported on Windows")
+        #else
+            var a = sockaddr_un()
+            a.sun_family = sa_family_t(AF_UNIX)
+            let bytes = Array(path.utf8)
+            guard bytes.count < MemoryLayout.size(ofValue: a.sun_path) else {
+                throw FirmwareError(.internal, "gdbstub socket path too long: \(path)")
+            }
+            withUnsafeMutableBytes(of: &a.sun_path) { $0.copyBytes(from: bytes) }
+            #if canImport(Darwin)
+                a.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+            #endif
+            for _ in 0..<100 {
+                #if canImport(Darwin)
+                    let s = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+                #else
+                    let s = Glibc.socket(AF_UNIX, Int32(SOCK_STREAM.rawValue), 0)
+                #endif
+                let ok = withUnsafePointer(to: &a) {
+                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                        connect(s, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) == 0
+                    }
                 }
+                if ok {
+                    var tv = timeval(tv_sec: 120, tv_usec: 0)  // `c` waits for iBoot to reach the kernel
+                    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+                    fd = s
+                    return
+                }
+                close(s)
+                usleep(100_000)
             }
-            if ok {
-                var tv = timeval(tv_sec: 120, tv_usec: 0)  // `c` waits for iBoot to reach the kernel
-                setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
-                fd = s
-                return
-            }
-            close(s)
-            usleep(100_000)
-        }
-        throw FirmwareError(.oneshotFailed, "no gdbstub at \(path)")
+            throw FirmwareError(.oneshotFailed, "no gdbstub at \(path)")
+        #endif
     }
 
     deinit { close(fd) }
@@ -248,28 +258,46 @@ final class GDBRemote {
     func send(_ text: String) throws { try send(bytes: Array(text.utf8)) }
 
     func send(bytes body: [UInt8]) throws {
-        let packet =
-            Array("$".utf8) + body + Array(String(format: "#%02x", body.reduce(0) { ($0 + Int($1)) & 0xFF }).utf8)
-        guard packet.withUnsafeBytes({ Darwin.send(fd, $0.baseAddress, $0.count, 0) }) == packet.count else {
-            throw FirmwareError(.oneshotFailed, "gdbstub send failed")
-        }
+        #if os(Windows)
+            throw FirmwareError(.oneshotFailed, "gdbstub send unsupported on Windows")
+        #else
+            let packet =
+                Array("$".utf8) + body + Array(String(format: "#%02x", body.reduce(0) { ($0 + Int($1)) & 0xFF }).utf8)
+            #if canImport(Darwin)
+                let sent = packet.withUnsafeBytes({ Darwin.send(fd, $0.baseAddress, $0.count, 0) })
+            #else
+                let sent = packet.withUnsafeBytes({ Glibc.send(fd, $0.baseAddress, $0.count, 0) })
+            #endif
+            guard sent == packet.count else {
+                throw FirmwareError(.oneshotFailed, "gdbstub send failed")
+            }
+        #endif
     }
 
     func receive() throws -> String {
-        while true {
-            if let i = buffer.firstIndex(of: UInt8(ascii: "$")), let j = buffer[i...].firstIndex(of: UInt8(ascii: "#")),
-                buffer.count >= j + 3
-            {
-                let data = String(decoding: buffer[(i + 1)..<j], as: UTF8.self)
-                buffer.removeFirst(j + 3)
-                _ = Darwin.send(fd, "+", 1, 0)
-                return data
+        #if os(Windows)
+            throw FirmwareError(.oneshotFailed, "gdbstub receive unsupported on Windows")
+        #else
+            while true {
+                if let i = buffer.firstIndex(of: UInt8(ascii: "$")),
+                    let j = buffer[i...].firstIndex(of: UInt8(ascii: "#")),
+                    buffer.count >= j + 3
+                {
+                    let data = String(decoding: buffer[(i + 1)..<j], as: UTF8.self)
+                    buffer.removeFirst(j + 3)
+                    #if canImport(Darwin)
+                        _ = Darwin.send(fd, "+", 1, 0)
+                    #else
+                        _ = Glibc.send(fd, "+", 1, 0)
+                    #endif
+                    return data
+                }
+                var chunk = [UInt8](repeating: 0, count: 65536)
+                let n = recv(fd, &chunk, chunk.count, 0)
+                guard n > 0 else { throw FirmwareError(.oneshotFailed, "gdbstub closed") }
+                buffer += chunk.prefix(n)
             }
-            var chunk = [UInt8](repeating: 0, count: 65536)
-            let n = recv(fd, &chunk, chunk.count, 0)
-            guard n > 0 else { throw FirmwareError(.oneshotFailed, "gdbstub closed") }
-            buffer += chunk.prefix(n)
-        }
+        #endif
     }
 
     func command(_ text: String) throws -> String {

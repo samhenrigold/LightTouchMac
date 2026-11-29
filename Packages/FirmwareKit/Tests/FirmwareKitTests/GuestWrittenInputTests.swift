@@ -3,10 +3,15 @@
 
 import Foundation
 import HostRuntime
-import SQLite3
 import Testing
 
 @testable import FirmwareKit
+
+#if canImport(SQLite3)
+    import SQLite3
+#else
+    import CSQLiteDefense
+#endif
 
 struct GuestWrittenInputTests {
     /// A journaled volume whose journal info block says `offset` and `size`.

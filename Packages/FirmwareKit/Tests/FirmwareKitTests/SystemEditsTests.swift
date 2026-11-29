@@ -638,7 +638,9 @@ enum K48Oracle {
                     v.appendingPathComponent(SystemEdits.daemons + "/com.qemu.it-pbd.plist")
                 )
                 try SystemEdits.mkdirs(sv.deletingLastPathComponent())
-                try (["ProductBuildVersion": build] as NSDictionary).write(to: sv)
+                try PropertyListSerialization.data(
+                    fromPropertyList: ["ProductBuildVersion": build], format: .xml, options: 0
+                ).write(to: sv)
                 return v
             }
             let a = try volume("swift")
@@ -699,9 +701,11 @@ enum K48Oracle {
                 try PropertyListSerialization.propertyList(
                     from: dv.contents(dv.record(at: "preferences/SystemConfiguration/preferences.plist")),
                     format: nil
-                ) as! NSDictionary
+                ) as? [String: Any]
             let order =
-                (prefs.value(forKeyPath: "Sets.\(SystemEdits.netSet).Network.Global.IPv4.ServiceOrder") as? [String])
+                ((((prefs?["Sets"] as? [String: Any])?[SystemEdits.netSet] as? [String: Any])?["Network"]
+                as? [String: Any])?["Global"] as? [String: Any])?["IPv4"]
+                .flatMap { ($0 as? [String: Any])?["ServiceOrder"] as? [String] }
                 ?? []
             #expect(order.first == SystemEdits.wifiService)
             // the seed is there: loader, current -> pkgs/<serial>, its offer record, a hook and its .baked copy, no baked helper job

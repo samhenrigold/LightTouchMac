@@ -5,8 +5,11 @@
 // A new board is a case and its Facts below, and its row in qemu-ios's qemu_ios_device_info table
 // (contrib/ios-app/qemu-ios-ui.c). Nothing else lists boards.
 
-import CoreGraphics
 import Foundation
+
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 
 public enum Board: String, Sendable, CaseIterable, Codable {
     case n45 = "n45ap"

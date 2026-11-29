@@ -456,18 +456,8 @@ public nonisolated enum BootRecipe {
                 .appendingPathComponent(".\(writableNOR.lastPathComponent)-\(UUID().uuidString).tmp")
             defer { try? fm.removeItem(at: staged) }
             try fm.createDirectory(at: writableNOR.deletingLastPathComponent(), withIntermediateDirectories: true)
-            guard copyfile(source.path, staged.path, nil, copyfile_flags_t(COPYFILE_CLONE)) == 0 else {
-                throw CocoaError(
-                    .fileWriteUnknown,
-                    userInfo: [
-                        NSFilePathErrorKey: source.path,
-                        NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-                    ]
-                )
-            }
-            let mode =
-                (try fm.attributesOfItem(atPath: staged.path)[.posixPermissions] as? NSNumber)?.int16Value ?? 0o444
-            try fm.setAttributes([.posixPermissions: mode | 0o200], ofItemAtPath: staged.path)
+            try PlatformFS.copyFileClone(from: source, to: staged)
+            try PlatformFS.makeWritable(staged, mode: 0o644)
             try fm.moveItem(at: staged, to: writableNOR)
         }
         return (kboot, nand, writableNOR)

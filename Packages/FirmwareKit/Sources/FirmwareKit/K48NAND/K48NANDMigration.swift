@@ -19,10 +19,17 @@
 // swap the renames are reversed, after it they are finished.
 
 import Crypto
-import Darwin
 import FirmwareSchema
 import Foundation
 import HostRuntime
+
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#elseif canImport(ucrt)
+    import ucrt
+#endif
 
 public enum K48NANDMigration {
     /// The record format of a device whose NAND is an image store.
@@ -30,7 +37,7 @@ public enum K48NANDMigration {
 
     /// The kill-at-each-step proofs' hook: LTM_TEST_MIGRATION_KILL=<checkpoint> SIGKILLs the process there (Debug only).
     static func killHook(_ checkpoint: Checkpoint) {
-        #if DEBUG
+        #if DEBUG && !os(Windows)
             if ProcessInfo.processInfo.environment["LTM_TEST_MIGRATION_KILL"] == checkpoint.description {
                 kill(getpid(), SIGKILL)
             }
@@ -415,7 +422,11 @@ public enum K48NANDMigration {
     static func allocated(_ url: URL) -> Int64 {
         var st = stat()
         guard lstat(url.path, &st) == 0 else { return 0 }
-        guard st.st_mode & S_IFMT == S_IFDIR else { return Int64(st.st_blocks) * 512 }
+        #if os(Windows)
+            guard st.st_mode & S_IFMT == S_IFDIR else { return Int64(st.st_size) }
+        #else
+            guard st.st_mode & S_IFMT == S_IFDIR else { return Int64(st.st_blocks) * 512 }
+        #endif
         let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
         return names.reduce(0) { $0 + allocated(url.appendingPathComponent($1)) }
     }

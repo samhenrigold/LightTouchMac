@@ -1,7 +1,12 @@
 import Crypto
-import Darwin
 import Foundation
 import HostRuntime
+
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#endif
 
 /// A stopped-device transaction. The record is the atomic generation pointer;
 /// old flash/NOR and saved states remain intact until a validated candidate is
@@ -398,44 +403,82 @@ public actor StorageGeneration {
     /// page) around the megabytes the volumes use, and every publish certified the generation twice, reading all of it.
     /// A filesystem without holes (or without SEEK_DATA) is read from there to the end as one extent.
     static func sparseDigest(_ url: URL) throws -> String {
-        let fd = open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
-        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        defer { Darwin.close(fd) }
-        var info = stat()
-        guard fstat(fd, &info) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        var sha = SHA256()
-        func add(_ value: off_t) { withUnsafeBytes(of: Int64(value).littleEndian) { sha.update(bufferPointer: $0) } }
-        add(info.st_size)
-        var buffer = [UInt8](repeating: 0, count: 1 << 22)
-        var at: off_t = 0
-        while at < info.st_size {
-            var start = lseek(fd, at, SEEK_DATA)
-            if start < 0 && errno == ENXIO { break }  // only a hole is left
-            var end = start < 0 ? -1 : lseek(fd, start, SEEK_HOLE)
-            if start < 0 || end <= start || end > info.st_size { (start, end) = (at, info.st_size) }
-            add(start)
-            add(end - start)
-            var offset = start
-            while offset < end {
-                let count = buffer.withUnsafeMutableBytes {
-                    pread(fd, $0.baseAddress, min($0.count, Int(end - offset)), offset)
+        #if os(Windows)
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
+            let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+            var sha = SHA256()
+            func add(_ value: Int64) { withUnsafeBytes(of: value.littleEndian) { sha.update(bufferPointer: $0) } }
+            add(size)
+            if size > 0 {
+                add(0)
+                add(size)
+                while let chunk = try handle.read(upToCount: 1 << 22), !chunk.isEmpty {
+                    sha.update(data: chunk)
                 }
-                if count < 0 && errno == EINTR { continue }
-                guard count > 0 else {
-                    throw FirmwareError(.internal, "\(url.lastPathComponent) changed while it was read")
-                }
-                buffer.withUnsafeBytes { sha.update(bufferPointer: UnsafeRawBufferPointer(rebasing: $0.prefix(count))) }
-                offset += off_t(count)
             }
-            at = end
-        }
-        return sha.finalize().hexString
+            return sha.finalize().hexString
+        #else
+            let fd = open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
+            guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            defer {
+                #if canImport(Darwin)
+                    Darwin.close(fd)
+                #else
+                    Glibc.close(fd)
+                #endif
+            }
+            var info = stat()
+            guard fstat(fd, &info) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            var sha = SHA256()
+            func add(_ value: off_t) {
+                withUnsafeBytes(of: Int64(value).littleEndian) { sha.update(bufferPointer: $0) }
+            }
+            add(info.st_size)
+            var buffer = [UInt8](repeating: 0, count: 1 << 22)
+            var at: off_t = 0
+            while at < info.st_size {
+                var start = lseek(fd, at, SEEK_DATA)
+                if start < 0 && errno == ENXIO { break }  // only a hole is left
+                var end = start < 0 ? -1 : lseek(fd, start, SEEK_HOLE)
+                if start < 0 || end <= start || end > info.st_size { (start, end) = (at, info.st_size) }
+                add(start)
+                add(end - start)
+                var offset = start
+                while offset < end {
+                    let count = buffer.withUnsafeMutableBytes {
+                        pread(fd, $0.baseAddress, min($0.count, Int(end - offset)), offset)
+                    }
+                    if count < 0 && errno == EINTR { continue }
+                    guard count > 0 else {
+                        throw FirmwareError(.internal, "\(url.lastPathComponent) changed while it was read")
+                    }
+                    buffer.withUnsafeBytes {
+                        sha.update(bufferPointer: UnsafeRawBufferPointer(rebasing: $0.prefix(count)))
+                    }
+                    offset += off_t(count)
+                }
+                at = end
+            }
+            return sha.finalize().hexString
+        #endif
     }
     static func sync(_ url: URL) throws {
-        let fd = open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
-        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        defer { Darwin.close(fd) }
-        guard fsync(fd) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        #if os(Windows)
+            syncFileHandle(url.path)
+        #else
+            let fd = open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
+            guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            defer {
+                #if canImport(Darwin)
+                    Darwin.close(fd)
+                #else
+                    Glibc.close(fd)
+                #endif
+            }
+            guard fsync(fd) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        #endif
     }
     private static func writableDirectories(_ directory: URL) throws {
         let fm = FileManager.default
@@ -465,31 +508,51 @@ public actor StorageGeneration {
         try sync(directory)
     }
     static func write(_ data: Data, to destination: URL) throws {
-        let temporary = destination.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).tmp")
-        let fd = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
-        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        defer {
-            Darwin.close(fd)
-            unlink(temporary.path)
-        }
-        try data.withUnsafeBytes { bytes in
-            guard let start = bytes.baseAddress else { return }  // empty: nothing to write
-            var offset = 0
-            while offset < bytes.count {
-                let count = Darwin.write(fd, start.advanced(by: offset), bytes.count - offset)
-                if count < 0 && errno == EINTR { continue }
-                guard count > 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-                offset += count
+        #if os(Windows)
+            try atomicWriteFile(data, to: destination)
+        #else
+            let temporary = destination.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).tmp")
+            let fd = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
+            guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            defer {
+                #if canImport(Darwin)
+                    Darwin.close(fd)
+                #else
+                    Glibc.close(fd)
+                #endif
+                unlink(temporary.path)
             }
-        }
-        guard fullSync(fd), rename(temporary.path, destination.path) == 0 else {
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
-        try sync(destination.deletingLastPathComponent())
+            try data.withUnsafeBytes { bytes in
+                guard let start = bytes.baseAddress else { return }  // empty: nothing to write
+                var offset = 0
+                while offset < bytes.count {
+                    #if canImport(Darwin)
+                        let count = Darwin.write(fd, start.advanced(by: offset), bytes.count - offset)
+                    #else
+                        let count = Glibc.write(fd, start.advanced(by: offset), bytes.count - offset)
+                    #endif
+                    if count < 0 && errno == EINTR { continue }
+                    guard count > 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+                    offset += count
+                }
+            }
+            guard fullSync(fd), rename(temporary.path, destination.path) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            try sync(destination.deletingLastPathComponent())
+        #endif
     }
-    /// Every write here publishes (a record, an intent) by the rename after it. fsync only hands data to the
-    /// drive; F_FULLFSYNC also empties the drive's cache, so this file and everything synced before it (the
-    /// generation's pages) reach the medium before the rename can, and a power cut leaves the old generation or
-    /// the new one whole. A volume without F_FULLFSYNC (some network shares) gets fsync.
-    static func fullSync(_ fd: Int32) -> Bool { fcntl(fd, F_FULLFSYNC) == 0 || fsync(fd) == 0 }
+    #if !os(Windows)
+        /// Every write here publishes (a record, an intent) by the rename after it. fsync only hands data to the
+        /// drive; F_FULLFSYNC also empties the drive's cache, so this file and everything synced before it (the
+        /// generation's pages) reach the medium before the rename can, and a power cut leaves the old generation or
+        /// the new one whole. A volume without F_FULLFSYNC (some network shares) gets fsync.
+        static func fullSync(_ fd: Int32) -> Bool {
+            #if canImport(Darwin)
+                fcntl(fd, F_FULLFSYNC) == 0 || fsync(fd) == 0
+            #else
+                fsync(fd) == 0
+            #endif
+        }
+    #endif
 }

@@ -216,8 +216,13 @@ extension SystemEdits {
     /// localized only in English carries the app's language with the user's region (en_UA for a uk_UA user).
     static func deviceLocale(
         tag: String?,
-        appleLocale: String? = CFPreferencesCopyAppValue("AppleLocale" as CFString, kCFPreferencesAnyApplication)
-            as? String
+        appleLocale: String? = {
+            #if os(macOS)
+                return CFPreferencesCopyAppValue("AppleLocale" as CFString, kCFPreferencesAnyApplication) as? String
+            #else
+                return nil
+            #endif
+        }()
     ) -> String {
         String(Locale.identifier(.icu, from: tag ?? appleLocale ?? Locale.current.identifier).prefix { $0 != "@" })
     }
@@ -231,11 +236,13 @@ extension SystemEdits {
 
     static func macInternationalPreferences() -> [String: Any] {
         var out: [String: Any] = [:]
-        for key in macInternationalPreferenceKeys {
-            if let value = CFPreferencesCopyAppValue(key as CFString, kCFPreferencesAnyApplication) {
-                out[key] = value
+        #if os(macOS)
+            for key in macInternationalPreferenceKeys {
+                if let value = CFPreferencesCopyAppValue(key as CFString, kCFPreferencesAnyApplication) {
+                    out[key] = value
+                }
             }
-        }
+        #endif
         return out
     }
 

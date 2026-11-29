@@ -1,4 +1,5 @@
 import Foundation
+import HostRuntime
 
 /// Where the app's state and logs live. A layout
 /// from before the device library is not migrated: LegacyState offers to
@@ -51,15 +52,29 @@ public nonisolated enum StorageLocations {
     public static func adoptUnsuffixedRoot(_ old: URL, as state: URL) throws {
         let fm = FileManager.default
         guard fm.fileExists(atPath: old.path), !fm.fileExists(atPath: state.path) else { return }
-        let fd = open(old.appendingPathComponent(".app-lock").path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
-        guard fd >= 0 else { throw posixError() }
-        defer { close(fd) }
-        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
-            throw CocoaError(
-                .fileLocking,
-                userInfo: [NSLocalizedDescriptionKey: "Light Touch is already running with this library."]
-            )
-        }
+        let lockPath = old.appendingPathComponent(".app-lock").path
+        #if os(Windows)
+            var fd: Int32 = -1
+            guard _sopen_s(&fd, lockPath, _O_RDWR | _O_CREAT | _O_NOINHERIT, _SH_DENYRW, _S_IREAD | _S_IWRITE) == 0,
+                fd >= 0
+            else {
+                throw CocoaError(
+                    .fileLocking,
+                    userInfo: [NSLocalizedDescriptionKey: "Light Touch is already running with this library."]
+                )
+            }
+            defer { _close(fd) }
+        #else
+            let fd = open(lockPath, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+            guard fd >= 0 else { throw posixError() }
+            defer { close(fd) }
+            guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+                throw CocoaError(
+                    .fileLocking,
+                    userInfo: [NSLocalizedDescriptionKey: "Light Touch is already running with this library."]
+                )
+            }
+        #endif
         try fm.moveItem(at: old, to: state)
     }
 
@@ -86,27 +101,44 @@ public nonisolated enum StorageLocations {
         public let path: String
     }
 
-    public static func daemonIdentity(_ pid: pid_t) -> DaemonIdentity? {
-        var info = proc_bsdinfo()
-        guard
-            proc_pidinfo(
-                pid,
-                PROC_PIDTBSDINFO,
-                0,
-                &info,
-                Int32(MemoryLayout<proc_bsdinfo>.size)
-            ) == MemoryLayout<proc_bsdinfo>.size,
-            info.pbi_status != 5
-        else { return nil }  // A zombie cannot write files.
-        var path = [CChar](repeating: 0, count: 4096)
-        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
-        return DaemonIdentity(
-            parent: info.pbi_ppid,
-            uid: info.pbi_uid,
-            started: info.pbi_start_tvsec,
-            micros: info.pbi_start_tvusec,
-            path: String(decoding: path.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-        )
+    public static func daemonIdentity(_ pid: ProcessID) -> DaemonIdentity? {
+        #if os(macOS)
+            var info = proc_bsdinfo()
+            guard
+                proc_pidinfo(
+                    pid,
+                    PROC_PIDTBSDINFO,
+                    0,
+                    &info,
+                    Int32(MemoryLayout<proc_bsdinfo>.size)
+                ) == MemoryLayout<proc_bsdinfo>.size,
+                info.pbi_status != 5
+            else { return nil }  // A zombie cannot write files.
+            var path = [CChar](repeating: 0, count: 4096)
+            guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
+            return DaemonIdentity(
+                parent: info.pbi_ppid,
+                uid: info.pbi_uid,
+                started: info.pbi_start_tvsec,
+                micros: info.pbi_start_tvusec,
+                path: String(decoding: path.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+            )
+        #elseif os(Linux)
+            guard let statText = try? String(contentsOfFile: "/proc/\(pid)/stat", encoding: .utf8),
+                let closeParen = statText.lastIndex(of: ")")
+            else { return nil }
+            let fields = statText[statText.index(after: closeParen)...].split(separator: " ")
+            guard fields.count >= 20, fields[0] != "Z",
+                let ppid = UInt32(fields[1]),
+                let starttime = UInt64(fields[19])
+            else { return nil }
+            let exe = (try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/\(pid)/exe")) ?? ""
+            var st = stat()
+            let uid: UInt32 = stat("/proc/\(pid)", &st) == 0 ? st.st_uid : 0
+            return DaemonIdentity(parent: ppid, uid: uid, started: starttime, micros: 0, path: exe)
+        #else
+            return nil
+        #endif
     }
 
     /// Time Machine skips it (an xattr, so it survives renames).

@@ -1,6 +1,9 @@
-import CoreServices
 import Foundation
 import HostRuntime
+
+#if canImport(CoreServices)
+    import CoreServices
+#endif
 
 /// Capture choices are shared by the toolbar, menus, and focused options panel.
 /// The existing folder key is retained so upgrading never moves a user's saves.
@@ -68,11 +71,15 @@ public struct CapturePreferences {
 
     /// Preview's place, asked of Launch Services once (it is a system app and doesn't move).
     public static var previewApplicationURL: URL? {
-        if let previewURL { return previewURL }
-        previewURL =
-            (LSCopyApplicationURLsForBundleIdentifier("com.apple.Preview" as CFString, nil)?.takeRetainedValue()
-            as? [URL])?.first
-        return previewURL
+        #if os(macOS)
+            if let previewURL { return previewURL }
+            previewURL =
+                (LSCopyApplicationURLsForBundleIdentifier("com.apple.Preview" as CFString, nil)?.takeRetainedValue()
+                as? [URL])?.first
+            return previewURL
+        #else
+            return nil
+        #endif
     }
     private static var previewURL: URL?
     /// Each app's display name by path. The toolbar's Open Screenshot tooltip names the app, and toolbar validation

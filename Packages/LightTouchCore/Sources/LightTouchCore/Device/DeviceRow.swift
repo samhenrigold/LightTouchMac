@@ -374,19 +374,33 @@ public nonisolated struct DeviceRow: Equatable, Sendable {
 
     public static func remainingText(_ seconds: TimeInterval) -> String {
         guard seconds >= 10 else { return "Almost done…" }
-        // Rounded to tens of seconds under a minute, whole minutes under 90, then hours.
-        let (rounded, unit): (TimeInterval, NSCalendar.Unit) =
+        #if os(macOS)
+            // Rounded to tens of seconds under a minute, whole minutes under 90, then hours.
+            let (rounded, unit): (TimeInterval, NSCalendar.Unit) =
+                switch seconds {
+                case ..<60: ((seconds / 10).rounded(.up) * 10, .second)
+                case ..<5400: ((seconds / 60).rounded() * 60, .minute)
+                default: ((seconds / 3600).rounded() * 3600, .hour)
+                }
+            let format = DateComponentsFormatter()
+            format.unitsStyle = .full
+            format.allowedUnits = unit
+            format.includesApproximationPhrase = true
+            format.includesTimeRemainingPhrase = true
+            return format.string(from: rounded) ?? "Almost done…"
+        #else
             switch seconds {
-            case ..<60: ((seconds / 10).rounded(.up) * 10, .second)
-            case ..<5400: ((seconds / 60).rounded() * 60, .minute)
-            default: ((seconds / 3600).rounded() * 3600, .hour)
+            case ..<60:
+                let n = Int((seconds / 10).rounded(.up) * 10)
+                return "About \(n) seconds remaining"
+            case ..<5400:
+                let n = Int((seconds / 60).rounded())
+                return "About \(n) \(n == 1 ? "minute" : "minutes") remaining"
+            default:
+                let n = Int((seconds / 3600).rounded())
+                return "About \(n) \(n == 1 ? "hour" : "hours") remaining"
             }
-        let format = DateComponentsFormatter()
-        format.unitsStyle = .full
-        format.allowedUnits = unit
-        format.includesApproximationPhrase = true
-        format.includesTimeRemainingPhrase = true
-        return format.string(from: rounded) ?? "Almost done…"
+        #endif
     }
 
     /// `canDownload` is FirmwareJobs.canDownload: whether the preparer is present.

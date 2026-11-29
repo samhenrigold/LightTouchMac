@@ -10,7 +10,12 @@
 import FirmwareSchema
 import Foundation
 import HostRuntime
-import zlib
+
+#if canImport(zlib)
+    import zlib
+#else
+    import CFirmwareZlib
+#endif
 
 public enum N72NAND {
     public static let page = 4096, spare = 64, pagesPerBlock = 128

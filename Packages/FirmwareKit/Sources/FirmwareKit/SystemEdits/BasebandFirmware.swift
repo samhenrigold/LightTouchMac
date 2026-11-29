@@ -1,5 +1,8 @@
 import Foundation
-@preconcurrency import ZIPFoundation
+import ZipArchive
+
+#if !os(Windows)
+#endif
 
 /// Original modem assets required by the iPhone 5's native BBUpdater.
 /// This installs firmware, not an activation record or modified executable.

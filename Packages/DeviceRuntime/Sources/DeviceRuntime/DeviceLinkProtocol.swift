@@ -187,133 +187,135 @@ nonisolated public enum DeviceLinkWireError: Error, Equatable {
 /// Reads run on a dispatch read source; writes go through a private serial
 /// queue, so a wedged peer can never block the caller (the app's main thread).
 /// `onClose` fires once: EOF, a read error, or a protocol violation.
-nonisolated public final class LinkChannel<
-    Incoming: Decodable & SendableMetatype,
-    Outgoing: Encodable & SendableMetatype
->: @unchecked Sendable {
-    public let fd: Int32
-    private let source: DispatchSourceRead
-    private let writeQueue: DispatchQueue
-    private let queue: DispatchQueue
-    private var buffer = Data()
-    private var closed = false  // on `queue`
-    private var writesEnded = false  // on `writeQueue`
+#if os(macOS)
+    nonisolated public final class LinkChannel<
+        Incoming: Decodable & SendableMetatype,
+        Outgoing: Encodable & SendableMetatype
+    >: @unchecked Sendable {
+        public let fd: Int32
+        private let source: DispatchSourceRead
+        private let writeQueue: DispatchQueue
+        private let queue: DispatchQueue
+        private var buffer = Data()
+        private var closed = false  // on `queue`
+        private var writesEnded = false  // on `writeQueue`
 
-    public init(
-        fd: Int32,
-        queue: DispatchQueue,
-        onMessage: @escaping @Sendable (Incoming) -> Void,
-        onClose: @escaping @Sendable (Error?) -> Void
-    ) {
-        self.fd = fd
-        self.queue = queue
-        self.onMessage = onMessage
-        writeQueue = DispatchQueue(label: "LightTouch.link.write.\(fd)")
-        var size: Int32 = 1 << 20
-        setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &size, socklen_t(MemoryLayout<Int32>.size))
-        setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &size, socklen_t(MemoryLayout<Int32>.size))
-        var one: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
-        source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
-        source.setEventHandler { [unowned self] in
+        public init(
+            fd: Int32,
+            queue: DispatchQueue,
+            onMessage: @escaping @Sendable (Incoming) -> Void,
+            onClose: @escaping @Sendable (Error?) -> Void
+        ) {
+            self.fd = fd
+            self.queue = queue
+            self.onMessage = onMessage
+            writeQueue = DispatchQueue(label: "LightTouch.link.write.\(fd)")
+            var size: Int32 = 1 << 20
+            setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &size, socklen_t(MemoryLayout<Int32>.size))
+            setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &size, socklen_t(MemoryLayout<Int32>.size))
+            var one: Int32 = 1
+            setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+            source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+            source.setEventHandler { [unowned self] in
+                var chunk = [UInt8](repeating: 0, count: 65536)
+                let n = read(fd, &chunk, chunk.count)
+                if n < 0, errno == EAGAIN || errno == EINTR { return }
+                if n <= 0 {
+                    finish(n == 0 ? nil : POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO))
+                    return
+                }
+                buffer.append(contentsOf: chunk[0..<n])
+                deliverFrames()
+            }
+            onCloseHandler = onClose
+            // Behind every queued write, so none of them can reach whatever opens this descriptor's number next.
+            source.setCancelHandler { [writeQueue] in writeQueue.async { Darwin.close(fd) } }
+            source.resume()
+        }
+
+        private var onCloseHandler: (@Sendable (Error?) -> Void)?
+        private let onMessage: @Sendable (Incoming) -> Void
+
+        private func deliverFrames() {
+            do {
+                while let body = try Self.takeFrame(&buffer) {
+                    let message = try JSONDecoder().decode(Incoming.self, from: body)
+                    onMessage(message)
+                    if closed { return }
+                }
+            } catch {
+                finish(error)
+            }
+        }
+
+        /// The peer is gone: deliver what it wrote before exiting (its last messages may
+        /// still sit in the socket, the read source not yet run) so they land before the
+        /// channel closes. On `queue`; never blocks (reads only what poll reports ready).
+        public func drainIncoming() {
             var chunk = [UInt8](repeating: 0, count: 65536)
-            let n = read(fd, &chunk, chunk.count)
-            if n < 0, errno == EAGAIN || errno == EINTR { return }
-            if n <= 0 {
-                finish(n == 0 ? nil : POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO))
-                return
+            while !closed {
+                var ready = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+                guard poll(&ready, 1, 0) > 0, ready.revents & Int16(POLLIN | POLLHUP) != 0 else { return }
+                let n = read(fd, &chunk, chunk.count)
+                guard n > 0 else { return }
+                buffer.append(contentsOf: chunk[0..<n])
+                deliverFrames()
             }
-            buffer.append(contentsOf: chunk[0..<n])
-            deliverFrames()
         }
-        onCloseHandler = onClose
-        // Behind every queued write, so none of them can reach whatever opens this descriptor's number next.
-        source.setCancelHandler { [writeQueue] in writeQueue.async { Darwin.close(fd) } }
-        source.resume()
-    }
 
-    private var onCloseHandler: (@Sendable (Error?) -> Void)?
-    private let onMessage: @Sendable (Incoming) -> Void
+        private func finish(_ error: Error?) {
+            guard !closed else { return }
+            closed = true
+            writeQueue.async { self.writesEnded = true }
+            source.cancel()
+            let handler = onCloseHandler
+            onCloseHandler = nil
+            handler?(error)
+        }
 
-    private func deliverFrames() {
-        do {
-            while let body = try Self.takeFrame(&buffer) {
-                let message = try JSONDecoder().decode(Incoming.self, from: body)
-                onMessage(message)
-                if closed { return }
+        /// Close from any thread; `onClose` still fires once, on the channel's queue.
+        public func close() { queue.async { self.finish(nil) } }
+
+        /// Encode and enqueue. False if the message is over the bound (not sent).
+        @discardableResult
+        public func send(_ message: Outgoing) -> Bool {
+            guard let frame = try? Self.frame(message) else { return false }
+            writeQueue.async { [self] in
+                guard !writesEnded else { return }
+                if (try? FileHandle(fileDescriptor: fd).write(contentsOf: frame)) == nil { writesEnded = true }
             }
-        } catch {
-            finish(error)
+            return true
+        }
+
+        /// Blocks until everything queued so far has been written (the helper's exit path).
+        public func drain(timeout: TimeInterval = 2) {
+            let done = DispatchSemaphore(value: 0)
+            writeQueue.async { done.signal() }
+            _ = done.wait(timeout: .now() + timeout)
+        }
+
+        public static func frame(_ message: Outgoing) throws -> Data {
+            let body = try JSONEncoder().encode(message)
+            guard body.count <= DeviceLinkWire.maxMessageBytes else { throw DeviceLinkWireError.oversized(body.count) }
+            var length = UInt32(body.count).bigEndian
+            var frame = Data(bytes: &length, count: 4)
+            frame.append(body)
+            return frame
+        }
+
+        /// The next whole frame's body, or nil if more bytes are needed.
+        public static func takeFrame(_ buffer: inout Data) throws -> Data? {
+            guard buffer.count >= 4 else { return nil }
+            let start = buffer.startIndex
+            let length = buffer[start..<start + 4].reduce(0) { $0 << 8 | Int($1) }
+            guard length <= DeviceLinkWire.maxMessageBytes else { throw DeviceLinkWireError.oversized(length) }
+            guard buffer.count >= 4 + length else { return nil }
+            let body = buffer.subdata(in: start + 4..<start + 4 + length)
+            buffer.removeSubrange(start..<start + 4 + length)
+            return body
         }
     }
-
-    /// The peer is gone: deliver what it wrote before exiting (its last messages may
-    /// still sit in the socket, the read source not yet run) so they land before the
-    /// channel closes. On `queue`; never blocks (reads only what poll reports ready).
-    public func drainIncoming() {
-        var chunk = [UInt8](repeating: 0, count: 65536)
-        while !closed {
-            var ready = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-            guard poll(&ready, 1, 0) > 0, ready.revents & Int16(POLLIN | POLLHUP) != 0 else { return }
-            let n = read(fd, &chunk, chunk.count)
-            guard n > 0 else { return }
-            buffer.append(contentsOf: chunk[0..<n])
-            deliverFrames()
-        }
-    }
-
-    private func finish(_ error: Error?) {
-        guard !closed else { return }
-        closed = true
-        writeQueue.async { self.writesEnded = true }
-        source.cancel()
-        let handler = onCloseHandler
-        onCloseHandler = nil
-        handler?(error)
-    }
-
-    /// Close from any thread; `onClose` still fires once, on the channel's queue.
-    public func close() { queue.async { self.finish(nil) } }
-
-    /// Encode and enqueue. False if the message is over the bound (not sent).
-    @discardableResult
-    public func send(_ message: Outgoing) -> Bool {
-        guard let frame = try? Self.frame(message) else { return false }
-        writeQueue.async { [self] in
-            guard !writesEnded else { return }
-            if (try? FileHandle(fileDescriptor: fd).write(contentsOf: frame)) == nil { writesEnded = true }
-        }
-        return true
-    }
-
-    /// Blocks until everything queued so far has been written (the helper's exit path).
-    public func drain(timeout: TimeInterval = 2) {
-        let done = DispatchSemaphore(value: 0)
-        writeQueue.async { done.signal() }
-        _ = done.wait(timeout: .now() + timeout)
-    }
-
-    public static func frame(_ message: Outgoing) throws -> Data {
-        let body = try JSONEncoder().encode(message)
-        guard body.count <= DeviceLinkWire.maxMessageBytes else { throw DeviceLinkWireError.oversized(body.count) }
-        var length = UInt32(body.count).bigEndian
-        var frame = Data(bytes: &length, count: 4)
-        frame.append(body)
-        return frame
-    }
-
-    /// The next whole frame's body, or nil if more bytes are needed.
-    public static func takeFrame(_ buffer: inout Data) throws -> Data? {
-        guard buffer.count >= 4 else { return nil }
-        let start = buffer.startIndex
-        let length = buffer[start..<start + 4].reduce(0) { $0 << 8 | Int($1) }
-        guard length <= DeviceLinkWire.maxMessageBytes else { throw DeviceLinkWireError.oversized(length) }
-        guard buffer.count >= 4 + length else { return nil }
-        let body = buffer.subdata(in: start + 4..<start + 4 + length)
-        buffer.removeSubrange(start..<start + 4 + length)
-        return body
-    }
-}
+#endif
 
 /// Host-authored physical input only. QEMU owns execution deadlines and pins.
 nonisolated public struct VirtualInputEvent: Codable, Sendable, Equatable {

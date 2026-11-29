@@ -120,7 +120,8 @@ enum Fixtures {
 
     static let lock = NSLock()
     static let shared: URL = {
-        let u = FileManager.default.temporaryDirectory.appendingPathComponent("fk-fixtures-\(getpid())")
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "fk-fixtures-\(ProcessInfo.processInfo.processIdentifier)")
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         atexit { TemporaryTrees.remove(Fixtures.shared) }
         return u

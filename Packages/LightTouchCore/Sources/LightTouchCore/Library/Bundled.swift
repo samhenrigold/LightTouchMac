@@ -94,13 +94,23 @@ public nonisolated enum Bundled {
     public static let appLockMessage = "Light Touch is already running with this library"
     private static let appLock: Result<Int32, any Error> = Result {
         let state = try layout.get().state
-        let fd = open(state.appendingPathComponent(".app-lock").path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
-        guard fd >= 0 else { throw StorageLocations.posixError() }
-        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
-            close(fd)
-            throw CocoaError(.fileLocking, userInfo: [NSLocalizedDescriptionKey: appLockMessage + "."])
-        }
-        return fd
+        let lockPath = state.appendingPathComponent(".app-lock").path
+        #if os(Windows)
+            var fd: Int32 = -1
+            let rc = _sopen_s(&fd, lockPath, _O_RDWR | _O_CREAT | _O_NOINHERIT, _SH_DENYRW, _S_IREAD | _S_IWRITE)
+            guard rc == 0, fd >= 0 else {
+                throw CocoaError(.fileLocking, userInfo: [NSLocalizedDescriptionKey: appLockMessage + "."])
+            }
+            return fd
+        #else
+            let fd = open(lockPath, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+            guard fd >= 0 else { throw StorageLocations.posixError() }
+            guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+                close(fd)
+                throw CocoaError(.fileLocking, userInfo: [NSLocalizedDescriptionKey: appLockMessage + "."])
+            }
+            return fd
+        #endif
     }
 
     public static func requireStorage() throws {

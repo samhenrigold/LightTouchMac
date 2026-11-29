@@ -1,4 +1,9 @@
-import CoreGraphics
+import Foundation
+import HostRuntime
+
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 
 /// A two-finger trackpad scroll over the screen as one finger dragging the content (0...1 panel space), sent as the
 /// events are handled: down at the fingers' first movement (moved by that event's own delta), moving with each

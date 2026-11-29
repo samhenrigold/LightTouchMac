@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import ZIPFoundation
+import ZipArchive
 
 @testable import FirmwareKit
 
@@ -154,7 +154,7 @@ struct Package1xEscapeTests {
         let dir = scratch("zip-bomb")
         defer { TemporaryTrees.remove(dir) }
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        let deflated = try (Data(count: Package1x.maxMember + 1) as NSData).compressed(using: .zlib) as Data
+        let deflated = try Data(count: Package1x.maxMember + 1).rawDeflated()
         func le<T: FixedWidthInteger>(_ v: T) -> [UInt8] { withUnsafeBytes(of: v.littleEndian) { Array($0) } }
         let name = Array("bomb.bin".utf8)
         let fields =

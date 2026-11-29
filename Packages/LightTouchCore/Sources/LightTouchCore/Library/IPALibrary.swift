@@ -8,9 +8,16 @@
 // is the point of this program.
 
 import Crypto
-import Darwin
 import Foundation
 import HostRuntime
+
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#elseif os(Windows)
+    import ucrt
+#endif
 
 @MainActor
 public enum IPALibrary {
@@ -361,9 +368,7 @@ public enum IPALibrary {
         try StorageLocations.privateDirectory(dir)
         let temporary = dir.appendingPathComponent(".\(UUID().uuidString).ipa")
         defer { try? fm.removeItem(at: temporary) }
-        if clonefile(source.path, temporary.path, 0) != 0 {
-            try fm.copyItem(at: source, to: temporary)
-        }
+        try PlatformFS.cloneFile(from: source, to: temporary)
         guard rename(temporary.path, destination.path) == 0 else { throw StorageLocations.posixError() }
     }
 }

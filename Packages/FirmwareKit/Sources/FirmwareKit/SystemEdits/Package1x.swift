@@ -31,8 +31,13 @@
 
 import Foundation
 import HostRuntime
-import Unrar
-import ZIPFoundation
+import ZipArchive
+
+#if !os(Windows) && canImport(Unrar)
+    import Unrar
+#endif
+#if !os(Windows)
+#endif
 
 public struct Package1x {
     public enum Item: Equatable {
@@ -271,32 +276,36 @@ public struct Package1x {
         }
         let head = (try? FileHandle(forReadingFrom: url).read(upToCount: 512)) ?? Data()
         if head.starts(with: Array("Rar!".utf8)) {
-            // RAR keeps no modes or links: files, 0644 (a Mach-O is made 0755 as it installs)
-            let rar: Unrar.Archive
-            let entries: [Unrar.Entry]
-            do {
-                rar = try Unrar.Archive(fileURL: url)
-                entries = try rar.entries()
-            } catch { throw refused("\(url.lastPathComponent) isn't a readable RAR archive (\(error))") }
-            for entry in entries {
-                let name = entry.fileName.replacingOccurrences(of: "\\", with: "/")
-                guard !entry.encrypted else { throw refused("\(name) is encrypted") }
-                guard entry.uncompressedSize <= maxMember else { throw refused("\(name) is too large") }
-                if entry.directory {
-                    try add(name, .folder)
-                    continue
-                }
-                var data = Data()
+            #if !os(Windows) && canImport(Unrar)
+                // RAR keeps no modes or links: files, 0644 (a Mach-O is made 0755 as it installs)
+                let rar: Unrar.Archive
+                let entries: [Unrar.Entry]
                 do {
-                    try rar.extract(entry) { chunk, progress in
-                        data.append(chunk)
-                        if data.count > maxMember { progress.cancel() }
+                    rar = try Unrar.Archive(fileURL: url)
+                    entries = try rar.entries()
+                } catch { throw refused("\(url.lastPathComponent) isn't a readable RAR archive (\(error))") }
+                for entry in entries {
+                    let name = entry.fileName.replacingOccurrences(of: "\\", with: "/")
+                    guard !entry.encrypted else { throw refused("\(name) is encrypted") }
+                    guard entry.uncompressedSize <= maxMember else { throw refused("\(name) is too large") }
+                    if entry.directory {
+                        try add(name, .folder)
+                        continue
                     }
-                } catch { throw refused("\(name) can't be read (\(error))") }
-                guard data.count <= maxMember else { throw refused("\(name) is too large") }
-                try add(name, .file(data, mode: 0o644))
-            }
-            return out
+                    var data = Data()
+                    do {
+                        try rar.extract(entry) { chunk, progress in
+                            data.append(chunk)
+                            if data.count > maxMember { progress.cancel() }
+                        }
+                    } catch { throw refused("\(name) can't be read (\(error))") }
+                    guard data.count <= maxMember else { throw refused("\(name) is too large") }
+                    try add(name, .file(data, mode: 0o644))
+                }
+                return out
+            #else
+                throw refused("\(url.lastPathComponent): RAR archives are not supported on this platform")
+            #endif
         }
         // a tar (.tgz, .tar.gz, .tar): ustar's magic at 257 once inflated
         if head.starts(with: [0x1F, 0x8B]) || head.count > 262 && head[257..<262] == Data("ustar".utf8) {
@@ -320,8 +329,8 @@ public struct Package1x {
             }
             return out
         }
-        let archive: ZIPFoundation.Archive
-        do { archive = try ZIPFoundation.Archive(url: url, accessMode: .read) } catch {
+        let archive: ZipArchive.Archive
+        do { archive = try ZipArchive.Archive(url: url, accessMode: .read) } catch {
             throw refused("\(url.lastPathComponent) isn't a zip, a tar or a RAR archive")
         }
         for entry in archive {
@@ -336,7 +345,7 @@ public struct Package1x {
                     data.append(chunk)
                     guard data.count <= maxMember else { throw refused("\(entry.path) is too large") }
                 }
-            } catch let e as ZIPFoundation.Archive.ArchiveError { throw refused("\(entry.path) can't be read (\(e))") }
+            } catch let e as ZipArchive.Archive.ArchiveError { throw refused("\(entry.path) can't be read (\(e))") }
             if entry.type == .symlink {
                 try add(entry.path, .link(String(decoding: data, as: UTF8.self)))
             } else {

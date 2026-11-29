@@ -61,7 +61,7 @@ do {
             out: out.appendingPathComponent("nand"), work: out,
             log: {
                 print($0)
-                fflush(stdout)
+                fflush(nil)
             })
     } else {
         _ = try N72NAND.write(

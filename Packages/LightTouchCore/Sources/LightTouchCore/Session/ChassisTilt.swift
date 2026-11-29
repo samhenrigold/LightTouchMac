@@ -3,9 +3,13 @@
 // resting gravity. This is the gesture's state and math, DisplayView's tilt without the events and the shell
 // drawing; the attitude reaches the guest's accelerometer as LinkCommand.attitude (EmulatorController.setTilt).
 
-import CoreGraphics
 import DeviceRuntime
 import Foundation
+import HostRuntime
+
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 
 public struct ChassisTilt {
     public init() {}

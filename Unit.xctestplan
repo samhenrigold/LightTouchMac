@@ -18,6 +18,13 @@
     },
     {
       "target": {
+        "containerPath": "container:Packages\/ZipArchive",
+        "identifier": "ZipArchiveTests",
+        "name": "ZipArchiveTests"
+      }
+    },
+    {
+      "target": {
         "containerPath": "container:Packages\/HostRuntime",
         "identifier": "HostRuntimeTests",
         "name": "HostRuntimeTests"

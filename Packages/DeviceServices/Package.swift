@@ -15,7 +15,8 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../HostRuntime"),
-        .package(url: "https://github.com/swiftlang/swift-subprocess.git", exact: "1.0.2")
+        .package(url: "https://github.com/swiftlang/swift-subprocess.git", exact: "1.0.2"),
+        .package(url: "https://github.com/apple/swift-system.git", exact: "1.8.1")
     ],
     targets: [
         .target(name: "HostServiceWire"),
@@ -24,7 +25,10 @@ let package = Package(
             dependencies: [
                 "HostServiceWire",
                 .product(name: "HostRuntime", package: "HostRuntime"),
-                .product(name: "Subprocess", package: "swift-subprocess")
+                .product(name: "Subprocess", package: "swift-subprocess"),
+                .product(
+                    name: "SystemPackage", package: "swift-system",
+                    condition: .when(platforms: [.linux, .windows, .android, .openbsd]))
             ]
         ),
         .testTarget(name: "HostServiceWireTests", dependencies: ["HostServiceWire"]),

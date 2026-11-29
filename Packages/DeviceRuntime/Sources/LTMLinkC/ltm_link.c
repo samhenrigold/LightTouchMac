@@ -1,3 +1,4 @@
+#ifdef __APPLE__
 #include "ltm_link.h"
 #include <servers/bootstrap.h>
 #include <errno.h>
@@ -182,3 +183,7 @@ pid_t ltm_spawn(const char *path, char *const argv[], char *const envp[], int in
     posix_spawnattr_destroy(&attr);
     return rc ? -rc : pid;
 }
+
+#else
+void ltm_link_stub(void) {}
+#endif

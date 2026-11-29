@@ -1,7 +1,14 @@
 import Crypto
-import Darwin
 import FirmwareSchema
 import Foundation
+
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#elseif os(Windows)
+    import WinSDK
+#endif
 
 /// Immutable, versioned decrypt results. Publication and inspection share a
 /// cross-process lock; a failed producer never replaces a completed result.
@@ -55,14 +62,40 @@ enum DecryptionCache {
         let key = try identity.digest
         let result = parent.appendingPathComponent(key, isDirectory: true)
         let lockFile = parent.appendingPathComponent(key + ".lock")
-        let fd = open(lockFile.path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
-        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        defer { close(fd) }
-        while flock(fd, LOCK_EX) != 0 {
-            if errno == EINTR { continue }
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
-        defer { flock(fd, LOCK_UN) }
+        #if os(Windows)
+            let handle: HANDLE = lockFile.path.withCString(encodedAs: UTF16.self) { wide in
+                CreateFileW(
+                    wide,
+                    DWORD(GENERIC_READ) | DWORD(GENERIC_WRITE),
+                    DWORD(FILE_SHARE_READ | FILE_SHARE_WRITE),
+                    nil,
+                    DWORD(OPEN_ALWAYS),
+                    DWORD(FILE_ATTRIBUTE_NORMAL),
+                    nil
+                )
+            }
+            guard handle != INVALID_HANDLE_VALUE else {
+                throw FirmwareError(.internal, "cannot open decryption cache lock")
+            }
+            defer { CloseHandle(handle) }
+            var ov = OVERLAPPED()
+            guard LockFileEx(handle, DWORD(LOCKFILE_EXCLUSIVE_LOCK), 0, 1, 0, &ov) else {
+                throw FirmwareError(.internal, "cannot lock decryption cache")
+            }
+            defer {
+                var unlockOv = OVERLAPPED()
+                _ = UnlockFileEx(handle, 0, 1, 0, &unlockOv)
+            }
+        #else
+            let fd = open(lockFile.path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+            guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            defer { close(fd) }
+            while flock(fd, LOCK_EX) != 0 {
+                if errno == EINTR { continue }
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            defer { flock(fd, LOCK_UN) }
+        #endif
         let marker = result.appendingPathComponent("manifest.json")
         if let data = try? Data(contentsOf: marker),
             let manifest = try? JSONDecoder().decode(Manifest.self, from: data),

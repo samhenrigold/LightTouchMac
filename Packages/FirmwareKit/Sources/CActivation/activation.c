@@ -6,15 +6,17 @@
 #define _DARWIN_C_SOURCE
 #define _DEFAULT_SOURCE
 #include <errno.h>
-#include <fcntl.h>
 #include <inttypes.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef LT_ACTIVATION_LIBRARY
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
 
 #define LIMIT (128u * 1024u * 1024u)
 #define NO_OFF SIZE_MAX

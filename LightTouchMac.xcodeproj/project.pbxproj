@@ -14,7 +14,7 @@
 		A1D0C0DE35000000000000005 /* HostRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = A1D0C0DE35000000000000002 /* HostRuntime */; };
 		A1D0C0DE36000000000000003 /* DeviceRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = A1D0C0DE36000000000000002 /* DeviceRuntime */; };
 		A1D0C0DE36000000000000004 /* DeviceRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = A1D0C0DE36000000000000002 /* DeviceRuntime */; };
-		A1D0C0DE37000000000000003 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = A1D0C0DE37000000000000002 /* ZIPFoundation */; };
+		A1D0C0DE37000000000000003 /* ZipArchive in Frameworks */ = {isa = PBXBuildFile; productRef = A1D0C0DE37000000000000002 /* ZipArchive */; };
 		A1D0C0DE3800000000000000030 /* Frameworks/libqemu-arm.dylib in Embed Vendor Frameworks */ = {isa = PBXBuildFile; fileRef = A1D0C0DE3800000000000000010 /* Frameworks/libqemu-arm.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		A1D0C0DE3800000000000000031 /* Frameworks/libavcodec.63.1.101.dylib in Embed Vendor Frameworks */ = {isa = PBXBuildFile; fileRef = A1D0C0DE3800000000000000011 /* Frameworks/libavcodec.63.1.101.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		A1D0C0DE3800000000000000032 /* Frameworks/libavutil.61.1.101.dylib in Embed Vendor Frameworks */ = {isa = PBXBuildFile; fileRef = A1D0C0DE3800000000000000012 /* Frameworks/libavutil.61.1.101.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
@@ -229,7 +229,7 @@
 				A1D0C0DE3B000000000000013 /* HostServiceClient in Frameworks */,
 				A1D0C0DE3C000000000000012 /* LightTouchCore in Frameworks */,
 				EA17D84D3023A55900BDF83E /* Subprocess in Frameworks */,
-				A1D0C0DE37000000000000003 /* ZIPFoundation in Frameworks */,
+				A1D0C0DE37000000000000003 /* ZipArchive in Frameworks */,
 				A1D0C0DE3D000000000000003 /* Sparkle in Frameworks */,
 				A1D0C0DE40000000000000003 /* TelemetryDeck in Frameworks */,
 			);
@@ -408,7 +408,7 @@
 				A1D0C0DE3B000000000000003 /* HostServiceClient */,
 				A1D0C0DE3C000000000000002 /* LightTouchCore */,
 				EA17D84C3023A55900BDF83E /* Subprocess */,
-				A1D0C0DE37000000000000002 /* ZIPFoundation */,
+				A1D0C0DE37000000000000002 /* ZipArchive */,
 				A1D0C0DE3D000000000000002 /* Sparkle */,
 				A1D0C0DE40000000000000002 /* TelemetryDeck */,
 			);
@@ -454,7 +454,7 @@
 				A1D0C0DE3E000000000000003 /* XCLocalSwiftPackageReference "tests/sessions" */,
 				A1D0C0DE3E000000000000004 /* XCLocalSwiftPackageReference "tests/offline" */,
 				EA17D84B3023A55900BDF83E /* XCRemoteSwiftPackageReference "swift-subprocess" */,
-				A1D0C0DE37000000000000001 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+				A1D0C0DE37000000000000001 /* XCLocalSwiftPackageReference "Packages/ZipArchive" */,
 				A1D0C0DE3D000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				A1D0C0DE40000000000000001 /* XCRemoteSwiftPackageReference "SwiftSDK" */,
 			);
@@ -699,6 +699,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = tests/sessions;
 		};
+		A1D0C0DE37000000000000001 /* XCLocalSwiftPackageReference "Packages/ZipArchive" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/ZipArchive;
+		};
 		A1D0C0DE3E000000000000004 /* XCLocalSwiftPackageReference "tests/offline" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = tests/offline;
@@ -706,14 +710,6 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		A1D0C0DE37000000000000001 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/weichsel/ZIPFoundation.git";
-			requirement = {
-				kind = exactVersion;
-				version = 0.9.20;
-			};
-		};
 		A1D0C0DE3D000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/sparkle-project/Sparkle";
@@ -751,10 +747,10 @@
 			package = A1D0C0DE36000000000000001 /* XCLocalSwiftPackageReference "Packages/DeviceRuntime" */;
 			productName = DeviceRuntime;
 		};
-		A1D0C0DE37000000000000002 /* ZIPFoundation */ = {
+		A1D0C0DE37000000000000002 /* ZipArchive */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = A1D0C0DE37000000000000001 /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
-			productName = ZIPFoundation;
+			package = A1D0C0DE37000000000000001 /* XCLocalSwiftPackageReference "Packages/ZipArchive" */;
+			productName = ZipArchive;
 		};
 		A1D0C0DE3A000000000000011 /* FirmwareKit */ = {
 			isa = XCSwiftPackageProductDependency;
