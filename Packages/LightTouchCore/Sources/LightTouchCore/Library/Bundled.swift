@@ -71,9 +71,33 @@ public nonisolated enum Bundled {
     /// device next to inaccessible or conflicting existing data.
     private static let layout: Result<StorageLocations.Layout, any Error> = Result {
         let fm = FileManager.default
+        let env = ProcessInfo.processInfo.environment
+        let home = fm.homeDirectoryForCurrentUser
+        #if os(macOS)
+            let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            let library = fm.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+        #elseif os(Windows)
+            let localAppData =
+                env["LOCALAPPDATA"]
+                .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
+                ?? home.appendingPathComponent("AppData/Local", isDirectory: true)
+            let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? localAppData
+            let library = fm.urls(for: .libraryDirectory, in: .userDomainMask).first ?? localAppData
+        #else
+            let xdgData =
+                env["XDG_DATA_HOME"]
+                .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
+                ?? home.appendingPathComponent(".local/share", isDirectory: true)
+            let xdgState =
+                env["XDG_STATE_HOME"]
+                .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
+                ?? home.appendingPathComponent(".local/state", isDirectory: true)
+            let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? xdgData
+            let library = fm.urls(for: .libraryDirectory, in: .userDomainMask).first ?? xdgState
+        #endif
         return try StorageLocations.prepare(
-            applicationSupport: fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0],
-            library: fm.urls(for: .libraryDirectory, in: .userDomainMask)[0],
+            applicationSupport: appSupport,
+            library: library,
             override: stateOverride
         )
     }
