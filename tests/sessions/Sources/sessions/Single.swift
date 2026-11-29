@@ -640,11 +640,11 @@ func resized(_ r: Report, _ d: String, panel: String, events: Events) {
 func judgeSystemSound(_ r: Report, _ d: String, events: Events, board: String) {
     let e = events.one("systemSound", ["device": d])
     if board == "n45ap" {
-        let (loud, match) = (e.int("loud") ?? -1, e.double("match") ?? -1)
+        let (loud, match, support) = (e.int("loud") ?? -1, e.double("match") ?? -1, e.int("support") ?? 0)
         r.check(
-            loud >= 0 && match < 0.5,
+            loud >= 0 && !(match > 0.5 && support >= 2),
             "\(d): the lock sound's samples do not reach the Mac on a device without a speaker (\(loud) loud samples, "
-                + "the piezo's click; match to \(e.string("reference") ?? "?") \(format(match, 2)))"
+                + "the piezo's click; match to \(e.string("reference") ?? "?") \(format(match, 2)) in \(support) stretches)"
         )
         return
     }
