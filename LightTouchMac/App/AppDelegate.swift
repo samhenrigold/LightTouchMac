@@ -219,6 +219,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         Analytics.launch()
         LegacyStoreHost.configure()
+        EmulatorHostServices.current = EmulatorHostServices(
+            signal: { name, params, value in
+                if let value { Analytics.signal(name, params, value: value) } else { Analytics.signal(name, params) }
+            },
+            fault: { Analytics.fault($0, $1) },
+            failure: { Analytics.failure($0, $1, $2) },
+            breadcrumb: { Analytics.breadcrumb($0) },
+            frontApp: { Analytics.frontApp($0, $1) },
+            freeSpace: { Analytics.freeSpace },
+            makeVibrationSink: { VibrationSound() },
+            onGuestPasteboard: { text, controller in ClipboardSharing.shared.guestCopied(text, on: controller) },
+            presentInstallError: { error, window in AppInstaller.presentError(error, window as? NSWindow) },
+            warnAppMayNotLaunch: { appName, version, window in
+                AppInstaller.warnMayNotLaunch(appName, iosVersion: version, window as? NSWindow)
+            },
+            firmwareJob: { FirmwareJobs.shared.jobs[$0] },
+            resolveNetworkAccess: { NetworkAccessPreference.resolve(profile: $0) },
+            observeHostSleep: { onWillSleep, onDidWake in
+                let center = NSWorkspace.shared.notificationCenter
+                nonisolated(unsafe) let tokens: [NSObjectProtocol] = [
+                    center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
+                        MainActor.assumeIsolated { onWillSleep() }
+                    },
+                    center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+                        MainActor.assumeIsolated { onDidWake() }
+                    }
+                ]
+                return {
+                    for token in tokens { center.removeObserver(token) }
+                }
+            }
+        )
         do { try Bundled.requireStorage() } catch {
             let alert = NSAlert()
             if (error as? CocoaError)?.code == .fileLocking {

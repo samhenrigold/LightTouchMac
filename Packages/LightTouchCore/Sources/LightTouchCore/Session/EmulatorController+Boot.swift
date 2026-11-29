@@ -1,16 +1,15 @@
-import Cocoa
 import DeviceRuntime
 import FirmwareSchema
+import Foundation
 import HostRuntime
 import HostServiceClient
 import HostServiceWire
-import LightTouchCore
 import Observation
 
 extension EmulatorController {
     // MARK: - Boot
 
-    func start() {
+    public func start() {
         guard !started else { return }
         let paths = instance.paths
         do {
@@ -23,7 +22,7 @@ extension EmulatorController {
             return
         }
         started = true
-        Analytics.signal("Device.started", analyticsParameters)
+        EmulatorHostServices.current.signal("Device.started", analyticsParameters, nil)
         transition(to: .booting)
         notices.helperStarted()  // the last boot's notices end; a fresh helper opens the files as they are now
         let process = DeviceProcess(
@@ -42,7 +41,7 @@ extension EmulatorController {
         process.onAudio = { [weak self] event in self?.audioSink?(event) }
         process.onGuestPasteboard = { [weak self] text in
             guard let self else { return }
-            ClipboardSharing.shared.guestCopied(text, on: self)
+            EmulatorHostServices.current.onGuestPasteboard(text, self)
         }
         // An empty report is the end of an agent's session (the guest reset, the agent restarted): the next agent
         // may be another version, whatever the status poll's once-a-second sample caught of the change.
@@ -55,7 +54,7 @@ extension EmulatorController {
         process.onGLESRefusals = { [weak self] lines in
             guard let self else { return }
             for refusal in glesRefusals.reports(lines, frontApp: frontBundleID) {
-                Analytics.fault("Guest.glRefused", analyticsParameters.merging(refusal) { $1 })
+                EmulatorHostServices.current.fault("Guest.glRefused", analyticsParameters.merging(refusal) { $1 })
             }
         }
         startStatusPoll()
@@ -100,7 +99,7 @@ extension EmulatorController {
                 // a storage update that couldn't run (no room, or it failed): the device starts as before
                 if let notice = admitted.report.notice {
                     self.reportDeviceNotice(notice, for: .storageUpdate)
-                    Analytics.failure("Device.storageUpdateSkipped", nil, self.analyticsParameters)
+                    EmulatorHostServices.current.failure("Device.storageUpdateSkipped", nil, self.analyticsParameters)
                 }
                 self.instance = admitted.instance
                 self.admittedStorage = admitted.proof
@@ -140,7 +139,7 @@ extension EmulatorController {
     /// The UDID the guest reports: for iPhone 5 (n42ap), the ECID-based UDID (including bases prepared before it was
     /// recorded); for older kboot iPhones prepared before their identity carried an IMEI (n90/n88 recipe 1), the one
     /// their seed-derived IMEI makes; otherwise the record's.
-    var guestUDID: String? {
+    public var guestUDID: String? {
         if profile == .n42,
             let data = try? Data(contentsOf: instance.paths.base.appendingPathComponent("identity.json")),
             let identity = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -227,7 +226,7 @@ extension EmulatorController {
 
     /// What the next fresh helper's boot would be built with (BootSettings): the record's panel, the saved
     /// Internet choice (this device's when none is saved), the debug port and the boot arguments.
-    var nextBootSettings: BootSettings {
+    public var nextBootSettings: BootSettings {
         BootSettings(
             panel: instance.panel,
             network: NetworkAccessPreference.decided() ?? network,
@@ -235,12 +234,12 @@ extension EmulatorController {
             bootArgs: DeviceOptions.bootArgs()
         )
     }
-    var nextStartChanged: Bool { bootSettings.map { $0 != nextBootSettings } ?? false }
+    public var nextStartChanged: Bool { bootSettings.map { $0 != nextBootSettings } ?? false }
 
     /// Whether this boot ends in Setup: iOS 5 or later, prepared without Skip Setup, on an overlay that hasn't finished
     /// it (its mark), read at every boot, so a Restart after Setup waits for the Home screen. Setup's end is watched on
     /// every boot that shows it (the mark, the readiness text), networked or not.
-    func readSetupExpectation() {
+    public func readSetupExpectation() {
         let setupDone = FileManager.default.fileExists(atPath: BootRecipe.setupDoneMark(overlay: overlayURL).path)
         expectsSetup = BootRecipe.setupPhonesHome(iosVersion: iosVersion) && !setupDone && lock?.skippedSetup != true
         foreground.setupGate = expectsSetup ? BootRecipe.SetupNetworkGate() : nil
@@ -273,7 +272,7 @@ extension EmulatorController {
                             Task {
                                 try? await Task.sleep(for: .seconds(2))  // the rest of the phrase's line
                                 let line = await Self.serialLine(phrase, at: serial) ?? ""
-                                Analytics.fault(
+                                EmulatorHostServices.current.fault(
                                     "Guest.fault",
                                     self.analyticsParameters.merging(["fault": phrase, "line": line]) { $1 }
                                 )
@@ -287,7 +286,7 @@ extension EmulatorController {
     }
 
     /// The serial log's last line showing `phrase`, from its last 64 KB (the fault was just printed).
-    @concurrent nonisolated static func serialLine(_ phrase: String, at url: URL) async -> String? {
+    @concurrent public nonisolated static func serialLine(_ phrase: String, at url: URL) async -> String? {
         guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? file.close() }
         let end = (try? file.seekToEnd()) ?? 0
@@ -296,17 +295,17 @@ extension EmulatorController {
     }
 
     /// iOS answered: by now launchd has mounted every volume it is going to.
-    func checkGuestMounts() {
+    public func checkGuestMounts() {
         if let fault = GuestFaults.dataVolumeFault(seen: guestFaultsSeen, dataVolume: lock?.hasDataVolume == true) {
             logEvent("guest: \(instance.name): error: \(fault)")
-            Analytics.fault("Guest.dataVolumeMissing", analyticsParameters)
+            EmulatorHostServices.current.fault("Guest.dataVolumeMissing", analyticsParameters)
         }
     }
 
     /// The guest's crash reports, read once iOS answers and every minute after, in the services worker: each process
     /// that crashed during this boot is logged once as an error. Launchd's job lines reach the serial log on two
     /// boards only (1.x's), so this is where a crash-looping daemon shows on the rest (GuestFaults.listsCrashReports).
-    func watchCrashReports() {
+    public func watchCrashReports() {
         guard GuestFaults.listsCrashReports(version: iosVersion) else { return }
         bootScope[.crashReports] = Task { [weak self] in
             while !Task.isCancelled {
@@ -322,13 +321,14 @@ extension EmulatorController {
         for process in GuestFaults.crashedProcesses(ages: ages, uptime: uptime)
         where crashesLogged.insert(process).inserted {
             logEvent("guest: \(instance.name): error: \(process) crashed (the device wrote a crash report for it)")
-            Analytics.fault("Guest.processCrashed", analyticsParameters.merging(["process": process]) { $1 })
+            EmulatorHostServices.current.fault(
+                "Guest.processCrashed", analyticsParameters.merging(["process": process]) { $1 })
         }
     }
 
     // MARK: - Files under a running device
 
-    func startFileWatch() {
+    public func startFileWatch() {
         guard fileWatch == nil, !filesMeddled else { return }
         let paths = instance.paths
         // Guest-owned files only; the app's own writes under Devices/<uuid> must not fire this.
@@ -345,7 +345,7 @@ extension EmulatorController {
         filesMeddled = true
         fileWatch = nil
         logEvent("files: \(path) changed under the running device; Stop will quit without a flush")
-        Analytics.fault("Device.filesChanged", analyticsParameters)
+        EmulatorHostServices.current.fault("Device.filesChanged", analyticsParameters)
         reportDeviceNotice(DeviceFileWatch.notice(shortName: profile.shortName), for: .files)
     }
 }
