@@ -129,7 +129,8 @@ import Testing
             try PropertyListSerialization.propertyList(from: volume.contents(wifi), format: nil) as? [String: Any]
         #expect(known?["JoinMode"] as? String == "Automatic" && known?["AllowEnable"] as? Bool == true)
         #expect(
-            (known?["List of known networks"] as? [[String: Any]])?.map { $0["SSID_STR"] as? String } == ["qemu-ios"]
+            (known?["List of known networks"] as? [[String: Any]])?.map { $0["SSID_STR"] as? String }
+                == ["Light Touch", "qemu-ios"]
         )
         #expect(wifi.uid == 0)
 
@@ -228,7 +229,8 @@ import Testing
                 format: nil
             ) as? [String: Any]
         #expect(
-            (known?["List of known networks"] as? [[String: Any]])?.map { $0["SSID_STR"] as? String } == ["qemu-ios"]
+            (known?["List of known networks"] as? [[String: Any]])?.map { $0["SSID_STR"] as? String }
+                == ["Light Touch", "qemu-ios"]
         )
         #expect((try? volume.record(at: systemSC + "/preferences.plist")) != nil)
         #expect((try? volume.record(at: Self.scPrefs + "/com.apple.wifi.plist")) == nil, "root's copy removed")

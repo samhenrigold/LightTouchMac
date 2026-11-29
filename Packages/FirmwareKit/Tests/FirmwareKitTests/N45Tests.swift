@@ -486,7 +486,10 @@ import Testing
                     format: nil
                 ) as? [String: Any]
             )
-            #expect((known["List of known networks"] as? [[String: Any]])?.first?["SSID_STR"] as? String == "qemu-ios")
+            #expect(
+                (known["List of known networks"] as? [[String: Any]])?.map { $0["SSID_STR"] as? String }
+                    == ["Light Touch", "qemu-ios"]
+            )
             #expect(!Oracle.exists(m.appendingPathComponent(rootSC)))
         }
     }

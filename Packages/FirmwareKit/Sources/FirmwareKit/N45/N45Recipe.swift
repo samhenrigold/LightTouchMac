@@ -138,10 +138,13 @@ final class N45Board: Board {
                 try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any]
             } ?? [:]
         if known["AllowEnable"] == nil { known["AllowEnable"] = wifiKnownNetwork["AllowEnable"] }
-        let list = known["List of known networks"] as? [[String: Any]] ?? []
-        if !list.contains(where: { $0["SSID_STR"] as? String == "qemu-ios" }) {
-            known["List of known networks"] = list + [qemuNetwork]
+        var list = known["List of known networks"] as? [[String: Any]] ?? []
+        for entry in [lightTouchNetwork, qemuNetwork] {
+            if let ssid = entry["SSID_STR"] as? String, !list.contains(where: { $0["SSID_STR"] as? String == ssid }) {
+                list.append(entry)
+            }
         }
+        known["List of known networks"] = list
         try v.put(
             try PropertyListSerialization.data(fromPropertyList: known, format: .xml, options: 0),
             at: wifiPrefs,
@@ -150,17 +153,22 @@ final class N45Board: Board {
         return owned + [scPrefs + "/preferences.plist", wifiPrefs]
     }
 
-    /// A device that has joined the emulator's access point before (the 88W8686 model's open "qemu-ios", channel 6):
-    /// Wi-Fi on, and the network remembered as the join left it, so configd auto-joins at boot.
-    static var wifiKnownNetwork: [String: Any] { ["AllowEnable": true, "List of known networks": [qemuNetwork]] }
+    /// A device that has joined the emulator's access point before (the 88W8686 model's open "Light Touch" / "qemu-ios",
+    /// channel 6): Wi-Fi on, and the networks remembered as the join left them, so configd auto-joins at boot.
+    static var wifiKnownNetwork: [String: Any] {
+        ["AllowEnable": true, "List of known networks": [lightTouchNetwork, qemuNetwork]]
+    }
 
     /// The emulator's access point as a known-networks entry.
-    static var qemuNetwork: [String: Any] {
+    static func knownNetwork(ssid: String) -> [String: Any] {
         [
-            "SSID_STR": "qemu-ios", "SSID": Data("qemu-ios".utf8), "AP_MODE": 2, "CAPABILITIES": 1, "CHANNEL": 6,
+            "SSID_STR": ssid, "SSID": Data(ssid.utf8), "AP_MODE": 2, "CAPABILITIES": 1, "CHANNEL": 6,
             "CHANNEL_FLAGS": 8, "BEACON_INT": 10, "HIDDEN_NETWORK": false
         ]
     }
+
+    static var lightTouchNetwork: [String: Any] { knownNetwork(ssid: "Light Touch") }
+    static var qemuNetwork: [String: Any] { knownNetwork(ssid: "qemu-ios") }
 
     let arch = "armv6"
     var seedPrefix: String { iPhone ? "iphone2g" : "ipod1g" }
