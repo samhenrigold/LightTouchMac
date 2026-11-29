@@ -96,4 +96,44 @@ struct PresentationModelsTests {
         #expect(observed == [0, 1])
         loop.cancel()
     }
+
+    @Test func deviceLibraryModelAddsRenamesAndRemovesEntries() throws {
+        let catalog = try FirmwareCatalog.load(from: LibraryFixtures.shippedCatalog)
+        guard let entry = catalog.entries.first(where: DeviceCreationModel.isStable) else { return }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "ltm-library-model-\(UUID().uuidString)",
+            isDirectory: true
+        )
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let suiteName = "com.lighttouch.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let library = DeviceLibrary(state: root)
+        let host = DeviceSessionHost(library: library, catalog: catalog)
+        let jobs = FirmwareJobs(
+            catalog: catalog,
+            library: library,
+            presentError: { _ in }
+        )
+        let model = DeviceLibraryModel(host: host, jobs: jobs, defaults: defaults)
+        defer { model.invalidate() }
+
+        model.add([entry.id])
+        #expect(model.entries.map(\.id).contains(entry.id))
+        #expect(model.selectedEntryIDs == [entry.id])
+
+        model.rename(entry, to: "Lab Device")
+        #expect(model.customName(for: entry) == "Lab Device")
+        #expect(model.displayName(for: entry) == "“Lab Device”")
+
+        let batch = model.deletionBatch(for: [entry], canDelete: { _ in true })
+        #expect(batch.remove.map(\.id) == [entry.id])
+        #expect(batch.delete.isEmpty)
+
+        model.removeFromList(entry)
+        #expect(!model.entries.map(\.id).contains(entry.id))
+    }
 }
