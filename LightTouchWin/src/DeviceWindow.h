@@ -131,6 +131,8 @@ class DeviceWindow {
 
             m_device = *fresh;
             m_isPaused = false;
+            m_isDeviceSleeping = false;
+            UpdateSleepPresentation(false);
             if (m_miPauseResume)
                 m_miPauseResume.Text(L"Pause");
 
@@ -440,6 +442,12 @@ class DeviceWindow {
                         }
                     } else if (wParam == kPrepTimerId) {
                         self->m_app->Bridge().Pump();
+                        if (self->m_activeSection == MainSection::Device && self->m_device.isLiveQemuRunning) {
+                            bool sleeping = self->m_app->Bridge().IsSleeping(self->m_device.id);
+                            self->UpdateSleepPresentation(sleeping);
+                        } else if (self->m_isDeviceSleeping) {
+                            self->UpdateSleepPresentation(false);
+                        }
                         bool anyPrep = self->m_app->HasActivePrepJobs();
                         for (auto const &d : self->m_app->Devices()) {
                             if (d.isPreparing) {
@@ -464,6 +472,9 @@ class DeviceWindow {
                     return 0;
                 case WM_APP + 10:
                     self->m_app->OnSwiftStateChangedOnUIThread();
+                    return 0;
+                case WM_APP + 11:
+                    self->ProcessPendingNavInvocation();
                     return 0;
                 case WM_DROPFILES: {
                     HDROP drop = reinterpret_cast<HDROP>(wParam);
@@ -556,6 +567,9 @@ class DeviceWindow {
                         e.Handled(true);
                     }
                 }
+            } else if (key == winrt::Windows::System::VirtualKey::Space && m_isDeviceSleeping && m_displayView) {
+                m_displayView->TriggerLockButton();
+                e.Handled(true);
             } else if (ctrl && !shift && key == winrt::Windows::System::VirtualKey::N) {
                 m_app->ShowAddDeviceWindow(m_hwnd);
                 e.Handled(true);
@@ -594,21 +608,22 @@ class DeviceWindow {
         m_navView.FooterMenuItems().Append(m_navStorage);
 
         m_navView.ItemInvoked([this](auto const &, muxc::NavigationViewItemInvokedEventArgs const &args) {
+            // Defer navigation via PostMessage so ItemInvoked returns cleanly to WinUI before MenuItems() is rebuilt
             if (args.IsSettingsInvoked()) {
-                ShowSection(MainSection::Settings);
+                m_pendingNavIsSettings = true;
+                m_pendingNavTag.clear();
+            } else if (auto container = args.InvokedItemContainer()) {
+                if (auto tag = container.Tag().try_as<winrt::hstring>()) {
+                    m_pendingNavIsSettings = false;
+                    m_pendingNavTag = WideToUtf8(*tag);
+                } else {
+                    return;
+                }
+            } else {
                 return;
             }
-            if (auto container = args.InvokedItemContainer()) {
-                if (auto tag = container.Tag().try_as<winrt::hstring>()) {
-                    if (*tag == L"__add_device__") {
-                        m_app->ShowAddDeviceWindow(m_hwnd);
-                    } else if (*tag == L"__storage__") {
-                        ShowSection(MainSection::Storage);
-                    } else if (!tag->empty()) {
-                        SelectDevice(WideToUtf8(*tag), true);
-                    }
-                }
-            }
+            if (m_hwnd)
+                PostMessageW(m_hwnd, WM_APP + 11, 0, 0);
         });
 
         m_contentHost = wuxc::Grid();
@@ -652,6 +667,15 @@ class DeviceWindow {
         wuxc::Grid::SetColumn(m_stoppedOverlay, 0);
         wuxc::Canvas::SetZIndex(m_stoppedOverlay, 8);
         m_workspaceGrid.Children().Append(m_stoppedOverlay);
+
+        // Centered Mac-parity Sleep overlay (floating animated Zzz + Wake button)
+        m_sleepOverlay = wuxc::Grid();
+        m_sleepOverlay.HorizontalAlignment(wux::HorizontalAlignment::Center);
+        m_sleepOverlay.VerticalAlignment(wux::VerticalAlignment::Center);
+        m_sleepOverlay.Visibility(wux::Visibility::Collapsed);
+        wuxc::Grid::SetColumn(m_sleepOverlay, 0);
+        wuxc::Canvas::SetZIndex(m_sleepOverlay, 9);
+        m_workspaceGrid.Children().Append(m_sleepOverlay);
 
         // Floating WinUI 2.7 InfoBar overlay (bottom of display well — never jumps D3D11 viewport!)
         m_infoBar = muxc::InfoBar();
@@ -3131,6 +3155,182 @@ class DeviceWindow {
         return sv;
     }
 
+    void ProcessPendingNavInvocation() {
+        if (m_pendingNavIsSettings) {
+            m_pendingNavIsSettings = false;
+            ShowSection(MainSection::Settings);
+            return;
+        }
+        std::string tag = std::move(m_pendingNavTag);
+        m_pendingNavTag.clear();
+        if (tag == "__add_device__") {
+            m_app->ShowAddDeviceWindow(m_hwnd);
+        } else if (tag == "__storage__") {
+            ShowSection(MainSection::Storage);
+        } else if (!tag.empty()) {
+            SelectDevice(tag, true);
+        }
+    }
+
+    void UpdateSleepPresentation(bool sleeping) {
+        if (sleeping == m_isDeviceSleeping)
+            return;
+        m_isDeviceSleeping = sleeping;
+
+        // Smooth 300ms device opacity fade (1.0 awake <-> 0.45 sleeping, matching macOS DisplayView.swift)
+        if (m_displayView) {
+            auto rootEl = m_displayView->RootElement();
+            wuxma::Storyboard opSb;
+            wuxma::DoubleAnimation opAnim;
+            opAnim.To(sleeping ? 0.45 : 1.0);
+            opAnim.Duration(wux::DurationHelper::FromTimeSpan(std::chrono::milliseconds(300)));
+            wuxma::Storyboard::SetTarget(opAnim, rootEl);
+            wuxma::Storyboard::SetTargetProperty(opAnim, L"Opacity");
+            opSb.Children().Append(opAnim);
+            opSb.Begin();
+        }
+
+        if (!m_sleepOverlay)
+            return;
+        if (m_sleepStoryboard) {
+            m_sleepStoryboard.Stop();
+            m_sleepStoryboard = nullptr;
+        }
+        m_sleepOverlay.Children().Clear();
+
+        if (!sleeping) {
+            m_sleepOverlay.Visibility(wux::Visibility::Collapsed);
+            return;
+        }
+
+        m_sleepOverlay.Visibility(wux::Visibility::Visible);
+
+        wuxc::StackPanel sp;
+        sp.HorizontalAlignment(wux::HorizontalAlignment::Center);
+        sp.VerticalAlignment(wux::VerticalAlignment::Center);
+        sp.Spacing(12);
+
+        // Animated floating "Z z z" canvas (160x100 ep, staggered 2.4s repeating float + drift + fade)
+        wuxc::Canvas animCanvas;
+        animCanvas.Width(160);
+        animCanvas.Height(100);
+        animCanvas.HorizontalAlignment(wux::HorizontalAlignment::Center);
+
+        wuxma::Storyboard sb;
+        sb.RepeatBehavior(wuxma::RepeatBehaviorHelper::Forever());
+
+        struct ZSpec {
+            wchar_t const *ch;
+            double fontSize;
+            double startX;
+            double startY;
+            int delayMs;
+        };
+        ZSpec specs[3] = {
+            {L"Z", 22.0, 52.0, 62.0, 0},
+            {L"Z", 28.0, 74.0, 48.0, 700},
+            {L"Z", 36.0, 98.0, 32.0, 1400},
+        };
+        auto cycleDur = wux::DurationHelper::FromTimeSpan(std::chrono::milliseconds(2400));
+        wuxma::CubicEase easeOut;
+        easeOut.EasingMode(wuxma::EasingMode::EaseOut);
+
+        for (auto const &z : specs) {
+            wuxc::TextBlock tb;
+            tb.Text(z.ch);
+            tb.FontSize(z.fontSize);
+            tb.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
+            tb.Foreground(MakeBrush(0xFF, 0xFF, 0xFF, 0xFF));
+            tb.Opacity(0.0);
+            wuxc::Canvas::SetLeft(tb, z.startX);
+            wuxc::Canvas::SetTop(tb, z.startY);
+
+            wuxm::CompositeTransform ct;
+            ct.ScaleX(0.7);
+            ct.ScaleY(0.7);
+            tb.RenderTransform(ct);
+            tb.RenderTransformOrigin({0.5f, 0.5f});
+            animCanvas.Children().Append(tb);
+
+            wf::TimeSpan beginTime = std::chrono::milliseconds(z.delayMs);
+
+            wuxma::DoubleAnimation dy;
+            dy.From(0.0);
+            dy.To(-36.0);
+            dy.Duration(cycleDur);
+            dy.BeginTime(beginTime);
+            dy.EasingFunction(easeOut);
+            dy.RepeatBehavior(wuxma::RepeatBehaviorHelper::Forever());
+            wuxma::Storyboard::SetTarget(dy, ct);
+            wuxma::Storyboard::SetTargetProperty(dy, L"TranslateY");
+            sb.Children().Append(dy);
+
+            wuxma::DoubleAnimation dx;
+            dx.From(0.0);
+            dx.To(16.0);
+            dx.Duration(cycleDur);
+            dx.BeginTime(beginTime);
+            dx.EasingFunction(easeOut);
+            dx.RepeatBehavior(wuxma::RepeatBehaviorHelper::Forever());
+            wuxma::Storyboard::SetTarget(dx, ct);
+            wuxma::Storyboard::SetTargetProperty(dx, L"TranslateX");
+            sb.Children().Append(dx);
+
+            wuxma::DoubleAnimation sx;
+            sx.From(0.7);
+            sx.To(1.15);
+            sx.Duration(cycleDur);
+            sx.BeginTime(beginTime);
+            sx.RepeatBehavior(wuxma::RepeatBehaviorHelper::Forever());
+            wuxma::Storyboard::SetTarget(sx, ct);
+            wuxma::Storyboard::SetTargetProperty(sx, L"ScaleX");
+            sb.Children().Append(sx);
+
+            wuxma::DoubleAnimation sy;
+            sy.From(0.7);
+            sy.To(1.15);
+            sy.Duration(cycleDur);
+            sy.BeginTime(beginTime);
+            sy.RepeatBehavior(wuxma::RepeatBehaviorHelper::Forever());
+            wuxma::Storyboard::SetTarget(sy, ct);
+            wuxma::Storyboard::SetTargetProperty(sy, L"ScaleY");
+            sb.Children().Append(sy);
+
+            wuxma::DoubleAnimationUsingKeyFrames opKf;
+            opKf.BeginTime(beginTime);
+            opKf.RepeatBehavior(wuxma::RepeatBehaviorHelper::Forever());
+            auto addKf = [&](int ms, double val) {
+                wuxma::LinearDoubleKeyFrame kf;
+                kf.KeyTime(wuxma::KeyTimeHelper::FromTimeSpan(std::chrono::milliseconds(ms)));
+                kf.Value(val);
+                opKf.KeyFrames().Append(kf);
+            };
+            addKf(0, 0.0);
+            addKf(450, 0.95);
+            addKf(1600, 0.75);
+            addKf(2400, 0.0);
+            wuxma::Storyboard::SetTarget(opKf, tb);
+            wuxma::Storyboard::SetTargetProperty(opKf, L"Opacity");
+            sb.Children().Append(opKf);
+        }
+
+        sp.Children().Append(animCanvas);
+
+        wuxc::Button wakeBtn;
+        wakeBtn.Content(winrt::box_value(L"Wake"));
+        wakeBtn.MinWidth(96);
+        wakeBtn.HorizontalAlignment(wux::HorizontalAlignment::Center);
+        wakeBtn.Click([this](auto const &, auto const &) {
+            if (m_displayView)
+                m_displayView->TriggerLockButton();
+        });
+        sp.Children().Append(wakeBtn);
+
+        m_sleepOverlay.Children().Append(sp);
+        m_sleepStoryboard = sb;
+        m_sleepStoryboard.Begin();
+    }
+
     // Single-window NavigationView shell state
     muxc::NavigationView m_navView{nullptr};
     muxc::NavigationViewItem m_navAddDevice{nullptr};
@@ -3139,6 +3339,11 @@ class DeviceWindow {
     wuxc::Grid m_deviceContainer{nullptr};
     wuxc::Grid m_sectionPageHost{nullptr};
     wuxc::Grid m_stoppedOverlay{nullptr};
+    wuxc::Grid m_sleepOverlay{nullptr};
+    wuxma::Storyboard m_sleepStoryboard{nullptr};
+    bool m_isDeviceSleeping = false;
+    bool m_pendingNavIsSettings = false;
+    std::string m_pendingNavTag;
     wuxc::TextBlock m_storageDevCount{nullptr};
     wuxc::Button m_copyDiagBtn{nullptr};
     MainSection m_activeSection = MainSection::Device;

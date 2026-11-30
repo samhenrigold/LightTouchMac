@@ -480,6 +480,11 @@ class D3D11DeviceView {
             m_panelH = e.NewSize().Height;
             EnsureSwapChain();
             Present();
+            if (m_rotTransform && !m_rotStoryboard) {
+                double s = ComputeRotationScale(m_rotation);
+                m_rotTransform.ScaleX(s);
+                m_rotTransform.ScaleY(s);
+            }
         });
         m_panel.CompositionScaleChanged([this](auto const &, auto const &) {
             EnsureSwapChain();
@@ -708,12 +713,14 @@ class D3D11DeviceView {
         RectF screenRect; // Inner LCD screen rect in swapchain pixels
     };
 
-    // Unified layout transform used by BOTH Present() and HitTest*()
+    // Unified portrait-space layout transform used by BOTH Present() and HitTest*().
+    // Rotation is applied purely by m_rotTransform on m_panel (matching macOS shellLayer),
+    // so SwapChain pixels never re-orient and WinUI automatically inverse-transforms pointer hit-tests!
     LayoutRects ComputeLayout() const {
         const float sw = static_cast<float>(m_swapW);
         const float sh = static_cast<float>(m_swapH);
         const float dpiScale = m_panel ? std::max(1.0f, m_panel.CompositionScaleX()) : 1.0f;
-        const float margin = 16.0f * dpiScale; // 16ep consistent margin across 100/125/150/200% DPI
+        const float margin = 16.0f * dpiScale;
         const float availW = std::max(32.0f, sw - margin * 2.0f);
         const float availH = std::max(32.0f, sh - margin * 2.0f);
 
@@ -721,57 +728,35 @@ class D3D11DeviceView {
         if (m_showBezel && m_hasFrameArt) {
             float specW = static_cast<float>(std::max(1, m_artSpec.imgW));
             float specH = static_cast<float>(std::max(1, m_artSpec.imgH));
-            float effArtW = (m_rotation % 180 == 0) ? specW : specH;
-            float effArtH = (m_rotation % 180 == 0) ? specH : specW;
 
-            float scale = std::min(availW / effArtW, availH / effArtH);
+            float scale = std::min(availW / specW, availH / specH);
             if (m_zoom == ZoomMode::ActualPixels) {
                 float s1 = static_cast<float>(m_guestW) / static_cast<float>(m_artSpec.cutW);
-                if (effArtW * s1 <= availW && effArtH * s1 <= availH)
+                if (specW * s1 <= availW && specH * s1 <= availH)
                     scale = s1;
             } else if (m_zoom == ZoomMode::Scale2x) {
                 float s2 = static_cast<float>(m_guestW * 2) / static_cast<float>(m_artSpec.cutW);
-                if (effArtW * s2 <= availW && effArtH * s2 <= availH)
+                if (specW * s2 <= availW && specH * s2 <= availH)
                     scale = s2;
             }
 
-            out.frameRect.w = effArtW * scale;
-            out.frameRect.h = effArtH * scale;
+            out.frameRect.w = specW * scale;
+            out.frameRect.h = specH * scale;
             out.frameRect.x = (sw - out.frameRect.w) * 0.5f;
             out.frameRect.y = (sh - out.frameRect.h) * 0.5f;
 
-            // Normalized screen cutout inside the unrotated 2D frame (always normalized to Board.swift spec dimensions)
             float nx0 = static_cast<float>(m_artSpec.cutX) / specW;
             float ny0 = static_cast<float>(m_artSpec.cutY) / specH;
             float nx1 = static_cast<float>(m_artSpec.cutX + m_artSpec.cutW) / specW;
             float ny1 = static_cast<float>(m_artSpec.cutY + m_artSpec.cutH) / specH;
 
-            // Rotate cutout box according to m_rotation
-            float rx0 = nx0, ry0 = ny0, rx1 = nx1, ry1 = ny1;
-            if (m_rotation == 90) {
-                rx0 = 1.0f - ny1;
-                rx1 = 1.0f - ny0;
-                ry0 = nx0;
-                ry1 = nx1;
-            } else if (m_rotation == 180) {
-                rx0 = 1.0f - nx1;
-                rx1 = 1.0f - nx0;
-                ry0 = 1.0f - ny1;
-                ry1 = 1.0f - ny0;
-            } else if (m_rotation == 270) {
-                rx0 = ny0;
-                rx1 = ny1;
-                ry0 = 1.0f - nx1;
-                ry1 = 1.0f - nx0;
-            }
-
-            out.screenRect.x = out.frameRect.x + rx0 * out.frameRect.w;
-            out.screenRect.y = out.frameRect.y + ry0 * out.frameRect.h;
-            out.screenRect.w = (rx1 - rx0) * out.frameRect.w;
-            out.screenRect.h = (ry1 - ry0) * out.frameRect.h;
+            out.screenRect.x = out.frameRect.x + nx0 * out.frameRect.w;
+            out.screenRect.y = out.frameRect.y + ny0 * out.frameRect.h;
+            out.screenRect.w = (nx1 - nx0) * out.frameRect.w;
+            out.screenRect.h = (ny1 - ny0) * out.frameRect.h;
         } else {
-            float effW = (m_rotation % 180 == 0) ? static_cast<float>(m_guestW) : static_cast<float>(m_guestH);
-            float effH = (m_rotation % 180 == 0) ? static_cast<float>(m_guestH) : static_cast<float>(m_guestW);
+            float effW = static_cast<float>(m_guestW);
+            float effH = static_cast<float>(m_guestH);
             float scale = std::min(availW / effW, availH / effH);
             if (m_zoom == ZoomMode::ActualPixels && effW <= availW && effH <= availH)
                 scale = 1.0f;
@@ -787,6 +772,22 @@ class D3D11DeviceView {
         return out;
     }
 
+    double ComputeRotationScale(int rotDeg) const {
+        if (rotDeg % 180 == 0 || m_swapW < 2 || m_swapH < 2)
+            return 1.0;
+        auto portrait = ComputeLayout().frameRect;
+        if (portrait.w < 1.0f || portrait.h < 1.0f)
+            return 1.0;
+        const float sw = static_cast<float>(m_swapW);
+        const float sh = static_cast<float>(m_swapH);
+        const float dpiScale = m_panel ? std::max(1.0f, m_panel.CompositionScaleX()) : 1.0f;
+        const float margin = 16.0f * dpiScale;
+        const float availW = std::max(32.0f, sw - margin * 2.0f);
+        const float availH = std::max(32.0f, sh - margin * 2.0f);
+        // When rotated 90/270, portrait.h spans horizontally (availW) and portrait.w spans vertically (availH)
+        return static_cast<double>(std::min(availW / portrait.h, availH / portrait.w));
+    }
+
     // Check if a click landed on the real 2D device frame's Home button
     bool HitTestFrameHomeButton(float dipX, float dipY) const {
         if (!m_hasFrameArt || m_swapW < 2 || m_swapH < 2)
@@ -800,19 +801,8 @@ class D3D11DeviceView {
         if (px < fr.x || px > fr.x + fr.w || py < fr.y || py > fr.y + fr.h)
             return false;
 
-        float u = (px - fr.x) / std::max(1.0f, fr.w);
-        float v = (py - fr.y) / std::max(1.0f, fr.h);
-        float su = u, sv = v;
-        if (m_rotation == 90) {
-            su = v;
-            sv = 1.0f - u;
-        } else if (m_rotation == 180) {
-            su = 1.0f - u;
-            sv = 1.0f - v;
-        } else if (m_rotation == 270) {
-            su = 1.0f - v;
-            sv = u;
-        }
+        float su = (px - fr.x) / std::max(1.0f, fr.w);
+        float sv = (py - fr.y) / std::max(1.0f, fr.h);
 
         float specW = static_cast<float>(std::max(1, m_artSpec.imgW));
         float specH = static_cast<float>(std::max(1, m_artSpec.imgH));
@@ -838,26 +828,8 @@ class D3D11DeviceView {
         if (!clamp && (px < r.x || px > r.x + r.w || py < r.y || py > r.y + r.h)) {
             return false;
         }
-        double u = std::clamp<double>((px - r.x) / std::max(1.0f, r.w), 0.0, 1.0);
-        double v = std::clamp<double>((py - r.y) / std::max(1.0f, r.h), 0.0, 1.0);
-        switch (m_rotation) {
-            case 90:
-                outNx = v;
-                outNy = 1.0 - u;
-                break;
-            case 180:
-                outNx = 1.0 - u;
-                outNy = 1.0 - v;
-                break;
-            case 270:
-                outNx = 1.0 - v;
-                outNy = u;
-                break;
-            default:
-                outNx = u;
-                outNy = v;
-                break;
-        }
+        outNx = std::clamp<double>((px - r.x) / std::max(1.0f, r.w), 0.0, 1.0);
+        outNy = std::clamp<double>((py - r.y) / std::max(1.0f, r.h), 0.0, 1.0);
         return true;
     }
 
@@ -982,20 +954,9 @@ class D3D11DeviceView {
                 uint32_t *row = m_bezelCache.data() + static_cast<size_t>(y) * sw;
                 float v = (static_cast<float>(y) - fr.y) * invH;
                 for (int x = fx0; x < fx1; ++x) {
-                    float u = (static_cast<float>(x) - fr.x) * invW;
-                    float su = u, sv = v;
-                    if (m_rotation == 90) {
-                        su = v;
-                        sv = 1.0f - u;
-                    } else if (m_rotation == 180) {
-                        su = 1.0f - u;
-                        sv = 1.0f - v;
-                    } else if (m_rotation == 270) {
-                        su = 1.0f - v;
-                        sv = u;
-                    }
+                    float su = (static_cast<float>(x) - fr.x) * invW;
                     int ax = std::clamp(static_cast<int>(su * maxAX + 0.5f), 0, m_artW - 1);
-                    int ay = std::clamp(static_cast<int>(sv * maxAY + 0.5f), 0, m_artH - 1);
+                    int ay = std::clamp(static_cast<int>(v * maxAY + 0.5f), 0, m_artH - 1);
                     uint32_t sample = artSrc[ay * m_artW + ax];
                     if ((sample >> 24) != 0) {
                         row[x] = AlphaBlend(row[x], sample);
@@ -1059,30 +1020,18 @@ class D3D11DeviceView {
             layout.screenRect.x += static_cast<float>(shakeDx);
         }
 
-        // Subtle Home button press highlight on the 2D bezel
+        // Subtle Home button press highlight on the portrait 2D bezel
         if (m_homePressTicks > 0 && m_showBezel && m_hasFrameArt) {
             auto const &fr = layout.frameRect;
             float specW = static_cast<float>(std::max(1, m_artSpec.imgW));
             float specH = static_cast<float>(std::max(1, m_artSpec.imgH));
-            float su = 0.5f;
-            float sv = ((specH - static_cast<float>(m_artSpec.homeBottomInset)) -
-                        static_cast<float>(m_artSpec.homeDiameter) * 0.5f) /
-                       specH;
-            float u = su, v = sv;
-            if (m_rotation == 90) {
-                u = 1.0f - sv;
-                v = su;
-            } else if (m_rotation == 180) {
-                u = 1.0f - su;
-                v = 1.0f - sv;
-            } else if (m_rotation == 270) {
-                u = sv;
-                v = 1.0f - su;
-            }
+            float u = 0.5f;
+            float v = ((specH - static_cast<float>(m_artSpec.homeBottomInset)) -
+                       static_cast<float>(m_artSpec.homeDiameter) * 0.5f) /
+                      specH;
             float hcx = fr.x + u * fr.w;
             float hcy = fr.y + v * fr.h;
-            float rad = (static_cast<float>(m_artSpec.homeDiameter) * 0.45f) *
-                        (fr.w / ((m_rotation % 180 == 0) ? specW : specH));
+            float rad = (static_cast<float>(m_artSpec.homeDiameter) * 0.45f) * (fr.w / specW);
             int hx0 = std::max(0, static_cast<int>(std::floor(hcx - rad)));
             int hy0 = std::max(0, static_cast<int>(std::floor(hcy - rad)));
             int hx1 = std::min(sw, static_cast<int>(std::ceil(hcx + rad)));
@@ -1107,26 +1056,15 @@ class D3D11DeviceView {
         int gx1 = std::min(sw, static_cast<int>(std::ceil(sr.x + sr.w)));
         int gy1 = std::min(sh, static_cast<int>(std::ceil(sr.y + sr.h)));
         const uint32_t *src = reinterpret_cast<const uint32_t *>(m_frameBuffer.data());
-        float effGW = (m_rotation % 180 == 0) ? static_cast<float>(m_guestW) : static_cast<float>(m_guestH);
+        float effGW = static_cast<float>(m_guestW);
         bool useNearest = (m_zoom == ZoomMode::ActualPixels || m_zoom == ZoomMode::Scale2x) ||
                           (std::fabs(sr.w - effGW) < 1.0f || std::fabs(sr.w - effGW * 2.0f) < 1.0f);
 
         for (int y = gy0; y < gy1; ++y) {
             uint32_t *row = reinterpret_cast<uint32_t *>(dst + y * pitch);
-            float v = (static_cast<float>(y) - sr.y) / std::max(1.0f, sr.h);
+            float sv = (static_cast<float>(y) - sr.y) / std::max(1.0f, sr.h);
             for (int x = gx0; x < gx1; ++x) {
-                float u = (static_cast<float>(x) - sr.x) / std::max(1.0f, sr.w);
-                float su = u, sv = v;
-                if (m_rotation == 90) {
-                    su = v;
-                    sv = 1.0f - u;
-                } else if (m_rotation == 180) {
-                    su = 1.0f - u;
-                    sv = 1.0f - v;
-                } else if (m_rotation == 270) {
-                    su = 1.0f - v;
-                    sv = u;
-                }
+                float su = (static_cast<float>(x) - sr.x) / std::max(1.0f, sr.w);
                 if (useNearest) {
                     int sxIdx = std::clamp(static_cast<int>(su * m_guestW), 0, m_guestW - 1);
                     int syIdx = std::clamp(static_cast<int>(sv * m_guestH), 0, m_guestH - 1);
@@ -1180,53 +1118,59 @@ class D3D11DeviceView {
     bool m_hasLiveFrames = false;
 
     void StartRotationAnimation(int deltaDeg) {
-        auto oldLayout = ComputeLayout();
-        float oldLong = std::max(oldLayout.frameRect.w, oldLayout.frameRect.h);
         m_rotation = (m_rotation + (deltaDeg > 0 ? 90 : 270)) % 360;
-        auto newLayout = ComputeLayout();
-        float newLong = std::max(newLayout.frameRect.w, newLayout.frameRect.h);
+        double targetAngle = m_visualAngleDeg + static_cast<double>(deltaDeg);
+        double targetScale = ComputeRotationScale(m_rotation);
+        m_visualAngleDeg = targetAngle;
 
-        Present();
+        if (!m_rotTransform)
+            return;
 
-        if (m_rotTransform) {
-            double curDeg = m_rotTransform.Rotation();
-            if (m_rotStoryboard) {
-                m_rotStoryboard.Stop();
-                m_rotStoryboard = nullptr;
-            }
-            double startDeg = curDeg - static_cast<double>(deltaDeg);
-            double startScale = (oldLong > 1.0f && newLong > 1.0f) ? (oldLong / newLong) : 1.0;
-
-            wuxma::Storyboard sb;
-            auto dur = wux::DurationHelper::FromTimeSpan(std::chrono::milliseconds(240));
-            wuxma::CubicEase ease;
-            ease.EasingMode(wuxma::EasingMode::EaseInOut);
-
-            auto addAnim = [&](wchar_t const *prop, double fromVal, double toVal) {
-                wuxma::DoubleAnimation anim;
-                anim.From(fromVal);
-                anim.To(toVal);
-                anim.Duration(dur);
-                anim.EasingFunction(ease);
-                anim.EnableDependentAnimation(false);
-                wuxma::Storyboard::SetTarget(anim, m_rotTransform);
-                wuxma::Storyboard::SetTargetProperty(anim, prop);
-                sb.Children().Append(anim);
-            };
-            addAnim(L"Rotation", startDeg, 0.0);
-            addAnim(L"ScaleX", startScale, 1.0);
-            addAnim(L"ScaleY", startScale, 1.0);
-
-            m_rotTransform.Rotation(startDeg);
-            m_rotTransform.ScaleX(startScale);
-            m_rotTransform.ScaleY(startScale);
-            m_rotStoryboard = sb;
-            m_rotStoryboard.Begin();
+        double curDeg = m_rotTransform.Rotation();
+        double curScale = m_rotTransform.ScaleX();
+        if (m_rotStoryboard) {
+            m_rotStoryboard.Stop();
+            m_rotStoryboard = nullptr;
         }
+        m_rotTransform.Rotation(curDeg);
+        m_rotTransform.ScaleX(curScale);
+        m_rotTransform.ScaleY(curScale);
+
+        wuxma::Storyboard sb;
+        auto dur = wux::DurationHelper::FromTimeSpan(std::chrono::milliseconds(240));
+        wuxma::CubicEase ease;
+        ease.EasingMode(wuxma::EasingMode::EaseInOut);
+
+        auto addAnim = [&](wchar_t const *prop, double fromVal, double toVal) {
+            wuxma::DoubleAnimation anim;
+            anim.From(fromVal);
+            anim.To(toVal);
+            anim.Duration(dur);
+            anim.EasingFunction(ease);
+            anim.EnableDependentAnimation(false);
+            wuxma::Storyboard::SetTarget(anim, m_rotTransform);
+            wuxma::Storyboard::SetTargetProperty(anim, prop);
+            sb.Children().Append(anim);
+        };
+        addAnim(L"Rotation", curDeg, targetAngle);
+        addAnim(L"ScaleX", curScale, targetScale);
+        addAnim(L"ScaleY", curScale, targetScale);
+
+        m_rotStoryboard = sb;
+        m_rotStoryboard.Completed([this, targetAngle, targetScale](auto const &, auto const &) {
+            if (m_rotTransform) {
+                m_rotTransform.Rotation(targetAngle);
+                m_rotTransform.ScaleX(targetScale);
+                m_rotTransform.ScaleY(targetScale);
+            }
+            m_rotStoryboard = nullptr;
+        });
+        m_rotStoryboard.Begin();
     }
 
     ZoomMode m_zoom = ZoomMode::Fit;
     int m_rotation = 0;
+    double m_visualAngleDeg = 0.0;
     wuxm::CompositeTransform m_rotTransform{nullptr};
     wuxma::Storyboard m_rotStoryboard{nullptr};
     struct ActivePointer {

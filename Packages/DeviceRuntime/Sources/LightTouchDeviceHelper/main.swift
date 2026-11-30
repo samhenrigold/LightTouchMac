@@ -50,6 +50,7 @@
     private typealias UIPasteFn = @convention(c) (UnsafePointer<CChar>) -> Void
     private typealias UIBatteryFn = @convention(c) (Int32, Int32) -> Bool
     private typealias UIUsbFn = @convention(c) (Bool) -> Bool
+    private typealias UIIntFn = @convention(c) () -> Int32
     private typealias UIVoidFn = @convention(c) () -> Void
 
     private final class QemuLibrary: @unchecked Sendable {
@@ -71,6 +72,7 @@
         let uiUsbConnection: UIUsbFn?
         let uiSnapshotSave2: UIPasteFn?
         let uiSnapshotResume: UIVoidFn?
+        let uiBacklightLevel: UIIntFn?
         let uiQuit: UIVoidFn?
         let uiPowerdown: UIVoidFn?
         let uiShutdown: UIVoidFn?
@@ -119,6 +121,7 @@
             self.uiUsbConnection = opt("qemu_ios_ui_usb_connection", as: UIUsbFn.self)
             self.uiSnapshotSave2 = opt("qemu_ios_snapshot_save2", as: UIPasteFn.self)
             self.uiSnapshotResume = opt("qemu_ios_snapshot_resume", as: UIVoidFn.self)
+            self.uiBacklightLevel = opt("qemu_ios_ui_backlight_level", as: UIIntFn.self)
             self.uiQuit = opt("qemu_ios_ui_quit", as: UIVoidFn.self)
             self.uiPowerdown = opt("qemu_ios_ui_powerdown", as: UIVoidFn.self)
             self.uiShutdown = opt("qemu_ios_ui_shutdown", as: UIVoidFn.self)
@@ -197,6 +200,7 @@
         state.lastSeq = seq
         _ = state.writer.publish(pixels: ptr, width: Int(w), height: Int(h), opaque: false)
         state.status[.uiReady] = 1
+        state.status[.backlightLevel] = UInt64(bitPattern: Int64(qemu.uiBacklightLevel?() ?? -1))
         state.status.bumpHeartbeat()
     }
 
@@ -447,6 +451,14 @@
         state.status[.qemuState] = QemuState.running.rawValue
         let opaque = Unmanaged.passUnretained(state).toOpaque()
         lib.uiAttach(helperFrameReady, opaque)
+        // Poll backlight level every 200ms so display sleep is detected even after LCD stops producing frames
+        Thread.detachNewThread {
+            while state.booted {
+                state.status[.backlightLevel] = UInt64(bitPattern: Int64(lib.uiBacklightLevel?() ?? -1))
+                state.status.bumpHeartbeat()
+                Thread.sleep(forTimeInterval: 0.2)
+            }
+        }
         let argv = config.argv
         var cStrings: [UnsafeMutablePointer<CChar>?] = argv.map { strdup($0) }
         cStrings.append(nil)

@@ -144,6 +144,7 @@ class SwiftBridgeClient {
         m_renameDevice = reinterpret_cast<RenameDeviceFn>(GetProcAddress(m_mod, "lt_bridge_rename_device"));
         m_removeDevice = reinterpret_cast<RemoveDeviceFn>(GetProcAddress(m_mod, "lt_bridge_remove_device"));
         m_pump = reinterpret_cast<PumpFn>(GetProcAddress(m_mod, "lt_bridge_pump"));
+        m_isSleeping = reinterpret_cast<IsSleepingFn>(GetProcAddress(m_mod, "lt_bridge_is_sleeping"));
         m_bootDevice = reinterpret_cast<BootDeviceFn>(GetProcAddress(m_mod, "lt_bridge_boot_device"));
         m_stopDevice = reinterpret_cast<StopDeviceFn>(GetProcAddress(m_mod, "lt_bridge_stop_device"));
         m_pollFrame = reinterpret_cast<PollFrameFn>(GetProcAddress(m_mod, "lt_bridge_poll_frame"));
@@ -582,10 +583,17 @@ class SwiftBridgeClient {
             m_pump(m_handle);
     }
 
+    bool IsSleeping(std::string const &deviceID) const {
+        if (m_handle && m_isSleeping && !deviceID.empty())
+            return m_isSleeping(m_handle, deviceID.c_str()) != 0;
+        return false;
+    }
+
   private:
     using CreateFn = void *(*)(const char *, const char *, StateCallback, void *);
     using DestroyFn = void (*)(void *);
     using PumpFn = void (*)(void *);
+    using IsSleepingFn = int32_t (*)(void *, const char *);
     using FreeStrFn = void (*)(char *);
     using GetDevicesFn = char *(*)(void *);
     using GetCatalogFn = char *(*)(void *, int32_t);
@@ -631,6 +639,7 @@ class SwiftBridgeClient {
     CreateFn m_create = nullptr;
     DestroyFn m_destroy = nullptr;
     PumpFn m_pump = nullptr;
+    IsSleepingFn m_isSleeping = nullptr;
     FreeStrFn m_freeStr = nullptr;
     GetDevicesFn m_getDevices = nullptr;
     GetCatalogFn m_getCatalog = nullptr;

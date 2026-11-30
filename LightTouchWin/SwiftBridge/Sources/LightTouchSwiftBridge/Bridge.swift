@@ -1333,6 +1333,20 @@ public func ltBridgePump(_ raw: UnsafeMutableRawPointer?) {
     _ = RunLoop.main.run(mode: .default, before: Date())
 }
 
+@_cdecl("lt_bridge_is_sleeping")
+public func ltBridgeIsSleeping(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?
+) -> Int32 {
+    guard let raw, let deviceID else { return 0 }
+    let did = String(cString: deviceID)
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        guard let session = ctx.sessions[did], let st = session.link.status else { return 0 }
+        return st.displaySleeping ? 1 : 0
+    }
+}
+
 @_cdecl("lt_bridge_boot_device")
 public func ltBridgeBootDevice(
     _ raw: UnsafeMutableRawPointer?,
