@@ -127,9 +127,10 @@ private final class BridgeContext {
     let callback: LTStateCallback?
     let userData: UnsafeMutableRawPointer?
 
-    var sessions: [String: ActiveSession] = [:]
-    var storeStates: [String: StoreSessionState] = [:]
-    var lastError: String = ""
+    nonisolated let stateLock = NSLock()
+    nonisolated(unsafe) var sessions: [String: ActiveSession] = [:]
+    nonisolated(unsafe) var storeStates: [String: StoreSessionState] = [:]
+    nonisolated(unsafe) var lastError: String = ""
 
     init(
         stateRootPath: String,
@@ -211,7 +212,21 @@ private final class BridgeContext {
 
     // MARK: - Executable & Base Discovery
 
-    private static func exeDirectory() -> URL {
+    nonisolated private static func bridgeLog(_ msg: String) {
+        let logURL = exeDirectory().appendingPathComponent("bridge.log")
+        let line = Data("\(msg)\n".utf8)
+        if FileManager.default.fileExists(atPath: logURL.path),
+            let fh = try? FileHandle(forWritingTo: logURL)
+        {
+            _ = try? fh.seekToEnd()
+            try? fh.write(contentsOf: line)
+            try? fh.close()
+        } else {
+            try? line.write(to: logURL)
+        }
+    }
+
+    nonisolated private static func exeDirectory() -> URL {
         var buf = [WCHAR](repeating: 0, count: 1024)
         let len = GetModuleFileNameW(nil, &buf, DWORD(buf.count))
         if len > 0 {
@@ -432,10 +447,20 @@ private final class BridgeContext {
         }
 
         let fm = FileManager.default
-        let overlayDir =
+        let defaultOverlay =
             stateRootURL
             .appendingPathComponent("Overlays", isDirectory: true)
             .appendingPathComponent(entry.id, isDirectory: true)
+        let devOverlay = URL(
+            fileURLWithPath: #"C:\Users\shg\Developer\LightTouchCross\State"#,
+            isDirectory: true
+        )
+        .appendingPathComponent(entry.board == "n72ap" ? "n72ap" : entry.id, isDirectory: true)
+        .appendingPathComponent("overlay", isDirectory: true)
+        let overlayDir: URL =
+            fm.fileExists(atPath: devOverlay.appendingPathComponent("nand").path)
+            ? devOverlay
+            : defaultOverlay
         try? fm.createDirectory(at: overlayDir, withIntermediateDirectories: true)
         let writableNOR = overlayDir.appendingPathComponent("nor.bin")
         let serialLogURL = overlayDir.appendingPathComponent("serial.log")
@@ -444,14 +469,20 @@ private final class BridgeContext {
             .first(where: { $0.hasPrefix("bootrom") && !$0.hasPrefix("._") })
             .map { baseURL.appendingPathComponent($0).path } ?? ""
 
-        // Build env ensuring MSYS2 ucrt64\bin is on PATH for qemu-arm.dll's dependencies
+        // Build env ensuring qemu-arm.dll's directory and MSYS2 ucrt64\bin are on PATH
         var env = ProcessInfo.processInfo.environment
         let existingPath = env["PATH"] ?? env["Path"] ?? ""
+        let qemuDir = URL(fileURLWithPath: qemuDll).deletingLastPathComponent().path
         let msysBin = #"C:\msys64\ucrt64\bin"#
-        if !existingPath.lowercased().contains(msysBin.lowercased()) {
-            env["PATH"] = "\(msysBin);\(existingPath)"
-        }
+        var pathParts: [String] = []
+        if !existingPath.lowercased().contains(qemuDir.lowercased()) { pathParts.append(qemuDir) }
+        if !existingPath.lowercased().contains(msysBin.lowercased()) { pathParts.append(msysBin) }
+        pathParts.append(existingPath)
+        let newPath = pathParts.joined(separator: ";")
+        env["PATH"] = newPath
+        env["Path"] = newPath
         env["IT_TVOUT_READY"] = "1"
+        Self.bridgeLog("bootDevice(\(deviceID)): helper=\(helperURL.path) dylib=\(qemuDll) base=\(baseURL.path)")
 
         var linkConfig = DeviceLink.Configuration(instance: UUID())
         linkConfig.helper = helperURL
@@ -462,37 +493,44 @@ private final class BridgeContext {
         let linkQueue = DispatchQueue(label: "LightTouchWin.link.\(entry.id)")
         let link = DeviceLink(configuration: linkConfig, queue: linkQueue)
         let session = ActiveSession(deviceID: deviceID, link: link, serialLogPath: serialLogURL.path)
-        sessions[deviceID] = session
+        stateLock.withLock { sessions[deviceID] = session }
+
+        let cb = self.callback
+        let ud = self.userData
+        let lock = self.stateLock
 
         link.onTerminated = { [weak self] _ in
-            DispatchQueue.main.async {
-                guard let self else { return }
+            guard let self else { return }
+            let removed = lock.withLock { () -> Bool in
                 if self.sessions[deviceID] === session {
                     self.sessions.removeValue(forKey: deviceID)
-                    self.callback?(self.userData)
+                    return true
                 }
+                return false
             }
+            if removed { cb?(ud) }
         }
         link.onInvalidated = { [weak self] err in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.lastError = err.description
-                self.callback?(self.userData)
-            }
+            guard let self else { return }
+            Self.bridgeLog("boot invalidated (\(deviceID)): \(err.description)")
+            lock.withLock { self.lastError = err.description }
+            cb?(ud)
         }
 
         link.start { [weak self] result in
             guard let self else { return }
             switch result {
             case .failure(let err):
-                DispatchQueue.main.async {
+                Self.bridgeLog("link.start failed (\(deviceID)): \(err.description)")
+                lock.withLock {
                     self.lastError = err.description
                     if self.sessions[deviceID] === session {
                         self.sessions.removeValue(forKey: deviceID)
                     }
-                    self.callback?(self.userData)
                 }
+                cb?(ud)
             case .success(let info):
+                Self.bridgeLog("link.start succeeded (\(deviceID)): pid=\(info.pid) dylib=\(info.dylibPath)")
                 let hw = info.deviceInfo
                 do {
                     let boot = try PreparedDeviceBoot.prepare(
@@ -522,33 +560,33 @@ private final class BridgeContext {
                         config = BootConfig(argv: argv, environment: config.environment, machine: config.machine)
                     }
                     link.request(.boot(config), timeout: 30) { [weak self] reply in
-                        DispatchQueue.main.async {
-                            guard let self else { return }
-                            switch reply {
-                            case .success(.ok(true)):
-                                session.isBooted = true
-                            case .success(.failure(let msg)):
-                                self.lastError = msg
-                                link.terminate()
-                            case .failure(let err):
-                                self.lastError = err.description
-                                link.terminate()
-                            default:
-                                break
-                            }
-                            self.callback?(self.userData)
+                        guard let self else { return }
+                        switch reply {
+                        case .success(.ok(true)):
+                            Self.bridgeLog("boot ok (\(deviceID))")
+                            session.isBooted = true
+                        case .success(.failure(let msg)):
+                            Self.bridgeLog("boot reply failure (\(deviceID)): \(msg)")
+                            lock.withLock { self.lastError = msg }
+                            link.terminate()
+                        case .failure(let err):
+                            Self.bridgeLog("boot request error (\(deviceID)): \(err.description)")
+                            lock.withLock { self.lastError = err.description }
+                            link.terminate()
+                        default:
+                            break
                         }
+                        cb?(ud)
                     }
                 } catch {
-                    DispatchQueue.main.async {
-                        self.lastError = "Boot prepare failed: \(error.localizedDescription)"
-                        link.terminate()
-                        self.callback?(self.userData)
-                    }
+                    Self.bridgeLog("boot prepare failed (\(deviceID)): \(error.localizedDescription)")
+                    lock.withLock { self.lastError = "Boot prepare failed: \(error.localizedDescription)" }
+                    link.terminate()
+                    cb?(ud)
                 }
             }
         }
-        callback?(userData)
+        cb?(ud)
         return true
     }
 
@@ -574,65 +612,108 @@ private final class BridgeContext {
 
     func searchStore(deviceID: String, query: String) {
         guard let entry = model.entries.first(where: { $0.id == deviceID }) else { return }
-        let st = storeStates[deviceID] ?? StoreSessionState()
-        storeStates[deviceID] = st
-        st.task?.cancel()
-        st.query = query
-        st.isSearching = true
-        st.failed = false
-        st.statusText = query.isEmpty ? "Loading compatible apps…" : "Searching for \"\(query)\"…"
-        callback?(userData)
+        let st = stateLock.withLock { () -> StoreSessionState in
+            let existing = storeStates[deviceID] ?? StoreSessionState()
+            storeStates[deviceID] = existing
+            existing.task?.cancel()
+            existing.query = query
+            existing.isSearching = true
+            existing.failed = false
+            existing.statusText = query.isEmpty ? "Loading compatible apps…" : "Searching for \"\(query)\"…"
+            return existing
+        }
+        let cb = self.callback
+        let ud = self.userData
+        let lock = self.stateLock
+        cb?(ud)
 
-        let productType = entry.productType ?? entry.board
+        let productType = entry.productType
         let osVersion = entry.version
-        st.task = Task { [weak self] in
+        let baseURL = CatalogClient.baseURL
+        Self.bridgeLog("searchStore(\(deviceID)): query='\(query)' device=\(productType) os=\(osVersion)")
+        Thread.detachNewThread {
             do {
-                let apps = try await CatalogClient.search(query, device: productType, os: osVersion)
-                await MainActor.run {
-                    guard let self, !Task.isCancelled else { return }
-                    st.apps = apps
+                var components = URLComponents(
+                    url: baseURL.appendingPathComponent("api/emulator/apps"),
+                    resolvingAgainstBaseURL: false
+                )
+                var items: [URLQueryItem] = [
+                    URLQueryItem(name: "limit", value: "30"),
+                    URLQueryItem(name: "device", value: productType),
+                    URLQueryItem(name: "os", value: osVersion)
+                ]
+                if !query.isEmpty {
+                    items.append(URLQueryItem(name: "q", value: query))
+                    items.append(URLQueryItem(name: "incompatible", value: "include"))
+                }
+                components?.queryItems = items
+                guard let url = components?.url else { throw URLError(.badURL) }
+
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: #"C:\Windows\System32\curl.exe"#)
+                proc.arguments = ["-fsSL", "--max-time", "12", url.absoluteString]
+                let pipe = Pipe()
+                proc.standardOutput = pipe
+                proc.standardError = FileHandle.nullDevice
+                try proc.run()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                proc.waitUntilExit()
+                guard proc.terminationStatus == 0, !data.isEmpty else {
+                    throw NSError(
+                        domain: "LegacyStore", code: Int(proc.terminationStatus),
+                        userInfo: [
+                            NSLocalizedDescriptionKey: "HTTP fetch failed (exit \(proc.terminationStatus))"
+                        ])
+                }
+                struct Envelope: Decodable { let apps: [CatalogApp] }
+                let decoded = try JSONDecoder().decode(Envelope.self, from: data)
+                Self.bridgeLog("searchStore(\(deviceID)): got \(decoded.apps.count) apps")
+                lock.withLock {
+                    st.apps = decoded.apps
                     st.isSearching = false
                     st.failed = false
                     st.statusText =
-                        apps.isEmpty
+                        decoded.apps.isEmpty
                         ? "No matching apps found for iOS \(osVersion)."
-                        : "\(apps.count) compatible apps"
-                    self.callback?(self.userData)
+                        : "\(decoded.apps.count) compatible apps"
                 }
+                cb?(ud)
             } catch {
-                await MainActor.run {
-                    guard let self, !Task.isCancelled else { return }
+                Self.bridgeLog("searchStore(\(deviceID)): error=\(error.localizedDescription)")
+                lock.withLock {
                     st.isSearching = false
                     st.failed = true
                     st.statusText = "Store unavailable: \(error.localizedDescription)"
-                    self.callback?(self.userData)
                 }
+                cb?(ud)
             }
         }
     }
 
     func storeResultsJSON(deviceID: String) -> String {
-        let st = storeStates[deviceID] ?? StoreSessionState()
-        let dto = StoreStateDTO(
-            query: st.query,
-            isSearching: st.isSearching,
-            failed: st.failed,
-            statusText: st.statusText,
-            apps: st.apps.map { app in
-                StoreAppDTO(
-                    ipaID: app.ipaID,
-                    name: app.name,
-                    developer: app.developer ?? "Unknown developer",
-                    version: app.version ?? "",
-                    minOS: app.minOS ?? "",
-                    size: app.size ?? 0,
-                    compatible: app.compat?.compatible ?? true,
-                    reason: app.compat?.reasons.first ?? "",
-                    downloadURL: app.downloadURL.absoluteString,
-                    iconURL: app.iconURL?.absoluteString ?? ""
-                )
-            }
-        )
+        let dto = stateLock.withLock { () -> StoreStateDTO in
+            let st = storeStates[deviceID] ?? StoreSessionState()
+            return StoreStateDTO(
+                query: st.query,
+                isSearching: st.isSearching,
+                failed: st.failed,
+                statusText: st.statusText,
+                apps: st.apps.map { app in
+                    StoreAppDTO(
+                        ipaID: app.ipaID,
+                        name: app.name,
+                        developer: app.developer ?? "Unknown developer",
+                        version: app.version ?? "",
+                        minOS: app.minOS ?? "",
+                        size: app.size ?? 0,
+                        compatible: app.compat?.compatible ?? true,
+                        reason: app.compat?.reasons.first ?? "",
+                        downloadURL: app.downloadURL.absoluteString,
+                        iconURL: app.iconURL?.absoluteString ?? ""
+                    )
+                }
+            )
+        }
         let enc = JSONEncoder()
         if let data = try? enc.encode(dto), let s = String(data: data, encoding: .utf8) {
             return s
@@ -691,7 +772,7 @@ private func dupCString(_ s: String) -> UnsafeMutablePointer<CChar>? {
 // MARK: - Exported C ABI
 
 @_cdecl("lt_bridge_create")
-public func lt_bridge_create(
+public func ltBridgeCreate(
     _ stateRootPath: UnsafePointer<CChar>?,
     _ catalogPath: UnsafePointer<CChar>?,
     _ callback: LTStateCallback?,
@@ -710,7 +791,7 @@ public func lt_bridge_create(
 }
 
 @_cdecl("lt_bridge_destroy")
-public func lt_bridge_destroy(_ raw: UnsafeMutableRawPointer?) {
+public func ltBridgeDestroy(_ raw: UnsafeMutableRawPointer?) {
     guard let raw else { return }
     MainActor.assumeIsolated {
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeRetainedValue()
@@ -723,12 +804,12 @@ public func lt_bridge_destroy(_ raw: UnsafeMutableRawPointer?) {
 }
 
 @_cdecl("lt_bridge_free_string")
-public func lt_bridge_free_string(_ ptr: UnsafeMutablePointer<CChar>?) {
+public func ltBridgeFreeString(_ ptr: UnsafeMutablePointer<CChar>?) {
     if let ptr { free(ptr) }
 }
 
 @_cdecl("lt_bridge_get_devices_json")
-public func lt_bridge_get_devices_json(_ raw: UnsafeMutableRawPointer?) -> UnsafeMutablePointer<CChar>? {
+public func ltBridgeGetDevicesJson(_ raw: UnsafeMutableRawPointer?) -> UnsafeMutablePointer<CChar>? {
     guard let raw else { return dupCString("[]") }
     return MainActor.assumeIsolated {
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
@@ -737,7 +818,7 @@ public func lt_bridge_get_devices_json(_ raw: UnsafeMutableRawPointer?) -> Unsaf
 }
 
 @_cdecl("lt_bridge_get_catalog_json")
-public func lt_bridge_get_catalog_json(_ raw: UnsafeMutableRawPointer?, _ showExperimental: Int32)
+public func ltBridgeGetCatalogJson(_ raw: UnsafeMutableRawPointer?, _ showExperimental: Int32)
     -> UnsafeMutablePointer<CChar>?
 {
     guard let raw else { return dupCString("[]") }
@@ -748,7 +829,7 @@ public func lt_bridge_get_catalog_json(_ raw: UnsafeMutableRawPointer?, _ showEx
 }
 
 @_cdecl("lt_bridge_add_device")
-public func lt_bridge_add_device(
+public func ltBridgeAddDevice(
     _ raw: UnsafeMutableRawPointer?,
     _ catalogID: UnsafePointer<CChar>?,
     _ customName: UnsafePointer<CChar>?
@@ -768,7 +849,7 @@ public func lt_bridge_add_device(
 }
 
 @_cdecl("lt_bridge_rename_device")
-public func lt_bridge_rename_device(
+public func ltBridgeRenameDevice(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?,
     _ newName: UnsafePointer<CChar>?
@@ -786,7 +867,7 @@ public func lt_bridge_rename_device(
 }
 
 @_cdecl("lt_bridge_remove_device")
-public func lt_bridge_remove_device(
+public func ltBridgeRemoveDevice(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?
 ) -> Int32 {
@@ -803,7 +884,7 @@ public func lt_bridge_remove_device(
 }
 
 @_cdecl("lt_bridge_boot_device")
-public func lt_bridge_boot_device(
+public func ltBridgeBootDevice(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?
 ) -> Int32 {
@@ -816,7 +897,7 @@ public func lt_bridge_boot_device(
 }
 
 @_cdecl("lt_bridge_stop_device")
-public func lt_bridge_stop_device(
+public func ltBridgeStopDevice(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?
 ) -> Int32 {
@@ -829,7 +910,7 @@ public func lt_bridge_stop_device(
 }
 
 @_cdecl("lt_bridge_poll_frame")
-public func lt_bridge_poll_frame(
+public func ltBridgePollFrame(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?,
     _ outPixels: UnsafeMutablePointer<UnsafeRawPointer?>?,
@@ -851,7 +932,7 @@ public func lt_bridge_poll_frame(
 }
 
 @_cdecl("lt_bridge_touch")
-public func lt_bridge_touch(
+public func ltBridgeTouch(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?,
     _ fingerID: Int32,
@@ -868,7 +949,7 @@ public func lt_bridge_touch(
 }
 
 @_cdecl("lt_bridge_button")
-public func lt_bridge_button(
+public func ltBridgeButton(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?,
     _ code: Int32,
@@ -883,7 +964,7 @@ public func lt_bridge_button(
 }
 
 @_cdecl("lt_bridge_machine_op")
-public func lt_bridge_machine_op(
+public func ltBridgeMachineOp(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?,
     _ opName: UnsafePointer<CChar>?
@@ -898,7 +979,7 @@ public func lt_bridge_machine_op(
 }
 
 @_cdecl("lt_bridge_rotate")
-public func lt_bridge_rotate(
+public func ltBridgeRotate(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?,
     _ clockwise: Int32
@@ -912,7 +993,7 @@ public func lt_bridge_rotate(
 }
 
 @_cdecl("lt_bridge_shake")
-public func lt_bridge_shake(
+public func ltBridgeShake(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?
 ) {
@@ -925,7 +1006,7 @@ public func lt_bridge_shake(
 }
 
 @_cdecl("lt_bridge_paste")
-public func lt_bridge_paste(
+public func ltBridgePaste(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?,
     _ text: UnsafePointer<CChar>?
@@ -940,7 +1021,7 @@ public func lt_bridge_paste(
 }
 
 @_cdecl("lt_bridge_get_logs")
-public func lt_bridge_get_logs(
+public func ltBridgeGetLogs(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?
 ) -> UnsafeMutablePointer<CChar>? {
@@ -953,7 +1034,7 @@ public func lt_bridge_get_logs(
 }
 
 @_cdecl("lt_bridge_can_prepare")
-public func lt_bridge_can_prepare(_ raw: UnsafeMutableRawPointer?) -> Int32 {
+public func ltBridgeCanPrepare(_ raw: UnsafeMutableRawPointer?) -> Int32 {
     guard let raw else { return 0 }
     return MainActor.assumeIsolated {
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
@@ -962,7 +1043,7 @@ public func lt_bridge_can_prepare(_ raw: UnsafeMutableRawPointer?) -> Int32 {
 }
 
 @_cdecl("lt_bridge_prepare_device")
-public func lt_bridge_prepare_device(
+public func ltBridgePrepareDevice(
     _ raw: UnsafeMutableRawPointer?,
     _ catalogID: UnsafePointer<CChar>?
 ) -> Int32 {
@@ -978,7 +1059,7 @@ public func lt_bridge_prepare_device(
 }
 
 @_cdecl("lt_bridge_import_ipsw")
-public func lt_bridge_import_ipsw(
+public func ltBridgeImportIpsw(
     _ raw: UnsafeMutableRawPointer?,
     _ ipswPath: UnsafePointer<CChar>?
 ) -> Int32 {
@@ -993,7 +1074,7 @@ public func lt_bridge_import_ipsw(
 }
 
 @_cdecl("lt_bridge_cancel_job")
-public func lt_bridge_cancel_job(
+public func ltBridgeCancelJob(
     _ raw: UnsafeMutableRawPointer?,
     _ catalogID: UnsafePointer<CChar>?
 ) -> Int32 {
@@ -1009,7 +1090,7 @@ public func lt_bridge_cancel_job(
 }
 
 @_cdecl("lt_bridge_search_store")
-public func lt_bridge_search_store(
+public func ltBridgeSearchStore(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?,
     _ query: UnsafePointer<CChar>?
@@ -1024,7 +1105,7 @@ public func lt_bridge_search_store(
 }
 
 @_cdecl("lt_bridge_get_store_results_json")
-public func lt_bridge_get_store_results_json(
+public func ltBridgeGetStoreResultsJson(
     _ raw: UnsafeMutableRawPointer?,
     _ deviceID: UnsafePointer<CChar>?
 ) -> UnsafeMutablePointer<CChar>? {
@@ -1037,7 +1118,7 @@ public func lt_bridge_get_store_results_json(
 }
 
 @_cdecl("lt_bridge_refresh_storage")
-public func lt_bridge_refresh_storage(_ raw: UnsafeMutableRawPointer?) {
+public func ltBridgeRefreshStorage(_ raw: UnsafeMutableRawPointer?) {
     guard let raw else { return }
     MainActor.assumeIsolated {
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
@@ -1046,7 +1127,7 @@ public func lt_bridge_refresh_storage(_ raw: UnsafeMutableRawPointer?) {
 }
 
 @_cdecl("lt_bridge_get_storage_json")
-public func lt_bridge_get_storage_json(_ raw: UnsafeMutableRawPointer?) -> UnsafeMutablePointer<CChar>? {
+public func ltBridgeGetStorageJson(_ raw: UnsafeMutableRawPointer?) -> UnsafeMutablePointer<CChar>? {
     guard let raw else { return dupCString("{}") }
     return MainActor.assumeIsolated {
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()

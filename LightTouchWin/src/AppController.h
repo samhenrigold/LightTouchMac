@@ -31,6 +31,8 @@ class AppController {
 
     std::string const &StateRoot() const { return m_stateRoot; }
 
+    void SetNotifyHwnd(HWND hwnd) { m_notifyHwnd = hwnd; }
+
     void OnSwiftStateChangedOnUIThread() {
         RefreshDeviceCache();
         NotifyAllWindows();
@@ -200,6 +202,8 @@ class AppController {
         if (auto *self = static_cast<AppController *>(ctx)) {
             if (GetCurrentThreadId() == self->m_uiThreadId) {
                 self->OnSwiftStateChangedOnUIThread();
+            } else if (self->m_notifyHwnd) {
+                PostMessageW(self->m_notifyHwnd, WM_APP + 10, 0, 0);
             } else {
                 PostThreadMessageW(self->m_uiThreadId, WM_APP + 10, 0, 0);
             }
@@ -208,6 +212,7 @@ class AppController {
 
     HINSTANCE m_hInst = nullptr;
     DWORD m_uiThreadId = 0;
+    HWND m_notifyHwnd = nullptr;
     std::string m_stateRoot;
     SwiftBridgeClient m_bridge;
     bool m_swiftConnected = false;

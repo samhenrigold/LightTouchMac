@@ -238,9 +238,15 @@
     let queue = DispatchQueue(label: "LightTouchDevice.main")
     let done = DispatchSemaphore(value: 0)
 
+    let linkOutFD = ltm_detach_link_stdout()
+    let linkOutHandle =
+        linkOutFD >= 0
+        ? FileHandle(fileDescriptor: linkOutFD, closeOnDealloc: true)
+        : FileHandle.standardOutput
+
     let channel = LinkChannel<AppMessage, HelperMessage>(
         readHandle: FileHandle.standardInput,
-        writeHandle: FileHandle.standardOutput,
+        writeHandle: linkOutHandle,
         queue: queue,
         onMessage: { message in
             switch message {

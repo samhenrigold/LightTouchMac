@@ -252,6 +252,15 @@ void ltm_set_stdio_binary(void) {
     _setmode(_fileno(stdout), _O_BINARY);
 }
 
+int ltm_detach_link_stdout(void) {
+    int saved = _dup(1);
+    if (saved >= 0) {
+        _setmode(saved, _O_BINARY);
+        _dup2(2, 1);
+    }
+    return saved;
+}
+
 void ltm_set_env(const char *key, const char *value) {
     if (key && value)
         _putenv_s(key, value);
@@ -321,6 +330,14 @@ uint64_t ltm_monotonic_ns(void) {
 }
 
 void ltm_set_stdio_binary(void) {}
+
+int ltm_detach_link_stdout(void) {
+    int saved = dup(1);
+    if (saved >= 0) {
+        dup2(2, 1);
+    }
+    return saved;
+}
 
 void ltm_set_env(const char *key, const char *value) {
     if (key && value)

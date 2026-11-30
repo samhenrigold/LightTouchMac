@@ -145,6 +145,7 @@ class DevicesWindow {
             self = static_cast<DevicesWindow *>(cs->lpCreateParams);
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
             self->m_hwnd = hwnd;
+            self->m_app->SetNotifyHwnd(hwnd);
         } else {
             self = reinterpret_cast<DevicesWindow *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         }
@@ -175,6 +176,9 @@ class DevicesWindow {
                     return 0;
                 case kMsgOpenSelected:
                     self->OpenSelectedDevice();
+                    return 0;
+                case WM_APP + 10:
+                    self->m_app->OnSwiftStateChangedOnUIThread();
                     return 0;
                 case WM_TIMER:
                     if (wParam == kPrepTimerId) {

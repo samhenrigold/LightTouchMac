@@ -5,9 +5,9 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
-$root = "C:\Users\shg\Developer\LightTouchWindows"
+$root = Split-Path -Parent $PSScriptRoot
 $outDir = "$root\build\out"
-$exe = "$outDir\LightTouchWindows.exe"
+$exe = "$outDir\LightTouchWin.exe"
 $png = "$root\build\$ScreenshotName"
 $log = "$root\build\run.log"
 $done = "$root\build\run.done"
@@ -18,7 +18,7 @@ $runnerCode = @"
 Remove-Item '$done' -ErrorAction SilentlyContinue
 Remove-Item '$png' -ErrorAction SilentlyContinue
 Remove-Item '$root\build\win_*.png' -ErrorAction SilentlyContinue
-Get-Process LightTouchWindows -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-Process LightTouchWin, LightTouchWindows, LightTouchDevice -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 400
 
 `$argList = '$AppArgs'

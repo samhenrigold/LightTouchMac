@@ -58,6 +58,7 @@ void ltm_shm_unmap(void *ptr, size_t size, void *handle);
 int32_t ltm_current_pid(void);
 uint64_t ltm_monotonic_ns(void);
 void ltm_set_stdio_binary(void);
+int ltm_detach_link_stdout(void);
 void ltm_set_env(const char *key, const char *value);
 void *ltm_dlopen(const char *path);
 void *ltm_dlsym(void *handle, const char *name);

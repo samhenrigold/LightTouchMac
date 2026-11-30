@@ -24,12 +24,20 @@ if (-not (Test-Path $manifestOut) -and (Test-Path $appxManifest)) {
     python "$root\scripts\gen_manifest.py" $appxManifest $manifestOut
 }
 
-# Copy WinUI 2.7 runtime files if missing
+# Copy WinUI 2.7 runtime files, VCLibs *_app.dll, and device bezel assets if missing
 if ((Test-Path "$pkgRoot\appx_x64\Microsoft.UI.Xaml.dll") -and -not (Test-Path "$outDir\Microsoft.UI.Xaml.dll")) {
     Copy-Item -Force "$pkgRoot\appx_x64\Microsoft.UI.Xaml.dll" "$outDir\"
 }
 if ((Test-Path "$pkgRoot\appx_x64\resources.pri") -and -not (Test-Path "$outDir\resources.pri")) {
     Copy-Item -Force "$pkgRoot\appx_x64\resources.pri" "$outDir\"
+}
+if (Test-Path "$RuntimeDir\build\out") {
+    Get-ChildItem "$RuntimeDir\build\out\*_app.dll" -ErrorAction SilentlyContinue | ForEach-Object {
+        if (-not (Test-Path "$outDir\$($_.Name)")) { Copy-Item -Force $_.FullName "$outDir\" }
+    }
+    if ((Test-Path "$RuntimeDir\build\out\assets") -and -not (Test-Path "$outDir\assets")) {
+        Copy-Item -Recurse -Force "$RuntimeDir\build\out\assets" "$outDir\assets"
+    }
 }
 
 # Stage firmware-catalog.json beside LightTouchWin.exe
@@ -57,7 +65,9 @@ foreach ($d in $swiftDllCandidates) {
 }
 
 $helperCandidates = @(
+    "$root\..\Packages\DeviceRuntime\.build\out\Products\Debug-windows-x86_64\LightTouchDevice.exe",
     "$root\..\Packages\DeviceRuntime\.build\debug\LightTouchDevice.exe",
+    "$CrossDir\Packages\DeviceRuntime\.build\out\Products\Debug-windows-x86_64\LightTouchDevice.exe",
     "$CrossDir\Packages\DeviceRuntime\.build\debug\LightTouchDevice.exe"
 )
 foreach ($h in $helperCandidates) {
