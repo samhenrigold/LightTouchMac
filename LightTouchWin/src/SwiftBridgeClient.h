@@ -176,6 +176,8 @@ class SwiftBridgeClient {
         m_listGuestApps = reinterpret_cast<ListGuestAppsFn>(GetProcAddress(m_mod, "lt_bridge_guest_list_apps"));
         m_launchGuestApp = reinterpret_cast<LaunchGuestAppFn>(GetProcAddress(m_mod, "lt_bridge_guest_launch_app"));
         m_installIpa = reinterpret_cast<InstallIpaFn>(GetProcAddress(m_mod, "lt_bridge_install_ipa"));
+        m_uninstallGuestApp =
+            reinterpret_cast<UninstallGuestAppFn>(GetProcAddress(m_mod, "lt_bridge_guest_uninstall_app"));
         m_storeDownloadIpa =
             reinterpret_cast<StoreDownloadIpaFn>(GetProcAddress(m_mod, "lt_bridge_store_download_ipa"));
         m_setBattery = reinterpret_cast<SetBatteryFn>(GetProcAddress(m_mod, "lt_bridge_set_battery"));
@@ -517,6 +519,11 @@ class SwiftBridgeClient {
             m_installIpa(m_handle, id.c_str(), ipaPath.c_str());
     }
 
+    void UninstallGuestApp(std::string const &id, std::string const &bundleID) {
+        if (m_handle && m_uninstallGuestApp)
+            m_uninstallGuestApp(m_handle, id.c_str(), bundleID.c_str());
+    }
+
     void DownloadStoreIpa(std::string const &id, std::string const &appName, std::string const &url) {
         if (m_handle && m_storeDownloadIpa)
             m_storeDownloadIpa(m_handle, id.c_str(), appName.c_str(), url.c_str());
@@ -636,6 +643,7 @@ class SwiftBridgeClient {
     using ListGuestAppsFn = void (*)(void *, const char *);
     using LaunchGuestAppFn = void (*)(void *, const char *, const char *);
     using InstallIpaFn = void (*)(void *, const char *, const char *);
+    using UninstallGuestAppFn = void (*)(void *, const char *, const char *);
     using StoreDownloadIpaFn = void (*)(void *, const char *, const char *, const char *);
     using SetBatteryFn = void (*)(void *, const char *, int32_t, int32_t);
     using SetUsbFn = void (*)(void *, const char *, int32_t);
@@ -683,6 +691,7 @@ class SwiftBridgeClient {
     ListGuestAppsFn m_listGuestApps = nullptr;
     LaunchGuestAppFn m_launchGuestApp = nullptr;
     InstallIpaFn m_installIpa = nullptr;
+    UninstallGuestAppFn m_uninstallGuestApp = nullptr;
     StoreDownloadIpaFn m_storeDownloadIpa = nullptr;
     SetBatteryFn m_setBattery = nullptr;
     SetUsbFn m_setUsb = nullptr;

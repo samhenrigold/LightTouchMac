@@ -71,6 +71,13 @@ if (Test-Path $deviceIcons) {
     Copy-Item -Force "$deviceIcons\*.png" "$outDir\assets\icons\"
 }
 
+# Stage guest tools (itinstall, itinstall-armv7) for native in-guest MobileInstallation
+$guestTools = "$root\..\Assets\GuestTools"
+if (Test-Path $guestTools) {
+    New-Item -ItemType Directory -Force -Path "$outDir\assets\guest" | Out-Null
+    Copy-Item -Force "$guestTools\*" "$outDir\assets\guest\"
+}
+
 # Stage firmware-catalog.json beside LightTouchWin.exe
 $catalogCandidates = @(
     "$root\..\LightTouchMac\Resources\firmware-catalog.json",

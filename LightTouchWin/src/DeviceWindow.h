@@ -1509,19 +1509,28 @@ class DeviceWindow {
             }
         });
 
-        topNav.ItemInvoked([this, storeSp, instSp](auto const &, muxc::NavigationViewItemInvokedEventArgs const &args) {
-            if (auto container = args.InvokedItemContainer()) {
-                if (auto tag = container.Tag().try_as<winrt::hstring>()) {
-                    bool isStore = (*tag == L"store");
-                    m_appsTabIsInstalled = !isStore;
-                    if (!isStore) {
-                        if (m_device.isLiveQemuRunning)
-                            m_app->Bridge().ListGuestApps(m_device.id);
-                        RefreshGuestAppsPanel();
-                    }
-                    storeSp.Visibility(isStore ? wux::Visibility::Visible : wux::Visibility::Collapsed);
-                    instSp.Visibility(isStore ? wux::Visibility::Collapsed : wux::Visibility::Visible);
+        auto switchAppsTab = [this, storeSp, instSp](muxc::NavigationViewItemBase const &container) {
+            if (auto tag = container.Tag().try_as<winrt::hstring>()) {
+                bool isStore = (*tag == L"store");
+                m_appsTabIsInstalled = !isStore;
+                if (!isStore) {
+                    if (m_device.isLiveQemuRunning)
+                        m_app->Bridge().ListGuestApps(m_device.id);
+                    RefreshGuestAppsPanel();
                 }
+                storeSp.Visibility(isStore ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+                instSp.Visibility(isStore ? wux::Visibility::Collapsed : wux::Visibility::Visible);
+            }
+        };
+        topNav.SelectionChanged(
+            [switchAppsTab](auto const &, muxc::NavigationViewSelectionChangedEventArgs const &args) {
+                if (auto container = args.SelectedItemContainer()) {
+                    switchAppsTab(container);
+                }
+            });
+        topNav.ItemInvoked([switchAppsTab](auto const &, muxc::NavigationViewItemInvokedEventArgs const &args) {
+            if (auto container = args.InvokedItemContainer()) {
+                switchAppsTab(container);
             }
         });
 
@@ -1694,13 +1703,27 @@ class DeviceWindow {
             tb.TextTrimming(wux::TextTrimming::CharacterEllipsis);
             row.Children().Append(tb);
 
+            wuxc::StackPanel actSp;
+            actSp.Orientation(wuxc::Orientation::Horizontal);
+            actSp.Spacing(6);
+
             wuxc::Button openBtn;
             openBtn.Content(winrt::box_value(L"Open"));
             openBtn.Click([this, bid = app.bundleID](auto const &, auto const &) {
                 m_app->Bridge().LaunchGuestApp(m_device.id, bid);
             });
-            wuxc::Grid::SetColumn(openBtn, 1);
-            row.Children().Append(openBtn);
+            actSp.Children().Append(openBtn);
+
+            wuxc::Button rmBtn;
+            rmBtn.Content(MakeGlyph(L"\uE74D", 14));
+            wuxc::ToolTipService::SetToolTip(rmBtn, winrt::box_value(L"Remove app"));
+            rmBtn.Click([this, bid = app.bundleID](auto const &, auto const &) {
+                m_app->Bridge().UninstallGuestApp(m_device.id, bid);
+            });
+            actSp.Children().Append(rmBtn);
+
+            wuxc::Grid::SetColumn(actSp, 1);
+            row.Children().Append(actSp);
 
             card.Child(row);
             m_guestAppsPanel.Children().Append(card);
