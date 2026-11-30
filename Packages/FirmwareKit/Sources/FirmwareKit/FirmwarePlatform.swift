@@ -33,6 +33,19 @@ import Foundation
         }
     }
 
+    // swift-format-ignore: TypeNamesShouldBeCapitalized
+    public typealias mode_t = UInt16
+    // swift-format-ignore: TypeNamesShouldBeCapitalized
+    public typealias off_t = Int64
+    // swift-format-ignore: AlwaysUseLowerCamelCase
+    public let S_IFMT: mode_t = 0o170000
+    // swift-format-ignore: AlwaysUseLowerCamelCase
+    public let S_IFDIR: mode_t = 0o040000
+    // swift-format-ignore: AlwaysUseLowerCamelCase
+    public let S_IFREG: mode_t = 0o100000
+    // swift-format-ignore: AlwaysUseLowerCamelCase
+    public let S_IFLNK: mode_t = 0o120000
+
     func open(_ path: String, _ flags: Int32, _ mode: mode_t = 0o600) -> Int32 {
         var fd: Int32 = -1
         let pmode: Int32 = (mode & 0o200 != 0) ? (_S_IREAD | _S_IWRITE) : _S_IREAD

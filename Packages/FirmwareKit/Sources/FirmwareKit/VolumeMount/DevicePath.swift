@@ -220,10 +220,10 @@ public enum DevicePath {
         public static func kind(_ url: URL) throws -> mode_t? {
             var isDir: ObjCBool = false
             guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else { return nil }
-            return isDir.boolValue ? S_IFDIR : S_IFREG
+            return isDir.boolValue ? 0o040000 : 0o100000
         }
         public static func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
-        public static func isDirectory(_ url: URL) -> Bool { ((try? kind(url)) ?? nil) == S_IFDIR }
+        public static func isDirectory(_ url: URL) -> Bool { ((try? kind(url)) ?? nil) == 0o040000 }
         public static func isLink(_ url: URL) -> Bool {
             (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true
         }

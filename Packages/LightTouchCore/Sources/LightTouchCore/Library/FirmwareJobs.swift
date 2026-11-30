@@ -211,20 +211,40 @@ import HostRuntime
 
     // MARK: - Preparer
 
-    /// Contents/MacOS/firmwarekit; a Debug build may name another with LTM_FIRMWAREKIT.
+    /// Contents/MacOS/firmwarekit on macOS, or firmwarekit(.exe) beside the executable; LTM_FIRMWAREKIT overrides in Debug / non-macOS builds.
     public nonisolated static var preparer: URL? {
-        #if DEBUG
-            if let path = ProcessInfo.processInfo.environment["LTM_FIRMWAREKIT"] {
+        #if DEBUG || !os(macOS)
+            if let path = ProcessInfo.processInfo.environment["LTM_FIRMWAREKIT"], !path.isEmpty {
                 return FileManager.default.isExecutableFile(atPath: path) ? URL(fileURLWithPath: path) : nil
             }
         #endif
-        return Bundle.main.executableURL.map { $0.deletingLastPathComponent().appendingPathComponent("firmwarekit") }
-            .flatMap { FileManager.default.isExecutableFile(atPath: $0.path) ? $0 : nil }
+        #if os(Windows)
+            let name = "firmwarekit.exe"
+        #else
+            let name = "firmwarekit"
+        #endif
+        let exeDir =
+            Bundle.main.executableURL?.deletingLastPathComponent()
+            ?? URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.deletingLastPathComponent()
+        let candidate = exeDir.appendingPathComponent(name)
+        return FileManager.default.isExecutableFile(atPath: candidate.path) ? candidate : nil
     }
 
-    /// Contents/MacOS/LightTouchDevice, for the preparer's one-shot boots.
+    /// Contents/MacOS/LightTouchDevice on macOS, or LightTouchDevice(.exe) beside the executable.
     public static var helper: URL {
-        Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/LightTouchDevice")
+        #if os(macOS)
+            Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/LightTouchDevice")
+        #elseif os(Windows)
+            let exeDir =
+                Bundle.main.executableURL?.deletingLastPathComponent()
+                ?? URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.deletingLastPathComponent()
+            return exeDir.appendingPathComponent("LightTouchDevice.exe")
+        #else
+            let exeDir =
+                Bundle.main.executableURL?.deletingLastPathComponent()
+                ?? URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.deletingLastPathComponent()
+            return exeDir.appendingPathComponent("LightTouchDevice")
+        #endif
     }
 
     /// True once a download and preparation can run: the preparer is present.

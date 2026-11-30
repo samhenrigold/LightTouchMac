@@ -271,6 +271,7 @@
         static let shared = LightTouchGTKApp()
 
         var catalog: FirmwareCatalog?
+        var firmwareJobs: FirmwareJobs?
         var libraryModel: DeviceLibraryModel?
         var creationModel: DeviceCreationModel?
         var storeModel: LegacyStoreModel?
@@ -309,13 +310,20 @@
             self.catalog = loadedCatalog
             let library = DeviceLibrary(state: stateRoot)
             let host = DeviceSessionHost(library: library, catalog: loadedCatalog)
+            let preparerURL: URL? = {
+                if let p = FirmwareJobs.preparer { return p }
+                let dev = URL(fileURLWithPath: "\(home)/LightTouchCross/Packages/FirmwareKit/.build/debug/firmwarekit")
+                return FileManager.default.isExecutableFile(atPath: dev.path) ? dev : nil
+            }()
             let jobs = FirmwareJobs(
                 catalog: loadedCatalog,
+                preparer: preparerURL,
                 library: library,
                 presentError: { [weak self] msg in
                     self?.sessionStatus.statusText = "Job error: \(msg)"
                 }
             )
+            self.firmwareJobs = jobs
             let model = DeviceLibraryModel(
                 host: host,
                 jobs: jobs,
@@ -751,10 +759,21 @@
             let addHeading = gtk_label_new("Catalog Firmwares (DeviceCreationModel)")!
             ltg_add_css_class(addHeading, "heading")
             gtk_box_append(addBox, addHeading)
+            let prepStatusText =
+                if let prep = firmwareJobs?.preparer {
+                    "Preparer (firmwarekit): ready (\(prep.lastPathComponent))"
+                } else {
+                    "Preparer (firmwarekit): not found (set LTM_FIRMWAREKIT or place firmwarekit beside LightTouchGTK)"
+                }
+            let prepLabel = gtk_label_new(prepStatusText)!
+            gtk_box_append(addBox, prepLabel)
             if let creator = creationModel {
                 let flatEntries = creator.shownGroups.flatMap(\.entries)
                 for (idx, entry) in flatEntries.prefix(12).enumerated() {
+                    let row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
+                    let rowBox = UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self)
                     let btn = gtk_button_new_with_label("Add: \(entry.board) · iOS \(entry.version) (\(entry.build))")!
+                    gtk_widget_set_hexpand(btn, 1)
                     ltg_connect_clicked(
                         btn,
                         { raw in
@@ -772,7 +791,28 @@
                                     "Added \(e.id) via DeviceCreationModel"
                             }
                         }, UnsafeMutableRawPointer(bitPattern: idx))
-                    gtk_box_append(addBox, btn)
+                    gtk_box_append(rowBox, btn)
+
+                    let prepBtn = gtk_button_new_with_label("Prepare")!
+                    gtk_widget_set_sensitive(prepBtn, firmwareJobs?.canDownload == true ? 1 : 0)
+                    ltg_connect_clicked(
+                        prepBtn,
+                        { raw in
+                            let i = Int(bitPattern: raw)
+                            MainActor.assumeIsolated {
+                                guard let c = LightTouchGTKApp.shared.creationModel,
+                                    let jobs = LightTouchGTKApp.shared.firmwareJobs
+                                else { return }
+                                let all = c.shownGroups.flatMap(\.entries)
+                                guard i < all.count else { return }
+                                let e = all[i]
+                                jobs.downloadAndPrepare(e)
+                                LightTouchGTKApp.shared.sessionStatus.statusText =
+                                    "Preparing \(e.id) via FirmwareJobs…"
+                            }
+                        }, UnsafeMutableRawPointer(bitPattern: idx))
+                    gtk_box_append(rowBox, prepBtn)
+                    gtk_box_append(addBox, row)
                 }
             }
             _ = gtk_notebook_append_page(notebook, addBoxWidget, gtk_label_new("Add Device"))

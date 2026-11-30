@@ -1,0 +1,120 @@
+name: Cross-Platform Swift Packages
+
+on:
+  push:
+    branches:
+      - main
+      - cross-platform-core
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  linux-packages:
+    name: Linux (x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zlib1g-dev libsqlite3-dev
+
+      - name: Set up Swift
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.2"
+
+      - name: Test HostRuntime
+        working-directory: Packages/HostRuntime
+        run: swift test
+
+      - name: Test ZipArchive
+        working-directory: Packages/ZipArchive
+        run: swift test
+
+      - name: Test LegacyStore
+        working-directory: Packages/LegacyStore
+        run: swift test
+
+      - name: Build LightTouchDevice and test DeviceRuntime
+        working-directory: Packages/DeviceRuntime
+        run: |
+          swift build --product LightTouchDevice
+          swift test
+
+      - name: Build firmwarekit CLI
+        working-directory: Packages/FirmwareKit
+        run: |
+          swift build --product firmwarekit
+          .build/debug/firmwarekit --help
+
+      - name: Build LightTouchCore
+        working-directory: Packages/LightTouchCore
+        run: swift build
+
+      - name: Test LightTouchPresentation
+        working-directory: Packages/LightTouchPresentation
+        run: swift test
+
+  windows-packages:
+    name: Windows (x86_64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Swift
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.2"
+
+      - name: Stage zlib and sqlite3 headers and import libraries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          C:\msys64\usr\bin\bash.exe -lc "pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-sqlite3"
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\win-include", "$env:RUNNER_TEMP\win-libs" | Out-Null
+          Copy-Item C:\msys64\ucrt64\include\zlib.h, C:\msys64\ucrt64\include\zconf.h, C:\msys64\ucrt64\include\sqlite3.h "$env:RUNNER_TEMP\win-include\"
+          Copy-Item C:\msys64\ucrt64\lib\libz.dll.a "$env:RUNNER_TEMP\win-libs\z.lib"
+          Copy-Item C:\msys64\ucrt64\lib\libsqlite3.dll.a "$env:RUNNER_TEMP\win-libs\sqlite3.lib"
+          echo "C:\msys64\ucrt64\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Test HostRuntime
+        working-directory: Packages/HostRuntime
+        shell: pwsh
+        run: swift test
+
+      - name: Test ZipArchive
+        working-directory: Packages/ZipArchive
+        shell: pwsh
+        run: swift test -Xcc "-I$env:RUNNER_TEMP\win-include" -Xswiftc -L -Xswiftc "$env:RUNNER_TEMP\win-libs"
+
+      - name: Test LegacyStore
+        working-directory: Packages/LegacyStore
+        shell: pwsh
+        run: swift test
+
+      - name: Build LightTouchDevice.exe and test DeviceRuntime
+        working-directory: Packages/DeviceRuntime
+        shell: pwsh
+        run: |
+          swift build --product LightTouchDevice
+          swift test
+
+      - name: Build firmwarekit.exe CLI
+        working-directory: Packages/FirmwareKit
+        shell: pwsh
+        run: |
+          swift build --product firmwarekit -Xcc "-I$env:RUNNER_TEMP\win-include" -Xswiftc -L -Xswiftc "$env:RUNNER_TEMP\win-libs"
+          .\.build\debug\firmwarekit.exe --help
+
+      - name: Build LightTouchCore
+        working-directory: Packages/LightTouchCore
+        shell: pwsh
+        run: swift build -Xcc "-I$env:RUNNER_TEMP\win-include" -Xswiftc -L -Xswiftc "$env:RUNNER_TEMP\win-libs"
+
+      - name: Test LightTouchPresentation
+        working-directory: Packages/LightTouchPresentation
+        shell: pwsh
+        run: swift test -Xcc "-I$env:RUNNER_TEMP\win-include" -Xswiftc -L -Xswiftc "$env:RUNNER_TEMP\win-libs"

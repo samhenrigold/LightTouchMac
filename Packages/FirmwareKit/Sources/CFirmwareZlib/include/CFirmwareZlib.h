@@ -20,23 +20,13 @@ typedef uint32_t copyfile_flags_t;
 
 #if defined(_WIN32)
 #include <stddef.h>
-typedef uint16_t mode_t;
-typedef int64_t off_t;
+#include <sys/types.h>
 typedef ptrdiff_t ssize_t;
 #define R_OK 4
 #define W_OK 2
 #define F_OK 0
-#ifndef S_IFMT
-#define S_IFMT ((mode_t)0170000)
-#endif
-#ifndef S_IFDIR
-#define S_IFDIR ((mode_t)0040000)
-#endif
-#ifndef S_IFREG
-#define S_IFREG ((mode_t)0100000)
-#endif
 #ifndef S_IFLNK
-#define S_IFLNK ((mode_t)0120000)
+#define S_IFLNK ((uint16_t)0120000)
 #endif
 #define O_CLOEXEC 0
 #define O_NOFOLLOW 0

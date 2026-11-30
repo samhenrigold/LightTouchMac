@@ -373,7 +373,7 @@ public enum Preparer {
     /// query/detach retries may take longer. Failure retains staging for inspection.
     /// Signal cancellation first stops owned recipe/helper descendants; no disk query is hidden.
     public struct ChildProcess: Sendable {
-        let pid: pid_t
+        let pid: ProcessID
         let seconds: UInt64
         let microseconds: UInt64
     }
