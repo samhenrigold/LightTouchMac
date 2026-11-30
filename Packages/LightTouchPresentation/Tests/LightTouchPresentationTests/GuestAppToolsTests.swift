@@ -67,4 +67,42 @@ import Testing
         #expect(report.contains("iPod touch (2nd generation) (n72ap)"))
         #expect(report.contains("iOS 3.1.3 (7E18)"))
     }
+
+    @Test func crossPlatformSettingsRoundTripAndStorageScan() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("lt-settings-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+
+        var s = CrossPlatformSettings.defaults
+        s.verboseBoot = true
+        s.debugPortEnabled = true
+        s.debugPort = 5555
+        s.clipboardSyncMode = "automatic"
+        s.save(to: root)
+
+        let loaded = CrossPlatformSettings.load(from: root)
+        #expect(loaded == s)
+        #expect(loaded.lldbCommand == #"lldb -o "gdb-remote 127.0.0.1:5555""#)
+
+        let appsDir = root.appendingPathComponent("Downloads/Apps", isDirectory: true)
+        try fm.createDirectory(at: appsDir, withIntermediateDirectories: true)
+        try Data(repeating: 0x41, count: 2048).write(to: appsDir.appendingPathComponent("Sample.ipa"))
+
+        let scan1 = CrossPlatformStorageActions.scan(stateRoot: root)
+        #expect(scan1.appsBytes == 2048)
+        #expect(scan1.items.contains { $0.name == "Sample.ipa" && $0.category == "app" })
+
+        // Refuse deletion outside stateRoot
+        #expect(!CrossPlatformStorageActions.deleteItem(at: "/tmp/nonexistent-outside-root", within: root))
+        // Remove cached apps inside stateRoot
+        #expect(CrossPlatformStorageActions.removeCachedApps(in: root) == 1)
+        let scan2 = CrossPlatformStorageActions.scan(stateRoot: root)
+        #expect(scan2.appsBytes == 0)
+
+        let pt = CrossPlatformHelp.walkStep(centerLat: 37.3349, centerLon: -122.0090, angleRadians: 0)
+        #expect(pt.lat > 37.3349)
+        #expect(!CrossPlatformHelp.sections.isEmpty)
+        #expect(CrossPlatformHelp.aboutText.contains("Light Touch"))
+    }
 }

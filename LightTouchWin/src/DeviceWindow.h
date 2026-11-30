@@ -1236,9 +1236,20 @@ class DeviceWindow {
             }
         });
         addSecBtn(L"Shut down", L"\uE7E8", [this]() { ShutDownDeviceById(m_device.id); });
+        addSecBtn(L"Force stop", L"\uE71A", [this]() {
+            if (m_device.isLiveQemuRunning) {
+                m_app->Bridge().ForceStop(m_device.id);
+                ShowBanner(muxc::InfoBarSeverity::Warning, L"Device force-stopped", L"");
+            }
+        });
         m_cmdBar.SecondaryCommands().Append(wuxc::AppBarSeparator());
+        addSecBtn(L"Copy LLDB command", L"\uE756", [this]() {
+            NativeDialogs::CopyTextToClipboard(m_hwnd, L"lldb -o \"gdb-remote 127.0.0.1:1234\"");
+            ShowBanner(muxc::InfoBarSeverity::Success, L"Copied LLDB command", L"gdb-remote 127.0.0.1:1234");
+        });
         addSecBtn(L"Export diagnostics…", L"\uE9D9", [this]() { ExportDiagnosticsZip(); });
         addSecBtn(L"Keyboard shortcuts", L"\uE765", [this]() { ShowShortcutsDialog(); });
+        addSecBtn(L"About Light Touch", L"\uE946", [this]() { ShowAboutDialog(); });
 
         m_commandRow.Children().Append(m_cmdBar);
 
@@ -2427,6 +2438,24 @@ class DeviceWindow {
 
     // MARK: - Actions (Screenshot, Recording, Full Screen, Drag & Drop, F6 Focus)
 
+    void ShowAboutDialog() {
+        if (!m_rootGrid || !m_rootGrid.XamlRoot())
+            return;
+        wuxc::ContentDialog dlg;
+        dlg.XamlRoot(m_rootGrid.XamlRoot());
+        dlg.Title(winrt::box_value(L"About Light Touch"));
+        dlg.CloseButtonText(L"Close");
+        wuxc::ScrollViewer sv;
+        sv.MaxHeight(420);
+        wuxc::TextBlock tb;
+        tb.Text(Utf8ToWide(m_app->Bridge().GetAboutText()));
+        tb.TextWrapping(wux::TextWrapping::Wrap);
+        tb.IsTextSelectionEnabled(true);
+        sv.Content(tb);
+        dlg.Content(sv);
+        dlg.ShowAsync();
+    }
+
     void ExportDiagnosticsZip() {
         auto picked = NativeDialogs::PickFileSave(m_hwnd, L"Export Diagnostics", L"LightTouch-diagnostics.zip",
                                                   L"ZIP Archive (*.zip)", L"*.zip");
@@ -3208,6 +3237,40 @@ class DeviceWindow {
         });
         std::wstring totalSub = st.measured ? fmtBytes(st.totalBytes) : L"Calculating…";
         root.Children().Append(MakeSettingsCard(L"\uEDA2", L"Total storage", totalSub.c_str(), refreshStorageBtn));
+
+        wuxc::Button cleanAppsBtn;
+        cleanAppsBtn.Content(winrt::box_value(L"Remove cached apps"));
+        auto report = m_app->Bridge().GetStorageReport();
+        cleanAppsBtn.IsEnabled(report.appsBytes > 0);
+        cleanAppsBtn.Click([this](auto const &, auto const &) {
+            int n = m_app->Bridge().RemoveCachedApps();
+            ShowBanner(muxc::InfoBarSeverity::Success, L"Cleared cached apps",
+                       std::to_wstring(n) + L" cached .ipa file(s) removed.");
+            ShowSection(MainSection::Storage);
+        });
+        std::wstring appsSub = fmtBytes(report.appsBytes);
+        root.Children().Append(MakeSettingsCard(L"\uE71D", L"Cached apps (.ipa)", appsSub.c_str(), cleanAppsBtn));
+
+        if (!report.items.empty()) {
+            wuxc::TextBlock itemsHdr;
+            itemsHdr.Text(L"Stored items");
+            itemsHdr.FontWeight(wui::Text::FontWeights::SemiBold());
+            itemsHdr.Margin(wux::ThicknessHelper::FromLengths(0, 12, 0, 4));
+            root.Children().Append(itemsHdr);
+
+            for (auto const &it : report.items) {
+                wuxc::Button delBtn;
+                delBtn.Content(MakeGlyph(L"\uE74D", 14));
+                wuxc::ToolTipService::SetToolTip(delBtn, winrt::box_value(L"Delete item"));
+                delBtn.Click([this, path = it.path](auto const &, auto const &) {
+                    if (m_app->Bridge().DeleteStorageItem(path)) {
+                        ShowSection(MainSection::Storage);
+                    }
+                });
+                std::wstring sub = Utf8ToWide(it.category + " · " + it.formattedSize);
+                root.Children().Append(MakeSettingsCard(L"\uE8B7", Utf8ToWide(it.name).c_str(), sub.c_str(), delBtn));
+            }
+        }
 
         wuxc::Button cleanBtn;
         cleanBtn.Content(winrt::box_value(L"Clean cache"));

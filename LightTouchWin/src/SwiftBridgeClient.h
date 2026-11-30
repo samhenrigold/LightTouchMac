@@ -195,6 +195,13 @@ class SwiftBridgeClient {
             reinterpret_cast<GetGuestClipboardFn>(GetProcAddress(m_mod, "lt_bridge_get_guest_clipboard"));
         m_setAccessibility = reinterpret_cast<SetAccessibilityFn>(GetProcAddress(m_mod, "lt_bridge_set_accessibility"));
         m_applyTweak = reinterpret_cast<ApplyTweakFn>(GetProcAddress(m_mod, "lt_bridge_apply_tweak"));
+        m_storageReportJson = reinterpret_cast<GetStorageFn>(GetProcAddress(m_mod, "lt_bridge_storage_report_json"));
+        m_deleteStorageItem = reinterpret_cast<RemoveDeviceFn>(GetProcAddress(m_mod, "lt_bridge_delete_storage_item"));
+        m_removeCachedApps = reinterpret_cast<CanPrepareFn>(GetProcAddress(m_mod, "lt_bridge_remove_cached_apps"));
+        m_getSettingsJson = reinterpret_cast<GetStorageFn>(GetProcAddress(m_mod, "lt_bridge_get_settings_json"));
+        m_saveSettingsJson = reinterpret_cast<RemoveDeviceFn>(GetProcAddress(m_mod, "lt_bridge_save_settings_json"));
+        m_aboutText = reinterpret_cast<AboutTextFn>(GetProcAddress(m_mod, "lt_bridge_about_text"));
+        m_forceStop = reinterpret_cast<SaveSnapshotFn>(GetProcAddress(m_mod, "lt_bridge_force_stop"));
 
         if (!m_create || !m_getDevices)
             return false;
@@ -686,6 +693,86 @@ class SwiftBridgeClient {
             m_applyTweak(m_handle, deviceID.c_str(), domain.c_str(), key.c_str(), value.c_str());
     }
 
+    struct StorageItemRecord {
+        std::string name;
+        std::string category;
+        std::string path;
+        int64_t bytes = 0;
+        std::string formattedSize;
+    };
+
+    struct StorageReportRecord {
+        int64_t devicesBytes = 0;
+        int64_t ipswsBytes = 0;
+        int64_t appsBytes = 0;
+        int64_t logsBytes = 0;
+        int64_t totalBytes = 0;
+        std::vector<StorageItemRecord> items;
+    };
+
+    StorageReportRecord GetStorageReport() const {
+        StorageReportRecord out;
+        if (!m_handle || !m_storageReportJson)
+            return out;
+        char *raw = m_storageReportJson(m_handle);
+        if (!raw)
+            return out;
+        std::string json(raw);
+        if (m_freeStr)
+            m_freeStr(raw);
+        winrt::Windows::Data::Json::JsonObject obj;
+        if (!winrt::Windows::Data::Json::JsonObject::TryParse(Utf8ToWide(json), obj))
+            return out;
+        out.devicesBytes = static_cast<int64_t>(obj.GetNamedNumber(L"devicesBytes", 0));
+        out.ipswsBytes = static_cast<int64_t>(obj.GetNamedNumber(L"ipswsBytes", 0));
+        out.appsBytes = static_cast<int64_t>(obj.GetNamedNumber(L"appsBytes", 0));
+        out.logsBytes = static_cast<int64_t>(obj.GetNamedNumber(L"logsBytes", 0));
+        out.totalBytes = static_cast<int64_t>(obj.GetNamedNumber(L"totalBytes", 0));
+        if (obj.HasKey(L"items")) {
+            auto arr = obj.GetNamedArray(L"items");
+            for (uint32_t i = 0; i < arr.Size(); ++i) {
+                auto it = arr.GetObjectAt(i);
+                StorageItemRecord r;
+                r.name = WideToUtf8(it.GetNamedString(L"name", L""));
+                r.category = WideToUtf8(it.GetNamedString(L"category", L""));
+                r.path = WideToUtf8(it.GetNamedString(L"path", L""));
+                r.bytes = static_cast<int64_t>(it.GetNamedNumber(L"bytes", 0));
+                r.formattedSize = WideToUtf8(it.GetNamedString(L"formattedSize", L""));
+                out.items.push_back(std::move(r));
+            }
+        }
+        return out;
+    }
+
+    bool DeleteStorageItem(std::string const &path) {
+        if (!m_handle || !m_deleteStorageItem)
+            return false;
+        return m_deleteStorageItem(m_handle, path.c_str()) != 0;
+    }
+
+    int RemoveCachedApps() {
+        if (!m_handle || !m_removeCachedApps)
+            return 0;
+        return static_cast<int>(m_removeCachedApps(m_handle));
+    }
+
+    std::string GetAboutText() const {
+        if (!m_aboutText)
+            return "Light Touch";
+        char *raw = m_aboutText();
+        if (!raw)
+            return "Light Touch";
+        std::string s(raw);
+        if (m_freeStr)
+            m_freeStr(raw);
+        return s;
+    }
+
+    void ForceStop(std::string const &deviceID) {
+        if (m_handle && m_forceStop)
+            m_forceStop(m_handle, deviceID.c_str());
+    }
+
   private:
     using CreateFn = void *(*)(const char *, const char *, StateCallback, void *);
     using DestroyFn = void (*)(void *);
@@ -737,6 +824,7 @@ class SwiftBridgeClient {
     using GetGuestClipboardFn = char *(*)(void *, const char *, uint64_t *);
     using SetAccessibilityFn = void (*)(void *, const char *, const char *, int32_t);
     using ApplyTweakFn = void (*)(void *, const char *, const char *, const char *, const char *);
+    using AboutTextFn = char *(*)();
 
     HMODULE m_mod = nullptr;
     void *m_handle = nullptr;
@@ -796,4 +884,11 @@ class SwiftBridgeClient {
     GetGuestClipboardFn m_getGuestClipboard = nullptr;
     SetAccessibilityFn m_setAccessibility = nullptr;
     ApplyTweakFn m_applyTweak = nullptr;
+    GetStorageFn m_storageReportJson = nullptr;
+    RemoveDeviceFn m_deleteStorageItem = nullptr;
+    CanPrepareFn m_removeCachedApps = nullptr;
+    GetStorageFn m_getSettingsJson = nullptr;
+    RemoveDeviceFn m_saveSettingsJson = nullptr;
+    AboutTextFn m_aboutText = nullptr;
+    SaveSnapshotFn m_forceStop = nullptr;
 };

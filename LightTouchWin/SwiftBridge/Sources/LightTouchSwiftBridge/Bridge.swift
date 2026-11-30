@@ -601,24 +601,34 @@ private final class BridgeContext {
                         storageKey: nil,
                         bootrom: bootrom
                     )
+                    let prefs = CrossPlatformSettings.load(from: self.stateRootURL)
+                    var bootArgs = "amfi_allow_any_signature=1 cs_enforcement_disable=1 serial=3"
+                    if prefs.verboseBoot { bootArgs += " -v" }
                     var config = try boot.configuration(
                         hardware: hw,
-                        bootArgs: "amfi_allow_any_signature=1 cs_enforcement_disable=1 serial=3",
+                        bootArgs: bootArgs,
                         usbAddress: nil,
                         wifi: true,
                         guestPackage: nil,
                         serial: "file:\(serialLogURL.path)",
                         audio: ["-audio", "driver=sdl"],
-                        netdev: BootRecipe.wifiNetdev(guestForward: "", restricted: false, localNetwork: false),
-                        angle: true
+                        netdev: BootRecipe.wifiNetdev(
+                            guestForward: "",
+                            restricted: prefs.internetAccessPolicy == "never",
+                            localNetwork: false
+                        ),
+                        angle: prefs.useANGLE
                     )
-                    if let mIdx = config.argv.firstIndex(of: "-M"), mIdx + 1 < config.argv.count,
-                        !config.argv[mIdx + 1].contains("aes-uid=")
+                    var argv = config.argv
+                    if let mIdx = argv.firstIndex(of: "-M"), mIdx + 1 < argv.count,
+                        !argv[mIdx + 1].contains("aes-uid=")
                     {
-                        var argv = config.argv
                         argv[mIdx + 1] += ",aes-uid=hardware"
-                        config = BootConfig(argv: argv, environment: config.environment, machine: config.machine)
                     }
+                    if prefs.debugPortEnabled, prefs.debugPort > 0 {
+                        argv.append(contentsOf: ["-gdb", "tcp:127.0.0.1:\(prefs.debugPort)"])
+                    }
+                    config = BootConfig(argv: argv, environment: config.environment, machine: config.machine)
                     link.request(.boot(config), timeout: 30) { [weak self] reply in
                         guard let self else { return }
                         switch reply {
@@ -2191,6 +2201,98 @@ public func ltBridgeApplyTweak(
                 lock.withLock { session.transferStatus = "Applied tweak \(k)" }
                 cb?(ud)
             }
+        }
+    }
+}
+
+@_cdecl("lt_bridge_storage_report_json")
+public func ltBridgeStorageReportJson(_ raw: UnsafeMutableRawPointer?) -> UnsafeMutablePointer<CChar>? {
+    guard let raw else { return dupCString("{}") }
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        let report = CrossPlatformStorageActions.scan(stateRoot: ctx.stateRootURL)
+        if let data = try? JSONEncoder().encode(report), let s = String(data: data, encoding: .utf8) {
+            return dupCString(s)
+        }
+        return dupCString("{}")
+    }
+}
+
+@_cdecl("lt_bridge_delete_storage_item")
+public func ltBridgeDeleteStorageItem(
+    _ raw: UnsafeMutableRawPointer?,
+    _ path: UnsafePointer<CChar>?
+) -> Int32 {
+    guard let raw, let path else { return 0 }
+    let p = String(cString: path)
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        let ok = CrossPlatformStorageActions.deleteItem(at: p, within: ctx.stateRootURL)
+        if ok { ctx.callback?(ctx.userData) }
+        return ok ? 1 : 0
+    }
+}
+
+@_cdecl("lt_bridge_remove_cached_apps")
+public func ltBridgeRemoveCachedApps(_ raw: UnsafeMutableRawPointer?) -> Int32 {
+    guard let raw else { return 0 }
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        let count = CrossPlatformStorageActions.removeCachedApps(in: ctx.stateRootURL)
+        ctx.callback?(ctx.userData)
+        return Int32(count)
+    }
+}
+
+@_cdecl("lt_bridge_get_settings_json")
+public func ltBridgeGetSettingsJson(_ raw: UnsafeMutableRawPointer?) -> UnsafeMutablePointer<CChar>? {
+    guard let raw else { return dupCString("{}") }
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        let s = CrossPlatformSettings.load(from: ctx.stateRootURL)
+        if let data = try? JSONEncoder().encode(s), let str = String(data: data, encoding: .utf8) {
+            return dupCString(str)
+        }
+        return dupCString("{}")
+    }
+}
+
+@_cdecl("lt_bridge_save_settings_json")
+public func ltBridgeSaveSettingsJson(
+    _ raw: UnsafeMutableRawPointer?,
+    _ json: UnsafePointer<CChar>?
+) -> Int32 {
+    guard let raw, let json else { return 0 }
+    let str = String(cString: json)
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        guard let data = str.data(using: .utf8),
+            let decoded = try? JSONDecoder().decode(CrossPlatformSettings.self, from: data)
+        else { return 0 }
+        decoded.save(to: ctx.stateRootURL)
+        return 1
+    }
+}
+
+@_cdecl("lt_bridge_about_text")
+public func ltBridgeAboutText() -> UnsafeMutablePointer<CChar>? {
+    MainActor.assumeIsolated {
+        dupCString(CrossPlatformHelp.aboutText)
+    }
+}
+
+@_cdecl("lt_bridge_force_stop")
+public func ltBridgeForceStop(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        if let s = ctx.stateLock.withLock({ ctx.sessions.removeValue(forKey: did) }) {
+            s.link.kill()
+            ctx.callback?(ctx.userData)
         }
     }
 }

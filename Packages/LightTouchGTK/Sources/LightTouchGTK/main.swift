@@ -140,8 +140,10 @@
         var lastFrameW: Int = 0
         var lastFrameH: Int = 0
         var lastGuestClipSerial: UInt64 = 0
-        var autoClipboard: Bool = true
-        var verboseBoot: Bool = false
+        var settings: CrossPlatformSettings
+        var storageItemsBox: UnsafeMutablePointer<GtkWidget>?
+        var walkTimerActive: Bool = false
+        var walkAngle: Double = 0.0
         var storeModel: LegacyStoreModel?
         var lastStoreDeviceID: String?
 
@@ -174,6 +176,7 @@
             let home = fm.homeDirectoryForCurrentUser
             self.stateRoot = home.appendingPathComponent(".local/share/LightTouch", isDirectory: true)
             try fm.createDirectory(at: stateRoot, withIntermediateDirectories: true)
+            self.settings = CrossPlatformSettings.load(from: stateRoot)
 
             let catalogCandidates = [
                 URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
@@ -310,7 +313,10 @@
                 baseDirectoryURL: resolveBaseDirectory(for: entry),
                 overlayDirectoryURL: overlay,
                 board: board,
-                verboseBoot: verboseBoot,
+                verboseBoot: settings.verboseBoot,
+                debugPort: settings.debugPortEnabled ? settings.debugPort : nil,
+                netRestricted: settings.internetAccessPolicy == "never",
+                angle: settings.useANGLE,
                 toolSearchRoots: toolSearchRoots()
             )
             setStatus("Booting \(libraryModel.displayName(for: entry))…")
@@ -781,7 +787,8 @@
             }
             gtk_box_append(vb, callRow)
 
-            let gpsBtn = gtk_button_new_with_label("Set GPS: Apple Park")!
+            let gpsRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
+            let gpsBtn = gtk_button_new_with_label("GPS: Apple Park")!
             onClicked(gpsBtn) { [weak self] in
                 guard let s = self?.activeSession else { return }
                 Task.detached {
@@ -789,7 +796,11 @@
                 }
                 self?.setStatus("GPS set to Apple Park")
             }
-            gtk_box_append(vb, gpsBtn)
+            let walkBtn = gtk_button_new_with_label("Walk Circle")!
+            onClicked(walkBtn) { [weak self] in self?.toggleWalkCircle() }
+            gtk_box_append(UnsafeMutableRawPointer(gpsRow).assumingMemoryBound(to: GtkBox.self), gpsBtn)
+            gtk_box_append(UnsafeMutableRawPointer(gpsRow).assumingMemoryBound(to: GtkBox.self), walkBtn)
+            gtk_box_append(vb, gpsRow)
 
             addSection("Tweaks & Accessibility")
             for (lbl, dom, key): (String, String, String) in [
@@ -878,12 +889,41 @@
             }
             let resetBtn = gtk_button_new_with_label("Reset")!
             onClicked(resetBtn) { [weak self] in self?.activeSession?.reset() }
-            let eraseBtn = gtk_button_new_with_label("Erase Device")!
-            onClicked(eraseBtn) { [weak self] in self?.eraseSelectedDevice() }
+            let forceBtn = gtk_button_new_with_label("Force Stop")!
+            onClicked(forceBtn) { [weak self] in
+                guard let self, let id = self.selectedDeviceID, let s = self.sessions.removeValue(forKey: id) else {
+                    return
+                }
+                s.forceStop()
+                self.setStatus("Force-stopped")
+                self.refreshAllUI()
+            }
             gtk_box_append(UnsafeMutableRawPointer(ctrlRow).assumingMemoryBound(to: GtkBox.self), pauseBtn)
             gtk_box_append(UnsafeMutableRawPointer(ctrlRow).assumingMemoryBound(to: GtkBox.self), resetBtn)
-            gtk_box_append(UnsafeMutableRawPointer(ctrlRow).assumingMemoryBound(to: GtkBox.self), eraseBtn)
+            gtk_box_append(UnsafeMutableRawPointer(ctrlRow).assumingMemoryBound(to: GtkBox.self), forceBtn)
             gtk_box_append(vb, ctrlRow)
+
+            let lifeRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
+            let eraseBtn = gtk_button_new_with_label("Erase Device")!
+            onClicked(eraseBtn) { [weak self] in self?.eraseSelectedDevice() }
+            let lldbBtn = gtk_button_new_with_label("Copy LLDB")!
+            onClicked(lldbBtn) { [weak self] in
+                guard let self, let win = self.window else { return }
+                ltg_clipboard_set_text(win, self.settings.lldbCommand)
+                self.setStatus("Copied \(self.settings.lldbCommand)")
+            }
+            let removeBtn = gtk_button_new_with_label("Remove Device")!
+            onClicked(removeBtn) { [weak self] in
+                guard let self, let entry = self.selectedEntry else { return }
+                self.stopSelectedDevice()
+                self.libraryModel.removeFromList(entry)
+                self.selectedDeviceID = self.libraryModel.entries.first?.id
+                self.refreshAllUI()
+            }
+            gtk_box_append(UnsafeMutableRawPointer(lifeRow).assumingMemoryBound(to: GtkBox.self), eraseBtn)
+            gtk_box_append(UnsafeMutableRawPointer(lifeRow).assumingMemoryBound(to: GtkBox.self), lldbBtn)
+            gtk_box_append(UnsafeMutableRawPointer(lifeRow).assumingMemoryBound(to: GtkBox.self), removeBtn)
+            gtk_box_append(vb, lifeRow)
 
             let diagRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
             let bugBtn = gtk_button_new_with_label("Copy Bug Report")!
@@ -942,6 +982,7 @@
         }
 
         func buildStoragePage() -> UnsafeMutablePointer<GtkWidget> {
+            let scroll = gtk_scrolled_window_new()!
             let vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12)!
             gtk_widget_set_margin_top(vbox, 16)
             gtk_widget_set_margin_bottom(vbox, 16)
@@ -959,14 +1000,30 @@
             gtk_widget_set_halign(summary, GTK_ALIGN_START)
             gtk_box_append(vb, summary)
 
+            let actRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8)!
             let refBtn = gtk_button_new_with_label("Refresh")!
-            gtk_widget_set_halign(refBtn, GTK_ALIGN_START)
             onClicked(refBtn) { [weak self] in self?.refreshStorage() }
-            gtk_box_append(vb, refBtn)
-            return vbox
+            let cleanApps = gtk_button_new_with_label("Remove Cached Apps")!
+            onClicked(cleanApps) { [weak self] in
+                guard let self else { return }
+                let n = CrossPlatformStorageActions.removeCachedApps(in: self.stateRoot)
+                self.setStatus("Removed \(n) cached .ipa file(s)")
+                self.refreshStorage()
+            }
+            gtk_box_append(UnsafeMutableRawPointer(actRow).assumingMemoryBound(to: GtkBox.self), refBtn)
+            gtk_box_append(UnsafeMutableRawPointer(actRow).assumingMemoryBound(to: GtkBox.self), cleanApps)
+            gtk_box_append(vb, actRow)
+
+            let itemsBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6)!
+            self.storageItemsBox = itemsBox
+            gtk_box_append(vb, itemsBox)
+
+            ltg_scrolled_set_child(scroll, vbox)
+            return scroll
         }
 
         func buildSettingsPage() -> UnsafeMutablePointer<GtkWidget> {
+            let scroll = gtk_scrolled_window_new()!
             let vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12)!
             gtk_widget_set_margin_top(vbox, 16)
             gtk_widget_set_margin_bottom(vbox, 16)
@@ -979,32 +1036,79 @@
             gtk_widget_set_halign(hdr, GTK_ALIGN_START)
             gtk_box_append(vb, hdr)
 
-            let cbRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10)!
-            let cbLbl = gtk_label_new("Automatic clipboard sync")!
-            gtk_widget_set_hexpand(cbLbl, 1)
-            gtk_widget_set_halign(cbLbl, GTK_ALIGN_START)
-            let cbSw = gtk_switch_new()!
-            ltg_switch_set_active(cbSw, 1)
-            onSwitch(cbSw) { [weak self] on in self?.autoClipboard = on }
-            gtk_box_append(UnsafeMutableRawPointer(cbRow).assumingMemoryBound(to: GtkBox.self), cbLbl)
-            gtk_box_append(UnsafeMutableRawPointer(cbRow).assumingMemoryBound(to: GtkBox.self), cbSw)
-            gtk_box_append(vb, cbRow)
+            func addToggle(_ title: String, initial: Bool, onChange: @escaping (Bool) -> Void) {
+                let row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10)!
+                let lbl = gtk_label_new(title)!
+                gtk_widget_set_hexpand(lbl, 1)
+                gtk_widget_set_halign(lbl, GTK_ALIGN_START)
+                let sw = gtk_switch_new()!
+                ltg_switch_set_active(sw, initial ? 1 : 0)
+                onSwitch(sw, onChange)
+                gtk_box_append(UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self), lbl)
+                gtk_box_append(UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self), sw)
+                gtk_box_append(vb, row)
+            }
 
-            let vbRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10)!
-            let vbLbl = gtk_label_new("Verbose boot (-v)")!
-            gtk_widget_set_hexpand(vbLbl, 1)
-            gtk_widget_set_halign(vbLbl, GTK_ALIGN_START)
-            let vbSw = gtk_switch_new()!
-            onSwitch(vbSw) { [weak self] on in self?.verboseBoot = on }
-            gtk_box_append(UnsafeMutableRawPointer(vbRow).assumingMemoryBound(to: GtkBox.self), vbLbl)
-            gtk_box_append(UnsafeMutableRawPointer(vbRow).assumingMemoryBound(to: GtkBox.self), vbSw)
-            gtk_box_append(vb, vbRow)
+            addToggle("Automatic clipboard sync", initial: settings.clipboardSyncMode == "automatic") {
+                [weak self] on in
+                guard let self else { return }
+                self.settings.clipboardSyncMode = on ? "automatic" : "onPaste"
+                self.settings.save(to: self.stateRoot)
+            }
+            addToggle("Hardware keyboard", initial: settings.hardwareKeyboard) { [weak self] on in
+                guard let self else { return }
+                self.settings.hardwareKeyboard = on
+                self.settings.save(to: self.stateRoot)
+                self.activeSession?.setHardwareKeyboard(on)
+            }
+            addToggle("Use ANGLE renderer", initial: settings.useANGLE) { [weak self] on in
+                guard let self else { return }
+                self.settings.useANGLE = on
+                self.settings.save(to: self.stateRoot)
+            }
+            addToggle("Verbose boot (-v)", initial: settings.verboseBoot) { [weak self] on in
+                guard let self else { return }
+                self.settings.verboseBoot = on
+                self.settings.save(to: self.stateRoot)
+            }
+            addToggle("Enable GDB debug port (1234)", initial: settings.debugPortEnabled) { [weak self] on in
+                guard let self else { return }
+                self.settings.debugPortEnabled = on
+                self.settings.save(to: self.stateRoot)
+            }
 
-            let about = gtk_label_new(
-                "Light Touch for Linux — GTK 4 + libadwaita\nPowered by LightTouchCore & LightTouchPresentation")!
+            let restoreBtn = gtk_button_new_with_label("Restore Defaults")!
+            gtk_widget_set_halign(restoreBtn, GTK_ALIGN_START)
+            onClicked(restoreBtn) { [weak self] in
+                guard let self else { return }
+                self.settings = .defaults
+                self.settings.save(to: self.stateRoot)
+                self.setStatus("Restored default settings")
+            }
+            gtk_box_append(vb, restoreBtn)
+
+            let helpHdr = gtk_label_new("Help & Shortcuts")!
+            ltg_add_css_class(helpHdr, "heading")
+            gtk_widget_set_halign(helpHdr, GTK_ALIGN_START)
+            gtk_box_append(vb, helpHdr)
+            for sec in CrossPlatformHelp.sections {
+                let lbl = gtk_label_new("\(sec.title)\n\(sec.body)")!
+                gtk_widget_set_halign(lbl, GTK_ALIGN_START)
+                ltg_label_set_wrap(lbl, 1)
+                gtk_box_append(vb, lbl)
+            }
+
+            let aboutHdr = gtk_label_new("About Light Touch")!
+            ltg_add_css_class(aboutHdr, "heading")
+            gtk_widget_set_halign(aboutHdr, GTK_ALIGN_START)
+            gtk_box_append(vb, aboutHdr)
+            let about = gtk_label_new(CrossPlatformHelp.aboutText)!
             gtk_widget_set_halign(about, GTK_ALIGN_START)
+            ltg_label_set_wrap(about, 1)
             gtk_box_append(vb, about)
-            return vbox
+
+            ltg_scrolled_set_child(scroll, vbox)
+            return scroll
         }
 
         // MARK: - Reactive UI Refresh
@@ -1044,8 +1148,9 @@
             let listPtr = UnsafeMutableRawPointer(list).assumingMemoryBound(to: GtkBox.self)
             for entry in libraryModel.entries {
                 let running = sessions[entry.id]?.isRunning ?? false
-                let name = libraryModel.displayName(for: entry)
-                let label = running ? "● \(name) — iOS \(entry.version)" : "\(name) — iOS \(entry.version)"
+                let rawName = libraryModel.displayName(for: entry)
+                let shortName = rawName.count > 22 ? String(rawName.prefix(21)) + "…" : rawName
+                let label = running ? "● \(shortName)" : shortName
                 let btn = gtk_button_new_with_label(label)!
                 if entry.id == selectedDeviceID {
                     ltg_add_css_class(btn, "suggested-action")
@@ -1099,7 +1204,8 @@
             if !snap.transferStatus.isEmpty {
                 setStatus(snap.transferStatus)
             }
-            if autoClipboard, snap.guestClipboardSerial != 0, snap.guestClipboardSerial != lastGuestClipSerial,
+            if settings.clipboardSyncMode == "automatic", snap.guestClipboardSerial != 0,
+                snap.guestClipboardSerial != lastGuestClipSerial,
                 let clip = snap.guestClipboard, !clip.isEmpty, let win = window
             {
                 lastGuestClipSerial = snap.guestClipboardSerial
@@ -1219,17 +1325,58 @@
             )
         }
 
+        func toggleWalkCircle() {
+            walkTimerActive.toggle()
+            setStatus(walkTimerActive ? "Walking circle around Apple Park…" : "Walk circle stopped")
+            if walkTimerActive {
+                let box = TimerBox { [weak self] in
+                    guard let self, self.walkTimerActive, let s = self.activeSession else { return false }
+                    self.walkAngle += 0.2
+                    let pt = CrossPlatformHelp.walkStep(
+                        centerLat: 37.3349, centerLon: -122.0090, angleRadians: self.walkAngle)
+                    let fix = String(format: "%.6f,%.6f,0,1.40,0.0,5", pt.lat, pt.lon)
+                    Task.detached { _ = await s.modemSet(property: "gps-fix", value: fix) }
+                    return true
+                }
+                _ = ltg_add_timer_ms(
+                    1000,
+                    { ptr in
+                        guard let ptr else { return 0 }
+                        return Unmanaged<TimerBox>.fromOpaque(ptr).takeUnretainedValue().fn() ? 1 : 0
+                    }, Unmanaged.passRetained(box).toOpaque())
+            }
+        }
+
         func refreshStorage() {
-            storageUsage.reload()
+            let report = CrossPlatformStorageActions.scan(stateRoot: stateRoot)
             if let lbl = storageSummaryLabel {
-                let u = storageUsage.usage
                 let text = """
-                    Devices: \(u.devices.count)
-                    IPSWs: \(u.ipsws.count)
-                    Cached Apps: \(u.apps.count)
+                    Total: \(CrossPlatformStorageActions.formatBytes(report.totalBytes))
+                    Devices: \(CrossPlatformStorageActions.formatBytes(report.devicesBytes))  •  IPSWs: \(CrossPlatformStorageActions.formatBytes(report.ipswsBytes))  •  Cached Apps: \(CrossPlatformStorageActions.formatBytes(report.appsBytes))
                     State folder: \(stateRoot.path)
                     """
                 ltg_label_set_text(lbl, text)
+            }
+            if let box = storageItemsBox {
+                ltg_clear_box(box)
+                let boxPtr = UnsafeMutableRawPointer(box).assumingMemoryBound(to: GtkBox.self)
+                for item in report.items {
+                    let row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8)!
+                    let lbl = gtk_label_new("\(item.name) (\(item.formattedSize))")!
+                    gtk_widget_set_hexpand(lbl, 1)
+                    gtk_widget_set_halign(lbl, GTK_ALIGN_START)
+                    let del = gtk_button_new_with_label("Delete")!
+                    let p = item.path
+                    onClicked(del) { [weak self] in
+                        guard let self else { return }
+                        if CrossPlatformStorageActions.deleteItem(at: p, within: self.stateRoot) {
+                            self.refreshStorage()
+                        }
+                    }
+                    gtk_box_append(UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self), lbl)
+                    gtk_box_append(UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self), del)
+                    gtk_box_append(boxPtr, row)
+                }
             }
         }
 
