@@ -50,6 +50,14 @@
     private typealias UIPasteFn = @convention(c) (UnsafePointer<CChar>) -> Void
     private typealias UIBatteryFn = @convention(c) (Int32, Int32) -> Bool
     private typealias UIUsbFn = @convention(c) (Bool) -> Bool
+    private typealias UIIntBoolFn = @convention(c) (Int32) -> Bool
+    private typealias UIModemSetFn = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>) -> Bool
+    private typealias UIModemStatusFn = @convention(c) () -> UnsafeMutablePointer<CChar>?
+    private typealias UIModemFreeFn = @convention(c) (UnsafeMutablePointer<CChar>?) -> Void
+    private typealias UINetFlagFn = @convention(c) (UnsafePointer<CChar>, Bool) -> Void
+    private typealias UISnapshotStatusFn = @convention(c) (UnsafeMutablePointer<CChar>, UInt) -> Int32
+    private typealias UIGuestPasteboardFn =
+        @convention(c) (UnsafeMutablePointer<UInt64>) -> UnsafeMutablePointer<CChar>?
     private typealias UIBoolFn = @convention(c) () -> Bool
     private typealias UIIntFn = @convention(c) () -> Int32
     private typealias UIAgentReqFn = @convention(c) (UnsafePointer<CChar>) -> Bool
@@ -76,7 +84,17 @@
         let uiPaste: UIPasteFn?
         let uiBattery: UIBatteryFn?
         let uiUsbConnection: UIUsbFn?
+        let uiCompass: UIIntBoolFn?
+        let uiOrientation: UIIntBoolFn?
+        let uiHardwareKeyboard: UIUsbFn?
+        let uiModemSet: UIModemSetFn?
+        let uiModemStatus: UIModemStatusFn?
+        let uiModemFree: UIModemFreeFn?
+        let uiNetRestrict: UINetFlagFn?
+        let uiNetLAN: UINetFlagFn?
+        let uiGuestPasteboard: UIGuestPasteboardFn?
         let uiSnapshotSave2: UIPasteFn?
+        let uiSnapshotStatus: UISnapshotStatusFn?
         let uiSnapshotResume: UIVoidFn?
         let uiDisplaySleeping: UIBoolFn?
         let uiBacklightLevel: UIIntFn?
@@ -132,7 +150,17 @@
             self.uiPaste = opt("qemu_ios_ui_paste", as: UIPasteFn.self)
             self.uiBattery = opt("qemu_ios_ui_battery", as: UIBatteryFn.self)
             self.uiUsbConnection = opt("qemu_ios_ui_usb_connection", as: UIUsbFn.self)
+            self.uiCompass = opt("qemu_ios_ui_compass", as: UIIntBoolFn.self)
+            self.uiOrientation = opt("qemu_ios_ui_orientation", as: UIIntBoolFn.self)
+            self.uiHardwareKeyboard = opt("qemu_ios_ui_hardware_keyboard", as: UIUsbFn.self)
+            self.uiModemSet = opt("qemu_ios_ui_modem_set", as: UIModemSetFn.self)
+            self.uiModemStatus = opt("qemu_ios_ui_modem_status", as: UIModemStatusFn.self)
+            self.uiModemFree = opt("qemu_ios_ui_modem_free", as: UIModemFreeFn.self)
+            self.uiNetRestrict = opt("qemu_ios_ui_net_restrict", as: UINetFlagFn.self)
+            self.uiNetLAN = opt("qemu_ios_ui_net_lan", as: UINetFlagFn.self)
+            self.uiGuestPasteboard = opt("qemu_ios_ui_guest_pasteboard", as: UIGuestPasteboardFn.self)
             self.uiSnapshotSave2 = opt("qemu_ios_snapshot_save2", as: UIPasteFn.self)
+            self.uiSnapshotStatus = opt("qemu_ios_snapshot_status", as: UISnapshotStatusFn.self)
             self.uiSnapshotResume = opt("qemu_ios_snapshot_resume", as: UIVoidFn.self)
             self.uiDisplaySleeping = opt("qemu_ios_ui_display_sleeping", as: UIBoolFn.self)
             self.uiBacklightLevel = opt("qemu_ios_ui_backlight_level", as: UIIntFn.self)
@@ -485,6 +513,50 @@
                     let ok = state.qemu?.uiUsbConnection?(connected) ?? false
                     state.channel?.send(.reply(id: id, .ok(ok)))
 
+                case .compass(let heading):
+                    let ok = state.qemu?.uiCompass?(Int32(heading)) ?? false
+                    state.channel?.send(.reply(id: id, .ok(ok)))
+
+                case .orientation(let orient):
+                    let ok = state.qemu?.uiOrientation?(Int32(orient)) ?? false
+                    state.channel?.send(.reply(id: id, .ok(ok)))
+
+                case .hardwareKeyboard(let connected):
+                    let ok = state.qemu?.uiHardwareKeyboard?(connected) ?? false
+                    state.channel?.send(.reply(id: id, .ok(ok)))
+
+                case .modemSet(let property, let value):
+                    let ok =
+                        property.withCString { p in
+                            value.withCString { v in state.qemu?.uiModemSet?(p, v) ?? false }
+                        }
+                    state.channel?.send(.reply(id: id, .ok(ok)))
+
+                case .modemStatus:
+                    if let fn = state.qemu?.uiModemStatus, let ptr = fn() {
+                        let text = String(cString: ptr)
+                        if let freeFn = state.qemu?.uiModemFree {
+                            freeFn(ptr)
+                        } else {
+                            free(ptr)
+                        }
+                        state.channel?.send(.reply(id: id, .modemStatus(text)))
+                    } else {
+                        state.channel?.send(.reply(id: id, .modemStatus(nil)))
+                    }
+
+                case .snapshotStatus:
+                    if let fn = state.qemu?.uiSnapshotStatus {
+                        var buf = [CChar](repeating: 0, count: 512)
+                        let rc = buf.withUnsafeMutableBufferPointer { b in
+                            fn(b.baseAddress!, UInt(b.count))
+                        }
+                        let msg = String(cString: buf)
+                        state.channel?.send(.reply(id: id, .snapshot(status: Int(rc), error: msg.isEmpty ? nil : msg)))
+                    } else {
+                        state.channel?.send(.reply(id: id, .snapshot(status: 0, error: nil)))
+                    }
+
                 default:
                     state.channel?.send(.reply(id: id, .ok(false)))
                 }
@@ -521,6 +593,10 @@
                     state.qemu?.uiSnapshotResume?()
                 case .agentCancel(let id):
                     state.agents.cancel(id, state: state)
+                case .netRestrict(let restricted):
+                    "net0".withCString { state.qemu?.uiNetRestrict?($0, restricted) }
+                case .netLocalNetwork(let allow):
+                    "net0".withCString { state.qemu?.uiNetLAN?($0, allow) }
                 case .machine(let op):
                     switch op {
                     case .quit:
@@ -563,9 +639,10 @@
         state.status[.qemuState] = QemuState.running.rawValue
         let opaque = Unmanaged.passUnretained(state).toOpaque()
         lib.uiAttach(helperFrameReady, opaque)
-        // Poll displaySleeping, backlightLevel, agentStatus, and agentReport every 200ms
+        // Poll displaySleeping, backlightLevel, agentStatus, agentReport, and guestPasteboard every 200ms
         Thread.detachNewThread {
             var reportSerial: UInt64 = 0
+            var pbSerial: UInt64 = 0
             while state.booted {
                 state.status[.displaySleeping] = (lib.uiDisplaySleeping?() ?? false) ? 1 : 0
                 state.status[.backlightLevel] = UInt64(bitPattern: Int64(lib.uiBacklightLevel?() ?? -1))
@@ -574,6 +651,11 @@
                     let text = String(cString: ptr)
                     free(ptr)
                     state.channel?.send(.event(.agentReport(text)))
+                }
+                if let ptr = lib.uiGuestPasteboard?(&pbSerial) {
+                    let text = String(cString: ptr)
+                    free(ptr)
+                    state.channel?.send(.event(.guestPasteboard(text)))
                 }
                 state.status.bumpHeartbeat()
                 Thread.sleep(forTimeInterval: 0.2)

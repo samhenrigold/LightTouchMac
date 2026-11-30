@@ -1,6 +1,7 @@
 #if os(Linux)
     import CAdwaita
     import CGtkShim
+    import DeviceRuntime
     import FirmwareSchema
     import Foundation
     import Glibc
@@ -10,975 +11,1395 @@
     import LightTouchPresentation
     import Observation
 
-    // MARK: - Shared-Memory Framebuffer Layout (out-of-process QEMU worker <-> GTK 4 UI)
+    #if canImport(FoundationNetworking)
+        import FoundationNetworking
+    #endif
 
-    private let shmHeaderBytes = 64
-    private let shmMaxPixelsBytes = 1024 * 1024 * 4
-    private let shmTotalBytes = shmHeaderBytes + shmMaxPixelsBytes
+    // MARK: - Closure Box Helpers for C Callbacks
 
-    // MARK: - QEMU Embedded Library Bridge (exact qemu-ios ABI 2.6, runs ONLY in worker process)
-
-    private nonisolated struct QemuDeviceInfoC {
-        var machine: UnsafePointer<CChar>?
-        var board: UnsafePointer<CChar>?
-        var width: Int32
-        var height: Int32
-        var scale: Int32
-        var orientation: Int32
-        var hasCellular: Int32
-        var hasUSBHost: Int32
-        var hasCompass: Int32
-        var hasUSBCharger: Int32
-        var hasPanel: Int32
+    private nonisolated final class VoidBox: @unchecked Sendable {
+        let fn: () -> Void
+        init(_ fn: @escaping () -> Void) { self.fn = fn }
     }
 
-    private typealias QemuMainFn = @convention(c) (Int32, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) -> Int32
-    private typealias DeviceInfoAtFn = @convention(c) (Int32) -> UnsafeRawPointer?
-    private typealias UIAttachFn =
-        @convention(c) (
-            (@convention(c) (UnsafeMutableRawPointer?) -> Void)?,
-            UnsafeMutableRawPointer?
-        ) -> Void
-    private typealias UIFrameFn =
-        @convention(c) (
-            UnsafeMutablePointer<UnsafeRawPointer?>,
-            UnsafeMutablePointer<Int32>,
-            UnsafeMutablePointer<Int32>,
-            UnsafeMutablePointer<UInt64>
-        ) -> Bool
-    private typealias UITouchFn = @convention(c) (Int32, Int32, Double, Double) -> Void
-    private typealias UIButtonFn = @convention(c) (Int32, Bool) -> Void
+    private final class BoolBox {
+        let fn: (Bool) -> Void
+        init(_ fn: @escaping (Bool) -> Void) { self.fn = fn }
+    }
 
-    private nonisolated final class QemuLibrary: @unchecked Sendable {
-        let handle: UnsafeMutableRawPointer
-        let main: QemuMainFn
-        let deviceInfoAt: DeviceInfoAtFn
-        let uiAttach: UIAttachFn
-        let uiFrame: UIFrameFn
-        let uiTouch: UITouchFn
-        let uiButton: UIButtonFn
+    private final class DoubleBox {
+        let fn: (Double) -> Void
+        init(_ fn: @escaping (Double) -> Void) { self.fn = fn }
+    }
 
-        init(path: String) throws {
-            guard let h = dlopen(path, RTLD_NOW | RTLD_LOCAL) else {
-                let err = dlerror().map { String(cString: $0) } ?? "unknown error"
+    private final class StringBox {
+        let fn: (String) -> Void
+        init(_ fn: @escaping (String) -> Void) { self.fn = fn }
+    }
+
+    private final class TimerBox {
+        let fn: () -> Bool
+        init(_ fn: @escaping () -> Bool) { self.fn = fn }
+    }
+
+    private final class TouchBox {
+        let fn: (Int32, Double, Double, Double, Double) -> Void
+        init(_ fn: @escaping (Int32, Double, Double, Double, Double) -> Void) { self.fn = fn }
+    }
+
+    private final class KeyBox {
+        let fn: (UInt32, UInt32, UInt32, Bool) -> Bool
+        init(_ fn: @escaping (UInt32, UInt32, UInt32, Bool) -> Bool) { self.fn = fn }
+    }
+
+    @MainActor
+    private func onClicked(_ w: UnsafeMutablePointer<GtkWidget>, _ fn: @escaping () -> Void) {
+        let raw = Unmanaged.passRetained(VoidBox(fn)).toOpaque()
+        ltg_connect_clicked(
+            w,
+            { ptr in
+                guard let ptr else { return }
+                Unmanaged<VoidBox>.fromOpaque(ptr).takeUnretainedValue().fn()
+            }, raw)
+    }
+
+    @MainActor
+    private func onSwitch(_ w: UnsafeMutablePointer<GtkWidget>, _ fn: @escaping (Bool) -> Void) {
+        let raw = Unmanaged.passRetained(BoolBox(fn)).toOpaque()
+        ltg_connect_switch(
+            w,
+            { val, ptr in
+                guard let ptr else { return }
+                Unmanaged<BoolBox>.fromOpaque(ptr).takeUnretainedValue().fn(val != 0)
+            }, raw)
+    }
+
+    @MainActor
+    private func onCheck(_ w: UnsafeMutablePointer<GtkWidget>, _ fn: @escaping (Bool) -> Void) {
+        let raw = Unmanaged.passRetained(BoolBox(fn)).toOpaque()
+        ltg_connect_check(
+            w,
+            { val, ptr in
+                guard let ptr else { return }
+                Unmanaged<BoolBox>.fromOpaque(ptr).takeUnretainedValue().fn(val != 0)
+            }, raw)
+    }
+
+    @MainActor
+    private func onScale(_ w: UnsafeMutablePointer<GtkWidget>, _ fn: @escaping (Double) -> Void) {
+        let raw = Unmanaged.passRetained(DoubleBox(fn)).toOpaque()
+        ltg_connect_scale(
+            w,
+            { val, ptr in
+                guard let ptr else { return }
+                Unmanaged<DoubleBox>.fromOpaque(ptr).takeUnretainedValue().fn(val)
+            }, raw)
+    }
+
+    @MainActor
+    private func onEntryActivate(_ w: UnsafeMutablePointer<GtkWidget>, _ fn: @escaping (String) -> Void) {
+        let raw = Unmanaged.passRetained(StringBox(fn)).toOpaque()
+        ltg_connect_entry_activate(
+            w,
+            { cstr, ptr in
+                guard let ptr else { return }
+                let s = cstr.map { String(cString: $0) } ?? ""
+                Unmanaged<StringBox>.fromOpaque(ptr).takeUnretainedValue().fn(s)
+            }, raw)
+    }
+
+    private nonisolated func scheduleOnMain(_ fn: @escaping @Sendable @MainActor () -> Void) {
+        let raw = Unmanaged.passRetained(VoidBox { MainActor.assumeIsolated(fn) }).toOpaque()
+        ltg_schedule_idle(
+            { ptr in
+                guard let ptr else { return }
+                Unmanaged<VoidBox>.fromOpaque(ptr).takeRetainedValue().fn()
+            }, raw)
+    }
+
+    // MARK: - Shared App Controller (Linux GTK4 + libadwaita, full Mac/Win parity)
+
+    @MainActor
+    final class LightTouchGTKApp {
+        let stateRoot: URL
+        let catalog: FirmwareCatalog
+        let library: DeviceLibrary
+        let host: DeviceSessionHost
+        let jobs: FirmwareJobs
+        let libraryModel: DeviceLibraryModel
+        let storageUsage: StorageUsage
+
+        var sessions: [String: CrossPlatformSession] = [:]
+        var selectedDeviceID: String?
+        var activePage: String = "device"  // "device", "add", "storage", "settings"
+        var showExperimental: Bool = false
+        var rotationSteps: Int = 0
+        var isPaused: Bool = false
+        var showInspector: Bool = true
+        var lastFrameData: Data?
+        var lastFrameW: Int = 0
+        var lastFrameH: Int = 0
+        var lastGuestClipSerial: UInt64 = 0
+        var autoClipboard: Bool = true
+        var verboseBoot: Bool = false
+        var storeModel: LegacyStoreModel?
+        var lastStoreDeviceID: String?
+
+        // GTK widgets
+        var window: UnsafeMutablePointer<GtkWidget>?
+        var headerBar: UnsafeMutablePointer<GtkWidget>?
+        var sidebarListBox: UnsafeMutablePointer<GtkWidget>?
+        var centerStack: UnsafeMutablePointer<GtkWidget>?
+        var inspectorBox: UnsafeMutablePointer<GtkWidget>?
+        var screenPicture: UnsafeMutablePointer<GtkWidget>?
+        var sleepOverlayBox: UnsafeMutablePointer<GtkWidget>?
+        var statusBannerLabel: UnsafeMutablePointer<GtkWidget>?
+        var installedAppsBox: UnsafeMutablePointer<GtkWidget>?
+        var installedStatusLabel: UnsafeMutablePointer<GtkWidget>?
+        var storeListBox: UnsafeMutablePointer<GtkWidget>?
+        var storeStatusLabel: UnsafeMutablePointer<GtkWidget>?
+        var advancedMetaLabel: UnsafeMutablePointer<GtkWidget>?
+        var serialLogLabel: UnsafeMutablePointer<GtkWidget>?
+        var addDeviceListBox: UnsafeMutablePointer<GtkWidget>?
+        var storageSummaryLabel: UnsafeMutablePointer<GtkWidget>?
+
+        let autoBootOnLaunch: Bool
+        let autoScreenshotPath: String?
+
+        init(autoBoot: Bool, autoScreenshotPath: String?) throws {
+            self.autoBootOnLaunch = autoBoot
+            self.autoScreenshotPath = autoScreenshotPath
+
+            let fm = FileManager.default
+            let home = fm.homeDirectoryForCurrentUser
+            self.stateRoot = home.appendingPathComponent(".local/share/LightTouch", isDirectory: true)
+            try fm.createDirectory(at: stateRoot, withIntermediateDirectories: true)
+
+            let catalogCandidates = [
+                URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
+                    .appendingPathComponent("firmware-catalog.json"),
+                home.appendingPathComponent("LightTouchCross/LightTouchMac/Resources/firmware-catalog.json"),
+                home.appendingPathComponent("LightTouchCross/Configuration/firmware-catalog.json"),
+                URL(fileURLWithPath: fm.currentDirectoryPath)
+                    .appendingPathComponent("LightTouchMac/Resources/firmware-catalog.json"),
+                URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
+                    .appendingPathComponent("catalog.json")
+            ]
+            guard let catURL = catalogCandidates.first(where: { fm.fileExists(atPath: $0.path) }) else {
                 throw NSError(
                     domain: "LightTouchGTK", code: 1,
-                    userInfo: [
-                        NSLocalizedDescriptionKey: "dlopen(\(path)) failed: \(err)"
-                    ])
+                    userInfo: [NSLocalizedDescriptionKey: "Could not locate catalog.json"]
+                )
             }
-            self.handle = h
-            func load<T>(_ name: String, as type: T.Type) throws -> T {
-                guard let ptr = dlsym(h, name) else {
-                    throw NSError(
-                        domain: "LightTouchGTK", code: 2,
-                        userInfo: [
-                            NSLocalizedDescriptionKey: "Missing symbol \(name)"
-                        ])
-                }
-                return unsafeBitCast(ptr, to: type)
-            }
-            self.main = try load("qemu_ios_main", as: QemuMainFn.self)
-            self.deviceInfoAt = try load("qemu_ios_device_info_at", as: DeviceInfoAtFn.self)
-            self.uiAttach = try load("qemu_ios_ui_attach", as: UIAttachFn.self)
-            self.uiFrame = try load("qemu_ios_ui_frame", as: UIFrameFn.self)
-            self.uiTouch = try load("qemu_ios_ui_touch", as: UITouchFn.self)
-            self.uiButton = try load("qemu_ios_ui_button", as: UIButtonFn.self)
-        }
-
-        func hardwareInfo(for board: Board) -> DeviceInfo? {
-            var i: Int32 = 0
-            while let raw = deviceInfoAt(i) {
-                let info = raw.assumingMemoryBound(to: QemuDeviceInfoC.self).pointee
-                let b = info.board.map { String(cString: $0) } ?? ""
-                if b == board.rawValue {
-                    return DeviceInfo(
-                        machine: info.machine.map { String(cString: $0) } ?? "",
-                        board: b,
-                        screenWidth: Int(info.width),
-                        screenHeight: Int(info.height),
-                        screenScale: Int(info.scale),
-                        defaultOrientation: Int(info.orientation),
-                        hasCellular: info.hasCellular != 0,
-                        hasUSBHost: info.hasUSBHost != 0,
-                        hasCompass: info.hasCompass != 0,
-                        panelMin: 0, panelMaxWidth: 0, panelMaxHeight: 0, panelWidthStep: 0, panelMaxPixels: 0
-                    )
-                }
-                i += 1
-            }
-            return nil
-        }
-    }
-
-    private nonisolated final class WorkerContext: @unchecked Sendable {
-        let lib: QemuLibrary
-        let shmBase: UnsafeMutableRawPointer
-        var lastSeq: UInt64 = 0
-        init(lib: QemuLibrary, shmBase: UnsafeMutableRawPointer) {
-            self.lib = lib
-            self.shmBase = shmBase
-        }
-    }
-
-    private nonisolated(unsafe) let workerFrameReady: @convention(c) (UnsafeMutableRawPointer?) -> Void = { raw in
-        guard let raw else { return }
-        let ctx = Unmanaged<WorkerContext>.fromOpaque(raw).takeUnretainedValue()
-        var pixels: UnsafeRawPointer? = nil
-        var w: Int32 = 0
-        var h: Int32 = 0
-        var seq: UInt64 = 0
-        guard ctx.lib.uiFrame(&pixels, &w, &h, &seq), let ptr = pixels, w > 0, h > 0, seq != ctx.lastSeq else {
-            return
-        }
-        let byteCount = Int(w) * Int(h) * 4
-        guard byteCount <= shmMaxPixelsBytes else { return }
-        ctx.lastSeq = seq
-        memcpy(ctx.shmBase.advanced(by: shmHeaderBytes), ptr, byteCount)
-        ctx.shmBase.storeBytes(of: w, toByteOffset: 8, as: Int32.self)
-        ctx.shmBase.storeBytes(of: h, toByteOffset: 12, as: Int32.self)
-        ctx.shmBase.storeBytes(of: seq, toByteOffset: 0, as: UInt64.self)
-    }
-
-    private nonisolated func runQemuWorker(
-        shmPath: String,
-        boardRaw: String,
-        basePath: String,
-        overlayPath: String
-    ) -> Never {
-        let fd = open(shmPath, O_RDWR)
-        guard fd >= 0 else {
-            print("LightTouchGTK worker: failed to open \(shmPath)")
-            exit(2)
-        }
-        guard let shmBase = mmap(nil, shmTotalBytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0),
-            shmBase != MAP_FAILED
-        else {
-            print("LightTouchGTK worker: mmap failed")
-            exit(3)
-        }
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let soPath = "\(home)/build-linux-so/libqemu-arm.so"
-        let board = Board(rawValue: boardRaw) ?? .n72
-        do {
-            let lib = try QemuLibrary(path: soPath)
-            let fm = FileManager.default
-            let baseURL = URL(fileURLWithPath: basePath, isDirectory: true)
-            let overlayDir = URL(fileURLWithPath: overlayPath, isDirectory: true)
-            try fm.createDirectory(at: overlayDir, withIntermediateDirectories: true)
-            let resolvedBootrom =
-                (try? fm.contentsOfDirectory(atPath: baseURL.path))?
-                .first(where: { $0.hasPrefix("bootrom") && !$0.hasPrefix("._") })
-                .map { baseURL.appendingPathComponent($0).path } ?? ""
-            let writableNOR = overlayDir.appendingPathComponent("nor.bin")
-            let serialLog = fm.temporaryDirectory.appendingPathComponent("LightTouchGTK-serial-\(getpid()).log")
-            let boot = try PreparedDeviceBoot.prepare(
-                board: board,
-                base: baseURL,
-                overlay: overlayDir,
-                writableNOR: writableNOR,
-                storageKey: nil,
-                bootrom: resolvedBootrom
-            )
-            var config = try boot.configuration(
-                hardware: lib.hardwareInfo(for: board),
-                bootArgs: "amfi_allow_any_signature=1 cs_enforcement_disable=1 serial=3",
-                usbAddress: nil,
-                wifi: true,
-                guestPackage: nil,
-                serial: "file:\(serialLog.path)",
-                audio: ["-audio", "driver=none"],
-                netdev: BootRecipe.wifiNetdev(guestForward: "", restricted: false, localNetwork: false),
-                angle: true
-            )
-            if let mIdx = config.argv.firstIndex(of: "-M"), mIdx + 1 < config.argv.count,
-                !config.argv[mIdx + 1].contains("aes-uid=")
-            {
-                var argv = config.argv
-                argv[mIdx + 1] += ",aes-uid=hardware"
-                config = BootConfig(argv: argv, environment: config.environment, machine: config.machine)
-            }
-            for (k, v) in config.environment { setenv(k, v, 1) }
-
-            let ctx = WorkerContext(lib: lib, shmBase: shmBase)
-            let rawCtx = Unmanaged.passRetained(ctx).toOpaque()
-            lib.uiAttach(workerFrameReady, rawCtx)
-
-            DispatchQueue.global(qos: .userInteractive).async {
-                while let line = readLine() {
-                    let parts = line.split(separator: " ")
-                    if parts.first == "T", parts.count == 4,
-                        let phase = Int32(parts[1]),
-                        let nx = Double(parts[2]),
-                        let ny = Double(parts[3])
-                    {
-                        lib.uiTouch(0, phase, nx, ny)
-                    } else if parts.first == "B", parts.count == 3,
-                        let code = Int32(parts[1]),
-                        let down = Int32(parts[2])
-                    {
-                        lib.uiButton(code, down != 0)
-                    }
-                }
-            }
-
-            var cStrings: [UnsafeMutablePointer<CChar>?] = []
-            cStrings.reserveCapacity(config.argv.count + 1)
-            for arg in config.argv { cStrings.append(strdup(arg)) }
-            cStrings.append(nil)
-            let rc = cStrings.withUnsafeMutableBufferPointer { buf in
-                lib.main(Int32(config.argv.count), buf.baseAddress!)
-            }
-            for p in cStrings { if let p { free(p) } }
-            exit(rc)
-        } catch {
-            print("LightTouchGTK worker boot error: \(error)")
-            exit(4)
-        }
-    }
-
-    // MARK: - Live Boot Presentation State (paired with shared Presentation models)
-
-    @MainActor @Observable
-    final class GTKSessionStatus {
-        var statusText: String = "Ready — powered by LightTouchPresentation + LightTouchCore"
-        var isBooting: Bool = false
-        var activeEntryID: String? = nil
-        var frameCount: UInt64 = 0
-    }
-
-    // MARK: - GMainContext <-> LightTouchCore.ObservationLoop Adapter
-
-    private final class GTKObservationBox: @unchecked Sendable {
-        let apply: @MainActor () -> Void
-        nonisolated init(_ apply: @escaping @MainActor () -> Void) { self.apply = apply }
-    }
-
-    private nonisolated(unsafe) let gtkIdleThunk: @convention(c) (UnsafeMutableRawPointer?) -> Void = { raw in
-        guard let raw else { return }
-        let box = Unmanaged<GTKObservationBox>.fromOpaque(raw).takeRetainedValue()
-        MainActor.assumeIsolated { box.apply() }
-    }
-
-    private nonisolated func gtkSchedule(_ work: @escaping @MainActor () -> Void) {
-        let raw = Unmanaged.passRetained(GTKObservationBox(work)).toOpaque()
-        ltg_schedule_idle(gtkIdleThunk, raw)
-    }
-
-    // MARK: - Native GTK 4 / libadwaita App Wired to Shared LightTouchPresentation
-
-    private final class LightTouchGTKApp: @unchecked Sendable {
-        static let shared = LightTouchGTKApp()
-
-        var catalog: FirmwareCatalog?
-        var firmwareJobs: FirmwareJobs?
-        var libraryModel: DeviceLibraryModel?
-        var creationModel: DeviceCreationModel?
-        var storeModel: LegacyStoreModel?
-        var storageUsage: StorageUsage?
-        let sessionStatus = GTKSessionStatus()
-
-        var windowWidget: UnsafeMutablePointer<GtkWidget>?
-        var screenshotPath: String?
-        var headerBar: OpaquePointer?
-        var statusLabel: UnsafeMutablePointer<GtkWidget>?
-        var picture: UnsafeMutablePointer<GtkWidget>?
-        var sidebarListBox: UnsafeMutablePointer<GtkWidget>?
-        var storeEntry: UnsafeMutablePointer<GtkWidget>?
-        var storeResultsLabel: UnsafeMutablePointer<GtkWidget>?
-        var storageSummaryLabel: UnsafeMutablePointer<GtkWidget>?
-        var observation: ObservationLoop?
-
-        var workerProcess: Process?
-        var workerStdin: FileHandle?
-        var shmPath: String?
-        var shmBase: UnsafeRawPointer?
-        var lastSeq: UInt64 = 0
-        var frameWidth: Int32 = 320
-        var frameHeight: Int32 = 480
-
-        @MainActor
-        func setupSharedModels() {
-            let home = FileManager.default.homeDirectoryForCurrentUser.path
-            let stateRoot = URL(fileURLWithPath: "\(home)/LightTouchCross/State/gtk-library", isDirectory: true)
-            try? FileManager.default.createDirectory(at: stateRoot, withIntermediateDirectories: true)
-            let catalogURL = URL(fileURLWithPath: "\(home)/LightTouchCross/State/firmware-catalog.json")
-            guard let loadedCatalog = try? FirmwareCatalog.load(from: catalogURL) else {
-                sessionStatus.statusText = "Warning: firmware-catalog.json not found at \(catalogURL.path)"
-                return
-            }
-            self.catalog = loadedCatalog
-            let library = DeviceLibrary(state: stateRoot)
-            let host = DeviceSessionHost(library: library, catalog: loadedCatalog)
-            let preparerURL: URL? = {
-                if let p = FirmwareJobs.preparer { return p }
-                let dev = URL(fileURLWithPath: "\(home)/LightTouchCross/Packages/FirmwareKit/.build/debug/firmwarekit")
-                return FileManager.default.isExecutableFile(atPath: dev.path) ? dev : nil
-            }()
-            let jobs = FirmwareJobs(
-                catalog: loadedCatalog,
-                preparer: preparerURL,
+            self.catalog = try FirmwareCatalog.load(from: catURL)
+            self.library = DeviceLibrary(state: stateRoot)
+            self.host = DeviceSessionHost(library: library, catalog: catalog)
+            self.jobs = FirmwareJobs(
+                catalog: catalog,
+                preparer: nil,
                 library: library,
-                presentError: { [weak self] msg in
-                    self?.sessionStatus.statusText = "Job error: \(msg)"
-                }
+                presentError: { _ in }
             )
-            self.firmwareJobs = jobs
-            let model = DeviceLibraryModel(
+            self.libraryModel = DeviceLibraryModel(
                 host: host,
                 jobs: jobs,
                 defaults: .standard,
-                schedule: gtkSchedule
-            )
-            let creator = DeviceCreationModel(
-                catalog: loadedCatalog,
-                added: Set(model.entries.map(\.id)),
-                downloaded: [],
-                showsExperimental: false
-            )
-            self.creationModel = creator
-
-            var seedIDs: [String] = []
-            if let n72 = loadedCatalog.entries.first(where: { $0.board == "n72ap" && $0.build == "7E18" }),
-                !model.entries.contains(where: { $0.id == n72.id })
-            {
-                seedIDs.append(n72.id)
-            }
-            if model.entries.count < 3 {
-                for group in creator.shownGroups.prefix(6) {
-                    if let first = group.entries.first,
-                        !seedIDs.contains(first.id),
-                        !model.entries.contains(where: { $0.id == first.id })
-                    {
-                        seedIDs.append(first.id)
-                    }
+                schedule: { work in
+                    scheduleOnMain { work() }
                 }
-            }
-            if !seedIDs.isEmpty {
-                model.add(seedIDs)
-            }
-            if let n72 = model.entries.first(where: { $0.board == "n72ap" && $0.build == "7E18" }) {
-                model.selectedEntryIDs = [n72.id]
-            } else if model.primarySelection == nil, let first = model.entries.first {
-                model.selectedEntryIDs = [first.id]
-            }
-            self.libraryModel = model
-
-            // Shared LegacyStoreModel (targets selected device)
-            self.storeModel = LegacyStoreModel(
-                productType: "iPod2,1",
-                iosVersion: "3.1.3",
-                marketingName: "iPod touch (2nd generation)",
-                isIPad: false
             )
-
-            // Shared StorageUsage model
-            let storage = StorageUsage(
-                catalog: loadedCatalog,
+            self.storageUsage = StorageUsage(
+                catalog: catalog,
                 jobs: jobs,
                 delete: { _ in },
                 canDelete: { _ in true },
-                onError: { [weak self] err in
-                    self?.sessionStatus.statusText = "Storage error: \(err.localizedDescription)"
-                }
+                onError: { _ in }
             )
-            self.storageUsage = storage
-            storage.reload()
 
-            self.sessionStatus.statusText =
-                "Loaded \(loadedCatalog.entries.count) catalog firmwares · \(model.entries.count) library devices"
-        }
-
-        @MainActor
-        func resolvePreparedBase(for entry: FirmwareCatalog.Entry) -> (board: Board, base: String, overlay: String)? {
-            let home = FileManager.default.homeDirectoryForCurrentUser.path
-            let fm = FileManager.default
-            if let instance = libraryModel?.host.instance(for: entry),
-                let board = Board(rawValue: entry.board)
+            // Seed iPod touch 2G if library has no prepared device yet
+            if let n72 = catalog.entries.first(where: { $0.board == "n72ap" && $0.build == "7E18" }),
+                !libraryModel.entries.contains(where: { $0.id == n72.id })
             {
-                return (board, instance.paths.base.path, instance.paths.overlay.path)
+                libraryModel.add([n72.id])
             }
-            if entry.board == "n72ap", fm.fileExists(atPath: "\(home)/n72ap-7E18/iBoot.bin") {
-                return (.n72, "\(home)/n72ap-7E18", "\(home)/LightTouchCross/State/n72ap-gtk/overlay")
-            }
-            if entry.board == "k48ap", fm.fileExists(atPath: "/mnt/c/Users/shg/Developer/k48ap-7B500/iBoot.bin") {
-                return (
-                    .k48, "/mnt/c/Users/shg/Developer/k48ap-7B500", "\(home)/LightTouchCross/State/k48ap-gtk/overlay"
-                )
-            }
-            // Fallback to local prepared n72ap base so Boot always works in dev environments
-            if fm.fileExists(atPath: "\(home)/n72ap-7E18/iBoot.bin") {
-                return (.n72, "\(home)/n72ap-7E18", "\(home)/LightTouchCross/State/n72ap-gtk/overlay")
-            }
-            return nil
+            self.selectedDeviceID =
+                libraryModel.entries.first(where: { entry in
+                    fm.fileExists(atPath: stateRoot.appendingPathComponent("Bases/\(entry.id)").path)
+                        || fm.fileExists(atPath: home.appendingPathComponent(entry.id).path)
+                })?.id ?? libraryModel.entries.first?.id
         }
 
-        @MainActor
-        func renderGradientFrame(seedText: String) -> [UInt8] {
-            let w = 320
-            let h = 480
-            var buf = [UInt8](repeating: 255, count: w * h * 4)
-            let seed = UInt8(truncatingIfNeeded: seedText.utf8.reduce(0, &+))
-            for y in 0..<h {
-                for x in 0..<w {
-                    let i = (y * w + x) * 4
-                    let gx = UInt8((x * 255) / w)
-                    let gy = UInt8((y * 255) / h)
-                    buf[i + 0] = gy &+ seed
-                    buf[i + 1] = gx / 2 &+ 40
-                    buf[i + 2] = (255 - gy) / 2
-                    buf[i + 3] = 255
-                }
-            }
-            return buf
-        }
+        // MARK: - Path Resolution
 
-        @MainActor
-        func stopWorker() {
-            workerProcess?.terminate()
-            workerProcess = nil
-            workerStdin = nil
-            if let path = shmPath {
-                unlink(path)
-                shmPath = nil
-            }
-            shmBase = nil
-            lastSeq = 0
-            if sessionStatus.isBooting {
-                sessionStatus.isBooting = false
-                sessionStatus.activeEntryID = nil
-                sessionStatus.frameCount = 0
-                sessionStatus.statusText = "Device stopped"
-            }
-        }
-
-        @MainActor
-        func restartWorker() {
-            stopWorker()
-            bootLiveQemu()
-        }
-
-        @MainActor
-        func bootLiveQemu() {
-            guard !sessionStatus.isBooting else { return }
-            guard let selected = libraryModel?.primarySelection ?? libraryModel?.entries.first,
-                let resolved = resolvePreparedBase(for: selected)
-            else {
-                sessionStatus.statusText = "No prepared firmware base found for selected device"
-                return
-            }
-
-            let path = "/tmp/ltg-fb-\(getpid())-\(Int(Date().timeIntervalSince1970)).shm"
-            let fd = open(path, O_RDWR | O_CREAT | O_TRUNC, 0o600)
-            guard fd >= 0, ftruncate(fd, off_t(shmTotalBytes)) == 0 else {
-                sessionStatus.statusText = "Failed to create shared framebuffer"
-                return
-            }
-            guard let mapped = mmap(nil, shmTotalBytes, PROT_READ, MAP_SHARED, fd, 0),
-                mapped != MAP_FAILED
-            else {
-                close(fd)
-                sessionStatus.statusText = "Failed to mmap shared framebuffer"
-                return
-            }
-            close(fd)
-            self.shmPath = path
-            self.shmBase = UnsafeRawPointer(mapped)
-
-            let home = FileManager.default.homeDirectoryForCurrentUser.path
-            let proc = Process()
-            proc.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
-            proc.arguments = [
-                "--qemu-worker", path,
-                resolved.board.rawValue,
-                resolved.base,
-                resolved.overlay
+        func resolveHelperURL() -> URL {
+            let fm = FileManager.default
+            let home = fm.homeDirectoryForCurrentUser
+            let exeDir = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
+            let candidates = [
+                exeDir.appendingPathComponent("LightTouchDevice"),
+                home.appendingPathComponent("LightTouchCross/Packages/DeviceRuntime/.build/debug/LightTouchDevice"),
+                home.appendingPathComponent("LightTouchCross/Packages/DeviceRuntime/.build/release/LightTouchDevice")
             ]
-            var env = ProcessInfo.processInfo.environment
-            let angleDir = "\(home)/LightTouchCross/angle-linux-built"
-            if FileManager.default.fileExists(atPath: "\(angleDir)/libGLESv2.so") {
-                let existing = env["LD_LIBRARY_PATH"] ?? ""
-                env["LD_LIBRARY_PATH"] = existing.isEmpty ? angleDir : "\(angleDir):\(existing)"
-                env["IT_GLES_ANGLE_BACKEND"] = "swiftshader"
-                let icd = "\(angleDir)/vk_swiftshader_icd.json"
-                if FileManager.default.fileExists(atPath: icd) {
-                    env["VK_ICD_FILENAMES"] = icd
-                    env["VK_DRIVER_FILES"] = icd
-                }
-            }
-            proc.environment = env
-            let pipe = Pipe()
-            proc.standardInput = pipe
-            do {
-                try proc.run()
-                self.workerProcess = proc
-                self.workerStdin = pipe.fileHandleForWriting
-                self.sessionStatus.isBooting = true
-                self.sessionStatus.activeEntryID = selected.id
-                self.sessionStatus.statusText =
-                    "Booting \(resolved.board.shortName) (\(selected.version)) in out-of-process QEMU worker…"
-
-                _ = ltg_add_timer_ms(
-                    16,
-                    { _ in
-                        MainActor.assumeIsolated {
-                            LightTouchGTKApp.shared.pollFrame()
-                            return LightTouchGTKApp.shared.workerProcess != nil ? 1 : 0
-                        }
-                    }, nil)
-            } catch {
-                sessionStatus.statusText = "Worker launch error: \(error.localizedDescription)"
-            }
+            return candidates.first { fm.isExecutableFile(atPath: $0.path) } ?? candidates[0]
         }
 
-        @MainActor
-        func pollFrame() {
-            guard let base = shmBase, let pic = picture else { return }
-            let seq = base.load(fromByteOffset: 0, as: UInt64.self)
-            guard seq != 0, seq != lastSeq else { return }
-            let w = base.load(fromByteOffset: 8, as: Int32.self)
-            let h = base.load(fromByteOffset: 12, as: Int32.self)
-            guard w > 0, h > 0, Int(w) * Int(h) * 4 <= shmMaxPixelsBytes else { return }
-            lastSeq = seq
-            frameWidth = w
-            frameHeight = h
-            let pixels = base.advanced(by: shmHeaderBytes).assumingMemoryBound(to: UInt8.self)
-            ltg_picture_set_bgra(pic, pixels, w, h)
-            if sessionStatus.frameCount == 0 {
-                sessionStatus.statusText =
-                    "Running live — \(w)x\(h) BGRA · Shared LightTouchPresentation"
-            }
-            sessionStatus.frameCount += 1
+        func resolveQemuLibraryURL() -> URL {
+            let fm = FileManager.default
+            let home = fm.homeDirectoryForCurrentUser
+            let exeDir = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
+            let candidates = [
+                exeDir.appendingPathComponent("libqemu-arm.so"),
+                home.appendingPathComponent("build-linux-so/libqemu-arm.so"),
+                URL(fileURLWithPath: "/usr/local/lib/libqemu-arm.so")
+            ]
+            return candidates.first { fm.fileExists(atPath: $0.path) } ?? candidates[1]
         }
 
-        @MainActor
-        func sendWorkerCommand(_ cmd: String) {
-            guard let fh = workerStdin, let data = (cmd + "\n").data(using: .utf8) else { return }
-            try? fh.write(contentsOf: data)
+        func resolveBaseDirectory(for entry: FirmwareCatalog.Entry) -> URL {
+            let fm = FileManager.default
+            let home = fm.homeDirectoryForCurrentUser
+            let candidates = [
+                stateRoot.appendingPathComponent("Bases/\(entry.id)", isDirectory: true),
+                home.appendingPathComponent(entry.id, isDirectory: true),
+                home.appendingPathComponent("LightTouchCross/Bases/\(entry.id)", isDirectory: true)
+            ]
+            return candidates.first { fm.fileExists(atPath: $0.path) } ?? candidates[0]
         }
 
-        @MainActor
-        func handleTouch(phase: Int32, x: Double, y: Double, w: Double, h: Double) {
-            guard workerProcess != nil, w > 0, h > 0 else { return }
-            let aspect = Double(frameWidth) / Double(frameHeight)
-            let widgetAspect = w / h
-            let drawW: Double
-            let drawH: Double
-            if widgetAspect > aspect {
-                drawH = h
-                drawW = h * aspect
-            } else {
-                drawW = w
-                drawH = w / aspect
-            }
-            let ox = (w - drawW) * 0.5
-            let oy = (h - drawH) * 0.5
-            let nx = max(0.0, min(1.0, (x - ox) / drawW))
-            let ny = max(0.0, min(1.0, (y - oy) / drawH))
-            sendWorkerCommand("T \(phase) \(nx) \(ny)")
+        func toolSearchRoots() -> [URL] {
+            let home = FileManager.default.homeDirectoryForCurrentUser
+            return [
+                URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent(),
+                home.appendingPathComponent("LightTouchCross"),
+                stateRoot
+            ]
         }
 
-        @MainActor
-        func tapButton(_ code: Int32, name: String) {
-            guard workerProcess != nil else {
-                sessionStatus.statusText = "\(name) clicked (boot a device first)"
+        var selectedEntry: FirmwareCatalog.Entry? {
+            guard let id = selectedDeviceID else { return libraryModel.entries.first }
+            return libraryModel.entries.first { $0.id == id } ?? libraryModel.entries.first
+        }
+
+        var activeSession: CrossPlatformSession? {
+            guard let id = selectedDeviceID else { return nil }
+            return sessions[id]
+        }
+
+        // MARK: - Device Lifecycle
+
+        func bootSelectedDevice() {
+            guard let entry = selectedEntry else { return }
+            if let existing = sessions[entry.id], existing.isRunning { return }
+            guard let board = Board(rawValue: entry.board) else {
+                setStatus("Unsupported board: \(entry.board)")
                 return
             }
-            sendWorkerCommand("B \(code) 1")
-            _ = ltg_add_timer_ms(
-                120,
-                { raw in
-                    let c = Int32(Int(bitPattern: raw))
-                    MainActor.assumeIsolated { LightTouchGTKApp.shared.sendWorkerCommand("B \(c) 0") }
-                    return 0
-                }, UnsafeMutableRawPointer(bitPattern: Int(code)))
+            let overlay = stateRoot.appendingPathComponent("Devices/\(entry.id)", isDirectory: true)
+            let session = CrossPlatformSession(
+                deviceID: entry.id,
+                board: board,
+                overlayDirectoryURL: overlay,
+                toolSearchRoots: toolSearchRoots()
+            ) { [weak self] in
+                scheduleOnMain { self?.refreshAllUI() }
+            }
+            sessions[entry.id] = session
+            let options = CrossPlatformBootOptions(
+                helperURL: resolveHelperURL(),
+                qemuLibraryURL: resolveQemuLibraryURL(),
+                baseDirectoryURL: resolveBaseDirectory(for: entry),
+                overlayDirectoryURL: overlay,
+                board: board,
+                verboseBoot: verboseBoot,
+                toolSearchRoots: toolSearchRoots()
+            )
+            setStatus("Booting \(libraryModel.displayName(for: entry))…")
+            let dispName = libraryModel.displayName(for: entry)
+            let eid = entry.id
+            refreshSidebar()
+            Task.detached { [weak self] in
+                do {
+                    try await session.start(options: options)
+                    scheduleOnMain {
+                        self?.setStatus("Running \(dispName)")
+                        self?.refreshAllUI()
+                    }
+                } catch {
+                    let msg = error.localizedDescription
+                    scheduleOnMain {
+                        self?.setStatus("Boot failed: \(msg)")
+                        self?.sessions.removeValue(forKey: eid)
+                        self?.refreshSidebar()
+                    }
+                }
+            }
         }
 
-        @MainActor
-        func rebuildSidebarRows() {
-            guard let boxWidget = sidebarListBox, let libModel = libraryModel else { return }
-            let box = UnsafeMutableRawPointer(boxWidget).assumingMemoryBound(to: GtkBox.self)
-            while let child = gtk_widget_get_first_child(boxWidget) {
-                gtk_box_remove(box, child)
-            }
-            for (idx, entry) in libModel.entries.enumerated() {
-                let lbl = libModel.label(for: entry)
-                let btn = gtk_button_new_with_label("\(lbl.title) · \(lbl.subtitle)")!
-                ltg_connect_clicked(
-                    btn,
-                    { raw in
-                        let i = Int(bitPattern: raw)
-                        MainActor.assumeIsolated {
-                            guard let m = LightTouchGTKApp.shared.libraryModel, i < m.entries.count else { return }
-                            let picked = m.entries[i]
-                            m.selectedEntryIDs = [picked.id]
-                            if !LightTouchGTKApp.shared.sessionStatus.isBooting {
-                                LightTouchGTKApp.shared.sessionStatus.statusText =
-                                    "Selected \(m.displayName(for: picked)) (\(picked.board))"
-                            }
-                        }
-                    }, UnsafeMutableRawPointer(bitPattern: idx))
-                gtk_box_append(box, btn)
+        func stopSelectedDevice() {
+            guard let id = selectedDeviceID, let s = sessions[id] else { return }
+            s.stop()
+            sessions.removeValue(forKey: id)
+            isPaused = false
+            setStatus("Stopped")
+            refreshAllUI()
+        }
+
+        func setStatus(_ msg: String) {
+            if let lbl = statusBannerLabel {
+                ltg_label_set_text(lbl, msg)
             }
         }
 
-        @MainActor
-        func activate(app: UnsafeMutablePointer<GtkApplication>?) {
-            setupSharedModels()
+        // MARK: - Window Construction (libadwaita Single-Window Shell)
 
-            let winWidget = adw_application_window_new(app)!
-            self.windowWidget = winWidget
-            let win = UnsafeMutableRawPointer(winWidget).assumingMemoryBound(to: AdwApplicationWindow.self)
-            gtk_window_set_default_size(
-                UnsafeMutableRawPointer(winWidget).assumingMemoryBound(to: GtkWindow.self),
-                920,
-                680
+        func buildWindow(app: UnsafeMutablePointer<GtkApplication>) {
+            ltg_load_css(
+                """
+                .lt-bezel {
+                    background: #141416;
+                    border-radius: 32px;
+                    padding: 26px 18px 46px 18px;
+                    border: 2px solid #2e2e34;
+                }
+                .lt-sleep-overlay {
+                    background: rgba(0, 0, 0, 0.55);
+                    border-radius: 12px;
+                    padding: 24px;
+                }
+                .lt-zzz {
+                    font-size: 32px;
+                    font-weight: 700;
+                    color: rgba(255, 255, 255, 0.85);
+                }
+                .lt-dot-running {
+                    color: #34c759;
+                    font-size: 12px;
+                }
+                .lt-mono {
+                    font-family: monospace;
+                    font-size: 11px;
+                }
+                """
             )
 
-            let toolbarView = adw_toolbar_view_new()!
-            let headerWidget = adw_header_bar_new()!
-            let header = OpaquePointer(headerWidget)
-            self.headerBar = header
+            let win = adw_application_window_new(app)!
+            self.window = win
+            gtk_window_set_default_size(UnsafeMutableRawPointer(win).assumingMemoryBound(to: GtkWindow.self), 1240, 820)
+            gtk_window_set_title(UnsafeMutableRawPointer(win).assumingMemoryBound(to: GtkWindow.self), "Light Touch")
 
+            // Keyboard passthrough on window
+            let keyBox = KeyBox { [weak self] keyval, _, _, down in
+                guard let self, let s = self.activeSession, s.isRunning else { return false }
+                if let macCode = self.gdkKeyvalToMacKeycode(keyval) {
+                    s.sendKey(macKeyCode: macCode, down: down)
+                    return true
+                }
+                return false
+            }
+            ltg_attach_key(
+                win,
+                { kv, kc, st, down, ptr in
+                    guard let ptr else { return 0 }
+                    return Unmanaged<KeyBox>.fromOpaque(ptr).takeUnretainedValue().fn(kv, kc, st, down != 0) ? 1 : 0
+                }, Unmanaged.passRetained(keyBox).toOpaque())
+
+            // Root vertical layout: AdwHeaderBar + main horizontal 3-pane body
+            let rootVBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0)!
+            let hbRaw = adw_header_bar_new()!
+            self.headerBar = hbRaw
+            ltg_header_bar_set_title(hbRaw, "Light Touch", "iOS Emulator")
+
+            // HeaderBar Toolbar Actions (Mac/Windows parity)
             let bootBtn = gtk_button_new_with_label("Boot")!
             ltg_add_css_class(bootBtn, "suggested-action")
-            ltg_connect_clicked(
-                bootBtn,
-                { _ in
-                    MainActor.assumeIsolated { LightTouchGTKApp.shared.bootLiveQemu() }
-                }, nil)
-            adw_header_bar_pack_start(header, bootBtn)
+            onClicked(bootBtn) { [weak self] in self?.bootSelectedDevice() }
+            ltg_header_bar_pack_start(hbRaw, bootBtn)
 
             let stopBtn = gtk_button_new_with_label("Stop")!
-            ltg_connect_clicked(
-                stopBtn,
-                { _ in
-                    MainActor.assumeIsolated { LightTouchGTKApp.shared.stopWorker() }
-                }, nil)
-            adw_header_bar_pack_start(header, stopBtn)
-
-            let restartBtn = gtk_button_new_with_label("Restart")!
-            ltg_connect_clicked(
-                restartBtn,
-                { _ in
-                    MainActor.assumeIsolated { LightTouchGTKApp.shared.restartWorker() }
-                }, nil)
-            adw_header_bar_pack_start(header, restartBtn)
+            onClicked(stopBtn) { [weak self] in self?.stopSelectedDevice() }
+            ltg_header_bar_pack_start(hbRaw, stopBtn)
 
             let homeBtn = gtk_button_new_with_label("Home")!
-            ltg_connect_clicked(
-                homeBtn,
-                { _ in
-                    MainActor.assumeIsolated { LightTouchGTKApp.shared.tapButton(0, name: "Home") }
-                }, nil)
-            adw_header_bar_pack_end(header, homeBtn)
+            onClicked(homeBtn) { [weak self] in self?.activeSession?.tapButton(0) }
+            ltg_header_bar_pack_start(hbRaw, homeBtn)
 
-            let powerBtn = gtk_button_new_with_label("Sleep/Wake")!
-            ltg_connect_clicked(
-                powerBtn,
-                { _ in
-                    MainActor.assumeIsolated { LightTouchGTKApp.shared.tapButton(1, name: "Sleep/Wake") }
-                }, nil)
-            adw_header_bar_pack_end(header, powerBtn)
+            let rotLeftBtn = gtk_button_new_with_label("Rotate")!
+            onClicked(rotLeftBtn) { [weak self] in
+                guard let self else { return }
+                self.rotationSteps = (self.rotationSteps + 3) % 4
+                self.activeSession?.rotate(clockwise: false)
+                self.redrawCachedFrame()
+            }
+            ltg_header_bar_pack_start(hbRaw, rotLeftBtn)
 
-            adw_toolbar_view_add_top_bar(OpaquePointer(toolbarView), headerWidget)
+            let shotBtn = gtk_button_new_with_label("Screenshot")!
+            onClicked(shotBtn) { [weak self] in self?.saveScreenshot() }
+            ltg_header_bar_pack_end(hbRaw, shotBtn)
 
-            // Root GtkNotebook with 4 tabs wired to shared LightTouchPresentation models
-            let notebookWidget = gtk_notebook_new()!
-            let notebook = OpaquePointer(notebookWidget)
+            let toolsToggle = gtk_button_new_with_label("Tools")!
+            onClicked(toolsToggle) { [weak self] in
+                guard let self, let insp = self.inspectorBox else { return }
+                self.showInspector.toggle()
+                gtk_widget_set_visible(insp, self.showInspector ? 1 : 0)
+            }
+            ltg_header_bar_pack_end(hbRaw, toolsToggle)
 
-            // --- Tab 1: Device (DeviceLibraryModel + live QEMU viewport) ---
-            let hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12)!
-            gtk_widget_set_margin_top(hbox, 12)
-            gtk_widget_set_margin_bottom(hbox, 12)
-            gtk_widget_set_margin_start(hbox, 12)
-            gtk_widget_set_margin_end(hbox, 12)
+            gtk_box_append(UnsafeMutableRawPointer(rootVBox).assumingMemoryBound(to: GtkBox.self), hbRaw)
 
-            let sidebar = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6)!
-            gtk_widget_set_size_request(sidebar, 260, -1)
-            let sidebarBox = UnsafeMutableRawPointer(sidebar).assumingMemoryBound(to: GtkBox.self)
+            // Main horizontal 3-pane shell: Sidebar | Center Stack | Right Inspector
+            let bodyHBox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0)!
+            gtk_widget_set_vexpand(bodyHBox, 1)
+            gtk_widget_set_hexpand(bodyHBox, 1)
 
-            let sidebarTitle = gtk_label_new("Library (DeviceLibraryModel)")!
-            ltg_add_css_class(sidebarTitle, "heading")
-            gtk_box_append(sidebarBox, sidebarTitle)
+            // 1. Left Sidebar (240px)
+            let sidebarVBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6)!
+            gtk_widget_set_size_request(sidebarVBox, 240, -1)
+            gtk_widget_set_margin_top(sidebarVBox, 8)
+            gtk_widget_set_margin_bottom(sidebarVBox, 8)
+            gtk_widget_set_margin_start(sidebarVBox, 8)
+            gtk_widget_set_margin_end(sidebarVBox, 8)
 
-            let listBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6)!
-            self.sidebarListBox = listBox
-            gtk_box_append(sidebarBox, listBox)
-            rebuildSidebarRows()
+            let devScroll = gtk_scrolled_window_new()!
+            gtk_widget_set_vexpand(devScroll, 1)
+            let devList = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4)!
+            self.sidebarListBox = devList
+            ltg_scrolled_set_child(devScroll, devList)
+            gtk_box_append(UnsafeMutableRawPointer(sidebarVBox).assumingMemoryBound(to: GtkBox.self), devScroll)
 
-            let removeBtn = gtk_button_new_with_label("Remove Selected")!
-            ltg_connect_clicked(
-                removeBtn,
-                { _ in
-                    MainActor.assumeIsolated {
-                        guard let m = LightTouchGTKApp.shared.libraryModel, let sel = m.primarySelection else { return }
-                        m.removeFromList(sel)
-                        LightTouchGTKApp.shared.rebuildSidebarRows()
+            let sep = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL)!
+            gtk_box_append(UnsafeMutableRawPointer(sidebarVBox).assumingMemoryBound(to: GtkBox.self), sep)
+
+            let addNavBtn = gtk_button_new_with_label("+ Add device…")!
+            onClicked(addNavBtn) { [weak self] in self?.switchPage("add") }
+            gtk_box_append(UnsafeMutableRawPointer(sidebarVBox).assumingMemoryBound(to: GtkBox.self), addNavBtn)
+
+            let storageNavBtn = gtk_button_new_with_label("Storage")!
+            onClicked(storageNavBtn) { [weak self] in
+                self?.refreshStorage()
+                self?.switchPage("storage")
+            }
+            gtk_box_append(UnsafeMutableRawPointer(sidebarVBox).assumingMemoryBound(to: GtkBox.self), storageNavBtn)
+
+            let settingsNavBtn = gtk_button_new_with_label("Settings")!
+            onClicked(settingsNavBtn) { [weak self] in self?.switchPage("settings") }
+            gtk_box_append(UnsafeMutableRawPointer(sidebarVBox).assumingMemoryBound(to: GtkBox.self), settingsNavBtn)
+
+            gtk_box_append(UnsafeMutableRawPointer(bodyHBox).assumingMemoryBound(to: GtkBox.self), sidebarVBox)
+            gtk_box_append(
+                UnsafeMutableRawPointer(bodyHBox).assumingMemoryBound(to: GtkBox.self),
+                gtk_separator_new(GTK_ORIENTATION_VERTICAL)!)
+
+            // 2. Center Stack (Device Canvas / Add Device / Storage / Settings)
+            let stack = gtk_stack_new()!
+            self.centerStack = stack
+            gtk_widget_set_hexpand(stack, 1)
+            gtk_widget_set_vexpand(stack, 1)
+            ltg_stack_add_named(stack, buildDeviceCanvasPane(), "device")
+            ltg_stack_add_named(stack, buildAddDevicePage(), "add")
+            ltg_stack_add_named(stack, buildStoragePage(), "storage")
+            ltg_stack_add_named(stack, buildSettingsPage(), "settings")
+            gtk_box_append(UnsafeMutableRawPointer(bodyHBox).assumingMemoryBound(to: GtkBox.self), stack)
+
+            // 3. Right Inspector (350px)
+            let insp = buildInspectorPane()
+            self.inspectorBox = insp
+            gtk_box_append(
+                UnsafeMutableRawPointer(bodyHBox).assumingMemoryBound(to: GtkBox.self),
+                gtk_separator_new(GTK_ORIENTATION_VERTICAL)!)
+            gtk_box_append(UnsafeMutableRawPointer(bodyHBox).assumingMemoryBound(to: GtkBox.self), insp)
+
+            gtk_box_append(UnsafeMutableRawPointer(rootVBox).assumingMemoryBound(to: GtkBox.self), bodyHBox)
+            ltg_window_set_content(win, rootVBox)
+
+            refreshAllUI()
+            startFrameTimer()
+
+            gtk_window_present(UnsafeMutableRawPointer(win).assumingMemoryBound(to: GtkWindow.self))
+
+            if autoBootOnLaunch {
+                scheduleOnMain { [weak self] in self?.bootSelectedDevice() }
+            }
+            if let shotPath = autoScreenshotPath {
+                let shotTimer = TimerBox { [weak self] in
+                    if let w = self?.window {
+                        let ok = ltg_save_widget_png(w, shotPath)
+                        print("LightTouchGTK: screenshot \(shotPath) ok=\(ok)")
+                        fflush(nil)
                     }
-                }, nil)
-            gtk_box_append(sidebarBox, removeBtn)
+                    return false
+                }
+                _ = ltg_add_timer_ms(
+                    10000,
+                    { ptr in
+                        guard let ptr else { return 0 }
+                        return Unmanaged<TimerBox>.fromOpaque(ptr).takeRetainedValue().fn() ? 1 : 0
+                    }, Unmanaged.passRetained(shotTimer).toOpaque())
+            }
+        }
 
-            let content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10)!
-            gtk_widget_set_hexpand(content, 1)
-            gtk_widget_set_vexpand(content, 1)
-            let contentBox = UnsafeMutableRawPointer(content).assumingMemoryBound(to: GtkBox.self)
+        func switchPage(_ name: String) {
+            activePage = name
+            if let stack = centerStack {
+                ltg_stack_set_visible(stack, name)
+            }
+        }
 
-            let initialPixels = renderGradientFrame(seedText: libraryModel?.primarySelection?.id ?? "n72ap")
-            let pic = initialPixels.withUnsafeBufferPointer { buf in
+        // MARK: - Center Device Canvas (Bezel + Live Frame + Sleep Overlay + Touch)
+
+        func buildDeviceCanvasPane() -> UnsafeMutablePointer<GtkWidget> {
+            let vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8)!
+            gtk_widget_set_hexpand(vbox, 1)
+            gtk_widget_set_vexpand(vbox, 1)
+            gtk_widget_set_margin_top(vbox, 12)
+            gtk_widget_set_margin_bottom(vbox, 12)
+            gtk_widget_set_margin_start(vbox, 16)
+            gtk_widget_set_margin_end(vbox, 16)
+
+            let statusLbl = gtk_label_new("Ready")!
+            self.statusBannerLabel = statusLbl
+            gtk_box_append(UnsafeMutableRawPointer(vbox).assumingMemoryBound(to: GtkBox.self), statusLbl)
+
+            let overlay = gtk_overlay_new()!
+            gtk_widget_set_vexpand(overlay, 1)
+            gtk_widget_set_hexpand(overlay, 1)
+            gtk_widget_set_halign(overlay, GTK_ALIGN_CENTER)
+            gtk_widget_set_valign(overlay, GTK_ALIGN_CENTER)
+
+            let bezelBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8)!
+            ltg_add_css_class(bezelBox, "lt-bezel")
+
+            let blank = [UInt8](repeating: 0x10, count: 320 * 480 * 4)
+            let pic = blank.withUnsafeBufferPointer { buf in
                 ltg_make_picture_from_bgra(buf.baseAddress, 320, 480)!
             }
-            gtk_widget_set_hexpand(pic, 1)
-            gtk_widget_set_vexpand(pic, 1)
+            self.screenPicture = pic
+            gtk_widget_set_size_request(pic, 320, 480)
+
+            // Attach multi-phase touch with rotation inverse mapping
+            let touchBox = TouchBox { [weak self] phase, x, y, w, h in
+                guard let self, let s = self.activeSession, s.isRunning, w > 1, h > 1 else { return }
+                let ux = min(max(x / w, 0.0), 1.0)
+                let uy = min(max(y / h, 0.0), 1.0)
+                let (nx, ny): (Double, Double)
+                switch self.rotationSteps % 4 {
+                case 1: (nx, ny) = (uy, 1.0 - ux)
+                case 2: (nx, ny) = (1.0 - ux, 1.0 - uy)
+                case 3: (nx, ny) = (1.0 - uy, ux)
+                default: (nx, ny) = (ux, uy)
+                }
+                s.sendTouch(slot: 0, phase: Int(phase), x: nx, y: ny)
+            }
             ltg_attach_touch(
                 pic,
-                { phase, x, y, w, h, _ in
-                    MainActor.assumeIsolated {
-                        LightTouchGTKApp.shared.handleTouch(phase: phase, x: x, y: y, w: w, h: h)
-                    }
-                }, nil)
-            self.picture = pic
-            gtk_box_append(contentBox, pic)
+                { phase, x, y, w, h, ptr in
+                    guard let ptr else { return }
+                    Unmanaged<TouchBox>.fromOpaque(ptr).takeUnretainedValue().fn(phase, x, y, w, h)
+                }, Unmanaged.passRetained(touchBox).toOpaque())
 
-            let status = gtk_label_new("")!
-            ltg_add_css_class(status, "caption")
-            self.statusLabel = status
-            gtk_box_append(contentBox, status)
+            gtk_box_append(UnsafeMutableRawPointer(bezelBox).assumingMemoryBound(to: GtkBox.self), pic)
+            ltg_overlay_set_child(overlay, bezelBox)
 
-            let hboxPtr = UnsafeMutableRawPointer(hbox).assumingMemoryBound(to: GtkBox.self)
-            gtk_box_append(hboxPtr, sidebar)
-            gtk_box_append(hboxPtr, content)
-            _ = gtk_notebook_append_page(notebook, hbox, gtk_label_new("Device"))
+            // Sleep overlay ("Z z z" + Wake button)
+            let sleepBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12)!
+            self.sleepOverlayBox = sleepBox
+            ltg_add_css_class(sleepBox, "lt-sleep-overlay")
+            gtk_widget_set_halign(sleepBox, GTK_ALIGN_CENTER)
+            gtk_widget_set_valign(sleepBox, GTK_ALIGN_CENTER)
+            let zzz = gtk_label_new("z  Z  Z")!
+            ltg_add_css_class(zzz, "lt-zzz")
+            gtk_box_append(UnsafeMutableRawPointer(sleepBox).assumingMemoryBound(to: GtkBox.self), zzz)
+            let wakeBtn = gtk_button_new_with_label("Wake")!
+            onClicked(wakeBtn) { [weak self] in self?.activeSession?.tapButton(0) }
+            gtk_box_append(UnsafeMutableRawPointer(sleepBox).assumingMemoryBound(to: GtkBox.self), wakeBtn)
+            gtk_widget_set_visible(sleepBox, 0)
+            ltg_overlay_add_overlay(overlay, sleepBox)
 
-            // --- Tab 2: Add Device (DeviceCreationModel) ---
-            let addBoxWidget = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8)!
-            gtk_widget_set_margin_top(addBoxWidget, 12)
-            gtk_widget_set_margin_start(addBoxWidget, 12)
-            gtk_widget_set_margin_end(addBoxWidget, 12)
-            let addBox = UnsafeMutableRawPointer(addBoxWidget).assumingMemoryBound(to: GtkBox.self)
-            let addHeading = gtk_label_new("Catalog Firmwares (DeviceCreationModel)")!
-            ltg_add_css_class(addHeading, "heading")
-            gtk_box_append(addBox, addHeading)
-            let prepStatusText =
-                if let prep = firmwareJobs?.preparer {
-                    "Preparer (firmwarekit): ready (\(prep.lastPathComponent))"
-                } else {
-                    "Preparer (firmwarekit): not found (set LTM_FIRMWAREKIT or place firmwarekit beside LightTouchGTK)"
-                }
-            let prepLabel = gtk_label_new(prepStatusText)!
-            gtk_box_append(addBox, prepLabel)
-            if let creator = creationModel {
-                let flatEntries = creator.shownGroups.flatMap(\.entries)
-                for (idx, entry) in flatEntries.prefix(12).enumerated() {
-                    let row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
-                    let rowBox = UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self)
-                    let btn = gtk_button_new_with_label("Add: \(entry.board) · iOS \(entry.version) (\(entry.build))")!
-                    gtk_widget_set_hexpand(btn, 1)
-                    ltg_connect_clicked(
-                        btn,
-                        { raw in
-                            let i = Int(bitPattern: raw)
-                            MainActor.assumeIsolated {
-                                guard let c = LightTouchGTKApp.shared.creationModel,
-                                    let m = LightTouchGTKApp.shared.libraryModel
-                                else { return }
-                                let all = c.shownGroups.flatMap(\.entries)
-                                guard i < all.count else { return }
-                                let e = all[i]
-                                m.add([e.id])
-                                LightTouchGTKApp.shared.rebuildSidebarRows()
-                                LightTouchGTKApp.shared.sessionStatus.statusText =
-                                    "Added \(e.id) via DeviceCreationModel"
-                            }
-                        }, UnsafeMutableRawPointer(bitPattern: idx))
-                    gtk_box_append(rowBox, btn)
+            gtk_box_append(UnsafeMutableRawPointer(vbox).assumingMemoryBound(to: GtkBox.self), overlay)
+            return vbox
+        }
 
-                    let prepBtn = gtk_button_new_with_label("Prepare")!
-                    gtk_widget_set_sensitive(prepBtn, firmwareJobs?.canDownload == true ? 1 : 0)
-                    ltg_connect_clicked(
-                        prepBtn,
-                        { raw in
-                            let i = Int(bitPattern: raw)
-                            MainActor.assumeIsolated {
-                                guard let c = LightTouchGTKApp.shared.creationModel,
-                                    let jobs = LightTouchGTKApp.shared.firmwareJobs
-                                else { return }
-                                let all = c.shownGroups.flatMap(\.entries)
-                                guard i < all.count else { return }
-                                let e = all[i]
-                                jobs.downloadAndPrepare(e)
-                                LightTouchGTKApp.shared.sessionStatus.statusText =
-                                    "Preparing \(e.id) via FirmwareJobs…"
-                            }
-                        }, UnsafeMutableRawPointer(bitPattern: idx))
-                    gtk_box_append(rowBox, prepBtn)
-                    gtk_box_append(addBox, row)
-                }
+        // MARK: - Right Inspector (Apps / Controls / Network / Advanced)
+
+        func buildInspectorPane() -> UnsafeMutablePointer<GtkWidget> {
+            let box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0)!
+            gtk_widget_set_size_request(box, 350, -1)
+            let nb = gtk_notebook_new()!
+            gtk_widget_set_vexpand(nb, 1)
+
+            ltg_notebook_append(nb, buildAppsTab(), gtk_label_new("Apps"))
+            ltg_notebook_append(nb, buildControlsTab(), gtk_label_new("Controls"))
+            ltg_notebook_append(nb, buildNetworkTab(), gtk_label_new("Network"))
+            ltg_notebook_append(nb, buildAdvancedTab(), gtk_label_new("Advanced"))
+
+            gtk_box_append(UnsafeMutableRawPointer(box).assumingMemoryBound(to: GtkBox.self), nb)
+            return box
+        }
+
+        func buildAppsTab() -> UnsafeMutablePointer<GtkWidget> {
+            let subNb = gtk_notebook_new()!
+
+            // Sub-tab 1: Installed (FIRST — matching Mac & Windows!)
+            let instVBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8)!
+            gtk_widget_set_margin_top(instVBox, 8)
+            gtk_widget_set_margin_bottom(instVBox, 8)
+            gtk_widget_set_margin_start(instVBox, 8)
+            gtk_widget_set_margin_end(instVBox, 8)
+
+            let hdr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8)!
+            let refBtn = gtk_button_new_with_label("Refresh")!
+            onClicked(refBtn) { [weak self] in self?.activeSession?.refreshInstalledApps() }
+            gtk_box_append(UnsafeMutableRawPointer(hdr).assumingMemoryBound(to: GtkBox.self), refBtn)
+            let stLbl = gtk_label_new("No installed apps")!
+            self.installedStatusLabel = stLbl
+            gtk_box_append(UnsafeMutableRawPointer(hdr).assumingMemoryBound(to: GtkBox.self), stLbl)
+            gtk_box_append(UnsafeMutableRawPointer(instVBox).assumingMemoryBound(to: GtkBox.self), hdr)
+
+            let instScroll = gtk_scrolled_window_new()!
+            gtk_widget_set_vexpand(instScroll, 1)
+            let instList = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6)!
+            self.installedAppsBox = instList
+            ltg_scrolled_set_child(instScroll, instList)
+            gtk_box_append(UnsafeMutableRawPointer(instVBox).assumingMemoryBound(to: GtkBox.self), instScroll)
+
+            // Sub-tab 2: Legacy Store (bound to selected device's productType & iOS version!)
+            let storeVBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8)!
+            gtk_widget_set_margin_top(storeVBox, 8)
+            gtk_widget_set_margin_bottom(storeVBox, 8)
+            gtk_widget_set_margin_start(storeVBox, 8)
+            gtk_widget_set_margin_end(storeVBox, 8)
+
+            let searchEntry = gtk_entry_new()!
+            ltg_entry_set_placeholder(
+                searchEntry, "Search compatible apps…"
+            )
+            onEntryActivate(searchEntry) { [weak self] q in self?.searchLegacyStore(query: q) }
+            gtk_box_append(UnsafeMutableRawPointer(storeVBox).assumingMemoryBound(to: GtkBox.self), searchEntry)
+
+            let storeSt = gtk_label_new("Press Enter to search")!
+            self.storeStatusLabel = storeSt
+            gtk_box_append(UnsafeMutableRawPointer(storeVBox).assumingMemoryBound(to: GtkBox.self), storeSt)
+
+            let storeScroll = gtk_scrolled_window_new()!
+            gtk_widget_set_vexpand(storeScroll, 1)
+            let storeList = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6)!
+            self.storeListBox = storeList
+            ltg_scrolled_set_child(storeScroll, storeList)
+            gtk_box_append(UnsafeMutableRawPointer(storeVBox).assumingMemoryBound(to: GtkBox.self), storeScroll)
+
+            ltg_notebook_append(subNb, instVBox, gtk_label_new("Installed"))
+            ltg_notebook_append(subNb, storeVBox, gtk_label_new("Legacy Store"))
+            return subNb
+        }
+
+        func buildControlsTab() -> UnsafeMutablePointer<GtkWidget> {
+            let scroll = gtk_scrolled_window_new()!
+            let vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10)!
+            gtk_widget_set_margin_top(vbox, 10)
+            gtk_widget_set_margin_bottom(vbox, 10)
+            gtk_widget_set_margin_start(vbox, 10)
+            gtk_widget_set_margin_end(vbox, 10)
+            let vb = UnsafeMutableRawPointer(vbox).assumingMemoryBound(to: GtkBox.self)
+
+            func addSection(_ title: String) {
+                let lbl = gtk_label_new(title)!
+                gtk_widget_set_halign(lbl, GTK_ALIGN_START)
+                ltg_add_css_class(lbl, "heading")
+                gtk_box_append(vb, lbl)
             }
-            _ = gtk_notebook_append_page(notebook, addBoxWidget, gtk_label_new("Add Device"))
 
-            // --- Tab 3: Legacy Store (LegacyStoreModel) ---
-            let storeBoxWidget = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8)!
-            gtk_widget_set_margin_top(storeBoxWidget, 12)
-            gtk_widget_set_margin_start(storeBoxWidget, 12)
-            gtk_widget_set_margin_end(storeBoxWidget, 12)
-            let storeBox = UnsafeMutableRawPointer(storeBoxWidget).assumingMemoryBound(to: GtkBox.self)
-            let searchRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8)!
-            let searchRowBox = UnsafeMutableRawPointer(searchRow).assumingMemoryBound(to: GtkBox.self)
-            let entryWidget = gtk_entry_new()!
-            gtk_widget_set_hexpand(entryWidget, 1)
-            self.storeEntry = entryWidget
-            gtk_box_append(searchRowBox, entryWidget)
-            let searchBtn = gtk_button_new_with_label("Search Legacy Store")!
-            ltg_connect_clicked(
-                searchBtn,
-                { _ in
-                    MainActor.assumeIsolated {
-                        guard let sm = LightTouchGTKApp.shared.storeModel,
-                            let e = LightTouchGTKApp.shared.storeEntry
-                        else { return }
-                        let ptr = gtk_editable_get_text(OpaquePointer(e))
-                        sm.query = ptr.map { String(cString: $0) } ?? ""
-                        sm.scheduleSearch(debounce: .zero)
-                    }
-                }, nil)
-            gtk_box_append(searchRowBox, searchBtn)
-            gtk_box_append(storeBox, searchRow)
-            let storeResults = gtk_label_new("Enter a query and click Search Legacy Store.")!
-            self.storeResultsLabel = storeResults
-            gtk_box_append(storeBox, storeResults)
-            _ = gtk_notebook_append_page(notebook, storeBoxWidget, gtk_label_new("Legacy Store"))
+            addSection("Hardware & Motion")
+            let hwRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
+            for (lbl, fn): (String, () -> Void) in [
+                ("Lock", { [weak self] in self?.activeSession?.tapButton(1) }),
+                ("Vol +", { [weak self] in self?.activeSession?.tapButton(2) }),
+                ("Vol -", { [weak self] in self?.activeSession?.tapButton(3) }),
+                ("Shake", { [weak self] in self?.activeSession?.shake() })
+            ] {
+                let b = gtk_button_new_with_label(lbl)!
+                onClicked(b, fn)
+                gtk_box_append(UnsafeMutableRawPointer(hwRow).assumingMemoryBound(to: GtkBox.self), b)
+            }
+            gtk_box_append(vb, hwRow)
 
-            // --- Tab 4: Storage (StorageUsage) ---
-            let storageBoxWidget = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8)!
-            gtk_widget_set_margin_top(storageBoxWidget, 12)
-            gtk_widget_set_margin_start(storageBoxWidget, 12)
-            gtk_widget_set_margin_end(storageBoxWidget, 12)
-            let storageBox = UnsafeMutableRawPointer(storageBoxWidget).assumingMemoryBound(to: GtkBox.self)
-            let refreshStorageBtn = gtk_button_new_with_label("Refresh Storage Usage")!
-            ltg_connect_clicked(
-                refreshStorageBtn,
-                { _ in
-                    MainActor.assumeIsolated { LightTouchGTKApp.shared.storageUsage?.reload() }
-                }, nil)
-            gtk_box_append(storageBox, refreshStorageBtn)
-            let storageLbl = gtk_label_new("Measuring storage…")!
-            self.storageSummaryLabel = storageLbl
-            gtk_box_append(storageBox, storageLbl)
-            _ = gtk_notebook_append_page(notebook, storageBoxWidget, gtk_label_new("Storage"))
+            let tiltRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
+            for (lbl, pitch, roll): (String, Double, Double) in [
+                ("Left", 0, -0.78), ("Center", 0, 0), ("Right", 0, 0.78), ("Flat", 1.57, 0)
+            ] {
+                let b = gtk_button_new_with_label(lbl)!
+                onClicked(b) { [weak self] in self?.activeSession?.setAttitude(pitch: pitch, roll: roll, pose: 0) }
+                gtk_box_append(UnsafeMutableRawPointer(tiltRow).assumingMemoryBound(to: GtkBox.self), b)
+            }
+            gtk_box_append(vb, tiltRow)
 
-            adw_toolbar_view_set_content(OpaquePointer(toolbarView), notebookWidget)
-            ltg_window_set_content(win, toolbarView)
+            let compassRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
+            for (lbl, deg): (String, Int) in [("N", 0), ("E", 90), ("S", 180), ("W", 270)] {
+                let b = gtk_button_new_with_label(lbl)!
+                onClicked(b) { [weak self] in self?.activeSession?.setCompass(deg) }
+                gtk_box_append(UnsafeMutableRawPointer(compassRow).assumingMemoryBound(to: GtkBox.self), b)
+            }
+            gtk_box_append(vb, compassRow)
 
-            observation = ObservationLoop(schedule: gtkSchedule) {
-                let app = LightTouchGTKApp.shared
-                let m = app.sessionStatus
-                let selected = app.libraryModel?.primarySelection
-                _ = app.libraryModel?.stateRevision
-                let titleText = selected.map { app.libraryModel?.label(for: $0).title ?? $0.board } ?? "Light Touch"
-                let subtitleText =
-                    m.isBooting
-                    ? "Live QEMU · GTK 4 + LightTouchPresentation"
-                    : (selected.map { app.libraryModel?.label(for: $0).subtitle ?? "" } ?? "GTK 4 + libadwaita")
-                if let hdr = app.headerBar {
-                    "Light Touch — \(titleText)".withCString { t in
-                        subtitleText.withCString { sub in
-                            ltg_header_bar_set_title(hdr, t, sub)
+            addSection("Power & USB")
+            let batScale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0, 100, 1)!
+            ltg_range_set_value(batScale, 100)
+            onScale(batScale) { [weak self] v in
+                self?.activeSession?.setBattery(level: Int(v.rounded()), charging: true)
+            }
+            gtk_box_append(vb, batScale)
+
+            let usbRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8)!
+            gtk_box_append(
+                UnsafeMutableRawPointer(usbRow).assumingMemoryBound(to: GtkBox.self), gtk_label_new("USB connected")!)
+            let usbSw = gtk_switch_new()!
+            ltg_switch_set_active(usbSw, 1)
+            onSwitch(usbSw) { [weak self] on in self?.activeSession?.setUSBConnected(on) }
+            gtk_box_append(UnsafeMutableRawPointer(usbRow).assumingMemoryBound(to: GtkBox.self), usbSw)
+            gtk_box_append(vb, usbRow)
+
+            addSection("Carrier & GPS")
+            let carrierEntry = gtk_entry_new()!
+            ltg_entry_set_placeholder(carrierEntry, "Carrier name (Enter)")
+            onEntryActivate(carrierEntry) { [weak self] txt in
+                guard let s = self?.activeSession else { return }
+                Task.detached { _ = await s.modemSet(property: "carrier", value: txt) }
+            }
+            gtk_box_append(vb, carrierEntry)
+
+            let callRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
+            for (lbl, prop, val): (String, String, String) in [
+                ("Call", "incoming-call", "+15555550100"),
+                ("Answer", "answer", "1"),
+                ("Hang Up", "hangup", "1"),
+                ("SMS", "incoming-sms", "+15555550100:Hello from Light Touch!")
+            ] {
+                let b = gtk_button_new_with_label(lbl)!
+                onClicked(b) { [weak self] in
+                    guard let s = self?.activeSession else { return }
+                    Task.detached { _ = await s.modemSet(property: prop, value: val) }
+                }
+                gtk_box_append(UnsafeMutableRawPointer(callRow).assumingMemoryBound(to: GtkBox.self), b)
+            }
+            gtk_box_append(vb, callRow)
+
+            let gpsBtn = gtk_button_new_with_label("Set GPS: Apple Park")!
+            onClicked(gpsBtn) { [weak self] in
+                guard let s = self?.activeSession else { return }
+                Task.detached {
+                    _ = await s.modemSet(property: "gps-fix", value: "37.334900,-122.009020,0,0.00,-1.0,5")
+                }
+                self?.setStatus("GPS set to Apple Park")
+            }
+            gtk_box_append(vb, gpsBtn)
+
+            addSection("Tweaks & Accessibility")
+            for (lbl, dom, key): (String, String, String) in [
+                ("Clean status bar (9:41)", "com.apple.springboard", "SBFakeTime"),
+                ("Battery percentage", "com.apple.springboard", "SBShowBatteryLevel"),
+                ("VoiceOver", "com.apple.Accessibility", "VoiceOverTouchEnabled"),
+                ("White on Black", "com.apple.Accessibility", "InvertColorsEnabled")
+            ] {
+                let row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8)!
+                let tlbl = gtk_label_new(lbl)!
+                gtk_widget_set_hexpand(tlbl, 1)
+                gtk_widget_set_halign(tlbl, GTK_ALIGN_START)
+                let sw = gtk_switch_new()!
+                onSwitch(sw) { [weak self] on in
+                    self?.applyGuestPlistBool(domain: dom, key: key, value: on)
+                }
+                gtk_box_append(UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self), tlbl)
+                gtk_box_append(UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self), sw)
+                gtk_box_append(vb, row)
+            }
+
+            ltg_scrolled_set_child(scroll, vbox)
+            return scroll
+        }
+
+        func buildNetworkTab() -> UnsafeMutablePointer<GtkWidget> {
+            let vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10)!
+            gtk_widget_set_margin_top(vbox, 10)
+            gtk_widget_set_margin_bottom(vbox, 10)
+            gtk_widget_set_margin_start(vbox, 10)
+            gtk_widget_set_margin_end(vbox, 10)
+            let vb = UnsafeMutableRawPointer(vbox).assumingMemoryBound(to: GtkBox.self)
+
+            let offRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8)!
+            let offLbl = gtk_label_new("Offline mode (restrict internet)")!
+            gtk_widget_set_hexpand(offLbl, 1)
+            gtk_widget_set_halign(offLbl, GTK_ALIGN_START)
+            let offSw = gtk_switch_new()!
+            onSwitch(offSw) { [weak self] on in self?.activeSession?.setNetRestricted(on) }
+            gtk_box_append(UnsafeMutableRawPointer(offRow).assumingMemoryBound(to: GtkBox.self), offLbl)
+            gtk_box_append(UnsafeMutableRawPointer(offRow).assumingMemoryBound(to: GtkBox.self), offSw)
+            gtk_box_append(vb, offRow)
+
+            let lanRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8)!
+            let lanLbl = gtk_label_new("Attach to local network")!
+            gtk_widget_set_hexpand(lanLbl, 1)
+            gtk_widget_set_halign(lanLbl, GTK_ALIGN_START)
+            let lanSw = gtk_switch_new()!
+            onSwitch(lanSw) { [weak self] on in self?.activeSession?.setLocalNetwork(on) }
+            gtk_box_append(UnsafeMutableRawPointer(lanRow).assumingMemoryBound(to: GtkBox.self), lanLbl)
+            gtk_box_append(UnsafeMutableRawPointer(lanRow).assumingMemoryBound(to: GtkBox.self), lanSw)
+            gtk_box_append(vb, lanRow)
+
+            return vbox
+        }
+
+        func buildAdvancedTab() -> UnsafeMutablePointer<GtkWidget> {
+            let scroll = gtk_scrolled_window_new()!
+            let vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10)!
+            gtk_widget_set_margin_top(vbox, 10)
+            gtk_widget_set_margin_bottom(vbox, 10)
+            gtk_widget_set_margin_start(vbox, 10)
+            gtk_widget_set_margin_end(vbox, 10)
+            let vb = UnsafeMutableRawPointer(vbox).assumingMemoryBound(to: GtkBox.self)
+
+            let meta = gtk_label_new("No device selected")!
+            self.advancedMetaLabel = meta
+            gtk_widget_set_halign(meta, GTK_ALIGN_START)
+            gtk_box_append(vb, meta)
+
+            let snapRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
+            let saveSnap = gtk_button_new_with_label("Save Snapshot")!
+            onClicked(saveSnap) { [weak self] in self?.activeSession?.saveSnapshot(named: "quick") }
+            let resSnap = gtk_button_new_with_label("Resume Snapshot")!
+            onClicked(resSnap) { [weak self] in self?.activeSession?.resumeSnapshot() }
+            gtk_box_append(UnsafeMutableRawPointer(snapRow).assumingMemoryBound(to: GtkBox.self), saveSnap)
+            gtk_box_append(UnsafeMutableRawPointer(snapRow).assumingMemoryBound(to: GtkBox.self), resSnap)
+            gtk_box_append(vb, snapRow)
+
+            let ctrlRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
+            let pauseBtn = gtk_button_new_with_label("Pause / Resume")!
+            onClicked(pauseBtn) { [weak self] in
+                guard let self, let s = self.activeSession else { return }
+                self.isPaused.toggle()
+                if self.isPaused { s.pause() } else { s.resume() }
+            }
+            let resetBtn = gtk_button_new_with_label("Reset")!
+            onClicked(resetBtn) { [weak self] in self?.activeSession?.reset() }
+            let eraseBtn = gtk_button_new_with_label("Erase Device")!
+            onClicked(eraseBtn) { [weak self] in self?.eraseSelectedDevice() }
+            gtk_box_append(UnsafeMutableRawPointer(ctrlRow).assumingMemoryBound(to: GtkBox.self), pauseBtn)
+            gtk_box_append(UnsafeMutableRawPointer(ctrlRow).assumingMemoryBound(to: GtkBox.self), resetBtn)
+            gtk_box_append(UnsafeMutableRawPointer(ctrlRow).assumingMemoryBound(to: GtkBox.self), eraseBtn)
+            gtk_box_append(vb, ctrlRow)
+
+            let diagRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
+            let bugBtn = gtk_button_new_with_label("Copy Bug Report")!
+            onClicked(bugBtn) { [weak self] in self?.copyBugReport() }
+            let exportBtn = gtk_button_new_with_label("Export Diagnostics")!
+            onClicked(exportBtn) { [weak self] in self?.exportDiagnostics() }
+            let refLog = gtk_button_new_with_label("Refresh Log")!
+            onClicked(refLog) { [weak self] in self?.refreshSerialLog() }
+            gtk_box_append(UnsafeMutableRawPointer(diagRow).assumingMemoryBound(to: GtkBox.self), bugBtn)
+            gtk_box_append(UnsafeMutableRawPointer(diagRow).assumingMemoryBound(to: GtkBox.self), exportBtn)
+            gtk_box_append(UnsafeMutableRawPointer(diagRow).assumingMemoryBound(to: GtkBox.self), refLog)
+            gtk_box_append(vb, diagRow)
+
+            let logLbl = gtk_label_new("")!
+            self.serialLogLabel = logLbl
+            ltg_add_css_class(logLbl, "lt-mono")
+            gtk_widget_set_halign(logLbl, GTK_ALIGN_START)
+            ltg_label_set_wrap(logLbl, 1)
+            gtk_box_append(vb, logLbl)
+
+            ltg_scrolled_set_child(scroll, vbox)
+            return scroll
+        }
+
+        // MARK: - Add Device / Storage / Settings Pages
+
+        func buildAddDevicePage() -> UnsafeMutablePointer<GtkWidget> {
+            let vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10)!
+            gtk_widget_set_margin_top(vbox, 16)
+            gtk_widget_set_margin_bottom(vbox, 16)
+            gtk_widget_set_margin_start(vbox, 20)
+            gtk_widget_set_margin_end(vbox, 20)
+            let vb = UnsafeMutableRawPointer(vbox).assumingMemoryBound(to: GtkBox.self)
+
+            let hdr = gtk_label_new("Add Virtual Device")!
+            ltg_add_css_class(hdr, "title-2")
+            gtk_widget_set_halign(hdr, GTK_ALIGN_START)
+            gtk_box_append(vb, hdr)
+
+            let expChk = gtk_check_button_new_with_label("Show experimental devices")!
+            onCheck(expChk) { [weak self] on in
+                self?.showExperimental = on
+                self?.refreshAddDeviceList()
+            }
+            gtk_box_append(vb, expChk)
+
+            let scroll = gtk_scrolled_window_new()!
+            gtk_widget_set_vexpand(scroll, 1)
+            let list = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6)!
+            self.addDeviceListBox = list
+            ltg_scrolled_set_child(scroll, list)
+            gtk_box_append(vb, scroll)
+
+            refreshAddDeviceList()
+            return vbox
+        }
+
+        func buildStoragePage() -> UnsafeMutablePointer<GtkWidget> {
+            let vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12)!
+            gtk_widget_set_margin_top(vbox, 16)
+            gtk_widget_set_margin_bottom(vbox, 16)
+            gtk_widget_set_margin_start(vbox, 20)
+            gtk_widget_set_margin_end(vbox, 20)
+            let vb = UnsafeMutableRawPointer(vbox).assumingMemoryBound(to: GtkBox.self)
+
+            let hdr = gtk_label_new("Storage")!
+            ltg_add_css_class(hdr, "title-2")
+            gtk_widget_set_halign(hdr, GTK_ALIGN_START)
+            gtk_box_append(vb, hdr)
+
+            let summary = gtk_label_new("Calculating…")!
+            self.storageSummaryLabel = summary
+            gtk_widget_set_halign(summary, GTK_ALIGN_START)
+            gtk_box_append(vb, summary)
+
+            let refBtn = gtk_button_new_with_label("Refresh")!
+            gtk_widget_set_halign(refBtn, GTK_ALIGN_START)
+            onClicked(refBtn) { [weak self] in self?.refreshStorage() }
+            gtk_box_append(vb, refBtn)
+            return vbox
+        }
+
+        func buildSettingsPage() -> UnsafeMutablePointer<GtkWidget> {
+            let vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12)!
+            gtk_widget_set_margin_top(vbox, 16)
+            gtk_widget_set_margin_bottom(vbox, 16)
+            gtk_widget_set_margin_start(vbox, 20)
+            gtk_widget_set_margin_end(vbox, 20)
+            let vb = UnsafeMutableRawPointer(vbox).assumingMemoryBound(to: GtkBox.self)
+
+            let hdr = gtk_label_new("Settings")!
+            ltg_add_css_class(hdr, "title-2")
+            gtk_widget_set_halign(hdr, GTK_ALIGN_START)
+            gtk_box_append(vb, hdr)
+
+            let cbRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10)!
+            let cbLbl = gtk_label_new("Automatic clipboard sync")!
+            gtk_widget_set_hexpand(cbLbl, 1)
+            gtk_widget_set_halign(cbLbl, GTK_ALIGN_START)
+            let cbSw = gtk_switch_new()!
+            ltg_switch_set_active(cbSw, 1)
+            onSwitch(cbSw) { [weak self] on in self?.autoClipboard = on }
+            gtk_box_append(UnsafeMutableRawPointer(cbRow).assumingMemoryBound(to: GtkBox.self), cbLbl)
+            gtk_box_append(UnsafeMutableRawPointer(cbRow).assumingMemoryBound(to: GtkBox.self), cbSw)
+            gtk_box_append(vb, cbRow)
+
+            let vbRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10)!
+            let vbLbl = gtk_label_new("Verbose boot (-v)")!
+            gtk_widget_set_hexpand(vbLbl, 1)
+            gtk_widget_set_halign(vbLbl, GTK_ALIGN_START)
+            let vbSw = gtk_switch_new()!
+            onSwitch(vbSw) { [weak self] on in self?.verboseBoot = on }
+            gtk_box_append(UnsafeMutableRawPointer(vbRow).assumingMemoryBound(to: GtkBox.self), vbLbl)
+            gtk_box_append(UnsafeMutableRawPointer(vbRow).assumingMemoryBound(to: GtkBox.self), vbSw)
+            gtk_box_append(vb, vbRow)
+
+            let about = gtk_label_new(
+                "Light Touch for Linux — GTK 4 + libadwaita\nPowered by LightTouchCore & LightTouchPresentation")!
+            gtk_widget_set_halign(about, GTK_ALIGN_START)
+            gtk_box_append(vb, about)
+            return vbox
+        }
+
+        // MARK: - Reactive UI Refresh
+
+        func refreshAllUI() {
+            refreshSidebar()
+            refreshHeader()
+            refreshInstalledAppsUI()
+            refreshAdvancedUI()
+            if let entry = selectedEntry, lastStoreDeviceID != entry.id {
+                lastStoreDeviceID = entry.id
+                let isIPad = entry.productType.lowercased().contains("ipad")
+                storeModel = LegacyStoreModel(
+                    productType: entry.productType,
+                    iosVersion: entry.version,
+                    marketingName: libraryModel.displayName(for: entry),
+                    isIPad: isIPad
+                )
+                searchLegacyStore(query: "")
+            }
+        }
+
+        func refreshHeader() {
+            guard let hb = headerBar else { return }
+            if let entry = selectedEntry {
+                let name = libraryModel.displayName(for: entry)
+                let sub = "iOS \(entry.version) (\(entry.build))"
+                ltg_header_bar_set_title(hb, name, sub)
+            } else {
+                ltg_header_bar_set_title(hb, "Light Touch", "iOS Emulator")
+            }
+        }
+
+        func refreshSidebar() {
+            guard let list = sidebarListBox else { return }
+            ltg_clear_box(list)
+            let listPtr = UnsafeMutableRawPointer(list).assumingMemoryBound(to: GtkBox.self)
+            for entry in libraryModel.entries {
+                let running = sessions[entry.id]?.isRunning ?? false
+                let name = libraryModel.displayName(for: entry)
+                let label = running ? "● \(name) — iOS \(entry.version)" : "\(name) — iOS \(entry.version)"
+                let btn = gtk_button_new_with_label(label)!
+                if entry.id == selectedDeviceID {
+                    ltg_add_css_class(btn, "suggested-action")
+                }
+                let eid = entry.id
+                onClicked(btn) { [weak self] in
+                    self?.selectedDeviceID = eid
+                    self?.switchPage("device")
+                    self?.refreshAllUI()
+                }
+                gtk_box_append(listPtr, btn)
+            }
+        }
+
+        func refreshAddDeviceList() {
+            guard let list = addDeviceListBox else { return }
+            ltg_clear_box(list)
+            let listPtr = UnsafeMutableRawPointer(list).assumingMemoryBound(to: GtkBox.self)
+            let entries = catalog.entries.filter { showExperimental || DeviceCreationModel.isStable($0) }
+            for entry in entries.prefix(24) {
+                let row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8)!
+                let lbl = gtk_label_new("\(entry.productType) — iOS \(entry.version) (\(entry.build))")!
+                gtk_widget_set_hexpand(lbl, 1)
+                gtk_widget_set_halign(lbl, GTK_ALIGN_START)
+                let addBtn = gtk_button_new_with_label("Add")!
+                let eid = entry.id
+                onClicked(addBtn) { [weak self] in
+                    guard let self else { return }
+                    self.libraryModel.add([eid])
+                    self.selectedDeviceID = eid
+                    self.switchPage("device")
+                    self.refreshAllUI()
+                }
+                gtk_box_append(UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self), lbl)
+                gtk_box_append(UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self), addBtn)
+                gtk_box_append(listPtr, row)
+            }
+        }
+
+        func refreshInstalledAppsUI() {
+            guard let box = installedAppsBox, let stLbl = installedStatusLabel else { return }
+            ltg_clear_box(box)
+            guard let s = activeSession else {
+                ltg_label_set_text(stLbl, "Device stopped")
+                return
+            }
+            let snap = s.snapshot
+            ltg_label_set_text(
+                stLbl, snap.appsStatus.isEmpty ? "No installed apps" : snap.appsStatus
+            )
+            if !snap.transferStatus.isEmpty {
+                setStatus(snap.transferStatus)
+            }
+            if autoClipboard, snap.guestClipboardSerial != 0, snap.guestClipboardSerial != lastGuestClipSerial,
+                let clip = snap.guestClipboard, !clip.isEmpty, let win = window
+            {
+                lastGuestClipSerial = snap.guestClipboardSerial
+                ltg_clipboard_set_text(win, clip)
+            }
+            let boxPtr = UnsafeMutableRawPointer(box).assumingMemoryBound(to: GtkBox.self)
+            for app in snap.apps {
+                let row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
+                let lbl = gtk_label_new(app.name)!
+                gtk_widget_set_hexpand(lbl, 1)
+                gtk_widget_set_halign(lbl, GTK_ALIGN_START)
+                let openBtn = gtk_button_new_with_label("Open")!
+                let bid = app.bundleID
+                onClicked(openBtn) { [weak self] in self?.activeSession?.launchApp(bundleID: bid) }
+                let rmBtn = gtk_button_new_with_label("Remove")!
+                onClicked(rmBtn) { [weak self] in self?.activeSession?.uninstallApp(bundleID: bid) }
+                gtk_box_append(UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self), lbl)
+                gtk_box_append(UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self), openBtn)
+                gtk_box_append(UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self), rmBtn)
+                gtk_box_append(boxPtr, row)
+            }
+        }
+
+        func searchLegacyStore(query: String) {
+            guard let model = storeModel else { return }
+            model.query = query
+            let prod = model.productType
+            let osVer = model.iosVersion
+            if let st = storeStatusLabel {
+                ltg_label_set_text(st, "Searching…")
+            }
+            Task.detached { [weak self] in
+                do {
+                    let apps = try await CatalogClient.search(query, device: prod, os: osVer)
+                    scheduleOnMain { self?.renderStoreResults(apps) }
+                } catch {
+                    let msg = error.localizedDescription
+                    scheduleOnMain {
+                        if let st = self?.storeStatusLabel {
+                            ltg_label_set_text(st, "Store error: \(msg)")
                         }
                     }
                 }
-                if let lbl = app.statusLabel {
-                    m.statusText.withCString { cstr in
-                        gtk_label_set_text(OpaquePointer(lbl), cstr)
-                    }
+            }
+        }
+
+        func renderStoreResults(_ apps: [CatalogApp]) {
+            guard let box = storeListBox, let st = storeStatusLabel else { return }
+            ltg_clear_box(box)
+            ltg_label_set_text(
+                st, "\(apps.count) compatible apps"
+            )
+            let boxPtr = UnsafeMutableRawPointer(box).assumingMemoryBound(to: GtkBox.self)
+            for app in apps.prefix(25) {
+                let row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
+                let lbl = gtk_label_new(app.name)!
+                gtk_widget_set_hexpand(lbl, 1)
+                gtk_widget_set_halign(lbl, GTK_ALIGN_START)
+                let getBtn = gtk_button_new_with_label("Get")!
+                let urlStr = app.downloadURL.absoluteString
+                let appName = app.name
+                onClicked(getBtn) { [weak self] in
+                    self?.downloadAndInstallStoreApp(name: appName, urlString: urlStr)
                 }
-                if let sm = app.storeModel, let sLbl = app.storeResultsLabel {
-                    let text: String
-                    if sm.isSearching {
-                        text = "Searching Legacy Store…"
-                    } else if sm.failed {
-                        text = sm.placeholderText ?? "Search failed."
-                    } else if !sm.results.isEmpty {
-                        text = sm.results.prefix(10).map {
-                            "\($0.name) (\($0.version ?? "?")) — \($0.developer ?? "")"
-                        }.joined(separator: "\n")
-                    } else {
-                        text = sm.placeholderText ?? "Ready to search Legacy Store (iPod2,1 · iOS 3.1.3)."
-                    }
-                    text.withCString { gtk_label_set_text(OpaquePointer(sLbl), $0) }
-                }
-                if let su = app.storageUsage, let stLbl = app.storageSummaryLabel {
-                    let u = su.usage
-                    let summary =
-                        u.measured
-                        ? "Devices: \(u.devices.count) · IPSWs: \(u.ipsws.count) · Apps: \(u.apps.count) · Logs: \(u.logs) B"
-                        : "Measuring storage…"
-                    summary.withCString { gtk_label_set_text(OpaquePointer(stLbl), $0) }
-                }
-                if !m.isBooting, let pic = app.picture {
-                    let pixels = app.renderGradientFrame(seedText: selected?.id ?? "n72ap")
-                    pixels.withUnsafeBufferPointer { buf in
-                        ltg_picture_set_bgra(pic, buf.baseAddress, 320, 480)
-                    }
+                gtk_box_append(UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self), lbl)
+                gtk_box_append(UnsafeMutableRawPointer(row).assumingMemoryBound(to: GtkBox.self), getBtn)
+                gtk_box_append(boxPtr, row)
+            }
+        }
+
+        func downloadAndInstallStoreApp(name: String, urlString: String) {
+            guard let session = activeSession, session.isRunning, let url = URL(string: urlString) else {
+                setStatus("Boot a device before installing \(name)")
+                return
+            }
+            setStatus("Downloading \(name)…")
+            let appsDir = stateRoot.appendingPathComponent("Downloads/Apps", isDirectory: true)
+            try? FileManager.default.createDirectory(at: appsDir, withIntermediateDirectories: true)
+            let safe = String(name.map { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" ? $0 : "_" })
+            let dest = appsDir.appendingPathComponent("\(safe).ipa")
+            Task.detached { [weak self] in
+                do {
+                    let (data, _) = try await URLSession.shared.data(from: url)
+                    try data.write(to: dest)
+                    scheduleOnMain { self?.setStatus("Installing \(name)…") }
+                    session.installIPA(at: dest, appName: name)
+                } catch {
+                    let msg = error.localizedDescription
+                    scheduleOnMain { self?.setStatus("Download failed: \(msg)") }
                 }
             }
+        }
 
-            gtk_window_present(UnsafeMutableRawPointer(winWidget).assumingMemoryBound(to: GtkWindow.self))
-
-            if CommandLine.arguments.contains("--boot") {
-                bootLiveQemu()
+        func refreshAdvancedUI() {
+            guard let lbl = advancedMetaLabel else { return }
+            guard let entry = selectedEntry else {
+                ltg_label_set_text(lbl, "No device selected")
+                return
             }
-            if let idx = CommandLine.arguments.firstIndex(of: "--screenshot"), idx + 1 < CommandLine.arguments.count {
-                self.screenshotPath = CommandLine.arguments[idx + 1]
-                _ = ltg_add_timer_ms(
-                    250,
-                    { _ in
-                        MainActor.assumeIsolated {
-                            let app = LightTouchGTKApp.shared
-                            guard app.sessionStatus.frameCount >= 25 else { return 1 }
-                            if let w = app.windowWidget, let outPath = app.screenshotPath {
-                                let ok = outPath.withCString { ltg_save_widget_png(w, $0) }
-                                if ok == 0 { return 1 }
-                                print(
-                                    "LightTouchGTK: saved screenshot to \(outPath) ok=\(ok) frames=\(app.sessionStatus.frameCount)"
-                                )
-                                fflush(nil)
-                            }
-                            app.stopWorker()
-                            exit(0)
-                        }
-                    }, nil)
+            let snap = activeSession?.snapshot
+            let agentStr =
+                (snap?.agentAlive ?? false) ? "Connected" : ((snap?.isRunning ?? false) ? "Waiting" : "Offline")
+            let txt = """
+                Device: \(libraryModel.displayName(for: entry))
+                Board: \(entry.board) (\(entry.build))
+                Guest agent: \(agentStr)
+                Frontmost: \(snap?.frontmostApp ?? "—")
+                """
+            ltg_label_set_text(lbl, txt)
+        }
+
+        func refreshSerialLog() {
+            guard let lbl = serialLogLabel, let s = activeSession else { return }
+            let text = s.tailSerialLog(maxBytes: 8192)
+            ltg_label_set_text(
+                lbl, text.isEmpty ? "(No serial output yet)" : text
+            )
+        }
+
+        func refreshStorage() {
+            storageUsage.reload()
+            if let lbl = storageSummaryLabel {
+                let u = storageUsage.usage
+                let text = """
+                    Devices: \(u.devices.count)
+                    IPSWs: \(u.ipsws.count)
+                    Cached Apps: \(u.apps.count)
+                    State folder: \(stateRoot.path)
+                    """
+                ltg_label_set_text(lbl, text)
+            }
+        }
+
+        // MARK: - Actions
+
+        func saveScreenshot() {
+            guard let data = lastFrameData, lastFrameW > 0, lastFrameH > 0 else {
+                setStatus("No live frame to capture")
+                return
+            }
+            let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+                "Pictures", isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let path = dir.appendingPathComponent("LightTouch-\(Int(Date().timeIntervalSince1970)).png").path
+            let ok = data.withUnsafeBytes { buf -> Int32 in
+                guard let base = buf.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return 0 }
+                return ltg_save_bgra_png(base, Int32(lastFrameW), Int32(lastFrameH), Int32(rotationSteps), path)
+            }
+            setStatus(ok != 0 ? "Saved screenshot: \(path)" : "Screenshot failed")
+        }
+
+        func copyBugReport() {
+            guard let win = window else { return }
+            let e = selectedEntry
+            let report = GuestAppTools.bugReportText(
+                deviceName: e.map { libraryModel.displayName(for: $0) },
+                board: e?.board,
+                iosVersion: e?.version,
+                build: e?.build
+            )
+            ltg_clipboard_set_text(win, report)
+            setStatus("Copied bug report info to clipboard")
+        }
+
+        func exportDiagnostics() {
+            guard let s = activeSession, let e = selectedEntry else {
+                setStatus("Boot a device to export diagnostics")
+                return
+            }
+            let dest = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("LightTouch-diagnostics-\(Int(Date().timeIntervalSince1970)).zip")
+            setStatus("Exporting diagnostics…")
+            let dispName = libraryModel.displayName(for: e)
+            let osVer = e.version
+            let bld = e.build
+            Task.detached { [weak self] in
+                do {
+                    try await s.exportDiagnostics(
+                        to: dest,
+                        deviceName: dispName,
+                        iosVersion: osVer,
+                        build: bld
+                    )
+                    scheduleOnMain { self?.setStatus("Exported diagnostics: \(dest.path)") }
+                } catch {
+                    let msg = error.localizedDescription
+                    scheduleOnMain { self?.setStatus("Export failed: \(msg)") }
+                }
+            }
+        }
+
+        func eraseSelectedDevice() {
+            guard let id = selectedDeviceID else { return }
+            stopSelectedDevice()
+            let overlay = stateRoot.appendingPathComponent("Devices/\(id)", isDirectory: true)
+            do {
+                try GuestAppTools.eraseUserData(in: overlay)
+                setStatus("Erased all content and settings")
+            } catch {
+                setStatus("Erase failed: \(error.localizedDescription)")
+            }
+        }
+
+        func applyGuestPlistBool(domain: String, key: String, value: Bool) {
+            guard let s = activeSession, let link = s.link else { return }
+            Task.detached {
+                let agent = GuestAgent(link: link, cache: s.agentCache)
+                guard await GuestAppTools.ensureAwake(link: link, agent: agent, seconds: 10) else { return }
+                let path = "/var/mobile/Library/Preferences/\(domain).plist"
+                var dict =
+                    (try? await agent.get(path, limit: 256 * 1024))
+                    .flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
+                    ?? [:]
+                dict[key] = value
+                if let data = try? PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0) {
+                    try? await agent.put(path, mode: 0o644, data)
+                    try? await agent.chown(501, 501, path)
+                }
+            }
+        }
+
+        // MARK: - Frame Pump & Rotation
+
+        func redrawCachedFrame() {
+            guard let pic = screenPicture, let data = lastFrameData, lastFrameW > 0, lastFrameH > 0 else { return }
+            data.withUnsafeBytes { buf in
+                guard let base = buf.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
+                ltg_picture_set_bgra_rotated(pic, base, Int32(lastFrameW), Int32(lastFrameH), Int32(rotationSteps))
+            }
+        }
+
+        func startFrameTimer() {
+            let box = TimerBox { [weak self] in
+                guard let self else { return false }
+                if let s = self.activeSession, s.isRunning {
+                    if let frame = s.copyLatestFrame() {
+                        self.lastFrameData = frame.data
+                        self.lastFrameW = frame.width
+                        self.lastFrameH = frame.height
+                        self.redrawCachedFrame()
+                    }
+                    if let sleepBox = self.sleepOverlayBox {
+                        gtk_widget_set_visible(sleepBox, s.displaySleeping ? 1 : 0)
+                    }
+                } else if let sleepBox = self.sleepOverlayBox {
+                    gtk_widget_set_visible(sleepBox, 0)
+                }
+                return true
+            }
+            _ = ltg_add_timer_ms(
+                33,
+                { ptr in
+                    guard let ptr else { return 0 }
+                    return Unmanaged<TimerBox>.fromOpaque(ptr).takeUnretainedValue().fn() ? 1 : 0
+                }, Unmanaged.passRetained(box).toOpaque())
+        }
+
+        func gdkKeyvalToMacKeycode(_ keyval: UInt32) -> Int? {
+            switch keyval {
+            case 0xff0d: return 36  // Return
+            case 0xff08: return 51  // BackSpace
+            case 0xff1b: return 53  // Escape
+            case 0xff09: return 48  // Tab
+            case 0x0020: return 49  // Space
+            case 0xff51: return 123  // Left
+            case 0xff53: return 124  // Right
+            case 0xff54: return 125  // Down
+            case 0xff52: return 126  // Up
+            default: return nil
             }
         }
     }
 
-    // Entry point: if spawned as --qemu-worker, run QEMU exclusively (no GTK / no GLib conflict).
-    if let idx = CommandLine.arguments.firstIndex(of: "--qemu-worker"), idx + 4 < CommandLine.arguments.count {
-        runQemuWorker(
-            shmPath: CommandLine.arguments[idx + 1],
-            boardRaw: CommandLine.arguments[idx + 2],
-            basePath: CommandLine.arguments[idx + 3],
-            overlayPath: CommandLine.arguments[idx + 4]
-        )
+    // MARK: - Entry Point
+
+    let args = CommandLine.arguments
+    let autoBoot = args.contains("--auto-boot")
+    var autoShot: String? = nil
+    if let idx = args.firstIndex(of: "--screenshot"), idx + 1 < args.count {
+        autoShot = args[idx + 1]
     }
 
-    let app = adw_application_new("com.lighttouch.gtk", GApplicationFlags(rawValue: 1 << 5))!
-    let gtkApp = UnsafeMutableRawPointer(app).assumingMemoryBound(to: GtkApplication.self)
-    ltg_connect_activate(
-        gtkApp,
-        { a, _ in
-            print("LightTouchGTK: activate() fired")
-            fflush(nil)
-            MainActor.assumeIsolated { LightTouchGTKApp.shared.activate(app: a) }
-        }, nil)
-    let status = g_application_run(
-        UnsafeMutableRawPointer(app).assumingMemoryBound(to: GApplication.self),
-        0,
-        nil
-    )
-    MainActor.assumeIsolated { LightTouchGTKApp.shared.stopWorker() }
-    g_object_unref(app)
-    exit(status)
-#else
-    print("LightTouchGTK is a Linux-only target.")
+    do {
+        let controller = try LightTouchGTKApp(autoBoot: autoBoot, autoScreenshotPath: autoShot)
+        // G_APPLICATION_NON_UNIQUE (32) works cleanly with or without a D-Bus session bus
+        let app = adw_application_new("dev.lighttouch.LightTouchGTK", GApplicationFlags(rawValue: 32))!
+        let rawCtrl = Unmanaged.passRetained(controller).toOpaque()
+        ltg_connect_activate(
+            UnsafeMutableRawPointer(app).assumingMemoryBound(to: GtkApplication.self),
+            { gtkApp, ptr in
+                guard let gtkApp, let ptr else { return }
+                MainActor.assumeIsolated {
+                    Unmanaged<LightTouchGTKApp>.fromOpaque(ptr).takeUnretainedValue().buildWindow(app: gtkApp)
+                }
+            }, rawCtrl)
+        let rc = g_application_run(
+            UnsafeMutableRawPointer(app).assumingMemoryBound(to: GApplication.self), 0, nil)
+        exit(rc)
+    } catch {
+        print("LightTouchGTK fatal: \(error)")
+        exit(1)
+    }
 #endif

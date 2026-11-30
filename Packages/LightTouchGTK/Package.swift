@@ -5,6 +5,7 @@ let package = Package(
     name: "LightTouchGTK",
     platforms: [.macOS("14.4")],
     dependencies: [
+        .package(path: "../DeviceRuntime"),
         .package(path: "../FirmwareKit"),
         .package(path: "../HostRuntime"),
         .package(path: "../LegacyStore"),
@@ -26,6 +27,7 @@ let package = Package(
             dependencies: [
                 "CAdwaita",
                 "CGtkShim",
+                .product(name: "DeviceRuntime", package: "DeviceRuntime"),
                 .product(name: "FirmwareSchema", package: "FirmwareKit"),
                 .product(name: "HostRuntime", package: "HostRuntime"),
                 .product(name: "LegacyStore", package: "LegacyStore"),

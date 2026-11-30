@@ -183,6 +183,18 @@ class SwiftBridgeClient {
         m_setBattery = reinterpret_cast<SetBatteryFn>(GetProcAddress(m_mod, "lt_bridge_set_battery"));
         m_setUsb = reinterpret_cast<SetUsbFn>(GetProcAddress(m_mod, "lt_bridge_set_usb"));
         m_saveSnapshot = reinterpret_cast<SaveSnapshotFn>(GetProcAddress(m_mod, "lt_bridge_save_snapshot"));
+        m_resumeSnapshot = reinterpret_cast<SaveSnapshotFn>(GetProcAddress(m_mod, "lt_bridge_resume_snapshot"));
+        m_setAttitude = reinterpret_cast<SetAttitudeFn>(GetProcAddress(m_mod, "lt_bridge_set_attitude"));
+        m_setCompass = reinterpret_cast<SetCompassFn>(GetProcAddress(m_mod, "lt_bridge_set_compass"));
+        m_setHardwareKeyboard = reinterpret_cast<SetUsbFn>(GetProcAddress(m_mod, "lt_bridge_set_hardware_keyboard"));
+        m_setLocalNetwork = reinterpret_cast<SetUsbFn>(GetProcAddress(m_mod, "lt_bridge_set_local_network"));
+        m_eraseDevice = reinterpret_cast<RemoveDeviceFn>(GetProcAddress(m_mod, "lt_bridge_erase_device"));
+        m_bugReportInfo = reinterpret_cast<GetLogsFn>(GetProcAddress(m_mod, "lt_bridge_bug_report_info"));
+        m_exportDiagnostics = reinterpret_cast<InstallIpaFn>(GetProcAddress(m_mod, "lt_bridge_export_diagnostics"));
+        m_getGuestClipboard =
+            reinterpret_cast<GetGuestClipboardFn>(GetProcAddress(m_mod, "lt_bridge_get_guest_clipboard"));
+        m_setAccessibility = reinterpret_cast<SetAccessibilityFn>(GetProcAddress(m_mod, "lt_bridge_set_accessibility"));
+        m_applyTweak = reinterpret_cast<ApplyTweakFn>(GetProcAddress(m_mod, "lt_bridge_apply_tweak"));
 
         if (!m_create || !m_getDevices)
             return false;
@@ -602,6 +614,78 @@ class SwiftBridgeClient {
         return false;
     }
 
+    void ResumeSnapshot(std::string const &deviceID) {
+        if (m_handle && m_resumeSnapshot)
+            m_resumeSnapshot(m_handle, deviceID.c_str());
+    }
+
+    void SetAttitude(std::string const &deviceID, double pitch, double roll, int32_t pose = 0) {
+        if (m_handle && m_setAttitude)
+            m_setAttitude(m_handle, deviceID.c_str(), pitch, roll, pose);
+    }
+
+    void SetCompass(std::string const &deviceID, int32_t heading) {
+        if (m_handle && m_setCompass)
+            m_setCompass(m_handle, deviceID.c_str(), heading);
+    }
+
+    void SetHardwareKeyboard(std::string const &deviceID, bool connected) {
+        if (m_handle && m_setHardwareKeyboard)
+            m_setHardwareKeyboard(m_handle, deviceID.c_str(), connected ? 1 : 0);
+    }
+
+    void SetLocalNetwork(std::string const &deviceID, bool allow) {
+        if (m_handle && m_setLocalNetwork)
+            m_setLocalNetwork(m_handle, deviceID.c_str(), allow ? 1 : 0);
+    }
+
+    bool EraseDevice(std::string const &deviceID) {
+        if (!m_handle || !m_eraseDevice)
+            return false;
+        return m_eraseDevice(m_handle, deviceID.c_str()) != 0;
+    }
+
+    std::string GetBugReportInfo(std::string const &deviceID) const {
+        if (!m_handle || !m_bugReportInfo)
+            return "";
+        char *raw = m_bugReportInfo(m_handle, deviceID.c_str());
+        if (!raw)
+            return "";
+        std::string s(raw);
+        if (m_freeStr)
+            m_freeStr(raw);
+        return s;
+    }
+
+    void ExportDiagnostics(std::string const &deviceID, std::string const &destPath) {
+        if (m_handle && m_exportDiagnostics)
+            m_exportDiagnostics(m_handle, deviceID.c_str(), destPath.c_str());
+    }
+
+    std::pair<uint64_t, std::string> GetGuestClipboard(std::string const &deviceID) const {
+        if (!m_handle || !m_getGuestClipboard)
+            return {0, ""};
+        uint64_t serial = 0;
+        char *raw = m_getGuestClipboard(m_handle, deviceID.c_str(), &serial);
+        if (!raw)
+            return {serial, ""};
+        std::string s(raw);
+        if (m_freeStr)
+            m_freeStr(raw);
+        return {serial, std::move(s)};
+    }
+
+    void SetAccessibility(std::string const &deviceID, std::string const &key, bool enabled) {
+        if (m_handle && m_setAccessibility)
+            m_setAccessibility(m_handle, deviceID.c_str(), key.c_str(), enabled ? 1 : 0);
+    }
+
+    void ApplyTweak(std::string const &deviceID, std::string const &domain, std::string const &key,
+                    std::string const &value) {
+        if (m_handle && m_applyTweak)
+            m_applyTweak(m_handle, deviceID.c_str(), domain.c_str(), key.c_str(), value.c_str());
+    }
+
   private:
     using CreateFn = void *(*)(const char *, const char *, StateCallback, void *);
     using DestroyFn = void (*)(void *);
@@ -648,6 +732,11 @@ class SwiftBridgeClient {
     using SetBatteryFn = void (*)(void *, const char *, int32_t, int32_t);
     using SetUsbFn = void (*)(void *, const char *, int32_t);
     using SaveSnapshotFn = void (*)(void *, const char *);
+    using SetAttitudeFn = void (*)(void *, const char *, double, double, int32_t);
+    using SetCompassFn = void (*)(void *, const char *, int32_t);
+    using GetGuestClipboardFn = char *(*)(void *, const char *, uint64_t *);
+    using SetAccessibilityFn = void (*)(void *, const char *, const char *, int32_t);
+    using ApplyTweakFn = void (*)(void *, const char *, const char *, const char *, const char *);
 
     HMODULE m_mod = nullptr;
     void *m_handle = nullptr;
@@ -696,4 +785,15 @@ class SwiftBridgeClient {
     SetBatteryFn m_setBattery = nullptr;
     SetUsbFn m_setUsb = nullptr;
     SaveSnapshotFn m_saveSnapshot = nullptr;
+    SaveSnapshotFn m_resumeSnapshot = nullptr;
+    SetAttitudeFn m_setAttitude = nullptr;
+    SetCompassFn m_setCompass = nullptr;
+    SetUsbFn m_setHardwareKeyboard = nullptr;
+    SetUsbFn m_setLocalNetwork = nullptr;
+    RemoveDeviceFn m_eraseDevice = nullptr;
+    GetLogsFn m_bugReportInfo = nullptr;
+    InstallIpaFn m_exportDiagnostics = nullptr;
+    GetGuestClipboardFn m_getGuestClipboard = nullptr;
+    SetAccessibilityFn m_setAccessibility = nullptr;
+    ApplyTweakFn m_applyTweak = nullptr;
 };

@@ -7,21 +7,50 @@
 
 typedef void (*ltg_activate_cb)(GtkApplication *app, void *user_data);
 typedef void (*ltg_clicked_cb)(void *user_data);
+typedef void (*ltg_bool_cb)(int value, void *user_data);
+typedef void (*ltg_double_cb)(double value, void *user_data);
+typedef void (*ltg_str_cb)(const char *value, void *user_data);
 typedef void (*ltg_idle_cb)(void *user_data);
 typedef int (*ltg_timer_cb)(void *user_data);
 /* phase: 0 = down, 1 = move, 2 = up; x, y in widget pixels; w, h = widget size */
 typedef void (*ltg_touch_cb)(int phase, double x, double y, double w, double h, void *user_data);
+/* down: 1 = pressed, 0 = released */
+typedef int (*ltg_key_cb)(unsigned int keyval, unsigned int keycode, unsigned int state, int down, void *user_data);
 
 void ltg_connect_activate(GtkApplication *app, ltg_activate_cb cb, void *user_data);
 void ltg_connect_clicked(GtkWidget *button, ltg_clicked_cb cb, void *user_data);
+void ltg_connect_switch(GtkWidget *sw, ltg_bool_cb cb, void *user_data);
+void ltg_connect_check(GtkWidget *chk, ltg_bool_cb cb, void *user_data);
+void ltg_connect_scale(GtkWidget *scale, ltg_double_cb cb, void *user_data);
+void ltg_connect_entry_activate(GtkWidget *entry, ltg_str_cb cb, void *user_data);
 void ltg_schedule_idle(ltg_idle_cb cb, void *user_data);
 unsigned int ltg_add_timer_ms(unsigned int interval_ms, ltg_timer_cb cb, void *user_data);
 void ltg_attach_touch(GtkWidget *widget, ltg_touch_cb cb, void *user_data);
+void ltg_attach_key(GtkWidget *widget, ltg_key_cb cb, void *user_data);
 GtkWidget *ltg_make_picture_from_bgra(const uint8_t *bgra, int width, int height);
 void ltg_picture_set_bgra(GtkWidget *picture, const uint8_t *bgra, int width, int height);
-void ltg_header_bar_set_title(AdwHeaderBar *bar, const char *title, const char *subtitle);
+void ltg_picture_set_bgra_rotated(GtkWidget *picture, const uint8_t *bgra, int width, int height, int rot_steps);
+int ltg_save_bgra_png(const uint8_t *bgra, int width, int height, int rot_steps, const char *path);
+void ltg_header_bar_set_title(GtkWidget *bar, const char *title, const char *subtitle);
+void ltg_header_bar_pack_start(GtkWidget *bar, GtkWidget *child);
+void ltg_header_bar_pack_end(GtkWidget *bar, GtkWidget *child);
 void ltg_add_css_class(GtkWidget *widget, const char *cls);
-void ltg_window_set_content(AdwApplicationWindow *win, GtkWidget *content);
+void ltg_remove_css_class(GtkWidget *widget, const char *cls);
+void ltg_load_css(const char *css);
+void ltg_window_set_content(GtkWidget *win, GtkWidget *content);
+void ltg_clipboard_set_text(GtkWidget *widget, const char *text);
 int ltg_save_widget_png(GtkWidget *widget, const char *path);
+void ltg_clear_box(GtkWidget *box);
+void ltg_label_set_text(GtkWidget *label, const char *text);
+void ltg_label_set_wrap(GtkWidget *label, int wrap);
+void ltg_scrolled_set_child(GtkWidget *scrolled, GtkWidget *child);
+void ltg_stack_add_named(GtkWidget *stack, GtkWidget *child, const char *name);
+void ltg_stack_set_visible(GtkWidget *stack, const char *name);
+void ltg_overlay_set_child(GtkWidget *overlay, GtkWidget *child);
+void ltg_overlay_add_overlay(GtkWidget *overlay, GtkWidget *child);
+void ltg_notebook_append(GtkWidget *nb, GtkWidget *page, GtkWidget *tab_label);
+void ltg_switch_set_active(GtkWidget *sw, int active);
+void ltg_entry_set_placeholder(GtkWidget *entry, const char *text);
+void ltg_range_set_value(GtkWidget *range, double value);
 
 #endif

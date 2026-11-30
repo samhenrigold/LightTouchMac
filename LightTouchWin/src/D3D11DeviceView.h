@@ -101,21 +101,81 @@ class D3D11DeviceView {
         }
     }
 
+    void TriggerVolumeUp() {
+        if (m_bridge && m_device.isLiveQemuRunning) {
+            m_bridge->SendButton(m_device.id, 2, true);
+            m_pendingButtonReleases[2] = 6;
+        }
+    }
+
+    void TriggerVolumeDown() {
+        if (m_bridge && m_device.isLiveQemuRunning) {
+            m_bridge->SendButton(m_device.id, 3, true);
+            m_pendingButtonReleases[3] = 6;
+        }
+    }
+
     void TriggerShake() {
         m_shakeTicks = 18;
+        if (m_bridge && m_device.isLiveQemuRunning) {
+            m_bridge->SendShake(m_device.id);
+        }
         if (!m_hasLiveFrames) {
             RenderSyntheticFrame();
             Present();
         }
     }
 
-    void SetTilt(double dx, double dy) {
+    void SetTilt(double dx, double dy, int32_t pose = 0) {
         m_tiltX = dx;
         m_tiltY = dy;
+        if (m_bridge && m_device.isLiveQemuRunning) {
+            m_bridge->SetAttitude(m_device.id, dy * 0.785398, dx * 0.785398, pose);
+        }
         if (!m_hasLiveFrames) {
             RenderSyntheticFrame();
             Present();
         }
+    }
+
+    bool CopyScreenshotToClipboard(bool includeBezel = false) {
+        std::vector<uint8_t> bgra;
+        int w = 0, h = 0;
+        GetCaptureFramebuffer(includeBezel, bgra, w, h);
+        if (w <= 0 || h <= 0 || bgra.size() < static_cast<size_t>(w * h * 4))
+            return false;
+        size_t imgBytes = static_cast<size_t>(w) * static_cast<size_t>(h) * 4;
+        HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, sizeof(BITMAPINFOHEADER) + imgBytes);
+        if (!hMem)
+            return false;
+        void *mem = GlobalLock(hMem);
+        if (!mem) {
+            GlobalFree(hMem);
+            return false;
+        }
+        BITMAPINFOHEADER bih = {};
+        bih.biSize = sizeof(BITMAPINFOHEADER);
+        bih.biWidth = w;
+        bih.biHeight = -h; // top-down DIB
+        bih.biPlanes = 1;
+        bih.biBitCount = 32;
+        bih.biCompression = BI_RGB;
+        bih.biSizeImage = static_cast<DWORD>(imgBytes);
+        memcpy(mem, &bih, sizeof(bih));
+        memcpy(static_cast<uint8_t *>(mem) + sizeof(bih), bgra.data(), imgBytes);
+        GlobalUnlock(hMem);
+        if (!OpenClipboard(nullptr)) {
+            GlobalFree(hMem);
+            return false;
+        }
+        EmptyClipboard();
+        if (!SetClipboardData(CF_DIB, hMem)) {
+            GlobalFree(hMem);
+            CloseClipboard();
+            return false;
+        }
+        CloseClipboard();
+        return true;
     }
 
     void MarkLiveQemuActive() { m_device.isLiveQemuRunning = true; }

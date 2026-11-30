@@ -1129,6 +1129,42 @@ class DeviceWindow {
             if (m_displayView)
                 m_displayView->TriggerLockButton();
         });
+        addSecBtn(L"Volume up", L"\uE995", [this]() {
+            if (m_displayView)
+                m_displayView->TriggerVolumeUp();
+        });
+        addSecBtn(L"Volume down", L"\uE993", [this]() {
+            if (m_displayView)
+                m_displayView->TriggerVolumeDown();
+        });
+        addSecBtn(L"Shake", L"\uE895", [this]() {
+            if (m_displayView)
+                m_displayView->TriggerShake();
+        });
+        {
+            wuxc::AppBarToggleButton tbHwKb;
+            tbHwKb.Label(L"Hardware keyboard");
+            tbHwKb.Icon(MakeGlyph(L"\uE765"));
+            tbHwKb.IsChecked(false);
+            tbHwKb.Click([this, tbHwKb](auto const &, auto const &) {
+                bool on = tbHwKb.IsChecked() && tbHwKb.IsChecked().Value();
+                m_app->Bridge().SetHardwareKeyboard(m_device.id, on);
+            });
+            m_cmdBar.SecondaryCommands().Append(tbHwKb);
+        }
+        m_cmdBar.SecondaryCommands().Append(wuxc::AppBarSeparator());
+        addSecBtn(L"Zoom to fit", L"\uE9A6", [this]() {
+            if (m_displayView)
+                m_displayView->SetZoomMode(D3D11DeviceView::ZoomMode::Fit);
+        });
+        addSecBtn(L"Zoom 1:1 (Pixel accurate)", L"\uE8A3", [this]() {
+            if (m_displayView)
+                m_displayView->SetZoomMode(D3D11DeviceView::ZoomMode::ActualPixels);
+        });
+        addSecBtn(L"Zoom 2×", L"\uE8A3", [this]() {
+            if (m_displayView)
+                m_displayView->SetZoomMode(D3D11DeviceView::ZoomMode::Scale2x);
+        });
         {
             wuxc::AppBarToggleButton tbBezel;
             tbBezel.Label(L"Show device frame");
@@ -1154,6 +1190,14 @@ class DeviceWindow {
         }
         addSecBtn(L"Full screen (F11)", L"\uE740", [this]() { ToggleFullScreen(); });
         m_cmdBar.SecondaryCommands().Append(wuxc::AppBarSeparator());
+        addSecBtn(L"Copy screenshot", L"\uE8C8", [this]() {
+            if (m_displayView && m_displayView->CopyScreenshotToClipboard()) {
+                ShowBanner(muxc::InfoBarSeverity::Success, L"Screenshot copied", L"Copied to clipboard.");
+            } else {
+                ShowBanner(muxc::InfoBarSeverity::Warning, L"No frame",
+                           L"Boot the device before copying a screenshot.");
+            }
+        });
         addSecBtn(L"Install app…", L"\uE896", [this]() {
             auto title = L"Install App on " + Utf8ToWide(m_device.displayName);
             auto picked = NativeDialogs::PickFileOpen(m_hwnd, title.c_str(), L"iOS App (*.ipa)", L"*.ipa");
@@ -1163,6 +1207,10 @@ class DeviceWindow {
         addSecBtn(L"Save snapshot", L"\uE74E", [this]() {
             if (m_device.isLiveQemuRunning)
                 m_app->Bridge().SaveSnapshot(m_device.id);
+        });
+        addSecBtn(L"Resume snapshot", L"\uE777", [this]() {
+            if (m_device.isLiveQemuRunning)
+                m_app->Bridge().ResumeSnapshot(m_device.id);
         });
         addSecBtn(L"Open screenshots folder", L"\uE838",
                   [this]() { NativeDialogs::OpenFolderInExplorer(m_app->Settings().screenshotFolder); });
@@ -1189,6 +1237,7 @@ class DeviceWindow {
         });
         addSecBtn(L"Shut down", L"\uE7E8", [this]() { ShutDownDeviceById(m_device.id); });
         m_cmdBar.SecondaryCommands().Append(wuxc::AppBarSeparator());
+        addSecBtn(L"Export diagnostics…", L"\uE9D9", [this]() { ExportDiagnosticsZip(); });
         addSecBtn(L"Keyboard shortcuts", L"\uE765", [this]() { ShowShortcutsDialog(); });
 
         m_commandRow.Children().Append(m_cmdBar);
@@ -1662,6 +1711,15 @@ class DeviceWindow {
         }
         RefreshGuestAppsPanel();
         RefreshGuestFilesPanel();
+        if (m_app->Settings().clipboardPolicy == 2 && m_device.isLiveQemuRunning) {
+            auto [serial, clip] = m_app->Bridge().GetGuestClipboard(m_device.id);
+            if (serial != 0 && serial != m_lastGuestClipboardSerial) {
+                m_lastGuestClipboardSerial = serial;
+                if (!clip.empty()) {
+                    NativeDialogs::CopyTextToClipboard(m_hwnd, Utf8ToWide(clip));
+                }
+            }
+        }
         if (m_advancedMetaText) {
             std::wstring agentStr =
                 gs.agentAlive ? L"Connected" : (m_device.isLiveQemuRunning ? L"Waiting" : L"Offline");
@@ -1679,6 +1737,10 @@ class DeviceWindow {
         if (!m_guestAppsPanel || !m_guestAppsStatus)
             return;
         auto gs = m_app->Bridge().GetGuestState(m_device.id);
+        m_installedApps.clear();
+        for (auto const &app : gs.apps) {
+            m_installedApps.push_back(Utf8ToWide(app.name));
+        }
         m_guestAppsStatus.Text(
             Utf8ToWide(gs.appsStatus.empty() ? (gs.agentAlive ? "Ready" : "Waiting for guest agent") : gs.appsStatus));
         m_guestAppsPanel.Children().Clear();
@@ -2118,7 +2180,53 @@ class DeviceWindow {
             tiltRow.Children().Append(mkTilt(L"\uE72A", L"Right", true, 1.0, 0.0));
             sens.Children().Append(tiltRow);
 
+            wuxc::StackPanel compassRow;
+            compassRow.Orientation(wuxc::Orientation::Horizontal);
+            compassRow.Spacing(6);
+            auto mkCompass = [&](wchar_t const *lbl, int32_t deg) {
+                wuxc::Button b;
+                b.Content(winrt::box_value(lbl));
+                b.Click([this, deg](auto const &, auto const &) { m_app->Bridge().SetCompass(m_device.id, deg); });
+                return b;
+            };
+            compassRow.Children().Append(mkCompass(L"N", 0));
+            compassRow.Children().Append(mkCompass(L"E", 90));
+            compassRow.Children().Append(mkCompass(L"S", 180));
+            compassRow.Children().Append(mkCompass(L"W", 270));
+            sens.Children().Append(compassRow);
+
             sp.Children().Append(makeExpander(L"Location and tilt", sens, false));
+        }
+
+        // Tweaks & Accessibility (Mac parity)
+        {
+            wuxc::StackPanel tw;
+            tw.Spacing(8);
+            auto addTweakToggle = [&](wchar_t const *label, std::string domain, std::string key) {
+                wuxc::ToggleSwitch ts;
+                ts.Header(winrt::box_value(label));
+                ts.Toggled([this, ts, domain, key](auto const &, auto const &) {
+                    m_app->Bridge().ApplyTweak(m_device.id, domain, key, ts.IsOn() ? "true" : "false");
+                });
+                tw.Children().Append(ts);
+            };
+            addTweakToggle(L"Clean status bar (9:41)", "com.apple.springboard", "SBFakeTime");
+            addTweakToggle(L"Show battery percentage", "com.apple.springboard", "SBShowBatteryLevel");
+            addTweakToggle(L"Core Animation color blended", "com.apple.coreanimation", "CAColorBlendedLayers");
+
+            auto addA11yToggle = [&](wchar_t const *label, std::string key) {
+                wuxc::ToggleSwitch ts;
+                ts.Header(winrt::box_value(label));
+                ts.Toggled([this, ts, key](auto const &, auto const &) {
+                    m_app->Bridge().SetAccessibility(m_device.id, key, ts.IsOn());
+                });
+                tw.Children().Append(ts);
+            };
+            addA11yToggle(L"VoiceOver", "VoiceOverTouchEnabled");
+            addA11yToggle(L"White on Black", "InvertColorsEnabled");
+            addA11yToggle(L"Mono Audio", "MonoAudioEnabled");
+            addA11yToggle(L"Zoom", "ZoomTouchEnabled");
+            sp.Children().Append(makeExpander(L"Tweaks and accessibility", tw, false));
         }
 
         // Power & USB (native WinUI Slider + ToggleSwitches)
@@ -2219,6 +2327,14 @@ class DeviceWindow {
             m_app->Bridge().SetNetRestrict(m_device.id, m_networkMode == 2);
         });
 
+        wuxc::ToggleSwitch lanToggle;
+        lanToggle.Header(winrt::box_value(L"Attach to local network"));
+        lanToggle.IsOn(false);
+        lanToggle.Toggled([this, lanToggle](auto const &, auto const &) {
+            m_app->Bridge().SetLocalNetwork(m_device.id, lanToggle.IsOn());
+        });
+        sp.Children().Append(lanToggle);
+
         return sp;
     }
 
@@ -2248,11 +2364,12 @@ class DeviceWindow {
         row1.Orientation(wuxc::Orientation::Horizontal);
         row1.Spacing(8);
         wuxc::Button copyBtn;
-        copyBtn.Content(winrt::box_value(L"Copy details"));
+        copyBtn.Content(winrt::box_value(L"Copy bug report"));
         copyBtn.Click([this](auto const &, auto const &) {
-            if (m_advancedMetaText) {
-                NativeDialogs::CopyTextToClipboard(m_hwnd, std::wstring(m_advancedMetaText.Text()));
-                ShowBanner(muxc::InfoBarSeverity::Success, L"Copied", L"");
+            auto info = m_app->Bridge().GetBugReportInfo(m_device.id);
+            if (!info.empty()) {
+                NativeDialogs::CopyTextToClipboard(m_hwnd, Utf8ToWide(info));
+                ShowBanner(muxc::InfoBarSeverity::Success, L"Copied bug report info", L"");
             }
         });
         row1.Children().Append(copyBtn);
@@ -2270,12 +2387,26 @@ class DeviceWindow {
         row1.Children().Append(refreshLogBtn);
         btnRows.Children().Append(row1);
 
+        wuxc::StackPanel row2;
+        row2.Orientation(wuxc::Orientation::Horizontal);
+        row2.Spacing(8);
+        wuxc::Button diagBtn;
+        diagBtn.Content(winrt::box_value(L"Export diagnostics…"));
+        diagBtn.Click([this](auto const &, auto const &) { ExportDiagnosticsZip(); });
+        row2.Children().Append(diagBtn);
+
         wuxc::Button logBtn;
         logBtn.Content(winrt::box_value(L"Open state folder"));
         logBtn.Click([this](auto const &, auto const &) {
             NativeDialogs::OpenFolderInExplorer(Utf8ToWide(m_app->StateRoot()));
         });
-        btnRows.Children().Append(logBtn);
+        row2.Children().Append(logBtn);
+        btnRows.Children().Append(row2);
+
+        wuxc::Button eraseBtn;
+        eraseBtn.Content(winrt::box_value(L"Erase all content and settings…"));
+        eraseBtn.Click([this](auto const &, auto const &) { ConfirmEraseDevice(); });
+        btnRows.Children().Append(eraseBtn);
         sp.Children().Append(btnRows);
 
         wuxc::TextBlock logHeader;
@@ -2295,6 +2426,37 @@ class DeviceWindow {
     }
 
     // MARK: - Actions (Screenshot, Recording, Full Screen, Drag & Drop, F6 Focus)
+
+    void ExportDiagnosticsZip() {
+        auto picked = NativeDialogs::PickFileSave(m_hwnd, L"Export Diagnostics", L"LightTouch-diagnostics.zip",
+                                                  L"ZIP Archive (*.zip)", L"*.zip");
+        if (picked) {
+            m_app->Bridge().ExportDiagnostics(m_device.id, WideToUtf8(*picked));
+            ShowBanner(muxc::InfoBarSeverity::Informational, L"Exporting diagnostics…", L"");
+        }
+    }
+
+    void ConfirmEraseDevice() {
+        if (!m_rootGrid || !m_rootGrid.XamlRoot())
+            return;
+        wuxc::ContentDialog dlg;
+        dlg.XamlRoot(m_rootGrid.XamlRoot());
+        dlg.Title(winrt::box_value(L"Erase All Content and Settings?"));
+        dlg.Content(winrt::box_value(L"This erases all apps, settings, and user data on " +
+                                     Utf8ToWide(m_device.displayName) + L". The base firmware stays intact."));
+        dlg.PrimaryButtonText(L"Erase");
+        dlg.CloseButtonText(L"Cancel");
+        dlg.DefaultButton(wuxc::ContentDialogButton::Close);
+        auto op = dlg.ShowAsync();
+        op.Completed([this](auto const &asyncOp, auto const &) {
+            if (asyncOp.GetResults() == wuxc::ContentDialogResult::Primary) {
+                if (m_app->Bridge().EraseDevice(m_device.id)) {
+                    ShowBanner(muxc::InfoBarSeverity::Success, L"Device erased",
+                               L"All content and settings have been reset.");
+                }
+            }
+        });
+    }
 
     void TakeScreenshot() {
         if (!m_displayView)
@@ -2609,6 +2771,7 @@ class DeviceWindow {
     std::function<void()> m_populateInstalledFn;
     std::string m_guestFilesPath = "/var/mobile/Media";
     std::string m_lastTransferStatus;
+    uint64_t m_lastGuestClipboardSerial = 0;
 
     std::unique_ptr<D3D11DeviceView> m_displayView;
     ToolKind m_activeTool = ToolKind::None;
