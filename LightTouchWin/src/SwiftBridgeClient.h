@@ -143,6 +143,7 @@ class SwiftBridgeClient {
         m_addDevice = reinterpret_cast<AddDeviceFn>(GetProcAddress(m_mod, "lt_bridge_add_device"));
         m_renameDevice = reinterpret_cast<RenameDeviceFn>(GetProcAddress(m_mod, "lt_bridge_rename_device"));
         m_removeDevice = reinterpret_cast<RemoveDeviceFn>(GetProcAddress(m_mod, "lt_bridge_remove_device"));
+        m_pump = reinterpret_cast<PumpFn>(GetProcAddress(m_mod, "lt_bridge_pump"));
         m_bootDevice = reinterpret_cast<BootDeviceFn>(GetProcAddress(m_mod, "lt_bridge_boot_device"));
         m_stopDevice = reinterpret_cast<StopDeviceFn>(GetProcAddress(m_mod, "lt_bridge_stop_device"));
         m_pollFrame = reinterpret_cast<PollFrameFn>(GetProcAddress(m_mod, "lt_bridge_poll_frame"));
@@ -576,9 +577,15 @@ class SwiftBridgeClient {
         return out;
     }
 
+    void Pump() {
+        if (m_handle && m_pump)
+            m_pump(m_handle);
+    }
+
   private:
     using CreateFn = void *(*)(const char *, const char *, StateCallback, void *);
     using DestroyFn = void (*)(void *);
+    using PumpFn = void (*)(void *);
     using FreeStrFn = void (*)(char *);
     using GetDevicesFn = char *(*)(void *);
     using GetCatalogFn = char *(*)(void *, int32_t);
@@ -623,6 +630,7 @@ class SwiftBridgeClient {
     void *m_handle = nullptr;
     CreateFn m_create = nullptr;
     DestroyFn m_destroy = nullptr;
+    PumpFn m_pump = nullptr;
     FreeStrFn m_freeStr = nullptr;
     GetDevicesFn m_getDevices = nullptr;
     GetCatalogFn m_getCatalog = nullptr;

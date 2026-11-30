@@ -263,9 +263,8 @@ class AppController {
   private:
     static void OnSwiftStateChangedStatic(void *ctx) {
         if (auto *self = static_cast<AppController *>(ctx)) {
-            if (GetCurrentThreadId() == self->m_uiThreadId) {
-                self->OnSwiftStateChangedOnUIThread();
-            } else if (self->m_notifyHwnd) {
+            // Always post asynchronously so Swift callbacks never re-enter a tearing-down XAML ContentDialog/MenuFlyout
+            if (self->m_notifyHwnd) {
                 PostMessageW(self->m_notifyHwnd, WM_APP + 10, 0, 0);
             } else {
                 PostThreadMessageW(self->m_uiThreadId, WM_APP + 10, 0, 0);

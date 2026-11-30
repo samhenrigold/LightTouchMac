@@ -37,6 +37,7 @@
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Markup.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Media.Animation.h>
 #include <winrt/Windows.UI.Xaml.Media.Imaging.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 
@@ -74,5 +75,6 @@ namespace wuxcp = winrt::Windows::UI::Xaml::Controls::Primitives;
 namespace wuxh = winrt::Windows::UI::Xaml::Hosting;
 namespace wuxi = winrt::Windows::UI::Xaml::Input;
 namespace wuxm = winrt::Windows::UI::Xaml::Media;
+namespace wuxma = winrt::Windows::UI::Xaml::Media::Animation;
 namespace wuxs = winrt::Windows::UI::Xaml::Shapes;
 namespace muxc = winrt::Microsoft::UI::Xaml::Controls;

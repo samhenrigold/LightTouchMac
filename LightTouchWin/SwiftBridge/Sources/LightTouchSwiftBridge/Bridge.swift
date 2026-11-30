@@ -367,10 +367,26 @@ private final class BridgeContext {
             var prepPhase = ""
             if let job = jobs.jobs[entry.id] {
                 switch job {
-                case .downloading(let frac, _, _, _, _):
+                case .downloading(let frac, let remaining, _, _, let speed):
                     isPreparing = true
-                    prepProgress = frac / 2.0
-                    prepPhase = "Downloading firmware…"
+                    prepProgress = max(0.0, min(1.0, frac))
+                    if frac > 0.001 {
+                        var parts = [String(format: "Downloading firmware… %d%%", Int((frac * 100.0).rounded()))]
+                        if let spd = speed, spd > 0 {
+                            parts.append(String(format: "%.1f MB/s", spd / (1024.0 * 1024.0)))
+                        }
+                        if let rem = remaining, rem >= 1 {
+                            let secs = Int(rem.rounded())
+                            if secs >= 60 {
+                                parts.append("\(secs / 60)m \(secs % 60)s left")
+                            } else {
+                                parts.append("\(secs)s left")
+                            }
+                        }
+                        prepPhase = parts.joined(separator: " · ")
+                    } else {
+                        prepPhase = "Connecting to firmware server…"
+                    }
                 case .preparing(let p):
                     isPreparing = true
                     prepProgress = p.bar ?? 0.5
@@ -642,6 +658,80 @@ private final class BridgeContext {
 
     // MARK: - Legacy Store
 
+    nonisolated private static func runHiddenProcess(executable: String, arguments: [String]) -> (
+        exitCode: UInt32, stdout: Data
+    ) {
+        var sa = SECURITY_ATTRIBUTES()
+        sa.nLength = DWORD(MemoryLayout<SECURITY_ATTRIBUTES>.size)
+        sa.bInheritHandle = true
+        sa.lpSecurityDescriptor = nil
+
+        var readPipe: HANDLE?
+        var writePipe: HANDLE?
+        guard CreatePipe(&readPipe, &writePipe, &sa, 0), let rPipe = readPipe, let wPipe = writePipe else {
+            return (1, Data())
+        }
+        SetHandleInformation(rPipe, DWORD(HANDLE_FLAG_INHERIT), 0)
+
+        let quoteArg: (String) -> String = { arg in
+            if arg.isEmpty || arg.contains(where: { $0 == " " || $0 == "\t" || $0 == "\"" }) {
+                let escaped = arg.replacingOccurrences(of: "\"", with: "\\\"")
+                return "\"\(escaped)\""
+            }
+            return arg
+        }
+        let cmdLine = ([executable] + arguments).map(quoteArg).joined(separator: " ")
+        var cmdWide = Array(cmdLine.utf16) + [0]
+        var appWide = Array(executable.utf16) + [0]
+
+        var si = STARTUPINFOW()
+        si.cb = DWORD(MemoryLayout<STARTUPINFOW>.size)
+        si.dwFlags = DWORD(STARTF_USESTDHANDLES) | DWORD(STARTF_USESHOWWINDOW)
+        si.wShowWindow = WORD(SW_HIDE)
+        si.hStdOutput = wPipe
+        si.hStdError = wPipe
+        si.hStdInput = nil
+
+        var pi = PROCESS_INFORMATION()
+        let created = appWide.withUnsafeBufferPointer { appPtr in
+            cmdWide.withUnsafeMutableBufferPointer { cmdPtr in
+                CreateProcessW(
+                    appPtr.baseAddress,
+                    cmdPtr.baseAddress,
+                    nil,
+                    nil,
+                    true,
+                    DWORD(CREATE_NO_WINDOW),
+                    nil,
+                    nil,
+                    &si,
+                    &pi
+                )
+            }
+        }
+        CloseHandle(wPipe)
+
+        guard created else {
+            CloseHandle(rPipe)
+            return (1, Data())
+        }
+
+        var output = Data()
+        var buf = [UInt8](repeating: 0, count: 16384)
+        var bytesRead: DWORD = 0
+        while ReadFile(rPipe, &buf, DWORD(buf.count), &bytesRead, nil), bytesRead > 0 {
+            output.append(contentsOf: buf[0..<Int(bytesRead)])
+        }
+        CloseHandle(rPipe)
+
+        WaitForSingleObject(pi.hProcess, INFINITE)
+        var exitCode: DWORD = 1
+        GetExitCodeProcess(pi.hProcess, &exitCode)
+        CloseHandle(pi.hThread)
+        CloseHandle(pi.hProcess)
+        return (exitCode, output)
+    }
+
     func searchStore(deviceID: String, query: String) {
         guard let entry = model.entries.first(where: { $0.id == deviceID }) else { return }
         let st = stateLock.withLock { () -> StoreSessionState in
@@ -681,20 +771,15 @@ private final class BridgeContext {
                 components?.queryItems = items
                 guard let url = components?.url else { throw URLError(.badURL) }
 
-                let proc = Process()
-                proc.executableURL = URL(fileURLWithPath: #"C:\Windows\System32\curl.exe"#)
-                proc.arguments = ["-fsSL", "--max-time", "12", url.absoluteString]
-                let pipe = Pipe()
-                proc.standardOutput = pipe
-                proc.standardError = FileHandle.nullDevice
-                try proc.run()
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                proc.waitUntilExit()
-                guard proc.terminationStatus == 0, !data.isEmpty else {
+                let (exitCode, data) = Self.runHiddenProcess(
+                    executable: #"C:\Windows\System32\curl.exe"#,
+                    arguments: ["-fsSL", "--max-time", "12", url.absoluteString]
+                )
+                guard exitCode == 0, !data.isEmpty else {
                     throw NSError(
-                        domain: "LegacyStore", code: Int(proc.terminationStatus),
+                        domain: "LegacyStore", code: Int(exitCode),
                         userInfo: [
-                            NSLocalizedDescriptionKey: "HTTP fetch failed (exit \(proc.terminationStatus))"
+                            NSLocalizedDescriptionKey: "HTTP fetch failed (exit \(exitCode))"
                         ])
                 }
                 struct Envelope: Decodable { let apps: [CatalogApp] }
@@ -1102,13 +1187,12 @@ private final class BridgeContext {
         cb?(ud)
         Thread.detachNewThread {
             do {
-                let proc = Process()
-                proc.executableURL = URL(fileURLWithPath: #"C:\Windows\System32\curl.exe"#)
-                proc.arguments = ["-fsSL", "-L", "--max-time", "120", "-o", destURL.path, urlString]
-                try proc.run()
-                proc.waitUntilExit()
-                guard proc.terminationStatus == 0 else {
-                    lock.withLock { session?.transferStatus = "Download failed (curl \(proc.terminationStatus))" }
+                let (exitCode, _) = Self.runHiddenProcess(
+                    executable: #"C:\Windows\System32\curl.exe"#,
+                    arguments: ["-fsSL", "-L", "--max-time", "120", "-o", destURL.path, urlString]
+                )
+                guard exitCode == 0 else {
+                    lock.withLock { session?.transferStatus = "Download failed (curl \(exitCode))" }
                     cb?(ud)
                     return
                 }
@@ -1233,11 +1317,20 @@ public func ltBridgeRemoveDevice(
     return MainActor.assumeIsolated {
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
         _ = ctx.stopDevice(deviceID: did)
+        if let entry = ctx.catalog.entry(id: did) {
+            ctx.jobs.cancel(entry)
+        }
         guard let entry = ctx.model.entries.first(where: { $0.id == did }) else { return 0 }
         ctx.model.removeFromList(entry)
         ctx.callback?(ctx.userData)
         return 1
     }
+}
+
+@_cdecl("lt_bridge_pump")
+public func ltBridgePump(_ raw: UnsafeMutableRawPointer?) {
+    guard raw != nil else { return }
+    _ = RunLoop.main.run(mode: .default, before: Date())
 }
 
 @_cdecl("lt_bridge_boot_device")

@@ -77,8 +77,9 @@ class DeviceWindow {
         UpdateStoppedOverlay();
         RebuildDeviceSidebar();
 
-        // 60Hz presentation + recording timer (outside Swift Observation per spec p. 15, 22)
+        // 60Hz presentation + 250ms Swift bridge pump / preparation progress timer
         SetTimer(m_hwnd, kFrameTimerId, 16, nullptr);
+        SetTimer(m_hwnd, kPrepTimerId, 250, nullptr);
         return true;
     }
 
@@ -276,12 +277,16 @@ class DeviceWindow {
     void OpenTool(ToolKind kind) {
         if (m_activeSection != MainSection::Device)
             ShowSection(MainSection::Device);
+        bool wasClosed = (m_activeTool == ToolKind::None);
         m_activeTool = kind;
         if (kind != ToolKind::None)
             m_lastTool = kind;
         SyncRailSelection();
         RebuildToolPane();
         UpdateAdaptiveLayout();
+        if (wasClosed && kind != ToolKind::None && m_toolBorder) {
+            AnimateToolPaneIn();
+        }
     }
 
     HWND Handle() const { return m_hwnd; }
@@ -292,6 +297,7 @@ class DeviceWindow {
             KillTimer(m_hwnd, kFrameTimerId);
             KillTimer(m_hwnd, kBannerTimerId);
             KillTimer(m_hwnd, kCopiedTimerId);
+            KillTimer(m_hwnd, kPrepTimerId);
             NativeDialogs::SetTaskbarProgress(m_hwnd, TBPF_NOPROGRESS);
             m_app->UnregisterXamlSource(m_hwnd);
         }
@@ -312,6 +318,7 @@ class DeviceWindow {
     static constexpr UINT_PTR kFrameTimerId = 201;
     static constexpr UINT_PTR kBannerTimerId = 202;
     static constexpr UINT_PTR kCopiedTimerId = 203;
+    static constexpr UINT_PTR kPrepTimerId = 204;
 
     void UpdateWindowTitle() {
         if (!m_hwnd)
@@ -425,11 +432,25 @@ class DeviceWindow {
                     if (wParam == kFrameTimerId) {
                         if (self->m_displayView && self->m_activeSection == MainSection::Device) {
                             self->m_displayView->Tick();
-                            bool altDown = (GetKeyState(VK_MENU) & 0x8000) != 0;
-                            if (altDown != self->m_lastAltDown) {
-                                self->m_lastAltDown = altDown;
+                            bool shiftDown = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+                            if (shiftDown != self->m_lastShiftDown) {
+                                self->m_lastShiftDown = shiftDown;
                                 self->SyncRotateButton();
                             }
+                        }
+                    } else if (wParam == kPrepTimerId) {
+                        self->m_app->Bridge().Pump();
+                        bool anyPrep = self->m_app->HasActivePrepJobs();
+                        for (auto const &d : self->m_app->Devices()) {
+                            if (d.isPreparing) {
+                                anyPrep = true;
+                                break;
+                            }
+                        }
+                        if (anyPrep) {
+                            self->m_app->TickPreparationJobs();
+                            self->m_app->RefreshDeviceCache();
+                            self->RefreshFromModel();
                         }
                     } else if (wParam == kBannerTimerId) {
                         KillTimer(hwnd, kBannerTimerId);
@@ -547,18 +568,7 @@ class DeviceWindow {
             }
         });
 
-        wuxc::RowDefinition rMenu, rMain;
-        rMenu.Height(wux::GridLengthHelper::Auto());
-        rMain.Height(wux::GridLengthHelper::FromValueAndType(1, wux::GridUnitType::Star));
-        m_rootGrid.RowDefinitions().Append(rMenu);
-        m_rootGrid.RowDefinitions().Append(rMain);
-
-        // Row 0: Native WinUI MenuBar (wide/overlay) + Compact Hamburger Button (narrow/snapped)
-        BuildMenuBar();
-        wuxc::Grid::SetRow(m_menuContainer, 0);
-        m_rootGrid.Children().Append(m_menuContainer);
-
-        // Row 1: Single-window WinUI NavigationView (left device sidebar + center device/storage/settings host)
+        // Single-window WinUI NavigationView fills the full window (modern Windows 11 Fluent — no classic MenuBar)
         m_navView = muxc::NavigationView();
         m_navView.PaneDisplayMode(muxc::NavigationViewPaneDisplayMode::Auto);
         m_navView.IsBackButtonVisible(muxc::NavigationViewBackButtonVisible::Collapsed);
@@ -770,7 +780,6 @@ class DeviceWindow {
         m_contentHost.Children().Append(m_sectionPageHost);
         m_navView.Content(m_contentHost);
 
-        wuxc::Grid::SetRow(m_navView, 1);
         m_rootGrid.Children().Append(m_navView);
     }
 
@@ -1050,8 +1059,8 @@ class DeviceWindow {
         m_rotBtn = wuxc::AppBarButton();
         m_rotBtn.Click([this](auto const &, auto const &) {
             int deg = m_displayView ? m_displayView->Rotation() : 0;
-            bool altPressed = (GetKeyState(VK_MENU) & 0x8000) != 0;
-            bool clockwise = (deg == 270) != altPressed;
+            bool shiftPressed = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+            bool clockwise = (deg == 270) != shiftPressed;
             PerformRotate(clockwise);
         });
         SyncRotateButton();
@@ -1063,6 +1072,82 @@ class DeviceWindow {
         wuxc::ToolTipService::SetToolTip(m_shotBtn, winrt::box_value(L"Screenshot (Ctrl+Shift+S)"));
         m_shotBtn.Click([this](auto const &, auto const &) { TakeScreenshot(); });
         m_cmdBar.PrimaryCommands().Append(m_shotBtn);
+
+        // Native Windows 11 CommandBar overflow (...) for secondary device/view/capture/help actions
+        auto addSecBtn = [&](wchar_t const *label, wchar_t const *glyph, std::function<void()> onClick) {
+            wuxc::AppBarButton b;
+            b.Label(label);
+            if (glyph && *glyph)
+                b.Icon(MakeGlyph(glyph));
+            b.Click([fn = std::move(onClick)](auto const &, auto const &) { fn(); });
+            m_cmdBar.SecondaryCommands().Append(b);
+            return b;
+        };
+        addSecBtn(L"Lock / Wake (Ctrl+L)", L"\uE72E", [this]() {
+            if (m_displayView)
+                m_displayView->TriggerLockButton();
+        });
+        {
+            wuxc::AppBarToggleButton tbBezel;
+            tbBezel.Label(L"Show device frame");
+            tbBezel.Icon(MakeGlyph(L"\uE8EA"));
+            tbBezel.IsChecked(true);
+            tbBezel.Click([this, tbBezel](auto const &, auto const &) {
+                bool show = tbBezel.IsChecked() && tbBezel.IsChecked().Value();
+                if (m_displayView)
+                    m_displayView->SetShowBezel(show);
+            });
+            m_cmdBar.SecondaryCommands().Append(tbBezel);
+        }
+        {
+            wuxc::AppBarToggleButton tbTop;
+            tbTop.Label(L"Always on top");
+            tbTop.Icon(MakeGlyph(L"\uE840"));
+            tbTop.IsChecked(false);
+            tbTop.Click([this, tbTop](auto const &, auto const &) {
+                ToggleAlwaysOnTop();
+                tbTop.IsChecked(m_alwaysOnTop);
+            });
+            m_cmdBar.SecondaryCommands().Append(tbTop);
+        }
+        addSecBtn(L"Full screen (F11)", L"\uE740", [this]() { ToggleFullScreen(); });
+        m_cmdBar.SecondaryCommands().Append(wuxc::AppBarSeparator());
+        addSecBtn(L"Install app…", L"\uE896", [this]() {
+            auto title = L"Install App on " + Utf8ToWide(m_device.displayName);
+            auto picked = NativeDialogs::PickFileOpen(m_hwnd, title.c_str(), L"iOS App (*.ipa)", L"*.ipa");
+            if (picked)
+                HandleDroppedFiles({*picked});
+        });
+        addSecBtn(L"Save snapshot", L"\uE74E", [this]() {
+            if (m_device.isLiveQemuRunning)
+                m_app->Bridge().SaveSnapshot(m_device.id);
+        });
+        addSecBtn(L"Open screenshots folder", L"\uE838",
+                  [this]() { NativeDialogs::OpenFolderInExplorer(m_app->Settings().screenshotFolder); });
+        m_cmdBar.SecondaryCommands().Append(wuxc::AppBarSeparator());
+        m_secPauseBtn = addSecBtn(L"Pause", L"\uE769", [this]() {
+            if (!m_device.isLiveQemuRunning)
+                return;
+            m_isPaused = !m_isPaused;
+            m_app->Bridge().SendMachineOp(m_device.id, m_isPaused ? "pause" : "resume");
+            if (m_secPauseBtn) {
+                m_secPauseBtn.Label(m_isPaused ? L"Resume" : L"Pause");
+                m_secPauseBtn.Icon(MakeGlyph(m_isPaused ? L"\uE768" : L"\uE769"));
+            }
+        });
+        addSecBtn(L"Restart", L"\uE777", [this]() {
+            if (m_device.isLiveQemuRunning) {
+                m_isPaused = false;
+                if (m_secPauseBtn) {
+                    m_secPauseBtn.Label(L"Pause");
+                    m_secPauseBtn.Icon(MakeGlyph(L"\uE769"));
+                }
+                m_app->Bridge().SendMachineOp(m_device.id, "reset");
+            }
+        });
+        addSecBtn(L"Shut down", L"\uE7E8", [this]() { ShutDownDeviceById(m_device.id); });
+        m_cmdBar.SecondaryCommands().Append(wuxc::AppBarSeparator());
+        addSecBtn(L"Keyboard shortcuts", L"\uE765", [this]() { ShowShortcutsDialog(); });
 
         m_commandRow.Children().Append(m_cmdBar);
 
@@ -1098,18 +1183,13 @@ class DeviceWindow {
     }
 
     void UpdateAdaptiveLayout() {
-        if (!m_menuBar || !m_narrowMenuBtn || !m_workspaceGrid)
+        if (!m_workspaceGrid)
             return;
 
-        // Full screen collapses MenuBar, NavigationView pane, and right Inspector Rail for maximum display immersion
-        if (m_menuContainer) {
-            m_menuContainer.Visibility(m_isFullScreen ? wux::Visibility::Collapsed : wux::Visibility::Visible);
-        }
+        // Full screen collapses NavigationView pane and right Inspector Rail for maximum display immersion
         if (m_navView) {
             m_navView.IsPaneVisible(!m_isFullScreen);
         }
-        m_menuBar.Visibility(m_isNarrow ? wux::Visibility::Collapsed : wux::Visibility::Visible);
-        m_narrowMenuBtn.Visibility(m_isNarrow ? wux::Visibility::Visible : wux::Visibility::Collapsed);
 
         UpdateWindowTitle();
 
@@ -2361,6 +2441,40 @@ class DeviceWindow {
     wuxc::ToggleMenuFlyoutItem m_narrowBezel{nullptr};
     wuxc::ToggleMenuFlyoutItem m_narrowFullScreen{nullptr};
     wuxc::Grid m_commandRow{nullptr};
+    void AnimateToolPaneIn() {
+        if (!m_toolBorder)
+            return;
+        wuxm::TranslateTransform tt;
+        tt.X(20.0);
+        m_toolBorder.RenderTransform(tt);
+        m_toolBorder.Opacity(0.0);
+
+        wuxma::Storyboard sb;
+        auto dur = wux::DurationHelper::FromTimeSpan(std::chrono::milliseconds(167));
+        wuxma::CubicEase ease;
+        ease.EasingMode(wuxma::EasingMode::EaseOut);
+
+        wuxma::DoubleAnimation slide;
+        slide.From(20.0);
+        slide.To(0.0);
+        slide.Duration(dur);
+        slide.EasingFunction(ease);
+        wuxma::Storyboard::SetTarget(slide, tt);
+        wuxma::Storyboard::SetTargetProperty(slide, L"X");
+        sb.Children().Append(slide);
+
+        wuxma::DoubleAnimation fade;
+        fade.From(0.0);
+        fade.To(1.0);
+        fade.Duration(dur);
+        fade.EasingFunction(ease);
+        wuxma::Storyboard::SetTarget(fade, m_toolBorder);
+        wuxma::Storyboard::SetTargetProperty(fade, L"Opacity");
+        sb.Children().Append(fade);
+
+        sb.Begin();
+    }
+
     void PerformRotate(bool clockwise) {
         if (m_displayView) {
             if (clockwise)
@@ -2376,18 +2490,19 @@ class DeviceWindow {
         if (!m_rotBtn)
             return;
         int deg = m_displayView ? m_displayView->Rotation() : 0;
-        bool altPressed = (GetKeyState(VK_MENU) & 0x8000) != 0;
-        bool clockwise = (deg == 270) != altPressed;
+        bool shiftPressed = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        bool clockwise = (deg == 270) != shiftPressed;
         m_rotBtn.Icon(MakeGlyph(clockwise ? L"\uE7A6" : L"\uE7A7"));
         m_rotBtn.Label(clockwise ? L"Rotate right" : L"Rotate left");
-        wuxc::ToolTipService::SetToolTip(m_rotBtn, winrt::box_value(clockwise ? L"Rotate right (Alt rotates left)"
-                                                                              : L"Rotate left (Alt rotates right)"));
+        wuxc::ToolTipService::SetToolTip(m_rotBtn, winrt::box_value(clockwise ? L"Rotate right (Shift rotates left)"
+                                                                              : L"Rotate left (Shift rotates right)"));
     }
 
     wuxc::CommandBar m_cmdBar{nullptr};
     wuxc::AppBarButton m_rotBtn{nullptr};
     wuxc::AppBarButton m_shotBtn{nullptr};
-    bool m_lastAltDown = false;
+    wuxc::AppBarButton m_secPauseBtn{nullptr};
+    bool m_lastShiftDown = false;
     muxc::DropDownButton m_toolsDropBtn{nullptr};
     muxc::InfoBar m_infoBar{nullptr};
 
@@ -2649,11 +2764,27 @@ class DeviceWindow {
 
             if (m_device.isPreparing) {
                 muxc::ProgressBar pb;
-                pb.Width(220);
-                pb.Minimum(0);
-                pb.Maximum(100);
-                pb.Value(m_device.prepProgress * 100.0);
+                pb.Width(260);
+                pb.HorizontalAlignment(wux::HorizontalAlignment::Center);
+                if (m_device.prepProgress <= 0.001) {
+                    pb.IsIndeterminate(true);
+                } else {
+                    pb.IsIndeterminate(false);
+                    pb.Minimum(0);
+                    pb.Maximum(100);
+                    pb.Value(std::clamp(m_device.prepProgress * 100.0, 0.0, 100.0));
+                }
                 sp.Children().Append(pb);
+
+                wuxc::Button cancelPrepBtn;
+                cancelPrepBtn.Content(winrt::box_value(L"Cancel"));
+                cancelPrepBtn.HorizontalAlignment(wux::HorizontalAlignment::Center);
+                cancelPrepBtn.Click([this](auto const &, auto const &) {
+                    m_app->CancelPreparationJob(m_device.id);
+                    UpdateStoppedOverlay();
+                    RebuildDeviceSidebar();
+                });
+                sp.Children().Append(cancelPrepBtn);
             } else {
                 wuxc::StackPanel btns;
                 btns.Orientation(wuxc::Orientation::Horizontal);

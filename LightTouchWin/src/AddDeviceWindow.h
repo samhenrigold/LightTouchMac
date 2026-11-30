@@ -244,8 +244,16 @@ class AddDeviceWindow {
         body.ColumnDefinitions().Append(cModels);
         body.ColumnDefinitions().Append(cForm);
 
+        // Left pane: device list + bottom "Show experimental" toggle (affects both device list & system versions)
+        wuxc::Grid leftPane;
+        leftPane.Margin(wux::ThicknessHelper::FromLengths(0, 0, 12, 0));
+        wuxc::RowDefinition rList, rExp;
+        rList.Height(wux::GridLengthHelper::FromValueAndType(1, wux::GridUnitType::Star));
+        rExp.Height(wux::GridLengthHelper::Auto());
+        leftPane.RowDefinitions().Append(rList);
+        leftPane.RowDefinitions().Append(rExp);
+
         m_modelList = wuxc::ListView();
-        m_modelList.Margin(wux::ThicknessHelper::FromLengths(0, 0, 12, 0));
         m_modelList.SelectionMode(wuxc::ListViewSelectionMode::Single);
         m_modelList.ItemContainerTransitions().Clear();
         m_modelList.SelectionChanged([this](auto const &, auto const &) {
@@ -262,7 +270,27 @@ class AddDeviceWindow {
             }
             PopulateDetailsForSelectedGroup();
         });
-        body.Children().Append(m_modelList);
+        wuxc::Grid::SetRow(m_modelList, 0);
+        leftPane.Children().Append(m_modelList);
+
+        wuxc::Border expFooter;
+        expFooter.BorderBrush(ThemeBrush(L"CardStrokeColorDefaultBrush"));
+        expFooter.BorderThickness(wux::ThicknessHelper::FromLengths(0, 1, 0, 0));
+        expFooter.Padding(wux::ThicknessHelper::FromLengths(4, 10, 4, 0));
+        expFooter.Margin(wux::ThicknessHelper::FromLengths(0, 8, 0, 0));
+
+        wuxc::CheckBox expCheck;
+        expCheck.Content(winrt::box_value(L"Show experimental"));
+        expCheck.IsChecked(m_showExperimental);
+        expCheck.Click([this, expCheck](auto const &, auto const &) {
+            m_showExperimental = expCheck.IsChecked() && expCheck.IsChecked().Value();
+            RefreshCatalogInPlace();
+        });
+        expFooter.Child(expCheck);
+        wuxc::Grid::SetRow(expFooter, 1);
+        leftPane.Children().Append(expFooter);
+
+        body.Children().Append(leftPane);
 
         m_detailPane = wuxc::Border();
         m_detailPane.Background(ThemeBrush(L"LayerFillColorDefaultBrush"));
@@ -327,16 +355,6 @@ class AddDeviceWindow {
         });
         form.Children().Append(m_ipswBar);
 
-        wuxc::CheckBox expCheck;
-        expCheck.Content(winrt::box_value(L"Show experimental builds"));
-        SetAccessKey(expCheck, L"E");
-        expCheck.IsChecked(m_showExperimental);
-        expCheck.Click([this, expCheck](auto const &, auto const &) {
-            m_showExperimental = expCheck.IsChecked() && expCheck.IsChecked().Value();
-            RefreshCatalogInPlace();
-        });
-        form.Children().Append(expCheck);
-
         detailScroll.Content(form);
         m_detailPane.Child(detailScroll);
         wuxc::Grid::SetColumn(m_detailPane, 1);
@@ -368,25 +386,14 @@ class AddDeviceWindow {
         });
         footer.Children().Append(chooseIpswBtn);
 
-        wuxc::StackPanel rightBtns;
-        rightBtns.Orientation(wuxc::Orientation::Horizontal);
-        rightBtns.Spacing(8);
-
         m_createBtn = wuxc::Button();
-        m_createBtn.Content(winrt::box_value(L"Create"));
-        m_createBtn.MinWidth(96);
+        m_createBtn.Content(winrt::box_value(L"Add device"));
+        m_createBtn.MinWidth(112);
         ApplyControlStyle(m_createBtn, L"AccentButtonStyle");
         m_createBtn.Click([this](auto const &, auto const &) { CommitCreate(); });
-        rightBtns.Children().Append(m_createBtn);
 
-        wuxc::Button cancelBtn;
-        cancelBtn.Content(winrt::box_value(L"Cancel"));
-        cancelBtn.MinWidth(96);
-        cancelBtn.Click([this](auto const &, auto const &) { PostMessageW(m_hwnd, WM_CLOSE, 0, 0); });
-        rightBtns.Children().Append(cancelBtn);
-
-        wuxc::Grid::SetColumn(rightBtns, 1);
-        footer.Children().Append(rightBtns);
+        wuxc::Grid::SetColumn(m_createBtn, 1);
+        footer.Children().Append(m_createBtn);
 
         wuxc::Grid::SetRow(body, 0);
         wuxc::Grid::SetRow(footer, 1);
@@ -481,8 +488,6 @@ class AddDeviceWindow {
                 targetVerIdx = static_cast<int>(i);
             }
             std::string label = e.version + " (" + e.build + ")";
-            if (e.isExperimental)
-                label += " · Experimental";
             m_verCombo.Items().Append(winrt::box_value(Utf8ToWide(label)));
         }
         if (!g.entries.empty()) {
@@ -537,6 +542,7 @@ class AddDeviceWindow {
             m_app->ImportIPSW(WideToUtf8(m_droppedIpswPath));
         } else if (m_app->Bridge().AddDevice(entry.id, customName)) {
             m_app->StartPreparationJob(entry.id, customName);
+            m_app->OpenOrActivateDevice(entry.id, false);
         }
         PostMessageW(m_hwnd, WM_CLOSE, 0, 0);
     }
