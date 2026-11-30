@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 import HostRuntime
 
@@ -283,6 +284,156 @@ nonisolated public enum DeviceLinkWireError: Error, Equatable {
             writeQueue.async { [self] in
                 guard !writesEnded else { return }
                 if (try? FileHandle(fileDescriptor: fd).write(contentsOf: frame)) == nil { writesEnded = true }
+            }
+            return true
+        }
+
+        /// Blocks until everything queued so far has been written (the helper's exit path).
+        public func drain(timeout: TimeInterval = 2) {
+            let done = DispatchSemaphore(value: 0)
+            writeQueue.async { done.signal() }
+            _ = done.wait(timeout: .now() + timeout)
+        }
+
+        public static func frame(_ message: Outgoing) throws -> Data {
+            let body = try JSONEncoder().encode(message)
+            guard body.count <= DeviceLinkWire.maxMessageBytes else { throw DeviceLinkWireError.oversized(body.count) }
+            var length = UInt32(body.count).bigEndian
+            var frame = Data(bytes: &length, count: 4)
+            frame.append(body)
+            return frame
+        }
+
+        /// The next whole frame's body, or nil if more bytes are needed.
+        public static func takeFrame(_ buffer: inout Data) throws -> Data? {
+            guard buffer.count >= 4 else { return nil }
+            let start = buffer.startIndex
+            let length = buffer[start..<start + 4].reduce(0) { $0 << 8 | Int($1) }
+            guard length <= DeviceLinkWire.maxMessageBytes else { throw DeviceLinkWireError.oversized(length) }
+            guard buffer.count >= 4 + length else { return nil }
+            let body = buffer.subdata(in: start + 4..<start + 4 + length)
+            buffer.removeSubrange(start..<start + 4 + length)
+            return body
+        }
+    }
+#else
+    nonisolated public final class LinkChannel<
+        Incoming: Decodable & SendableMetatype,
+        Outgoing: Encodable & SendableMetatype
+    >: @unchecked Sendable {
+        private let readHandle: FileHandle
+        private let writeHandle: FileHandle
+        private let queue: DispatchQueue
+        private let writeQueue: DispatchQueue
+        private let onMessage: @Sendable (Incoming) -> Void
+        private var onCloseHandler: (@Sendable (Error?) -> Void)?
+        private var buffer = Data()
+        private var closed = false  // on `queue`
+        private var writesEnded = false  // on `writeQueue`
+
+        public init(
+            readHandle: FileHandle,
+            writeHandle: FileHandle,
+            queue: DispatchQueue,
+            onMessage: @escaping @Sendable (Incoming) -> Void,
+            onClose: @escaping @Sendable (Error?) -> Void
+        ) {
+            self.readHandle = readHandle
+            self.writeHandle = writeHandle
+            self.queue = queue
+            self.onMessage = onMessage
+            self.onCloseHandler = onClose
+            self.writeQueue = DispatchQueue(label: "LightTouch.link.write.\(UUID().uuidString)")
+            Thread.detachNewThread { [weak self] in
+                self?.readLoop()
+            }
+        }
+
+        private func readExactly(_ count: Int) throws -> Data? {
+            if count == 0 { return Data() }
+            var result = Data()
+            result.reserveCapacity(count)
+            while result.count < count {
+                guard let chunk = try readHandle.read(upToCount: count - result.count), !chunk.isEmpty else {
+                    return nil
+                }
+                result.append(chunk)
+            }
+            return result
+        }
+
+        private func readLoop() {
+            defer { try? readHandle.close() }
+            while true {
+                do {
+                    guard let header = try readExactly(4) else {
+                        queue.async { [weak self] in self?.finish(nil) }
+                        return
+                    }
+                    let length = header.reduce(0) { $0 << 8 | Int($1) }
+                    guard length <= DeviceLinkWire.maxMessageBytes else {
+                        queue.async { [weak self] in self?.finish(DeviceLinkWireError.oversized(length)) }
+                        return
+                    }
+                    guard let body = try readExactly(length) else {
+                        queue.async { [weak self] in self?.finish(nil) }
+                        return
+                    }
+                    queue.async { [weak self] in
+                        guard let self, !self.closed else { return }
+                        do {
+                            let message = try JSONDecoder().decode(Incoming.self, from: body)
+                            self.onMessage(message)
+                        } catch {
+                            self.finish(error)
+                        }
+                    }
+                } catch {
+                    let readError = error
+                    queue.async { [weak self] in self?.finish(readError) }
+                    return
+                }
+            }
+        }
+
+        private func deliverFrames() {
+            do {
+                while let body = try Self.takeFrame(&buffer) {
+                    let message = try JSONDecoder().decode(Incoming.self, from: body)
+                    onMessage(message)
+                    if closed { return }
+                }
+            } catch {
+                finish(error)
+            }
+        }
+
+        private func finish(_ error: Error?) {
+            guard !closed else { return }
+            closed = true
+            writeQueue.async { [writeHandle] in
+                self.writesEnded = true
+                try? writeHandle.close()
+            }
+            let handler = onCloseHandler
+            onCloseHandler = nil
+            handler?(error)
+        }
+
+        /// Close from any thread; `onClose` still fires once, on the channel's queue.
+        public func close() { queue.async { self.finish(nil) } }
+
+        /// Encode and enqueue. False if the message is over the bound (not sent).
+        @discardableResult
+        public func send(_ message: Outgoing) -> Bool {
+            guard let frame = try? Self.frame(message) else { return false }
+            writeQueue.async { [self] in
+                guard !writesEnded else { return }
+                do {
+                    try writeHandle.write(contentsOf: frame)
+                } catch {
+                    writesEnded = true
+                }
             }
             return true
         }

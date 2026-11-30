@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 import HostRuntime
 
@@ -651,7 +652,18 @@ nonisolated public enum DeviceTermination: Sendable, Equatable {
 #else
     nonisolated public final class DeviceLink: @unchecked Sendable {
         public struct Configuration: Sendable {
-            public static let bundledHelper: URL = URL(fileURLWithPath: "LightTouchDevice")
+            public static let bundledHelper: URL = {
+                #if os(Windows)
+                    let name = "LightTouchDevice.exe"
+                #else
+                    let name = "LightTouchDevice"
+                #endif
+                if let exe = Bundle.main.executableURL {
+                    return exe.deletingLastPathComponent().appendingPathComponent(name)
+                }
+                let arg0 = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
+                return arg0.deletingLastPathComponent().appendingPathComponent(name)
+            }()
             public var helper: URL = bundledHelper
             public var instance: UUID
             public var outputDescriptor: Int32 = -1
@@ -675,38 +687,276 @@ nonisolated public enum DeviceTermination: Sendable, Equatable {
         public var onTerminated: ((DeviceTermination) -> Void)?
         public typealias Reply = @Sendable (Result<LinkReply, DeviceLinkError>) -> Void
 
+        private let lock = NSLock()
+        private var _pid: ProcessID = 0
+        private var process: Process?
+        private var channel: LinkChannel<HelperMessage, AppMessage>?
+        private var statusBlock: StatusBlock?
+        private var ring: SharedFrameRingReader?
+        private var shmPath: String?
+        private var _info: HelperInfo?
+        private var _agentReport: String?
+        private var nextID: UInt64 = 1
+        private struct Pending: @unchecked Sendable {
+            let timer: DispatchWorkItem
+            let reply: Reply
+        }
+        private var pending: [UInt64: Pending] = [:]
+        private var invalidated = false
+        private var startCompletion: (@Sendable (Result<HelperInfo, DeviceLinkError>) -> Void)?
+
         public init(configuration: Configuration, queue: DispatchQueue = .main) {
             self.configuration = configuration
             self.queue = queue
         }
 
-        public var pid: ProcessID { 0 }
-        public var info: HelperInfo? { nil }
-        public var status: SharedStatus? { nil }
-        public var agentReport: String? { nil }
-
-        public func start(completion: @escaping @Sendable (Result<HelperInfo, DeviceLinkError>) -> Void) {
-            completion(.failure(.helperFailure("DeviceLink helper transport is not yet wired on this platform.")))
+        deinit {
+            channel?.close()
+            if let path = shmPath {
+                try? FileManager.default.removeItem(atPath: path)
+            }
         }
 
-        public func send(_ command: LinkCommand) {}
+        public var pid: ProcessID { lock.withLock { _pid } }
+        public var info: HelperInfo? { lock.withLock { _info } }
+        public var status: SharedStatus? { lock.withLock { statusBlock }?.snapshot() }
+        public var agentReport: String? { lock.withLock { _agentReport } }
+
+        /// The front BGRA frame in the shared memory ring. `isNew` when it changed since the last call.
+        public func frontFrame() -> (pixels: UnsafeRawPointer, width: Int, height: Int, serial: UInt64, isNew: Bool)? {
+            lock.withLock { ring }?.front()
+        }
+
+        public func start(completion: @escaping @Sendable (Result<HelperInfo, DeviceLinkError>) -> Void) {
+            let shmFile = FileManager.default.temporaryDirectory
+                .appendingPathComponent("ltm-shm-\(configuration.instance.uuidString)-\(UUID().uuidString).bin")
+            let shmFilePath = shmFile.path
+            guard let region = SharedMemoryRegion(path: shmFilePath, create: true) else {
+                return queue.async {
+                    completion(.failure(.rendezvous("could not create shared memory at \(shmFilePath)")))
+                }
+            }
+            let status = StatusBlock.initialize(in: region)
+            let ringReader = SharedFrameRingReader(status: status)
+
+            let inPipe = Pipe()
+            let outPipe = Pipe()
+            let proc = Process()
+            proc.executableURL = configuration.helper
+            var args = [
+                "--stdio-link",
+                "--shm", shmFilePath,
+                "--instance", configuration.instance.uuidString
+            ]
+            if let board = configuration.board { args += ["--board", board] }
+            if let lease = configuration.lease { args += ["--lease", lease.path] }
+            proc.arguments = args
+
+            var env = ProcessInfo.processInfo.environment.merging(configuration.environment) { $1 }
+            if let dylib = configuration.dylib { env["LTM_QEMU_DYLIB"] = dylib }
+            proc.environment = env
+            proc.standardInput = inPipe
+            proc.standardOutput = outPipe
+            if configuration.outputDescriptor >= 0 {
+                proc.standardError = FileHandle(fileDescriptor: configuration.outputDescriptor, closeOnDealloc: false)
+            } else {
+                proc.standardError = FileHandle.nullDevice
+            }
+
+            lock.withLock {
+                self.statusBlock = status
+                self.ring = ringReader
+                self.shmPath = shmFilePath
+                self.process = proc
+                self.startCompletion = completion
+            }
+
+            proc.terminationHandler = { [weak self] finished in
+                let term: DeviceTermination =
+                    switch finished.terminationReason {
+                    case .exit: .exited(finished.terminationStatus)
+                    case .uncaughtSignal: .signaled(finished.terminationStatus)
+                    @unknown default: .exited(finished.terminationStatus)
+                    }
+                self?.handleTermination(term)
+            }
+
+            do {
+                try proc.run()
+            } catch {
+                lock.withLock {
+                    self.startCompletion = nil
+                    self.process = nil
+                    self.ring = nil
+                    self.statusBlock = nil
+                }
+                try? FileManager.default.removeItem(atPath: shmFilePath)
+                return queue.async {
+                    completion(.failure(.helperFailure("could not launch \(self.configuration.helper.path): \(error)")))
+                }
+            }
+
+            // Close child-side pipe ends in parent so EOF propagates cleanly.
+            try? inPipe.fileHandleForReading.close()
+            try? outPipe.fileHandleForWriting.close()
+
+            lock.withLock { _pid = ProcessID(proc.processIdentifier) }
+
+            let chan = LinkChannel<HelperMessage, AppMessage>(
+                readHandle: outPipe.fileHandleForReading,
+                writeHandle: inPipe.fileHandleForWriting,
+                queue: queue,
+                onMessage: { [weak self] in self?.received($0) },
+                onClose: { [weak self] error in
+                    self?.invalidate(.closed(error.map { "\($0)" } ?? "end of file"), kill: false)
+                }
+            )
+            lock.withLock { self.channel = chan }
+
+            sendHello()
+            queue.asyncAfter(deadline: .now() + configuration.connectTimeout) { [weak self] in
+                guard let self, self.lock.withLock({ self.startCompletion != nil }) else { return }
+                self.invalidate(.timedOut, kill: true)
+            }
+        }
+
+        private func sendHello() {
+            request(
+                .hello(protocolVersion: DeviceLinkWire.protocolVersion, board: configuration.board),
+                timeout: configuration.connectTimeout
+            ) { [weak self] result in
+                guard let self else { return }
+                switch result {
+                case .success(.hello(let info)):
+                    guard info.protocolVersion == DeviceLinkWire.protocolVersion else {
+                        return self.invalidate(.protocolMismatch(helper: info.protocolVersion), kill: true)
+                    }
+                    let completion: (@Sendable (Result<HelperInfo, DeviceLinkError>) -> Void)? = self.lock.withLock {
+                        self._info = info
+                        let c = self.startCompletion
+                        self.startCompletion = nil
+                        return c
+                    }
+                    completion?(.success(info))
+                case .success(.failure(let message)):
+                    self.invalidate(.helperFailure(message), kill: true)
+                case .success(let other):
+                    self.invalidate(.helperFailure("unexpected hello reply \(other)"), kill: true)
+                case .failure(let error):
+                    self.invalidate(error, kill: true)
+                }
+            }
+        }
+
+        public func send(_ command: LinkCommand) {
+            lock.withLock { channel }?.send(.command(command))
+        }
 
         public func request(_ request: LinkRequest, timeout: TimeInterval = 10, reply: @escaping Reply) {
-            reply(.failure(.closed("not connected")))
+            let (id, channel, dead): (UInt64, LinkChannel<HelperMessage, AppMessage>?, Bool) = lock.withLock {
+                let id = nextID
+                nextID += 1
+                return (id, channel, invalidated)
+            }
+            guard let channel, !dead else { return queue.async { reply(.failure(.closed("not connected"))) } }
+            let timer = DispatchWorkItem { [weak self] in
+                guard let entry = self?.lock.withLock({ self?.pending.removeValue(forKey: id) }) else { return }
+                entry.reply(.failure(.timedOut))
+            }
+            lock.withLock { pending[id] = Pending(timer: timer, reply: reply) }
+            queue.asyncAfter(deadline: .now() + timeout, execute: timer)
+            if !channel.send(.request(id: id, request)) {
+                if let entry = lock.withLock({ pending.removeValue(forKey: id) }) {
+                    entry.timer.cancel()
+                    queue.async { entry.reply(.failure(.helperFailure("request too large"))) }
+                }
+            }
         }
 
         public func request(_ request: LinkRequest, timeout: TimeInterval = 10) async throws -> LinkReply {
-            throw DeviceLinkError.closed("not connected")
+            try await withCheckedThrowingContinuation { continuation in
+                self.request(request, timeout: timeout) { continuation.resume(with: $0) }
+            }
         }
 
-        public func terminate() {}
-        public func kill() {}
+        private func received(_ message: HelperMessage) {
+            switch message {
+            case .reply(let id, let reply):
+                guard let entry = lock.withLock({ pending.removeValue(forKey: id) }) else { return }
+                entry.timer.cancel()
+                entry.reply(.success(reply))
+            case .event(let event):
+                if case .agentReport(let text) = event { lock.withLock { _agentReport = text } }
+                onEvent?(event)
+            }
+        }
+
+        public func terminate() {
+            let proc = lock.withLock { process }
+            proc?.terminate()
+        }
+
+        public func kill() {
+            let (p, proc) = lock.withLock { (_pid, process) }
+            #if canImport(Glibc)
+                if p > 0 { _ = Glibc.kill(p, SIGKILL) }
+            #else
+                _ = p
+                proc?.terminate()
+            #endif
+        }
+
+        private func invalidate(_ error: DeviceLinkError, kill shouldKill: Bool) {
+            let (fire, channel, waiting, completion):
+                (
+                    Bool, LinkChannel<HelperMessage, AppMessage>?, [Pending],
+                    (@Sendable (Result<HelperInfo, DeviceLinkError>) -> Void)?
+                ) = lock.withLock {
+                    guard !invalidated else { return (false, nil, [], nil) }
+                    invalidated = true
+                    let waiting = Array(pending.values)
+                    pending.removeAll()
+                    let c = startCompletion
+                    startCompletion = nil
+                    ring?.release()
+                    return (true, self.channel, waiting, c)
+                }
+            guard fire else { return }
+            if shouldKill { self.kill() }
+            channel?.close()
+            queue.async { [self] in
+                for entry in waiting {
+                    entry.timer.cancel()
+                    entry.reply(.failure(error))
+                }
+                completion?(.failure(error))
+                onInvalidated?(error)
+            }
+        }
+
+        private func handleTermination(_ termination: DeviceTermination) {
+            let pathToRemove: String? = lock.withLock {
+                _pid = 0
+                process = nil
+                ring?.release()
+                ring = nil
+                statusBlock = nil
+                let p = shmPath
+                shmPath = nil
+                return p
+            }
+            if let pathToRemove {
+                try? FileManager.default.removeItem(atPath: pathToRemove)
+            }
+            invalidate(.closed("helper exited"), kill: false)
+            queue.async { [self] in onTerminated?(termination) }
+        }
     }
 
     nonisolated public enum BridgeSocket {
         public enum Kind: CChar, Sendable {
-            case usb = 1
-            case agent = 2
+            case usb = 85
+            case gdb = 71
         }
         public static func send(_ socket: Int32, _ kind: Kind = .usb, descriptor: Int32 = -1) -> Bool { false }
         public static func receive(_ socket: Int32) -> (ok: Bool, kind: Kind?, descriptor: Int32) { (false, nil, -1) }

@@ -4,11 +4,9 @@
 // the link socket as fd 3 (Foundation's Process cannot pass an extra descriptor).
 #ifndef LTM_LINK_H
 #define LTM_LINK_H
-#ifdef __APPLE__
 
+#include <stddef.h>
 #include <stdint.h>
-#include <mach/mach.h>
-#include <sys/types.h>
 
 static inline uint64_t ltm_load(const volatile uint64_t *p) { return __atomic_load_n(p, __ATOMIC_ACQUIRE); }
 static inline void ltm_store(volatile uint64_t *p, uint64_t v) { __atomic_store_n(p, v, __ATOMIC_RELEASE); }
@@ -17,6 +15,11 @@ static inline void ltm_store(volatile uint64_t *p, uint64_t v) { __atomic_store_
 static inline uint64_t ltm_load_seq(const volatile uint64_t *p) { return __atomic_load_n(p, __ATOMIC_SEQ_CST); }
 static inline void ltm_store_seq(volatile uint64_t *p, uint64_t v) { __atomic_store_n(p, v, __ATOMIC_SEQ_CST); }
 static inline uint64_t ltm_add(volatile uint64_t *p, uint64_t v) { return __atomic_add_fetch(p, v, __ATOMIC_RELEASE); }
+
+#ifdef __APPLE__
+
+#include <mach/mach.h>
+#include <sys/types.h>
 
 #define LTM_MAX_PORTS 4 // status block + 3-surface frame ring
 #define LTM_HELLO_ID 0x4C544D48 // 'LTMH'
@@ -49,6 +52,15 @@ int ltm_send_fd(int sock, char byte, int fd);
 int ltm_recv_fd(int sock, char *byte, int *fd);
 
 #else
-void ltm_link_stub(void);
+// Cross-platform file-backed shared memory for Linux and Windows helpers.
+void *ltm_shm_map_file(const char *path, size_t size, int create, int readonly, void **out_handle);
+void ltm_shm_unmap(void *ptr, size_t size, void *handle);
+int32_t ltm_current_pid(void);
+uint64_t ltm_monotonic_ns(void);
+void ltm_set_stdio_binary(void);
+void ltm_set_env(const char *key, const char *value);
+void *ltm_dlopen(const char *path);
+void *ltm_dlsym(void *handle, const char *name);
+const char *ltm_dlerror(void);
 #endif
 #endif
