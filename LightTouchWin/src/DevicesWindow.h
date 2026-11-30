@@ -978,7 +978,8 @@ class DevicesWindow {
             textCol.Children().Append(editBox);
 
             wuxc::TextBlock subBlock;
-            subBlock.Text(Utf8ToWide(d.modelName + " · " + d.osVersion));
+            std::string subStr = (d.displayName == d.modelName) ? d.osVersion : (d.modelName + " · " + d.osVersion);
+            subBlock.Text(Utf8ToWide(subStr));
             ApplyTextStyle(subBlock, L"CaptionTextBlockStyle");
             subBlock.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
             subBlock.TextTrimming(wux::TextTrimming::CharacterEllipsis);

@@ -61,6 +61,11 @@ class DeviceWindow {
         ShowWindow(m_hwnd, SW_SHOWNORMAL);
         SetForegroundWindow(m_hwnd);
         UpdateWindow(m_hwnd);
+        if (m_displayView) {
+            if (auto ctrl = m_displayView->RootElement().try_as<wuxc::Control>()) {
+                ctrl.Focus(wux::FocusState::Programmatic);
+            }
+        }
 
         // Boot real QEMU if this device has a prepared local base (e.g. n72ap-7E18)
         if (autoBootQemu && m_device.isBootableLocally && m_app->IsSwiftConnected()) {
@@ -1125,10 +1130,29 @@ class DeviceWindow {
             row.ColumnDefinitions().Append(c2);
             row.ColumnDefinitions().Append(c3);
 
-            auto ic = MakeGlyph(L"\uE71D", 18);
-            ic.Margin(wux::ThicknessHelper::FromLengths(0, 0, 10, 0));
-            ic.VerticalAlignment(wux::VerticalAlignment::Center);
-            row.Children().Append(ic);
+            wuxc::Border iconFrame;
+            iconFrame.Width(32);
+            iconFrame.Height(32);
+            iconFrame.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(7));
+            iconFrame.Margin(wux::ThicknessHelper::FromLengths(0, 0, 10, 0));
+            iconFrame.VerticalAlignment(wux::VerticalAlignment::Center);
+            iconFrame.Background(ThemeBrush(L"ControlFillColorDefaultBrush"));
+            if (!app.iconURL.empty()) {
+                try {
+                    wuxc::Image img;
+                    img.Width(32);
+                    img.Height(32);
+                    img.Stretch(wuxm::Stretch::UniformToFill);
+                    wuxm::Imaging::BitmapImage bmp{wf::Uri{Utf8ToWide(app.iconURL)}};
+                    img.Source(bmp);
+                    iconFrame.Child(img);
+                } catch (...) {
+                    iconFrame.Child(MakeGlyph(L"\uE71D", 16));
+                }
+            } else {
+                iconFrame.Child(MakeGlyph(L"\uE71D", 16));
+            }
+            row.Children().Append(iconFrame);
 
             wuxc::StackPanel info;
             info.Margin(wux::ThicknessHelper::FromLengths(0, 0, 10, 0));
