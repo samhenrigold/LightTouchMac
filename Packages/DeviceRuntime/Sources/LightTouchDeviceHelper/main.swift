@@ -44,6 +44,12 @@
     private typealias UITouchFn = @convention(c) (Int32, Int32, Double, Double) -> Void
     private typealias UITouch2Fn = @convention(c) (Int32, Double, Double) -> Void
     private typealias UIButtonFn = @convention(c) (Int32, Bool) -> Void
+    private typealias UIKeyMacFn = @convention(c) (Int32, Bool) -> Void
+    private typealias UIRotateFn = @convention(c) (Bool) -> Void
+    private typealias UIAttitudeFn = @convention(c) (Double, Double, Int32) -> Void
+    private typealias UIPasteFn = @convention(c) (UnsafePointer<CChar>) -> Void
+    private typealias UIBatteryFn = @convention(c) (Int32, Int32) -> Bool
+    private typealias UIUsbFn = @convention(c) (Bool) -> Bool
     private typealias UIVoidFn = @convention(c) () -> Void
 
     private final class QemuLibrary: @unchecked Sendable {
@@ -56,6 +62,15 @@
         let uiTouch: UITouchFn
         let uiTouch2: UITouch2Fn?
         let uiButton: UIButtonFn
+        let uiKeyMac: UIKeyMacFn?
+        let uiRotate: UIRotateFn?
+        let uiShake: UIVoidFn?
+        let uiAttitude: UIAttitudeFn?
+        let uiPaste: UIPasteFn?
+        let uiBattery: UIBatteryFn?
+        let uiUsbConnection: UIUsbFn?
+        let uiSnapshotSave2: UIPasteFn?
+        let uiSnapshotResume: UIVoidFn?
         let uiQuit: UIVoidFn?
         let uiPowerdown: UIVoidFn?
         let uiShutdown: UIVoidFn?
@@ -95,6 +110,15 @@
             self.uiTouch = try req("qemu_ios_ui_touch", as: UITouchFn.self)
             self.uiTouch2 = opt("qemu_ios_ui_touch2", as: UITouch2Fn.self)
             self.uiButton = try req("qemu_ios_ui_button", as: UIButtonFn.self)
+            self.uiKeyMac = opt("qemu_ios_ui_key_mac", as: UIKeyMacFn.self)
+            self.uiRotate = opt("qemu_ios_ui_rotate", as: UIRotateFn.self)
+            self.uiShake = opt("qemu_ios_ui_shake", as: UIVoidFn.self)
+            self.uiAttitude = opt("qemu_ios_ui_attitude", as: UIAttitudeFn.self)
+            self.uiPaste = opt("qemu_ios_ui_paste", as: UIPasteFn.self)
+            self.uiBattery = opt("qemu_ios_ui_battery", as: UIBatteryFn.self)
+            self.uiUsbConnection = opt("qemu_ios_ui_usb_connection", as: UIUsbFn.self)
+            self.uiSnapshotSave2 = opt("qemu_ios_snapshot_save2", as: UIPasteFn.self)
+            self.uiSnapshotResume = opt("qemu_ios_snapshot_resume", as: UIVoidFn.self)
             self.uiQuit = opt("qemu_ios_ui_quit", as: UIVoidFn.self)
             self.uiPowerdown = opt("qemu_ios_ui_powerdown", as: UIVoidFn.self)
             self.uiShutdown = opt("qemu_ios_ui_shutdown", as: UIVoidFn.self)
@@ -339,6 +363,14 @@
                     state.channel?.send(.reply(id: id, .ok(true)))
                     done.signal()
 
+                case .battery(let percent, let charging):
+                    let ok = state.qemu?.uiBattery?(Int32(percent), Int32(charging)) ?? false
+                    state.channel?.send(.reply(id: id, .ok(ok)))
+
+                case .usbConnection(let connected):
+                    let ok = state.qemu?.uiUsbConnection?(connected) ?? false
+                    state.channel?.send(.reply(id: id, .ok(ok)))
+
                 default:
                     state.channel?.send(.reply(id: id, .ok(false)))
                 }
@@ -359,6 +391,20 @@
                     }
                 case .button(let button, let down):
                     state.qemu?.uiButton(Int32(button), down)
+                case .key(let macKeyCode, let down):
+                    state.qemu?.uiKeyMac?(Int32(macKeyCode), down)
+                case .rotate(let clockwise):
+                    state.qemu?.uiRotate?(clockwise)
+                case .shake:
+                    state.qemu?.uiShake?()
+                case .attitude(let pitch, let roll, let pose):
+                    state.qemu?.uiAttitude?(pitch, roll, Int32(pose))
+                case .paste(let text):
+                    text.withCString { state.qemu?.uiPaste?($0) }
+                case .snapshotSave(let path):
+                    path.withCString { state.qemu?.uiSnapshotSave2?($0) }
+                case .snapshotResume:
+                    state.qemu?.uiSnapshotResume?()
                 case .machine(let op):
                     switch op {
                     case .quit:

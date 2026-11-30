@@ -157,6 +157,7 @@ class DeviceWindow {
         }
 
         UpdateWindowTitle();
+        SyncRotateButton();
         UpdateStoppedOverlay();
         RebuildDeviceSidebar();
         if (m_activeTool != ToolKind::None) {
@@ -422,8 +423,14 @@ class DeviceWindow {
                     break;
                 case WM_TIMER:
                     if (wParam == kFrameTimerId) {
-                        if (self->m_displayView && self->m_activeSection == MainSection::Device)
+                        if (self->m_displayView && self->m_activeSection == MainSection::Device) {
                             self->m_displayView->Tick();
+                            bool altDown = (GetKeyState(VK_MENU) & 0x8000) != 0;
+                            if (altDown != self->m_lastAltDown) {
+                                self->m_lastAltDown = altDown;
+                                self->SyncRotateButton();
+                            }
+                        }
                     } else if (wParam == kBannerTimerId) {
                         KillTimer(hwnd, kBannerTimerId);
                         if (self->m_infoBar)
@@ -518,13 +525,7 @@ class DeviceWindow {
                     m_displayView->TriggerLockButton();
                 e.Handled(true);
             } else if (ctrl && key == winrt::Windows::System::VirtualKey::R) {
-                if (m_displayView) {
-                    if (shift)
-                        m_displayView->RotateCounterClockwise();
-                    else
-                        m_displayView->RotateClockwise();
-                }
-                m_app->Bridge().SendRotate(m_device.id, !shift);
+                PerformRotate(!shift);
                 e.Handled(true);
             } else if (ctrl && !shift && key == winrt::Windows::System::VirtualKey::V) {
                 if (m_device.isLiveQemuRunning && m_app->Settings().clipboardPolicy != 0) {
@@ -827,18 +828,10 @@ class DeviceWindow {
         });
         miLock.KeyboardAcceleratorTextOverride(L"Ctrl+L");
         mDevice.Items().Append(miLock);
-        auto miRotR = makeItem(L"Rotate right", [this]() {
-            if (m_displayView)
-                m_displayView->RotateClockwise();
-            m_app->Bridge().SendRotate(m_device.id, true);
-        });
+        auto miRotR = makeItem(L"Rotate right", [this]() { PerformRotate(true); });
         miRotR.KeyboardAcceleratorTextOverride(L"Ctrl+R");
         mDevice.Items().Append(miRotR);
-        auto miRotL = makeItem(L"Rotate left", [this]() {
-            if (m_displayView)
-                m_displayView->RotateCounterClockwise();
-            m_app->Bridge().SendRotate(m_device.id, false);
-        });
+        auto miRotL = makeItem(L"Rotate left", [this]() { PerformRotate(false); });
         miRotL.KeyboardAcceleratorTextOverride(L"Ctrl+Shift+R");
         mDevice.Items().Append(miRotL);
         mDevice.Items().Append(wuxc::MenuFlyoutSeparator());
@@ -1054,16 +1047,15 @@ class DeviceWindow {
         });
         m_cmdBar.PrimaryCommands().Append(homeBtn);
 
-        wuxc::AppBarButton rotBtn;
-        rotBtn.Icon(MakeGlyph(L"\uE7AD"));
-        rotBtn.Label(L"Rotate");
-        wuxc::ToolTipService::SetToolTip(rotBtn, winrt::box_value(L"Rotate"));
-        rotBtn.Click([this](auto const &, auto const &) {
-            if (m_displayView)
-                m_displayView->RotateClockwise();
-            m_app->Bridge().SendRotate(m_device.id, true);
+        m_rotBtn = wuxc::AppBarButton();
+        m_rotBtn.Click([this](auto const &, auto const &) {
+            int deg = m_displayView ? m_displayView->Rotation() : 0;
+            bool altPressed = (GetKeyState(VK_MENU) & 0x8000) != 0;
+            bool clockwise = (deg == 270) != altPressed;
+            PerformRotate(clockwise);
         });
-        m_cmdBar.PrimaryCommands().Append(rotBtn);
+        SyncRotateButton();
+        m_cmdBar.PrimaryCommands().Append(m_rotBtn);
 
         m_shotBtn = wuxc::AppBarButton();
         m_shotBtn.Icon(MakeGlyph(L"\uE722"));
@@ -1807,17 +1799,9 @@ class DeviceWindow {
             row2.Spacing(8);
             wuxc::Button bRotL, bRotR;
             bRotL.Content(winrt::box_value(L"Rotate left"));
-            bRotL.Click([this](auto const &, auto const &) {
-                if (m_displayView)
-                    m_displayView->RotateCounterClockwise();
-                m_app->Bridge().SendRotate(m_device.id, false);
-            });
+            bRotL.Click([this](auto const &, auto const &) { PerformRotate(false); });
             bRotR.Content(winrt::box_value(L"Rotate right"));
-            bRotR.Click([this](auto const &, auto const &) {
-                if (m_displayView)
-                    m_displayView->RotateClockwise();
-                m_app->Bridge().SendRotate(m_device.id, true);
-            });
+            bRotR.Click([this](auto const &, auto const &) { PerformRotate(true); });
             row2.Children().Append(bRotL);
             row2.Children().Append(bRotR);
             hw.Children().Append(row2);
@@ -2377,8 +2361,33 @@ class DeviceWindow {
     wuxc::ToggleMenuFlyoutItem m_narrowBezel{nullptr};
     wuxc::ToggleMenuFlyoutItem m_narrowFullScreen{nullptr};
     wuxc::Grid m_commandRow{nullptr};
+    void PerformRotate(bool clockwise) {
+        if (m_displayView) {
+            if (clockwise)
+                m_displayView->RotateClockwise();
+            else
+                m_displayView->RotateCounterClockwise();
+        }
+        m_app->Bridge().SendRotate(m_device.id, clockwise);
+        SyncRotateButton();
+    }
+
+    void SyncRotateButton() {
+        if (!m_rotBtn)
+            return;
+        int deg = m_displayView ? m_displayView->Rotation() : 0;
+        bool altPressed = (GetKeyState(VK_MENU) & 0x8000) != 0;
+        bool clockwise = (deg == 270) != altPressed;
+        m_rotBtn.Icon(MakeGlyph(clockwise ? L"\uE7A6" : L"\uE7A7"));
+        m_rotBtn.Label(clockwise ? L"Rotate right" : L"Rotate left");
+        wuxc::ToolTipService::SetToolTip(m_rotBtn, winrt::box_value(clockwise ? L"Rotate right (Alt rotates left)"
+                                                                              : L"Rotate left (Alt rotates right)"));
+    }
+
     wuxc::CommandBar m_cmdBar{nullptr};
+    wuxc::AppBarButton m_rotBtn{nullptr};
     wuxc::AppBarButton m_shotBtn{nullptr};
+    bool m_lastAltDown = false;
     muxc::DropDownButton m_toolsDropBtn{nullptr};
     muxc::InfoBar m_infoBar{nullptr};
 

@@ -38,14 +38,8 @@ class D3D11DeviceView {
     }
     ZoomMode GetZoomMode() const { return m_zoom; }
 
-    void RotateClockwise() {
-        m_rotation = (m_rotation + 90) % 360;
-        Present();
-    }
-    void RotateCounterClockwise() {
-        m_rotation = (m_rotation + 270) % 360;
-        Present();
-    }
+    void RotateClockwise() { StartRotationAnimation(+90); }
+    void RotateCounterClockwise() { StartRotationAnimation(-90); }
     int Rotation() const { return m_rotation; }
 
     void SetShowBezel(bool show) {
@@ -222,6 +216,23 @@ class D3D11DeviceView {
                     }
                     dirty = true;
                 }
+            }
+        }
+
+        if (m_rotAnimActive && m_rotTransform) {
+            double t = std::clamp(static_cast<double>(GetTickCount64() - m_rotAnimStartMs) / 280.0, 0.0, 1.0);
+            double ease = (t < 0.5) ? (4.0 * t * t * t) : (1.0 - std::pow(-2.0 * t + 2.0, 3.0) / 2.0);
+            m_rotAnimCurrentDeg = m_rotAnimStartDeg * (1.0 - ease);
+            double s = m_rotAnimStartScale + (1.0 - m_rotAnimStartScale) * ease;
+            m_rotTransform.Rotation(m_rotAnimCurrentDeg);
+            m_rotTransform.ScaleX(s);
+            m_rotTransform.ScaleY(s);
+            if (t >= 1.0) {
+                m_rotAnimActive = false;
+                m_rotAnimCurrentDeg = 0.0;
+                m_rotTransform.Rotation(0.0);
+                m_rotTransform.ScaleX(1.0);
+                m_rotTransform.ScaleY(1.0);
             }
         }
 
@@ -471,6 +482,9 @@ class D3D11DeviceView {
         m_panel = wuxc::SwapChainPanel();
         m_panel.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
         m_panel.VerticalAlignment(wux::VerticalAlignment::Stretch);
+        m_panel.RenderTransformOrigin({0.5f, 0.5f});
+        m_rotTransform = wuxm::CompositeTransform();
+        m_panel.RenderTransform(m_rotTransform);
         m_container.Children().Append(m_panel);
 
         m_panel.SizeChanged([this](auto const &, wux::SizeChangedEventArgs const &e) {
@@ -1160,8 +1174,35 @@ class D3D11DeviceView {
     uint64_t m_lastSeq = 0;
     bool m_hasLiveFrames = false;
 
+    void StartRotationAnimation(int deltaDeg) {
+        auto oldLayout = ComputeLayout();
+        float oldLong = std::max(oldLayout.frameRect.w, oldLayout.frameRect.h);
+        m_rotation = (m_rotation + (deltaDeg > 0 ? 90 : 270)) % 360;
+        auto newLayout = ComputeLayout();
+        float newLong = std::max(newLayout.frameRect.w, newLayout.frameRect.h);
+
+        if (m_rotTransform) {
+            double curDeg = m_rotAnimActive ? m_rotAnimCurrentDeg : 0.0;
+            m_rotAnimStartDeg = curDeg - static_cast<double>(deltaDeg);
+            m_rotAnimCurrentDeg = m_rotAnimStartDeg;
+            m_rotAnimStartScale = (oldLong > 1.0f && newLong > 1.0f) ? (oldLong / newLong) : 1.0;
+            m_rotAnimStartMs = GetTickCount64();
+            m_rotAnimActive = true;
+            m_rotTransform.Rotation(m_rotAnimStartDeg);
+            m_rotTransform.ScaleX(m_rotAnimStartScale);
+            m_rotTransform.ScaleY(m_rotAnimStartScale);
+        }
+        Present();
+    }
+
     ZoomMode m_zoom = ZoomMode::Fit;
     int m_rotation = 0;
+    wuxm::CompositeTransform m_rotTransform{nullptr};
+    bool m_rotAnimActive = false;
+    ULONGLONG m_rotAnimStartMs = 0;
+    double m_rotAnimStartDeg = 0.0;
+    double m_rotAnimCurrentDeg = 0.0;
+    double m_rotAnimStartScale = 1.0;
     struct ActivePointer {
         int32_t fingerId = 0;
         double lastNx = 0.5;
