@@ -82,6 +82,11 @@ if (Test-Path $gradImg) {
     Copy-Item -Force $gradImg "$outDir\assets\gradient.jpeg"
 }
 
+$appIco = "$root\..\Assets\AppIcon\LightTouch.ico"
+if (Test-Path $appIco) {
+    Copy-Item -Force $appIco "$outDir\assets\LightTouch.ico"
+}
+
 # Stage firmware-catalog.json beside LightTouchWin.exe
 $catalogCandidates = @(
     "$root\..\LightTouchMac\Resources\firmware-catalog.json",
@@ -144,11 +149,23 @@ if ($RebuildPch -or -not (Test-Path $pchFile) -or -not (Test-Path $pchObj)) {
     $pchCmd = "cl.exe /nologo /utf-8 /std:c++20 /EHsc /bigobj /MD /O2 /Zi /W3 /DUNICODE /D_UNICODE /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN /DNOMINMAX /I`"$root\src`" /I`"$genInc`" /I`"$sdkInc`" /Yc`"pch.h`" /Fp`"$pchFile`" /Fo`"$pchObj`" /Fd`"$buildDir\vc140.pdb`" /c `"$root\src\pch.cpp`" || exit /b 1"
 }
 
-$compileCmd = "cl.exe /nologo /utf-8 /std:c++20 /EHsc /bigobj /MD /O2 /Zi /W3 /DUNICODE /D_UNICODE /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN /DNOMINMAX /I`"$root\src`" /I`"$genInc`" /I`"$sdkInc`" /Yu`"pch.h`" /Fp`"$pchFile`" /Fo`"$buildDir\\`" /Fd`"$buildDir\vc140.pdb`" /Fe`"$outDir\LightTouchWin.exe`" $srcList `"$pchObj`" /link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTINPUT:`"$manifestOut`" user32.lib gdi32.lib advapi32.lib windowsapp.lib d3d11.lib dxgi.lib dwmapi.lib comctl32.lib shell32.lib ole32.lib shlwapi.lib uxtheme.lib windowscodecs.lib || exit /b 1"
+$rcCmd = ""
+$resArg = ""
+if (Test-Path "$outDir\assets\LightTouch.ico") {
+    $rcPath = "$buildDir\app.rc"
+    $resPath = "$buildDir\app.res"
+    $icoEsc = ("$outDir\assets\LightTouch.ico") -replace '\\', '\\'
+    Set-Content -Path $rcPath -Value "1 ICON `"$icoEsc`"" -Encoding ASCII
+    $rcCmd = "rc.exe /nologo /fo `"$resPath`" `"$rcPath`" || exit /b 1"
+    $resArg = "`"$resPath`""
+}
+
+$compileCmd = "cl.exe /nologo /utf-8 /std:c++20 /EHsc /bigobj /MD /O2 /Zi /W3 /DUNICODE /D_UNICODE /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN /DNOMINMAX /I`"$root\src`" /I`"$genInc`" /I`"$sdkInc`" /Yu`"pch.h`" /Fp`"$pchFile`" /Fo`"$buildDir\\`" /Fd`"$buildDir\vc140.pdb`" /Fe`"$outDir\LightTouchWin.exe`" $srcList `"$pchObj`" $resArg /link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTINPUT:`"$manifestOut`" user32.lib gdi32.lib advapi32.lib windowsapp.lib d3d11.lib dxgi.lib dwmapi.lib comctl32.lib shell32.lib ole32.lib shlwapi.lib uxtheme.lib windowscodecs.lib || exit /b 1"
 
 $bat = @"
 @echo off
 call "$vcvars" >nul
+$rcCmd
 $pchCmd
 $compileCmd
 "@

@@ -52,11 +52,20 @@ inline void ApplyWindowIcons(HWND hwnd) {
     static bool s_loaded = false;
     if (!s_loaded) {
         s_loaded = true;
-        wchar_t exePath[MAX_PATH]{};
-        GetModuleFileNameW(nullptr, exePath, MAX_PATH);
-        std::wstring icoPath = (std::filesystem::path(exePath).parent_path() / L"assets\\LightTouch.ico").wstring();
-        s_small = static_cast<HICON>(LoadImageW(nullptr, icoPath.c_str(), IMAGE_ICON, 16, 16, LR_LOADFROMFILE));
-        s_big = static_cast<HICON>(LoadImageW(nullptr, icoPath.c_str(), IMAGE_ICON, 48, 48, LR_LOADFROMFILE));
+        int sm = std::max(16, GetSystemMetrics(SM_CXSMICON));
+        int lg = std::max(32, GetSystemMetrics(SM_CXICON));
+        HINSTANCE hInst = GetModuleHandleW(nullptr);
+        s_small = static_cast<HICON>(LoadImageW(hInst, MAKEINTRESOURCEW(1), IMAGE_ICON, sm, sm, LR_DEFAULTCOLOR));
+        s_big = static_cast<HICON>(LoadImageW(hInst, MAKEINTRESOURCEW(1), IMAGE_ICON, lg, lg, LR_DEFAULTCOLOR));
+        if (!s_small || !s_big) {
+            wchar_t exePath[MAX_PATH]{};
+            GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+            std::wstring icoPath = (std::filesystem::path(exePath).parent_path() / L"assets\\LightTouch.ico").wstring();
+            if (!s_small)
+                s_small = static_cast<HICON>(LoadImageW(nullptr, icoPath.c_str(), IMAGE_ICON, sm, sm, LR_LOADFROMFILE));
+            if (!s_big)
+                s_big = static_cast<HICON>(LoadImageW(nullptr, icoPath.c_str(), IMAGE_ICON, lg, lg, LR_LOADFROMFILE));
+        }
     }
     if (s_small)
         SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(s_small));

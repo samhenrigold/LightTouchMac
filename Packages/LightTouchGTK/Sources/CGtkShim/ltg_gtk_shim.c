@@ -796,3 +796,14 @@ void ltg_stage_attach_touch(GtkWidget *stage, ltg_stage_touch_cb cb, void *user_
     st->touch_cb = cb;
     st->touch_ud = user_data;
 }
+
+void ltg_set_app_icon_theme_dir(const char *dir, const char *icon_name) {
+    GdkDisplay *display = gdk_display_get_default();
+    if (display && dir && dir[0]) {
+        GtkIconTheme *theme = gtk_icon_theme_get_for_display(display);
+        if (theme)
+            gtk_icon_theme_add_search_path(theme, dir);
+    }
+    if (icon_name && icon_name[0])
+        gtk_window_set_default_icon_name(icon_name);
+}

@@ -921,6 +921,9 @@
             let stage = ltg_make_device_stage()!
             self.stageWidget = stage
 
+            if let iconDir = findAsset(named: "AppIcon") {
+                ltg_set_app_icon_theme_dir(iconDir, "dev.lighttouch.LightTouch")
+            }
             if let gradPath = findAsset(named: "gradient.jpeg") {
                 ltg_stage_set_gradient(stage, gradPath)
             }

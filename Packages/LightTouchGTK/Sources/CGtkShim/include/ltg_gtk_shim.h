@@ -72,5 +72,6 @@ void ltg_stage_set_bezel(GtkWidget *stage, const char *path, int img_w, int img_
                          int cut_h);
 void ltg_stage_set_frame(GtkWidget *stage, const uint8_t *bgra, int width, int height, int rot_steps, int sleeping);
 void ltg_stage_attach_touch(GtkWidget *stage, ltg_stage_touch_cb cb, void *user_data);
+void ltg_set_app_icon_theme_dir(const char *dir, const char *icon_name);
 
 #endif
