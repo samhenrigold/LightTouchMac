@@ -42,6 +42,7 @@
             UnsafeMutablePointer<UInt64>
         ) -> Bool
     private typealias UITouchFn = @convention(c) (Int32, Int32, Double, Double) -> Void
+    private typealias UITouch2Fn = @convention(c) (Int32, Double, Double) -> Void
     private typealias UIButtonFn = @convention(c) (Int32, Bool) -> Void
     private typealias UIVoidFn = @convention(c) () -> Void
 
@@ -53,6 +54,7 @@
         let uiAttach: UIAttachFn
         let uiFrame: UIFrameFn
         let uiTouch: UITouchFn
+        let uiTouch2: UITouch2Fn?
         let uiButton: UIButtonFn
         let uiQuit: UIVoidFn?
         let uiPowerdown: UIVoidFn?
@@ -91,6 +93,7 @@
             self.uiAttach = try req("qemu_ios_ui_attach", as: UIAttachFn.self)
             self.uiFrame = try req("qemu_ios_ui_frame", as: UIFrameFn.self)
             self.uiTouch = try req("qemu_ios_ui_touch", as: UITouchFn.self)
+            self.uiTouch2 = opt("qemu_ios_ui_touch2", as: UITouch2Fn.self)
             self.uiButton = try req("qemu_ios_ui_button", as: UIButtonFn.self)
             self.uiQuit = opt("qemu_ios_ui_quit", as: UIVoidFn.self)
             self.uiPowerdown = opt("qemu_ios_ui_powerdown", as: UIVoidFn.self)
@@ -341,7 +344,17 @@
             case .command(let cmd):
                 switch cmd {
                 case .touch(let slot, let phase, let x, let y):
-                    state.qemu?.uiTouch(Int32(slot), Int32(phase), x, y)
+                    if slot == 1, let t2 = state.qemu?.uiTouch2 {
+                        t2(Int32(phase), x, y)
+                    } else {
+                        state.qemu?.uiTouch(Int32(slot), Int32(phase), x, y)
+                    }
+                case .touch2(let phase, let x, let y):
+                    if let t2 = state.qemu?.uiTouch2 {
+                        t2(Int32(phase), x, y)
+                    } else {
+                        state.qemu?.uiTouch(1, Int32(phase), x, y)
+                    }
                 case .button(let button, let down):
                     state.qemu?.uiButton(Int32(button), down)
                 case .machine(let op):

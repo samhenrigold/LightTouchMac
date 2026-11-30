@@ -128,11 +128,46 @@ class D3D11DeviceView {
     int GuestWidth() const { return m_guestW; }
     int GuestHeight() const { return m_guestH; }
 
+    void SendGuestFinger(int32_t fingerId, int32_t phase, double nx, double ny) {
+        if (!m_bridge || !m_device.isLiveQemuRunning)
+            return;
+        if (fingerId == 1) {
+            m_bridge->SendTouch2(m_device.id, phase, nx, ny);
+        } else {
+            m_bridge->SendTouch(m_device.id, fingerId, phase, nx, ny);
+        }
+    }
+
+    void SendPinchContacts(int32_t phase) {
+        double x1 = std::clamp(m_pinchAnchorX - m_pinchSpread, 0.0, 1.0);
+        double x2 = std::clamp(m_pinchAnchorX + m_pinchSpread, 0.0, 1.0);
+        SendGuestFinger(0, phase, x1, m_pinchAnchorY);
+        SendGuestFinger(1, phase, x2, m_pinchAnchorY);
+    }
+
+    void EndScrollDrag() {
+        if (!m_scrollDragActive)
+            return;
+        SendGuestFinger(0, 2, m_scrollNx, m_scrollNy);
+        m_scrollDragActive = false;
+        m_scrollIdleTicks = 0;
+    }
+
+    void EndPinchGesture() {
+        if (!m_pinchActive)
+            return;
+        SendPinchContacts(2);
+        m_pinchActive = false;
+        m_pinchIdleTicks = 0;
+    }
+
     void ReleaseAllInputs() {
+        EndScrollDrag();
+        EndPinchGesture();
+        for (auto const &[pid, st] : m_activePointers) {
+            SendGuestFinger(st.fingerId, 2, st.lastNx, st.lastNy);
+        }
         if (m_bridge && m_device.isLiveQemuRunning) {
-            for (auto const &[pid, state] : m_activePointers) {
-                m_bridge->SendTouch(m_device.id, state.fingerId, 2, state.lastNx, state.lastNy);
-            }
             for (auto const &[code, ticks] : m_pendingButtonReleases) {
                 m_bridge->SendButton(m_device.id, code, false);
             }
@@ -142,6 +177,17 @@ class D3D11DeviceView {
     }
 
     void Tick() {
+        if (m_scrollDragActive && m_scrollIdleTicks > 0) {
+            if (--m_scrollIdleTicks == 0) {
+                EndScrollDrag();
+            }
+        }
+        if (m_pinchActive && m_pinchIdleTicks > 0) {
+            if (--m_pinchIdleTicks == 0) {
+                EndPinchGesture();
+            }
+        }
+
         if (!m_pendingButtonReleases.empty()) {
             for (auto it = m_pendingButtonReleases.begin(); it != m_pendingButtonReleases.end();) {
                 if (--(it->second) <= 0) {
@@ -291,12 +337,14 @@ class D3D11DeviceView {
             double nx = 0, ny = 0;
             if (!HitTestGuest(pt.Position().X, pt.Position().Y, nx, ny))
                 return;
+            EndScrollDrag();
+            EndPinchGesture();
             m_panel.CapturePointer(e.Pointer());
             uint32_t pid = e.Pointer().PointerId();
             int32_t fid = AllocateFingerId();
             m_activePointers[pid] = ActivePointer{fid, nx, ny};
             if (m_bridge && m_device.isLiveQemuRunning) {
-                m_bridge->SendTouch(m_device.id, fid, 0, nx, ny);
+                SendGuestFinger(fid, 0, nx, ny);
             } else if (fid == 0) {
                 HandleSyntheticTap(nx, ny, 0);
             }
@@ -314,7 +362,7 @@ class D3D11DeviceView {
             it->second.lastNx = nx;
             it->second.lastNy = ny;
             if (m_bridge && m_device.isLiveQemuRunning) {
-                m_bridge->SendTouch(m_device.id, it->second.fingerId, 1, nx, ny);
+                SendGuestFinger(it->second.fingerId, 1, nx, ny);
             } else if (it->second.fingerId == 0) {
                 HandleSyntheticTap(nx, ny, 1);
             }
@@ -333,7 +381,7 @@ class D3D11DeviceView {
             m_activePointers.erase(it);
             m_panel.ReleasePointerCapture(e.Pointer());
             if (m_bridge && m_device.isLiveQemuRunning) {
-                m_bridge->SendTouch(m_device.id, fid, 2, nx, ny);
+                SendGuestFinger(fid, 2, nx, ny);
             } else if (fid == 0) {
                 HandleSyntheticTap(nx, ny, 2);
             }
@@ -341,7 +389,89 @@ class D3D11DeviceView {
         };
         m_panel.PointerReleased(endPointer);
         m_panel.PointerCanceled(endPointer);
-        m_panel.PointerCaptureLost([this](auto const &, auto const &) { ReleaseAllInputs(); });
+        m_panel.PointerCaptureLost(endPointer);
+
+        // Precision Touchpad two-finger scroll-drag, pinch-to-zoom (Ctrl+Wheel), and Alt+Scroll tilt
+        m_panel.PointerWheelChanged([this](auto const &, wuxi::PointerRoutedEventArgs const &e) {
+            auto pt = e.GetCurrentPoint(m_panel);
+            auto props = pt.Properties();
+            int32_t rawDelta = props.MouseWheelDelta();
+            if (rawDelta == 0)
+                return;
+
+            auto mods = e.KeyModifiers();
+            bool ctrlDown = (mods & winrt::Windows::System::VirtualKeyModifiers::Control) !=
+                            winrt::Windows::System::VirtualKeyModifiers::None;
+            bool altDown = (mods & winrt::Windows::System::VirtualKeyModifiers::Menu) !=
+                           winrt::Windows::System::VirtualKeyModifiers::None;
+            bool isHoriz = props.IsHorizontalMouseWheel();
+
+            double nx = 0.5, ny = 0.5;
+            bool overGuest = HitTestGuest(pt.Position().X, pt.Position().Y, nx, ny, false);
+
+            // Alt+Scroll or off-panel scroll adjusts accelerometer tilt
+            if (altDown || !overGuest) {
+                double step = static_cast<double>(rawDelta) / 600.0;
+                if (isHoriz) {
+                    SetTilt(std::clamp(m_tiltX + step, -1.0, 1.0), m_tiltY);
+                } else {
+                    SetTilt(m_tiltX, std::clamp(m_tiltY + step, -1.0, 1.0));
+                }
+                e.Handled(true);
+                return;
+            }
+
+            if (!m_activePointers.empty())
+                return;
+
+            // Precision Touchpad pinch arrives as Ctrl+Wheel: synthesize mirrored two-finger pinch
+            if (ctrlDown) {
+                EndScrollDrag();
+                if (!m_pinchActive) {
+                    m_pinchAnchorX = nx;
+                    m_pinchAnchorY = ny;
+                    m_pinchSpread = 0.12;
+                    m_pinchActive = true;
+                    SendPinchContacts(0);
+                }
+                double scale = 1.0 + (static_cast<double>(rawDelta) / 360.0);
+                m_pinchSpread = std::clamp(m_pinchSpread * scale, 0.015, 0.48);
+                SendPinchContacts(1);
+                m_pinchIdleTicks = 11;
+                e.Handled(true);
+                return;
+            }
+
+            // Two-finger trackpad scroll (vertical or horizontal) -> guest finger drag (ScrollDrag)
+            EndPinchGesture();
+            if (!m_scrollDragActive) {
+                m_scrollNx = nx;
+                m_scrollNy = ny;
+                m_scrollDragActive = true;
+                SendGuestFinger(0, 0, m_scrollNx, m_scrollNy);
+            }
+            // Map screen-space scroll delta into guest-space coordinates respecting m_rotation
+            double deltaNorm = static_cast<double>(rawDelta) / 1400.0;
+            double screenDx = isHoriz ? -deltaNorm : 0.0;
+            double screenDy = isHoriz ? 0.0 : deltaNorm;
+            double guestDx = screenDx;
+            double guestDy = screenDy;
+            if (m_rotation == 90) {
+                guestDx = screenDy;
+                guestDy = -screenDx;
+            } else if (m_rotation == 180) {
+                guestDx = -screenDx;
+                guestDy = -screenDy;
+            } else if (m_rotation == 270) {
+                guestDx = -screenDy;
+                guestDy = screenDx;
+            }
+            m_scrollNx = std::clamp(m_scrollNx + guestDx, 0.02, 0.98);
+            m_scrollNy = std::clamp(m_scrollNy + guestDy, 0.02, 0.98);
+            SendGuestFinger(0, 1, m_scrollNx, m_scrollNy);
+            m_scrollIdleTicks = 8;
+            e.Handled(true);
+        });
     }
 
     bool EnsureSwapChain() {
@@ -913,6 +1043,15 @@ class D3D11DeviceView {
     bool m_isDarkWell = true;
     std::unordered_map<uint32_t, ActivePointer> m_activePointers;
     std::unordered_map<int, int> m_pendingButtonReleases;
+
+    // Precision Touchpad scroll-drag and pinch-to-zoom state
+    bool m_scrollDragActive = false;
+    double m_scrollNx = 0.5, m_scrollNy = 0.5;
+    int m_scrollIdleTicks = 0;
+    bool m_pinchActive = false;
+    double m_pinchAnchorX = 0.5, m_pinchAnchorY = 0.5;
+    double m_pinchSpread = 0.12;
+    int m_pinchIdleTicks = 0;
 
     bool m_syntheticUnlocked = false;
     std::string m_syntheticApp;

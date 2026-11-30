@@ -122,6 +122,7 @@ class SwiftBridgeClient {
         m_stopDevice = reinterpret_cast<StopDeviceFn>(GetProcAddress(m_mod, "lt_bridge_stop_device"));
         m_pollFrame = reinterpret_cast<PollFrameFn>(GetProcAddress(m_mod, "lt_bridge_poll_frame"));
         m_touch = reinterpret_cast<TouchFn>(GetProcAddress(m_mod, "lt_bridge_touch"));
+        m_touch2 = reinterpret_cast<Touch2Fn>(GetProcAddress(m_mod, "lt_bridge_touch2"));
         m_button = reinterpret_cast<ButtonFn>(GetProcAddress(m_mod, "lt_bridge_button"));
         m_machineOp = reinterpret_cast<MachineOpFn>(GetProcAddress(m_mod, "lt_bridge_machine_op"));
         m_rotate = reinterpret_cast<RotateFn>(GetProcAddress(m_mod, "lt_bridge_rotate"));
@@ -273,6 +274,11 @@ class SwiftBridgeClient {
     void SendTouch(std::string const &deviceID, int32_t finger, int32_t phase, double nx, double ny) {
         if (m_handle && m_touch)
             m_touch(m_handle, deviceID.c_str(), finger, phase, nx, ny);
+    }
+
+    void SendTouch2(std::string const &deviceID, int32_t phase, double nx, double ny) {
+        if (m_handle && m_touch2)
+            m_touch2(m_handle, deviceID.c_str(), phase, nx, ny);
     }
 
     void SendButton(std::string const &deviceID, int32_t code, bool down) {
@@ -431,6 +437,7 @@ class SwiftBridgeClient {
     using StopDeviceFn = int32_t (*)(void *, const char *);
     using PollFrameFn = int32_t (*)(void *, const char *, const void **, int32_t *, int32_t *, uint64_t *);
     using TouchFn = void (*)(void *, const char *, int32_t, int32_t, double, double);
+    using Touch2Fn = void (*)(void *, const char *, int32_t, double, double);
     using ButtonFn = void (*)(void *, const char *, int32_t, int32_t);
     using MachineOpFn = void (*)(void *, const char *, const char *);
     using RotateFn = void (*)(void *, const char *, int32_t);
@@ -460,6 +467,7 @@ class SwiftBridgeClient {
     StopDeviceFn m_stopDevice = nullptr;
     PollFrameFn m_pollFrame = nullptr;
     TouchFn m_touch = nullptr;
+    Touch2Fn m_touch2 = nullptr;
     ButtonFn m_button = nullptr;
     MachineOpFn m_machineOp = nullptr;
     RotateFn m_rotate = nullptr;

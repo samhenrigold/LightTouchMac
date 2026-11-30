@@ -948,6 +948,22 @@ public func ltBridgeTouch(
     }
 }
 
+@_cdecl("lt_bridge_touch2")
+public func ltBridgeTouch2(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ phase: Int32,
+    _ nx: Double,
+    _ ny: Double
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.sessions[did]?.link.send(.touch2(phase: Int(phase), x: nx, y: ny))
+    }
+}
+
 @_cdecl("lt_bridge_button")
 public func ltBridgeButton(
     _ raw: UnsafeMutableRawPointer?,
