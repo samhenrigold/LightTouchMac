@@ -325,6 +325,10 @@ void ltg_clipboard_set_text(GtkWidget *widget, const char *text) {
 }
 
 int ltg_save_widget_png(GtkWidget *widget, const char *path) {
+    GtkRoot *root = gtk_widget_get_root(widget);
+    if (root && GTK_IS_WIDGET(root)) {
+        widget = GTK_WIDGET(root);
+    }
     int w = gtk_widget_get_width(widget);
     int h = gtk_widget_get_height(widget);
     if (w <= 0 || h <= 0) {
@@ -394,3 +398,51 @@ void ltg_entry_set_placeholder(GtkWidget *entry, const char *text) {
     gtk_entry_set_placeholder_text(GTK_ENTRY(entry), text ? text : "");
 }
 void ltg_range_set_value(GtkWidget *range, double value) { gtk_range_set_value(GTK_RANGE(range), value); }
+
+GtkWidget *ltg_picture_from_file(const char *path, int cover) {
+    GtkWidget *pic = gtk_picture_new_for_filename(path);
+    gtk_picture_set_content_fit(GTK_PICTURE(pic), cover ? GTK_CONTENT_FIT_COVER : GTK_CONTENT_FIT_CONTAIN);
+    gtk_widget_set_hexpand(pic, TRUE);
+    gtk_widget_set_vexpand(pic, TRUE);
+    return pic;
+}
+
+void ltg_apply_color_scheme(int mode) {
+    AdwStyleManager *sm = adw_style_manager_get_default();
+    if (!sm)
+        return;
+    if (mode == 1)
+        adw_style_manager_set_color_scheme(sm, ADW_COLOR_SCHEME_FORCE_LIGHT);
+    else if (mode == 2)
+        adw_style_manager_set_color_scheme(sm, ADW_COLOR_SCHEME_FORCE_DARK);
+    else
+        adw_style_manager_set_color_scheme(sm, ADW_COLOR_SCHEME_DEFAULT);
+}
+
+GtkWidget *ltg_make_viewport_overlay(void) {
+    GtkWidget *ov = gtk_overlay_new();
+    gtk_widget_set_hexpand(ov, TRUE);
+    gtk_widget_set_vexpand(ov, TRUE);
+    return ov;
+}
+
+void ltg_widget_set_visible(GtkWidget *w, int visible) {
+    if (w)
+        gtk_widget_set_visible(w, visible ? TRUE : FALSE);
+}
+
+void ltg_widget_set_opacity(GtkWidget *w, double opacity) {
+    if (w)
+        gtk_widget_set_opacity(w, opacity);
+}
+
+void ltg_center_device_picture(GtkWidget *pic) {
+    if (!pic)
+        return;
+    gtk_widget_set_halign(pic, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(pic, GTK_ALIGN_CENTER);
+    gtk_widget_set_margin_top(pic, 28);
+    gtk_widget_set_margin_bottom(pic, 28);
+    gtk_widget_set_margin_start(pic, 28);
+    gtk_widget_set_margin_end(pic, 28);
+}

@@ -1,10 +1,11 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.3
 import PackageDescription
 
 let package = Package(
     name: "LightTouchGTK",
     platforms: [.macOS("14.4")],
     dependencies: [
+        .package(url: "https://codeberg.org/aparoksha/adwaita-swift", branch: "main"),
         .package(path: "../DeviceRuntime"),
         .package(path: "../FirmwareKit"),
         .package(path: "../HostRuntime"),
@@ -25,8 +26,8 @@ let package = Package(
         .executableTarget(
             name: "LightTouchGTK",
             dependencies: [
-                "CAdwaita",
                 "CGtkShim",
+                .product(name: "Adwaita", package: "adwaita-swift"),
                 .product(name: "DeviceRuntime", package: "DeviceRuntime"),
                 .product(name: "FirmwareSchema", package: "FirmwareKit"),
                 .product(name: "HostRuntime", package: "HostRuntime"),

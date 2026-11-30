@@ -77,6 +77,10 @@ if (Test-Path $guestTools) {
     New-Item -ItemType Directory -Force -Path "$outDir\assets\guest" | Out-Null
     Copy-Item -Force "$guestTools\*" "$outDir\assets\guest\"
 }
+$gradImg = "$root\..\Assets\gradient.jpeg"
+if (Test-Path $gradImg) {
+    Copy-Item -Force $gradImg "$outDir\assets\gradient.jpeg"
+}
 
 # Stage firmware-catalog.json beside LightTouchWin.exe
 $catalogCandidates = @(

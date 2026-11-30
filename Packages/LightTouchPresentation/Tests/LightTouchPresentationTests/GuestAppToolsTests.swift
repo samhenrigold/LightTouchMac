@@ -105,4 +105,31 @@ import Testing
         #expect(!CrossPlatformHelp.sections.isEmpty)
         #expect(CrossPlatformHelp.aboutText.contains("Light Touch"))
     }
+
+    @Test func webProxyAndScreenRecorderWork() throws {
+        let proxy = CrossPlatformWebProxy()
+        let port = proxy.start()
+        defer { proxy.stop() }
+        #expect(port > 0)
+        #expect(proxy.guestForward == "tcp:10.0.2.100:3128-tcp:127.0.0.1:\(port)")
+        let wb = CrossPlatformWebProxy.waybackURL(for: "http://example.com/", date: "2009-06-15")
+        #expect(wb?.absoluteString == "https://web.archive.org/web/20090615id_/http://example.com/")
+        let html = CrossPlatformWebProxy.rewriteArchivedHTML(
+            Data("<a href=\"https://apple.com\">Apple</a>".utf8), contentType: "text/html; charset=utf-8")
+        #expect(String(decoding: html, as: UTF8.self).contains("http://apple.com"))
+
+        let fm = FileManager.default
+        let dest = fm.temporaryDirectory.appendingPathComponent("lt-rec-\(UUID().uuidString).mp4")
+        let rec = CrossPlatformScreenRecorder()
+        let actual = rec.start(to: dest, width: 32, height: 32, fps: 15)
+        #expect(actual != nil)
+        #expect(rec.isRecording)
+        rec.writeFrameBGRA(Data(repeating: 0x80, count: 32 * 32 * 4), srcWidth: 32, srcHeight: 32)
+        let saved = rec.stop()
+        #expect(saved != nil)
+        if let saved {
+            #expect(fm.fileExists(atPath: saved.path))
+            try? fm.removeItem(at: saved)
+        }
+    }
 }

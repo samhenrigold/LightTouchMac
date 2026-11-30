@@ -4,6 +4,7 @@
 #include "AppController.h"
 #include "D3D11DeviceView.h"
 #include "NativeDialogs.h"
+#include "WinScreenRecorder.h"
 
 class DeviceWindow {
   public:
@@ -117,6 +118,9 @@ class DeviceWindow {
         ShowSection(MainSection::Device);
 
         if (deviceID != m_device.id) {
+            if (m_recorder.IsRecording()) {
+                ToggleScreenRecording();
+            }
             if (!m_device.id.empty() && m_device.isLiveQemuRunning) {
                 m_app->Bridge().SetScreenVisible(m_device.id, false);
             }
@@ -436,6 +440,15 @@ class DeviceWindow {
                     if (wParam == kFrameTimerId) {
                         if (self->m_displayView && self->m_activeSection == MainSection::Device) {
                             self->m_displayView->Tick();
+                            if (self->m_recorder.IsRecording()) {
+                                std::vector<uint8_t> bgra;
+                                int w = 0, h = 0;
+                                self->m_displayView->GetCaptureFramebuffer(
+                                    self->m_app->Settings().includeBezelInCapture, bgra, w, h);
+                                if (!bgra.empty() && w > 0 && h > 0) {
+                                    self->m_recorder.WriteFrameBGRA(bgra.data(), w, h);
+                                }
+                            }
                             bool shiftDown = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
                             if (shiftDown != self->m_lastShiftDown) {
                                 self->m_lastShiftDown = shiftDown;
@@ -663,6 +676,27 @@ class DeviceWindow {
         m_workspaceGrid.ColumnDefinitions().Append(m_colDisplay);
         m_workspaceGrid.ColumnDefinitions().Append(m_colTool);
         m_workspaceGrid.ColumnDefinitions().Append(m_colRail);
+
+        // Shared Mac gradient.jpeg backdrop behind the transparent bezel SwapChainPanel
+        {
+            wchar_t exeBuf[MAX_PATH] = {};
+            GetModuleFileNameW(nullptr, exeBuf, MAX_PATH);
+            auto gradPath = std::filesystem::path(exeBuf).parent_path() / L"assets" / L"gradient.jpeg";
+            if (std::filesystem::exists(gradPath)) {
+                wuxc::Image bgImg;
+                bgImg.Stretch(wuxm::Stretch::UniformToFill);
+                bgImg.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+                bgImg.VerticalAlignment(wux::VerticalAlignment::Stretch);
+                bgImg.IsHitTestVisible(false);
+                std::wstring uri = L"file:///" + gradPath.wstring();
+                for (auto &ch : uri)
+                    if (ch == L'\\')
+                        ch = L'/';
+                bgImg.Source(wuxm::Imaging::BitmapImage(winrt::Windows::Foundation::Uri(uri)));
+                wuxc::Grid::SetColumn(bgImg, 0);
+                m_workspaceGrid.Children().Append(bgImg);
+            }
+        }
 
         m_displayView = std::make_unique<D3D11DeviceView>(m_device, &m_app->Bridge(),
                                                           [this](std::wstring const &hint) { AppendLog(hint); });
@@ -1114,6 +1148,13 @@ class DeviceWindow {
         wuxc::ToolTipService::SetToolTip(m_shotBtn, winrt::box_value(L"Screenshot (Ctrl+Shift+S)"));
         m_shotBtn.Click([this](auto const &, auto const &) { TakeScreenshot(); });
         m_cmdBar.PrimaryCommands().Append(m_shotBtn);
+
+        m_recordBtn = wuxc::AppBarButton();
+        m_recordBtn.Icon(MakeGlyph(L"\uE7C8"));
+        m_recordBtn.Label(L"Record");
+        wuxc::ToolTipService::SetToolTip(m_recordBtn, winrt::box_value(L"Start / Stop MP4 screen recording"));
+        m_recordBtn.Click([this](auto const &, auto const &) { ToggleScreenRecording(); });
+        m_cmdBar.PrimaryCommands().Append(m_recordBtn);
 
         // Native Windows 11 CommandBar overflow (...) for secondary device/view/capture/help actions
         auto addSecBtn = [&](wchar_t const *label, wchar_t const *glyph, std::function<void()> onClick) {
@@ -1760,25 +1801,54 @@ class DeviceWindow {
             card.Background(ThemeBrush(L"CardBackgroundFillColorDefaultBrush"));
             card.BorderBrush(ThemeBrush(L"CardStrokeColorDefaultBrush"));
             card.BorderThickness(wux::ThicknessHelper::FromUniformLength(1));
-            card.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(6));
-            card.Padding(wux::ThicknessHelper::FromLengths(10, 8, 10, 8));
+            card.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(8));
+            card.Padding(wux::ThicknessHelper::FromLengths(8, 6, 8, 6));
 
             wuxc::Grid row;
-            wuxc::ColumnDefinition c1, c2;
-            c1.Width(wux::GridLengthHelper::FromValueAndType(1, wux::GridUnitType::Star));
-            c2.Width(wux::GridLengthHelper::Auto());
-            row.ColumnDefinitions().Append(c1);
-            row.ColumnDefinitions().Append(c2);
+            wuxc::ColumnDefinition cIcon, cText, cAct;
+            cIcon.Width(wux::GridLengthHelper::Auto());
+            cText.Width(wux::GridLengthHelper::FromValueAndType(1, wux::GridUnitType::Star));
+            cAct.Width(wux::GridLengthHelper::Auto());
+            row.ColumnDefinitions().Append(cIcon);
+            row.ColumnDefinitions().Append(cText);
+            row.ColumnDefinitions().Append(cAct);
 
+            // Mac AppRowCells parity: 32x32 rounded icon well
+            wuxc::Border iconWell;
+            iconWell.Width(32);
+            iconWell.Height(32);
+            iconWell.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(6));
+            iconWell.Background(ThemeBrush(L"ControlFillColorSecondaryBrush"));
+            iconWell.Margin(wux::ThicknessHelper::FromLengths(0, 0, 10, 0));
+            auto glyph = MakeGlyph(L"\uE71D", 15);
+            glyph.HorizontalAlignment(wux::HorizontalAlignment::Center);
+            glyph.VerticalAlignment(wux::VerticalAlignment::Center);
+            iconWell.Child(glyph);
+            wuxc::Grid::SetColumn(iconWell, 0);
+            row.Children().Append(iconWell);
+
+            wuxc::StackPanel textSp;
+            textSp.VerticalAlignment(wux::VerticalAlignment::Center);
             wuxc::TextBlock tb;
             tb.Text(Utf8ToWide(app.name));
-            tb.VerticalAlignment(wux::VerticalAlignment::Center);
+            tb.FontWeight(wui::Text::FontWeights::SemiBold());
+            tb.FontSize(13);
             tb.TextTrimming(wux::TextTrimming::CharacterEllipsis);
-            row.Children().Append(tb);
+            textSp.Children().Append(tb);
+
+            wuxc::TextBlock sub;
+            sub.Text(Utf8ToWide(app.bundleID));
+            sub.FontSize(11);
+            sub.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
+            sub.TextTrimming(wux::TextTrimming::CharacterEllipsis);
+            textSp.Children().Append(sub);
+            wuxc::Grid::SetColumn(textSp, 1);
+            row.Children().Append(textSp);
 
             wuxc::StackPanel actSp;
             actSp.Orientation(wuxc::Orientation::Horizontal);
             actSp.Spacing(6);
+            actSp.VerticalAlignment(wux::VerticalAlignment::Center);
 
             wuxc::Button openBtn;
             openBtn.Content(winrt::box_value(L"Open"));
@@ -1795,7 +1865,7 @@ class DeviceWindow {
             });
             actSp.Children().Append(rmBtn);
 
-            wuxc::Grid::SetColumn(actSp, 1);
+            wuxc::Grid::SetColumn(actSp, 2);
             row.Children().Append(actSp);
 
             card.Child(row);
@@ -2325,6 +2395,8 @@ class DeviceWindow {
                         char buf[32];
                         snprintf(buf, sizeof(buf), "%04u-%02u-%02u", st.wYear, st.wMonth, st.wDay);
                         m_waybackDate = buf;
+                        if (m_networkMode == 1)
+                            m_app->Bridge().SetWaybackDate(m_device.id, m_waybackDate);
                         AppendLog(L"Wayback archive date set to " + Utf8ToWide(m_waybackDate));
                     }
                 }
@@ -2336,6 +2408,7 @@ class DeviceWindow {
             m_networkMode = std::max(0, modes.SelectedIndex());
             wbPanel.Visibility(m_networkMode == 1 ? wux::Visibility::Visible : wux::Visibility::Collapsed);
             m_app->Bridge().SetNetRestrict(m_device.id, m_networkMode == 2);
+            m_app->Bridge().SetWaybackDate(m_device.id, m_networkMode == 1 ? m_waybackDate : "");
         });
 
         wuxc::ToggleSwitch lanToggle;
@@ -2439,8 +2512,9 @@ class DeviceWindow {
     // MARK: - Actions (Screenshot, Recording, Full Screen, Drag & Drop, F6 Focus)
 
     void ShowAboutDialog() {
-        if (!m_rootGrid || !m_rootGrid.XamlRoot())
+        if (m_dialogOpen || !m_rootGrid || !m_rootGrid.XamlRoot())
             return;
+        m_dialogOpen = true;
         wuxc::ContentDialog dlg;
         dlg.XamlRoot(m_rootGrid.XamlRoot());
         dlg.Title(winrt::box_value(L"About Light Touch"));
@@ -2453,7 +2527,12 @@ class DeviceWindow {
         tb.IsTextSelectionEnabled(true);
         sv.Content(tb);
         dlg.Content(sv);
-        dlg.ShowAsync();
+        try {
+            auto op = dlg.ShowAsync();
+            op.Completed([this](auto const &, auto const &) { m_dialogOpen = false; });
+        } catch (...) {
+            m_dialogOpen = false;
+        }
     }
 
     void ExportDiagnosticsZip() {
@@ -2466,8 +2545,9 @@ class DeviceWindow {
     }
 
     void ConfirmEraseDevice() {
-        if (!m_rootGrid || !m_rootGrid.XamlRoot())
+        if (m_dialogOpen || !m_rootGrid || !m_rootGrid.XamlRoot())
             return;
+        m_dialogOpen = true;
         wuxc::ContentDialog dlg;
         dlg.XamlRoot(m_rootGrid.XamlRoot());
         dlg.Title(winrt::box_value(L"Erase All Content and Settings?"));
@@ -2476,15 +2556,74 @@ class DeviceWindow {
         dlg.PrimaryButtonText(L"Erase");
         dlg.CloseButtonText(L"Cancel");
         dlg.DefaultButton(wuxc::ContentDialogButton::Close);
-        auto op = dlg.ShowAsync();
-        op.Completed([this](auto const &asyncOp, auto const &) {
-            if (asyncOp.GetResults() == wuxc::ContentDialogResult::Primary) {
-                if (m_app->Bridge().EraseDevice(m_device.id)) {
-                    ShowBanner(muxc::InfoBarSeverity::Success, L"Device erased",
-                               L"All content and settings have been reset.");
+        try {
+            auto op = dlg.ShowAsync();
+            op.Completed([this](auto const &asyncOp, auto const &) {
+                m_dialogOpen = false;
+                if (asyncOp.GetResults() == wuxc::ContentDialogResult::Primary) {
+                    if (m_app->Bridge().EraseDevice(m_device.id)) {
+                        ShowBanner(muxc::InfoBarSeverity::Success, L"Device erased",
+                                   L"All content and settings have been reset.");
+                    }
                 }
+            });
+        } catch (...) {
+            m_dialogOpen = false;
+        }
+    }
+
+    void ToggleScreenRecording() {
+        if (m_recorder.IsRecording()) {
+            std::wstring saved = m_recorder.OutputPath();
+            m_recorder.Stop();
+            if (m_recordBtn) {
+                m_recordBtn.Icon(MakeGlyph(L"\uE7C8"));
+                m_recordBtn.Label(L"Record");
             }
-        });
+            if (!saved.empty()) {
+                std::wstring fname = saved;
+                auto pos = fname.find_last_of(L"\\/");
+                if (pos != std::wstring::npos)
+                    fname = fname.substr(pos + 1);
+                AppendLog(L"Saved recording: " + saved);
+                ShowBanner(muxc::InfoBarSeverity::Success, L"Recording saved", fname, L"Show in folder",
+                           [saved]() { NativeDialogs::ShowInExplorer(saved); });
+            }
+            return;
+        }
+        if (!m_displayView)
+            return;
+        std::vector<uint8_t> bgra;
+        int w = 0, h = 0;
+        m_displayView->GetCaptureFramebuffer(m_app->Settings().includeBezelInCapture, bgra, w, h);
+        if (w < 16 || h < 16) {
+            ShowBanner(muxc::InfoBarSeverity::Warning, L"Cannot record", L"Device display is not active yet.");
+            return;
+        }
+        SYSTEMTIME st{};
+        GetLocalTime(&st);
+        wchar_t fname[256];
+        std::wstring safeName = Utf8ToWide(m_device.displayName);
+        for (auto &ch : safeName) {
+            if (ch == L'\\' || ch == L'/' || ch == L':' || ch == L'*' || ch == L'?' || ch == L'"' || ch == L'<' ||
+                ch == L'>' || ch == L'|')
+                ch = L'_';
+        }
+        swprintf_s(fname, L"%s-%04d%02d%02d-%02d%02d%02d.mp4", safeName.c_str(), st.wYear, st.wMonth, st.wDay, st.wHour,
+                   st.wMinute, st.wSecond);
+        std::wstring fullPath = m_app->Settings().screenshotFolder + L"\\" + fname;
+        if (m_recorder.Start(fullPath, w, h, 30)) {
+            if (!bgra.empty())
+                m_recorder.WriteFrameBGRA(bgra.data(), w, h);
+            if (m_recordBtn) {
+                m_recordBtn.Icon(MakeGlyph(L"\uE71A"));
+                m_recordBtn.Label(L"Stop");
+            }
+            ShowBanner(muxc::InfoBarSeverity::Informational, L"Recording started", fname);
+        } else {
+            ShowBanner(muxc::InfoBarSeverity::Error, L"Recording failed",
+                       L"Could not start H.264 encoder for " + fullPath);
+        }
     }
 
     void TakeScreenshot() {
@@ -2595,8 +2734,9 @@ class DeviceWindow {
     }
 
     void ShowShortcutsDialog() {
-        if (!m_rootPage || !m_rootPage.XamlRoot())
+        if (m_dialogOpen || !m_rootPage || !m_rootPage.XamlRoot())
             return;
+        m_dialogOpen = true;
         wuxc::ContentDialog dlg;
         dlg.XamlRoot(m_rootPage.XamlRoot());
         dlg.RequestedTheme(ResolveElementTheme(m_app->Settings().themeMode));
@@ -2654,8 +2794,10 @@ class DeviceWindow {
         }
         dlg.Content(list);
         try {
-            dlg.ShowAsync();
+            auto op = dlg.ShowAsync();
+            op.Completed([this](auto const &, auto const &) { m_dialogOpen = false; });
         } catch (...) {
+            m_dialogOpen = false;
         }
     }
 
@@ -3081,8 +3223,9 @@ class DeviceWindow {
     }
 
     winrt::fire_and_forget ShowRenameDeviceDialog(std::string deviceId, std::string currentName) {
-        if (!m_rootPage || !m_rootPage.XamlRoot())
+        if (m_dialogOpen || !m_rootPage || !m_rootPage.XamlRoot())
             co_return;
+        m_dialogOpen = true;
         wuxc::ContentDialog dlg;
         dlg.XamlRoot(m_rootPage.XamlRoot());
         dlg.RequestedTheme(ResolveElementTheme(m_app->Settings().themeMode));
@@ -3096,7 +3239,12 @@ class DeviceWindow {
         tb.SelectAll();
         dlg.Content(tb);
 
-        auto res = co_await dlg.ShowAsync();
+        wuxc::ContentDialogResult res = wuxc::ContentDialogResult::None;
+        try {
+            res = co_await dlg.ShowAsync();
+        } catch (...) {
+        }
+        m_dialogOpen = false;
         if (res == wuxc::ContentDialogResult::Primary) {
             std::string next = WideToUtf8(std::wstring(tb.Text()));
             if (!next.empty() && next != currentName) {
@@ -3108,8 +3256,9 @@ class DeviceWindow {
     }
 
     winrt::fire_and_forget ShowRemoveDeviceDialog(std::string deviceId, std::string deviceName) {
-        if (!m_rootPage || !m_rootPage.XamlRoot())
+        if (m_dialogOpen || !m_rootPage || !m_rootPage.XamlRoot())
             co_return;
+        m_dialogOpen = true;
         wuxc::ContentDialog dlg;
         dlg.XamlRoot(m_rootPage.XamlRoot());
         dlg.RequestedTheme(ResolveElementTheme(m_app->Settings().themeMode));
@@ -3119,7 +3268,12 @@ class DeviceWindow {
         dlg.CloseButtonText(L"Cancel");
         dlg.DefaultButton(wuxc::ContentDialogButton::Close);
 
-        auto res = co_await dlg.ShowAsync();
+        wuxc::ContentDialogResult res = wuxc::ContentDialogResult::None;
+        try {
+            res = co_await dlg.ShowAsync();
+        } catch (...) {
+        }
+        m_dialogOpen = false;
         if (res == wuxc::ContentDialogResult::Primary) {
             ShutDownDeviceById(deviceId);
             m_app->Bridge().RemoveDevice(deviceId);
@@ -3643,4 +3797,7 @@ class DeviceWindow {
     int m_networkMode = 0;
     std::string m_waybackDate = "2009-06-29";
     std::wstring m_sessionLog;
+    WinScreenRecorder m_recorder;
+    wuxc::AppBarButton m_recordBtn{nullptr};
+    bool m_dialogOpen = false;
 };

@@ -202,6 +202,7 @@ class SwiftBridgeClient {
         m_saveSettingsJson = reinterpret_cast<RemoveDeviceFn>(GetProcAddress(m_mod, "lt_bridge_save_settings_json"));
         m_aboutText = reinterpret_cast<AboutTextFn>(GetProcAddress(m_mod, "lt_bridge_about_text"));
         m_forceStop = reinterpret_cast<SaveSnapshotFn>(GetProcAddress(m_mod, "lt_bridge_force_stop"));
+        m_setWayback = reinterpret_cast<InstallIpaFn>(GetProcAddress(m_mod, "lt_bridge_set_wayback"));
 
         if (!m_create || !m_getDevices)
             return false;
@@ -773,6 +774,11 @@ class SwiftBridgeClient {
             m_forceStop(m_handle, deviceID.c_str());
     }
 
+    void SetWaybackDate(std::string const &deviceID, std::string const &dateStr) {
+        if (m_handle && m_setWayback)
+            m_setWayback(m_handle, deviceID.c_str(), dateStr.c_str());
+    }
+
   private:
     using CreateFn = void *(*)(const char *, const char *, StateCallback, void *);
     using DestroyFn = void (*)(void *);
@@ -891,4 +897,5 @@ class SwiftBridgeClient {
     RemoveDeviceFn m_saveSettingsJson = nullptr;
     AboutTextFn m_aboutText = nullptr;
     SaveSnapshotFn m_forceStop = nullptr;
+    InstallIpaFn m_setWayback = nullptr;
 };

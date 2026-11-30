@@ -120,6 +120,7 @@ private final class ActiveSession: @unchecked Sendable {
     let link: DeviceLink
     let serialLogPath: String
     let agentCache = GuestAgentCache()
+    let webProxy = CrossPlatformWebProxy()
     var isBooted = false
     var filesPath = "/var/mobile/Media"
     var filesStatus = ""
@@ -604,6 +605,7 @@ private final class BridgeContext {
                     let prefs = CrossPlatformSettings.load(from: self.stateRootURL)
                     var bootArgs = "amfi_allow_any_signature=1 cs_enforcement_disable=1 serial=3"
                     if prefs.verboseBoot { bootArgs += " -v" }
+                    _ = session.webProxy.start()
                     var config = try boot.configuration(
                         hardware: hw,
                         bootArgs: bootArgs,
@@ -613,7 +615,7 @@ private final class BridgeContext {
                         serial: "file:\(serialLogURL.path)",
                         audio: ["-audio", "driver=sdl"],
                         netdev: BootRecipe.wifiNetdev(
-                            guestForward: "",
+                            guestForward: session.webProxy.guestForward,
                             restricted: prefs.internetAccessPolicy == "never",
                             localNetwork: false
                         ),
@@ -2291,8 +2293,26 @@ public func ltBridgeForceStop(
     MainActor.assumeIsolated {
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
         if let s = ctx.stateLock.withLock({ ctx.sessions.removeValue(forKey: did) }) {
+            s.webProxy.stop()
             s.link.kill()
             ctx.callback?(ctx.userData)
+        }
+    }
+}
+
+@_cdecl("lt_bridge_set_wayback")
+public func ltBridgeSetWayback(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ dateStr: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    let date = dateStr.map { String(cString: $0) } ?? ""
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        if let s = ctx.stateLock.withLock({ ctx.sessions[did] }) {
+            s.webProxy.mode = date.isEmpty ? .direct : .archive(date: date)
         }
     }
 }

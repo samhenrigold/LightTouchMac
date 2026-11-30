@@ -103,6 +103,7 @@ public nonisolated final class CrossPlatformSession: @unchecked Sendable {
     public let serialLogURL: URL
     public let toolSearchRoots: [URL]
     public let agentCache = GuestAgentCache()
+    public let webProxy = CrossPlatformWebProxy()
 
     private let lock = NSLock()
     private var _link: DeviceLink?
@@ -233,6 +234,7 @@ public nonisolated final class CrossPlatformSession: @unchecked Sendable {
             bootArgs += " -v"
         }
 
+        _ = webProxy.start()
         var config = try boot.configuration(
             hardware: info.deviceInfo,
             bootArgs: bootArgs,
@@ -242,7 +244,7 @@ public nonisolated final class CrossPlatformSession: @unchecked Sendable {
             serial: "file:\(serialLogURL.path)",
             audio: ["-audio", "driver=none"],
             netdev: BootRecipe.wifiNetdev(
-                guestForward: "",
+                guestForward: webProxy.guestForward,
                 restricted: options.netRestricted,
                 localNetwork: options.localNetwork
             ),
@@ -387,7 +389,20 @@ public nonisolated final class CrossPlatformSession: @unchecked Sendable {
     }
 
     public func setNetRestricted(_ restricted: Bool) {
+        if restricted {
+            webProxy.mode = .offline
+        } else if webProxy.mode == .offline {
+            webProxy.mode = .direct
+        }
         link?.send(.netRestrict(restricted))
+    }
+
+    public func setWaybackDate(_ date: String?) {
+        if let date, !date.isEmpty {
+            webProxy.mode = .archive(date: date)
+        } else {
+            webProxy.mode = .direct
+        }
     }
 
     public func setLocalNetwork(_ allow: Bool) {

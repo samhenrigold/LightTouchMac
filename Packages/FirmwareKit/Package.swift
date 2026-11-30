@@ -70,9 +70,24 @@ let package = Package(
                 "FirmwareKit",
                 .product(name: "HostRuntime", package: "HostRuntime"),
                 .product(name: "ArgumentParser", package: "swift-argument-parser")
+            ],
+            linkerSettings: [
+                .unsafeFlags(
+                    ["-Xlinker", "/SUBSYSTEM:WINDOWS", "-Xlinker", "/ENTRY:mainCRTStartup"],
+                    .when(platforms: [.windows])
+                )
             ]
         ),
-        .executableTarget(name: "FirmwareKitPrepare", dependencies: ["FirmwareKit"]),
+        .executableTarget(
+            name: "FirmwareKitPrepare",
+            dependencies: ["FirmwareKit"],
+            linkerSettings: [
+                .unsafeFlags(
+                    ["-Xlinker", "/SUBSYSTEM:WINDOWS", "-Xlinker", "/ENTRY:mainCRTStartup"],
+                    .when(platforms: [.windows])
+                )
+            ]
+        ),
         .executableTarget(name: "FirmwareKitProvisionGuestTools", dependencies: ["FirmwareKit"]),
         .testTarget(
             name: "FirmwareKitTests",

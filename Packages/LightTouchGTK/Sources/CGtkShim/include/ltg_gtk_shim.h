@@ -52,5 +52,11 @@ void ltg_notebook_append(GtkWidget *nb, GtkWidget *page, GtkWidget *tab_label);
 void ltg_switch_set_active(GtkWidget *sw, int active);
 void ltg_entry_set_placeholder(GtkWidget *entry, const char *text);
 void ltg_range_set_value(GtkWidget *range, double value);
+GtkWidget *ltg_picture_from_file(const char *path, int cover);
+void ltg_apply_color_scheme(int mode);
+GtkWidget *ltg_make_viewport_overlay(void);
+void ltg_widget_set_visible(GtkWidget *w, int visible);
+void ltg_widget_set_opacity(GtkWidget *w, double opacity);
+void ltg_center_device_picture(GtkWidget *pic);
 
 #endif
