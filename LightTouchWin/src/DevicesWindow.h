@@ -272,21 +272,6 @@ class DevicesWindow {
         // Flat top-level NavigationView destinations (Devices / Storage / Settings) -> no Back button per Win11 HIG
         m_navView.IsBackButtonVisible(muxc::NavigationViewBackButtonVisible::Collapsed);
 
-        // Built-in AutoSuggestBox inside NavigationView pane (standard Windows 11 Settings / Gallery placement)
-        m_searchBox = wuxc::AutoSuggestBox();
-        m_searchBox.PlaceholderText(L"Search devices");
-        m_searchBox.QueryIcon(wuxc::SymbolIcon(wuxc::Symbol::Find));
-        m_searchBox.Text(Utf8ToWide(m_searchQuery));
-        m_searchBox.TextChanged([this](wuxc::AutoSuggestBox const &s, auto const &) {
-            m_searchQuery = WideToUtf8(s.Text());
-            if (m_currentPage != Page::Collection && !m_searchQuery.empty()) {
-                NavigateTo(Page::Collection);
-            } else if (m_currentPage == Page::Collection) {
-                SyncDeviceList();
-            }
-        });
-        m_navView.AutoSuggestBox(m_searchBox);
-
         // Primary sidebar navigation items
         auto makeNavItem = [](wchar_t const *label, wchar_t const *glyph, wchar_t const *tag) {
             muxc::NavigationViewItem item;
@@ -321,18 +306,12 @@ class DevicesWindow {
             }
         });
 
-        // Window-wide keyboard shortcuts: Ctrl+N (Add), Ctrl+F (Search), Ctrl+W (Close)
+        // Window-wide keyboard shortcuts: Ctrl+N (Add), Ctrl+W (Close)
         m_navView.KeyDown([this](auto const &, wuxi::KeyRoutedEventArgs const &e) {
             bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
             auto key = e.Key();
             if (ctrl && key == winrt::Windows::System::VirtualKey::N) {
                 m_app->ShowAddDeviceWindow(m_hwnd);
-                e.Handled(true);
-            } else if (ctrl && key == winrt::Windows::System::VirtualKey::F) {
-                if (m_navView)
-                    m_navView.IsPaneOpen(true);
-                if (m_searchBox)
-                    m_searchBox.Focus(wux::FocusState::Keyboard);
                 e.Handled(true);
             } else if (ctrl && key == winrt::Windows::System::VirtualKey::W) {
                 PostMessageW(m_hwnd, WM_CLOSE, 0, 0);
@@ -693,16 +672,7 @@ class DevicesWindow {
         m_emptyActionBtn = wuxc::Button();
         m_emptyActionBtn.HorizontalAlignment(wux::HorizontalAlignment::Center);
         ApplyControlStyle(m_emptyActionBtn, L"AccentButtonStyle");
-        m_emptyActionBtn.Click([this](auto const &, auto const &) {
-            if (!m_searchQuery.empty()) {
-                m_searchQuery.clear();
-                if (m_searchBox)
-                    m_searchBox.Text(L"");
-                SyncDeviceList();
-            } else {
-                m_app->ShowAddDeviceWindow(m_hwnd);
-            }
-        });
+        m_emptyActionBtn.Click([this](auto const &, auto const &) { m_app->ShowAddDeviceWindow(m_hwnd); });
         m_emptyState.Children().Append(m_emptyActionBtn);
         wuxc::Grid::SetRow(m_emptyState, 3);
         grid.Children().Append(m_emptyState);
@@ -727,29 +697,10 @@ class DevicesWindow {
         return cmp - CSTR_EQUAL;
     }
 
-    static std::wstring ToLowerWide(std::string const &s) {
-        std::wstring w = Utf8ToWide(s);
-        if (!w.empty())
-            CharLowerBuffW(w.data(), static_cast<DWORD>(w.size()));
-        return w;
-    }
-
     void SyncDeviceList() {
         if (!m_deviceList || m_currentPage != Page::Collection)
             return;
-        auto all = m_app->Devices();
-        std::vector<DeviceRecord> nextFiltered;
-
-        std::wstring qLower = ToLowerWide(m_searchQuery);
-
-        for (auto const &d : all) {
-            if (!qLower.empty()) {
-                std::wstring hay = ToLowerWide(d.displayName + " " + d.modelName + " " + d.osVersion + " " + d.board);
-                if (hay.find(qLower) == std::wstring::npos)
-                    continue;
-            }
-            nextFiltered.push_back(d);
-        }
+        std::vector<DeviceRecord> nextFiltered = m_app->Devices();
 
         std::sort(nextFiltered.begin(), nextFiltered.end(), [this](auto const &a, auto const &b) {
             int primary = 0;
@@ -769,7 +720,7 @@ class DevicesWindow {
 
         // Update live InfoBadge count on the Devices sidebar item
         int runningCount = 0;
-        for (auto const &d : all) {
+        for (auto const &d : nextFiltered) {
             if (d.status == "Running")
                 ++runningCount;
         }
@@ -1055,13 +1006,8 @@ class DevicesWindow {
             m_deviceList.Visibility(isEmpty ? wux::Visibility::Collapsed : wux::Visibility::Visible);
             if (isEmpty) {
                 m_selectedDeviceID.clear();
-                if (!m_searchQuery.empty()) {
-                    m_emptyTitle.Text(L"No matching devices");
-                    m_emptyActionBtn.Content(winrt::box_value(L"Clear search"));
-                } else {
-                    m_emptyTitle.Text(L"No devices yet");
-                    m_emptyActionBtn.Content(winrt::box_value(L"Add device…"));
-                }
+                m_emptyTitle.Text(L"No devices yet");
+                m_emptyActionBtn.Content(winrt::box_value(L"Add device…"));
             }
         }
 
@@ -1484,7 +1430,6 @@ class DevicesWindow {
     Page m_currentPage = Page::Collection;
 
     wuxc::ListView m_deviceList{nullptr};
-    wuxc::AutoSuggestBox m_searchBox{nullptr};
     wuxc::TextBlock m_sortLabel{nullptr};
     std::vector<wuxc::ToggleMenuFlyoutItem> m_sortMenuItems;
     wuxc::AppBarButton m_openBtn{nullptr};
@@ -1501,7 +1446,6 @@ class DevicesWindow {
     std::string m_lastListSignature;
     std::string m_selectedDeviceID;
     std::string m_renamingDeviceID;
-    std::string m_searchQuery;
     int m_sortMode = 0;
 
     wuxc::StackPanel m_emptyState{nullptr};

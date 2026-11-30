@@ -427,6 +427,63 @@ class DeviceWindow {
         wuxc::Canvas::SetZIndex(m_toolBorder, 10);
         m_workspaceGrid.Children().Append(m_toolBorder);
 
+        // 6ep resizable splitter grip along the left edge of the Tools sidebar
+        m_toolSplitter = wuxc::Border();
+        m_toolSplitter.Width(6);
+        m_toolSplitter.HorizontalAlignment(wux::HorizontalAlignment::Left);
+        m_toolSplitter.VerticalAlignment(wux::VerticalAlignment::Stretch);
+        m_toolSplitter.Background(MakeBrush(0, 0, 0, 0));
+        m_toolSplitter.Visibility(wux::Visibility::Collapsed);
+        wuxc::Grid::SetColumn(m_toolSplitter, 1);
+        wuxc::Canvas::SetZIndex(m_toolSplitter, 15);
+        m_toolSplitter.PointerEntered([this](auto const &, auto const &) {
+            if (m_toolSplitter)
+                m_toolSplitter.Background(ThemeBrush(L"ControlStrongFillColorDefaultBrush"));
+            SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
+        });
+        m_toolSplitter.PointerExited([this](auto const &, auto const &) {
+            if (!m_draggingSplitter && m_toolSplitter)
+                m_toolSplitter.Background(MakeBrush(0, 0, 0, 0));
+        });
+        m_toolSplitter.PointerPressed([this](auto const &, wuxi::PointerRoutedEventArgs const &e) {
+            m_draggingSplitter = true;
+            POINT pt{};
+            GetCursorPos(&pt);
+            m_splitterStartScreenX = pt.x;
+            m_splitterStartWidth = m_toolWidth;
+            m_toolSplitter.CapturePointer(e.Pointer());
+            SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
+            e.Handled(true);
+        });
+        m_toolSplitter.PointerMoved([this](auto const &, wuxi::PointerRoutedEventArgs const &e) {
+            SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
+            if (!m_draggingSplitter)
+                return;
+            POINT pt{};
+            GetCursorPos(&pt);
+            UINT dpi = m_hwnd ? GetDpiForWindow(m_hwnd) : GetDpiForSystem();
+            double dx = static_cast<double>(m_splitterStartScreenX - pt.x) * 96.0 / std::max<UINT>(96, dpi);
+            m_toolWidth = std::clamp(m_splitterStartWidth + dx, 240.0, 560.0);
+            if (m_layoutTier == LayoutTier::Wide) {
+                m_colTool.Width(wux::GridLengthHelper::FromValueAndType(m_toolWidth, wux::GridUnitType::Pixel));
+            } else if (m_layoutTier == LayoutTier::Overlay) {
+                m_toolBorder.Width(m_toolWidth);
+            }
+            e.Handled(true);
+        });
+        auto endSplit = [this](auto const &, wuxi::PointerRoutedEventArgs const &e) {
+            if (!m_draggingSplitter)
+                return;
+            m_draggingSplitter = false;
+            m_toolSplitter.ReleasePointerCapture(e.Pointer());
+            m_toolSplitter.Background(MakeBrush(0, 0, 0, 0));
+            e.Handled(true);
+        };
+        m_toolSplitter.PointerReleased(endSplit);
+        m_toolSplitter.PointerCanceled(endSplit);
+        m_toolSplitter.PointerCaptureLost(endSplit);
+        m_workspaceGrid.Children().Append(m_toolSplitter);
+
         // Compact 48ep right-edge Inspector Rail (40x40ep Fluent touch-compliant buttons)
         m_railBorder = wuxc::Border();
         m_railBorder.BorderBrush(ThemeBrush(L"CardStrokeColorDefaultBrush"));
@@ -833,7 +890,7 @@ class DeviceWindow {
             // Medium (560–839ep): Overlay inspector floating over the right edge of the display well (Esc dismisses)
             wuxc::Grid::SetColumn(m_toolBorder, 0);
             m_toolBorder.HorizontalAlignment(wux::HorizontalAlignment::Right);
-            m_toolBorder.Width(320);
+            m_toolBorder.Width(m_toolWidth);
             m_toolBorder.Background(ThemeBrush(L"SolidBackgroundFillColorSecondaryBrush"));
             m_colDisplay.Width(wux::GridLengthHelper::FromValueAndType(1, wux::GridUnitType::Star));
             m_colTool.Width(wux::GridLengthHelper::FromValueAndType(0, wux::GridUnitType::Pixel));
@@ -841,16 +898,20 @@ class DeviceWindow {
             if (m_displayView)
                 m_displayView->RootElement().Visibility(wux::Visibility::Visible);
         } else {
-            // Wide (>= 840ep): inline docked 320ep inspector beside the guest while both remain usable
+            // Wide (>= 840ep): inline docked resizable inspector beside the guest while both remain usable
             wuxc::Grid::SetColumn(m_toolBorder, 1);
             m_toolBorder.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
             m_toolBorder.Width(std::numeric_limits<double>::quiet_NaN());
             m_toolBorder.Background(ThemeBrush(L"LayerFillColorDefaultBrush"));
             m_colDisplay.Width(wux::GridLengthHelper::FromValueAndType(1, wux::GridUnitType::Star));
-            m_colTool.Width(wux::GridLengthHelper::FromValueAndType(320, wux::GridUnitType::Pixel));
+            m_colTool.Width(wux::GridLengthHelper::FromValueAndType(m_toolWidth, wux::GridUnitType::Pixel));
             m_toolBorder.Visibility(wux::Visibility::Visible);
             if (m_displayView)
                 m_displayView->RootElement().Visibility(wux::Visibility::Visible);
+        }
+        if (m_toolSplitter) {
+            bool showSplit = toolOpen && (m_layoutTier == LayoutTier::Wide);
+            m_toolSplitter.Visibility(showSplit ? wux::Visibility::Visible : wux::Visibility::Collapsed);
         }
 
         bool showRail = !m_isNarrow && !m_isFullScreen;
@@ -2073,7 +2134,12 @@ class DeviceWindow {
     wuxc::ColumnDefinition m_colTool{nullptr};
     wuxc::ColumnDefinition m_colRail{nullptr};
     wuxc::Border m_toolBorder{nullptr};
+    wuxc::Border m_toolSplitter{nullptr};
     wuxc::Border m_railBorder{nullptr};
+    double m_toolWidth = 320.0;
+    bool m_draggingSplitter = false;
+    LONG m_splitterStartScreenX = 0;
+    double m_splitterStartWidth = 320.0;
     std::map<ToolKind, wuxcp::ToggleButton> m_railButtons;
     wuxc::Button m_toolBackBtn{nullptr};
     wuxc::TextBlock m_logTextBlock{nullptr};
