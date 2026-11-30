@@ -40,6 +40,30 @@ if (Test-Path "$RuntimeDir\build\out") {
     }
 }
 
+# Stage canonical 2D device frame PNGs directly from LightTouchMac\Assets.xcassets (single source of truth)
+$macAssets = "$root\..\LightTouchMac\Assets.xcassets"
+if (Test-Path $macAssets) {
+    New-Item -ItemType Directory -Force -Path "$outDir\assets\frames", "$outDir\assets\thumbs" | Out-Null
+    $frameMap = @{
+        "shell.imageset\shell_opaque.png"          = "shell.png"
+        "shell-1g.imageset\shell-1g.png"           = "shell-1g.png"
+        "shell-4g.imageset\shell-4g.png"           = "shell-4g.png"
+        "shell-iphone2g.imageset\shell-iphone2g.png" = "shell-iphone2g.png"
+        "shell-iphone4.imageset\shell-iphone4.png" = "shell-iphone4.png"
+        "shell-iphone5.imageset\shell-iphone5.png" = "shell-iphone5.png"
+        "ipad-frame.imageset\ipad-frame.png"       = "ipad-frame.png"
+    }
+    foreach ($kv in $frameMap.GetEnumerator()) {
+        $srcPng = Join-Path $macAssets $kv.Key
+        if (Test-Path $srcPng) {
+            Copy-Item -Force $srcPng "$outDir\assets\frames\$($kv.Value)"
+            if (-not (Test-Path "$outDir\assets\thumbs\$($kv.Value)")) {
+                Copy-Item -Force $srcPng "$outDir\assets\thumbs\$($kv.Value)"
+            }
+        }
+    }
+}
+
 # Stage firmware-catalog.json beside LightTouchWin.exe
 $catalogCandidates = @(
     "$root\..\LightTouchMac\Resources\firmware-catalog.json",

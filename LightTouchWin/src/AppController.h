@@ -12,16 +12,65 @@ class DevicePropertiesWindow;
 struct AppSettings {
     AppThemeMode themeMode = AppThemeMode::System;
     std::wstring screenshotFolder;
-    std::wstring recordingFolder;
     bool includeBezelInCapture = true;
-    bool showCaptureNotification = true;
     int clipboardPolicy = 1; // 0 = Off, 1 = On Paste (Ctrl+V), 2 = Automatic
 
     AppSettings() {
         auto pics = NativeDialogs::GetKnownFolderPath(FOLDERID_Pictures);
-        auto vids = NativeDialogs::GetKnownFolderPath(FOLDERID_Videos);
-        screenshotFolder = pics.empty() ? L"C:\\Users\\shg\\Pictures\\Light Touch" : (pics + L"\\Light Touch");
-        recordingFolder = vids.empty() ? L"C:\\Users\\shg\\Videos\\Light Touch" : (vids + L"\\Light Touch");
+        if (!pics.empty()) {
+            screenshotFolder = pics + L"\\Light Touch";
+        } else {
+            screenshotFolder = SwiftBridgeClient::ExeDirectory() + L"\\Screenshots";
+        }
+    }
+
+    static std::filesystem::path SettingsFilePath() {
+        if (const char *localApp = std::getenv("LOCALAPPDATA"); localApp && *localApp) {
+            return std::filesystem::path(Utf8ToWide(localApp)) / L"Light Touch" / L"settings.json";
+        }
+        return std::filesystem::path(SwiftBridgeClient::ExeDirectory()) / L"settings.json";
+    }
+
+    void Load() {
+        std::error_code ec;
+        auto path = SettingsFilePath();
+        if (!std::filesystem::exists(path, ec))
+            return;
+        std::ifstream in(path, std::ios::binary);
+        if (!in)
+            return;
+        std::string utf8((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        winrt::Windows::Data::Json::JsonObject obj{nullptr};
+        if (!winrt::Windows::Data::Json::JsonObject::TryParse(Utf8ToWide(utf8), obj))
+            return;
+        int tm = static_cast<int>(obj.GetNamedNumber(L"themeMode", 0));
+        if (tm >= 0 && tm <= 2)
+            themeMode = static_cast<AppThemeMode>(tm);
+        auto sf = std::wstring(obj.GetNamedString(L"screenshotFolder", L""));
+        if (!sf.empty())
+            screenshotFolder = sf;
+        includeBezelInCapture = obj.GetNamedBoolean(L"includeBezelInCapture", includeBezelInCapture);
+        int cp = static_cast<int>(obj.GetNamedNumber(L"clipboardPolicy", clipboardPolicy));
+        if (cp >= 0 && cp <= 2)
+            clipboardPolicy = cp;
+    }
+
+    void Save() const {
+        winrt::Windows::Data::Json::JsonObject obj;
+        obj.Insert(L"themeMode", winrt::Windows::Data::Json::JsonValue::CreateNumberValue(static_cast<int>(themeMode)));
+        obj.Insert(L"screenshotFolder", winrt::Windows::Data::Json::JsonValue::CreateStringValue(screenshotFolder));
+        obj.Insert(L"includeBezelInCapture",
+                   winrt::Windows::Data::Json::JsonValue::CreateBooleanValue(includeBezelInCapture));
+        obj.Insert(L"clipboardPolicy", winrt::Windows::Data::Json::JsonValue::CreateNumberValue(clipboardPolicy));
+
+        std::error_code ec;
+        auto path = SettingsFilePath();
+        std::filesystem::create_directories(path.parent_path(), ec);
+        std::ofstream out(path, std::ios::binary | std::ios::trunc);
+        if (out) {
+            std::string utf8 = WideToUtf8(obj.Stringify());
+            out.write(utf8.data(), static_cast<std::streamsize>(utf8.size()));
+        }
     }
 };
 
@@ -39,6 +88,8 @@ class AppController {
     }
 
     bool Initialize() {
+        m_settings.Load();
+
         std::string stateRoot;
         if (const char *envState = std::getenv("LTM_STATE_DIR"); envState && *envState) {
             stateRoot = envState;
@@ -52,12 +103,7 @@ class AppController {
         if (const char *envCat = std::getenv("LTM_CATALOG_PATH"); envCat && *envCat) {
             catalogPath = envCat;
         } else {
-            auto beside = SwiftBridgeClient::ExeDirectory() + L"\\firmware-catalog.json";
-            if (GetFileAttributesW(beside.c_str()) != INVALID_FILE_ATTRIBUTES) {
-                catalogPath = WideToUtf8(beside);
-            } else {
-                catalogPath = "C:\\Users\\shg\\Developer\\LightTouchCross\\State\\firmware-catalog.json";
-            }
+            catalogPath = WideToUtf8(SwiftBridgeClient::ExeDirectory() + L"\\firmware-catalog.json");
         }
 
         m_stateRoot = stateRoot;
@@ -65,6 +111,8 @@ class AppController {
         RefreshDeviceCache();
         return true;
     }
+
+    void SaveSettings() { m_settings.Save(); }
 
     void Shutdown() { m_bridge.Shutdown(); }
 

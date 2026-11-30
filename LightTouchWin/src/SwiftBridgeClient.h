@@ -175,6 +175,9 @@ class SwiftBridgeClient {
         m_launchGuestApp = reinterpret_cast<LaunchGuestAppFn>(GetProcAddress(m_mod, "lt_bridge_guest_launch_app"));
         m_storeDownloadIpa =
             reinterpret_cast<StoreDownloadIpaFn>(GetProcAddress(m_mod, "lt_bridge_store_download_ipa"));
+        m_setBattery = reinterpret_cast<SetBatteryFn>(GetProcAddress(m_mod, "lt_bridge_set_battery"));
+        m_setUsb = reinterpret_cast<SetUsbFn>(GetProcAddress(m_mod, "lt_bridge_set_usb"));
+        m_saveSnapshot = reinterpret_cast<SaveSnapshotFn>(GetProcAddress(m_mod, "lt_bridge_save_snapshot"));
 
         if (!m_create || !m_getDevices)
             return false;
@@ -511,6 +514,21 @@ class SwiftBridgeClient {
             m_storeDownloadIpa(m_handle, id.c_str(), appName.c_str(), url.c_str());
     }
 
+    void SetBattery(std::string const &id, int32_t level, bool charging) {
+        if (m_handle && m_setBattery)
+            m_setBattery(m_handle, id.c_str(), level, charging ? 1 : 0);
+    }
+
+    void SetUSB(std::string const &id, bool connected) {
+        if (m_handle && m_setUsb)
+            m_setUsb(m_handle, id.c_str(), connected ? 1 : 0);
+    }
+
+    void SaveSnapshot(std::string const &id) {
+        if (m_handle && m_saveSnapshot)
+            m_saveSnapshot(m_handle, id.c_str());
+    }
+
     GuestStateRecord GetGuestState(std::string const &id) {
         GuestStateRecord out;
         if (!m_handle || !m_getGuestState)
@@ -597,6 +615,9 @@ class SwiftBridgeClient {
     using ListGuestAppsFn = void (*)(void *, const char *);
     using LaunchGuestAppFn = void (*)(void *, const char *, const char *);
     using StoreDownloadIpaFn = void (*)(void *, const char *, const char *, const char *);
+    using SetBatteryFn = void (*)(void *, const char *, int32_t, int32_t);
+    using SetUsbFn = void (*)(void *, const char *, int32_t);
+    using SaveSnapshotFn = void (*)(void *, const char *);
 
     HMODULE m_mod = nullptr;
     void *m_handle = nullptr;
@@ -638,4 +659,7 @@ class SwiftBridgeClient {
     ListGuestAppsFn m_listGuestApps = nullptr;
     LaunchGuestAppFn m_launchGuestApp = nullptr;
     StoreDownloadIpaFn m_storeDownloadIpa = nullptr;
+    SetBatteryFn m_setBattery = nullptr;
+    SetUsbFn m_setUsb = nullptr;
+    SaveSnapshotFn m_saveSnapshot = nullptr;
 };

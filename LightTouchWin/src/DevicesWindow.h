@@ -1335,6 +1335,7 @@ class DevicesWindow {
                 int idx = themeCombo.SelectedIndex();
                 if (idx >= 0 && idx <= 2) {
                     m_app->Settings().themeMode = static_cast<AppThemeMode>(idx);
+                    m_app->SaveSettings();
                     m_app->ApplyThemeToAllWindows();
                 }
             });
@@ -1394,6 +1395,7 @@ class DevicesWindow {
                     if (picked) {
                         target = *picked;
                         pathSub.Text(target);
+                        m_app->SaveSettings();
                     }
                 });
                 wuxc::Button openBtn;
@@ -1410,7 +1412,6 @@ class DevicesWindow {
 
             root.Children().Append(
                 makeFolderCard(L"\uE722", L"Screenshots folder", m_app->Settings().screenshotFolder));
-            root.Children().Append(makeFolderCard(L"\uE714", L"Recordings folder", m_app->Settings().recordingFolder));
 
             wuxc::ToggleSwitch bezelToggle;
             bezelToggle.OnContent(winrt::box_value(L"On"));
@@ -1419,6 +1420,7 @@ class DevicesWindow {
             bezelToggle.IsOn(m_app->Settings().includeBezelInCapture);
             bezelToggle.Toggled([this, bezelToggle](auto const &, auto const &) {
                 m_app->Settings().includeBezelInCapture = bezelToggle.IsOn();
+                m_app->SaveSettings();
             });
             root.Children().Append(
                 MakeSettingsCard(L"\uE8EA", L"Include device frame", L"Show bezel in captures", bezelToggle));
@@ -1431,6 +1433,7 @@ class DevicesWindow {
             clipCombo.SelectedIndex(m_app->Settings().clipboardPolicy);
             clipCombo.SelectionChanged([this, clipCombo](auto const &, auto const &) {
                 m_app->Settings().clipboardPolicy = std::max(0, clipCombo.SelectedIndex());
+                m_app->SaveSettings();
             });
             root.Children().Append(
                 MakeSettingsCard(L"\uE77F", L"Clipboard", L"Sync Windows clipboard with device", clipCombo));

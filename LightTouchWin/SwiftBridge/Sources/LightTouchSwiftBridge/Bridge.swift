@@ -823,6 +823,50 @@ private final class BridgeContext {
         session.link.send(.screenVisible(visible))
     }
 
+    func setBattery(deviceID: String, level: Int, charging: Bool) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        session.link.request(.battery(level: max(0, min(100, level)), charging: charging ? 1 : 0), timeout: 5) { _ in }
+    }
+
+    func setUSB(deviceID: String, connected: Bool) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        session.link.request(.usbConnection(connected), timeout: 5) { _ in }
+    }
+
+    func saveSnapshot(deviceID: String) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        let snapPath = URL(fileURLWithPath: session.serialLogPath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("snapshot.bin").path
+        let lock = self.stateLock
+        let cb = self.callback
+        let ud = self.userData
+        lock.withLock { session.transferStatus = "Saving snapshot…" }
+        cb?(ud)
+        session.link.send(.snapshotSave(path: snapPath))
+        Task.detached {
+            for _ in 0..<60 {
+                try? await Task.sleep(for: .milliseconds(250))
+                if let reply = try? await session.link.request(.snapshotStatus, timeout: 5),
+                    case .snapshot(let status, let err) = reply
+                {
+                    if status == 0 { continue }
+                    lock.withLock {
+                        if let err, !err.isEmpty {
+                            session.transferStatus = "Snapshot failed: \(err)"
+                        } else {
+                            session.transferStatus = "Saved snapshot"
+                        }
+                    }
+                    cb?(ud)
+                    return
+                }
+            }
+            lock.withLock { session.transferStatus = "Snapshot timed out" }
+            cb?(ud)
+        }
+    }
+
     func guestStateJSON(deviceID: String) -> String {
         let dto: GuestStateDTO = stateLock.withLock {
             guard let s = sessions[deviceID] else {
@@ -1628,5 +1672,47 @@ public func ltBridgeStoreDownloadIpa(
     MainActor.assumeIsolated {
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
         ctx.downloadStoreApp(deviceID: did, appName: name, urlString: u)
+    }
+}
+
+@_cdecl("lt_bridge_set_battery")
+public func ltBridgeSetBattery(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ level: Int32,
+    _ charging: Int32
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.setBattery(deviceID: did, level: Int(level), charging: charging != 0)
+    }
+}
+
+@_cdecl("lt_bridge_set_usb")
+public func ltBridgeSetUsb(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ connected: Int32
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.setUSB(deviceID: did, connected: connected != 0)
+    }
+}
+
+@_cdecl("lt_bridge_save_snapshot")
+public func ltBridgeSaveSnapshot(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.saveSnapshot(deviceID: did)
     }
 }

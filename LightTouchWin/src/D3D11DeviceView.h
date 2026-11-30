@@ -303,6 +303,137 @@ class D3D11DeviceView {
         m_hasFrameArt = DeviceFrameArt::LoadPngBgra(path, m_artBgra, m_artW, m_artH);
     }
 
+    static int32_t MapVirtualKeyToMacKeyCode(winrt::Windows::System::VirtualKey key) {
+        using VK = winrt::Windows::System::VirtualKey;
+        switch (key) {
+            case VK::A:
+                return 0;
+            case VK::S:
+                return 1;
+            case VK::D:
+                return 2;
+            case VK::F:
+                return 3;
+            case VK::H:
+                return 4;
+            case VK::G:
+                return 5;
+            case VK::Z:
+                return 6;
+            case VK::X:
+                return 7;
+            case VK::C:
+                return 8;
+            case VK::V:
+                return 9;
+            case VK::B:
+                return 11;
+            case VK::Q:
+                return 12;
+            case VK::W:
+                return 13;
+            case VK::E:
+                return 14;
+            case VK::R:
+                return 15;
+            case VK::Y:
+                return 16;
+            case VK::T:
+                return 17;
+            case VK::Number1:
+                return 18;
+            case VK::Number2:
+                return 19;
+            case VK::Number3:
+                return 20;
+            case VK::Number4:
+                return 21;
+            case VK::Number6:
+                return 22;
+            case VK::Number5:
+                return 23;
+            case VK::Number9:
+                return 25;
+            case VK::Number7:
+                return 26;
+            case VK::Number8:
+                return 28;
+            case VK::Number0:
+                return 29;
+            case VK::O:
+                return 31;
+            case VK::U:
+                return 32;
+            case VK::I:
+                return 34;
+            case VK::P:
+                return 35;
+            case VK::Enter:
+                return 36;
+            case VK::L:
+                return 37;
+            case VK::J:
+                return 38;
+            case VK::K:
+                return 40;
+            case VK::N:
+                return 45;
+            case VK::M:
+                return 46;
+            case VK::Tab:
+                return 48;
+            case VK::Space:
+                return 49;
+            case VK::Back:
+                return 51;
+            case VK::Escape:
+                return 53;
+            case VK::Shift:
+            case VK::LeftShift:
+                return 56;
+            case VK::RightShift:
+                return 60;
+            case VK::Delete:
+                return 117;
+            case VK::Left:
+                return 123;
+            case VK::Right:
+                return 124;
+            case VK::Down:
+                return 125;
+            case VK::Up:
+                return 126;
+            default:
+                break;
+        }
+        switch (static_cast<int>(key)) {
+            case VK_OEM_PLUS:
+                return 24;
+            case VK_OEM_MINUS:
+                return 27;
+            case VK_OEM_4:
+                return 33; // [
+            case VK_OEM_6:
+                return 30; // ]
+            case VK_OEM_5:
+                return 42; // backslash
+            case VK_OEM_1:
+                return 41; // ;
+            case VK_OEM_7:
+                return 39; // '
+            case VK_OEM_COMMA:
+                return 43;
+            case VK_OEM_PERIOD:
+                return 47;
+            case VK_OEM_2:
+                return 44; // /
+            case VK_OEM_3:
+                return 50; // `
+            default:
+                return -1;
+        }
+    }
+
     void BuildPanel() {
         m_focusHost = wuxc::ContentControl();
         m_focusHost.IsTabStop(true);
@@ -310,6 +441,28 @@ class D3D11DeviceView {
         m_focusHost.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
         m_focusHost.VerticalContentAlignment(wux::VerticalAlignment::Stretch);
         wuxa::AutomationProperties::SetName(m_focusHost, Utf8ToWide(m_device.displayName));
+
+        m_focusHost.KeyDown([this](auto const &, wuxi::KeyRoutedEventArgs const &e) {
+            if (!m_bridge || !m_device.isLiveQemuRunning)
+                return;
+            bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+            if (ctrl)
+                return;
+            int32_t macCode = MapVirtualKeyToMacKeyCode(e.Key());
+            if (macCode >= 0) {
+                m_bridge->SendKey(m_device.id, macCode, true);
+                e.Handled(true);
+            }
+        });
+        m_focusHost.KeyUp([this](auto const &, wuxi::KeyRoutedEventArgs const &e) {
+            if (!m_bridge || !m_device.isLiveQemuRunning)
+                return;
+            int32_t macCode = MapVirtualKeyToMacKeyCode(e.Key());
+            if (macCode >= 0) {
+                m_bridge->SendKey(m_device.id, macCode, false);
+                e.Handled(true);
+            }
+        });
 
         m_container = wuxc::Grid();
         m_container.Background(m_isDarkWell ? MakeBrush(0xFF, 0x1A, 0x1A, 0x1A) : MakeBrush(0xFF, 0xE8, 0xE8, 0xE8));

@@ -126,8 +126,6 @@ class DeviceWindow {
         }
         if (m_railBorder)
             m_railBorder.BorderBrush(ThemeBrush(L"CardStrokeColorDefaultBrush"));
-        if (m_recBadge)
-            m_recBadge.Background(ThemeBrush(L"SystemFillColorCriticalBrush"));
         if (m_displayView)
             m_displayView->SetDarkTheme(dark);
         if (m_activeTool != ToolKind::None) {
@@ -249,8 +247,6 @@ class DeviceWindow {
                     if (wParam == kFrameTimerId) {
                         if (self->m_displayView)
                             self->m_displayView->Tick();
-                        if (self->m_isRecording)
-                            self->UpdateRecordingClock();
                     } else if (wParam == kBannerTimerId) {
                         KillTimer(hwnd, kBannerTimerId);
                         if (self->m_infoBar)
@@ -286,20 +282,7 @@ class DeviceWindow {
         return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
 
-    bool HandleCloseRequest() {
-        // Close during recording -> owner-bound TaskDialogIndirect (spec p. 9, 23)
-        if (m_isRecording) {
-            std::vector<TASKDIALOG_BUTTON> btns = {{IDOK, L"Stop recording and close"}, {IDCANCEL, L"Keep recording"}};
-            int choice = NativeDialogs::ShowOwnerTaskDialog(
-                m_hwnd, L"Recording in progress", L"Stop recording before closing?",
-                L"The current recording will be finalized and saved to your recordings folder.", btns, IDCANCEL,
-                TD_WARNING_ICON);
-            if (choice != IDOK)
-                return false;
-            ToggleRecording();
-        }
-        return true;
-    }
+    bool HandleCloseRequest() { return true; }
 
     void ShutDownAndClose() {
         if (m_hwnd) {
@@ -346,6 +329,23 @@ class DeviceWindow {
                 }
             } else if (ctrl && shift && key == winrt::Windows::System::VirtualKey::S) {
                 TakeScreenshot();
+                e.Handled(true);
+            } else if (ctrl && !shift && key == winrt::Windows::System::VirtualKey::H) {
+                if (m_displayView)
+                    m_displayView->TriggerHomeButton();
+                e.Handled(true);
+            } else if (ctrl && !shift && key == winrt::Windows::System::VirtualKey::L) {
+                if (m_displayView)
+                    m_displayView->TriggerLockButton();
+                e.Handled(true);
+            } else if (ctrl && key == winrt::Windows::System::VirtualKey::R) {
+                if (m_displayView) {
+                    if (shift)
+                        m_displayView->RotateCounterClockwise();
+                    else
+                        m_displayView->RotateClockwise();
+                }
+                m_app->Bridge().SendRotate(m_device.id, !shift);
                 e.Handled(true);
             } else if (ctrl && !shift && key == winrt::Windows::System::VirtualKey::V) {
                 if (m_device.isLiveQemuRunning && m_app->Settings().clipboardPolicy != 0) {
@@ -500,24 +500,32 @@ class DeviceWindow {
         wuxc::MenuBarItem mDevice;
         mDevice.Title(L"Device");
         SetAccessKey(mDevice, L"D");
-        mDevice.Items().Append(makeItem(L"Home", [this]() {
+        auto miHome = makeItem(L"Home", [this]() {
             if (m_displayView)
                 m_displayView->TriggerHomeButton();
-        }));
-        mDevice.Items().Append(makeItem(L"Lock / Wake", [this]() {
+        });
+        miHome.KeyboardAcceleratorTextOverride(L"Ctrl+H");
+        mDevice.Items().Append(miHome);
+        auto miLock = makeItem(L"Lock / Wake", [this]() {
             if (m_displayView)
                 m_displayView->TriggerLockButton();
-        }));
-        mDevice.Items().Append(makeItem(L"Rotate right", [this]() {
+        });
+        miLock.KeyboardAcceleratorTextOverride(L"Ctrl+L");
+        mDevice.Items().Append(miLock);
+        auto miRotR = makeItem(L"Rotate right", [this]() {
             if (m_displayView)
                 m_displayView->RotateClockwise();
             m_app->Bridge().SendRotate(m_device.id, true);
-        }));
-        mDevice.Items().Append(makeItem(L"Rotate left", [this]() {
+        });
+        miRotR.KeyboardAcceleratorTextOverride(L"Ctrl+R");
+        mDevice.Items().Append(miRotR);
+        auto miRotL = makeItem(L"Rotate left", [this]() {
             if (m_displayView)
                 m_displayView->RotateCounterClockwise();
             m_app->Bridge().SendRotate(m_device.id, false);
-        }));
+        });
+        miRotL.KeyboardAcceleratorTextOverride(L"Ctrl+Shift+R");
+        mDevice.Items().Append(miRotL);
         mDevice.Items().Append(wuxc::MenuFlyoutSeparator());
         mDevice.Items().Append(makeItem(L"Install app…", [this]() {
             auto title = L"Install App on " + Utf8ToWide(m_device.displayName);
@@ -525,8 +533,29 @@ class DeviceWindow {
             if (picked)
                 HandleDroppedFiles({*picked});
         }));
+        mDevice.Items().Append(makeItem(L"Save snapshot", [this]() {
+            if (m_device.isLiveQemuRunning)
+                m_app->Bridge().SaveSnapshot(m_device.id);
+        }));
         mDevice.Items().Append(makeItem(L"Advanced", [this]() { OpenTool(ToolKind::Advanced); }));
         mDevice.Items().Append(wuxc::MenuFlyoutSeparator());
+        m_miPauseResume = makeItem(L"Pause", [this]() {
+            if (!m_device.isLiveQemuRunning)
+                return;
+            m_isPaused = !m_isPaused;
+            m_app->Bridge().SendMachineOp(m_device.id, m_isPaused ? "pause" : "resume");
+            if (m_miPauseResume)
+                m_miPauseResume.Text(m_isPaused ? L"Resume" : L"Pause");
+        });
+        mDevice.Items().Append(m_miPauseResume);
+        mDevice.Items().Append(makeItem(L"Restart", [this]() {
+            if (m_device.isLiveQemuRunning) {
+                m_isPaused = false;
+                if (m_miPauseResume)
+                    m_miPauseResume.Text(L"Pause");
+                m_app->Bridge().SendMachineOp(m_device.id, "reset");
+            }
+        }));
         mDevice.Items().Append(makeItem(L"Shut down", [this]() { ShutDownAndClose(); }));
         m_menuBar.Items().Append(mDevice);
 
@@ -605,6 +634,7 @@ class DeviceWindow {
         miCapBezel.IsChecked(m_app->Settings().includeBezelInCapture);
         miCapBezel.Click([this, miCapBezel](auto const &, auto const &) {
             m_app->Settings().includeBezelInCapture = miCapBezel.IsChecked();
+            m_app->SaveSettings();
         });
         mCap.Items().Append(miCapBezel);
 
@@ -731,18 +761,6 @@ class DeviceWindow {
         m_cmdBar.PrimaryCommands().Append(m_shotBtn);
 
         m_commandRow.Children().Append(m_cmdBar);
-
-        // Single non-redundant recording elapsed pill (replaces m_recBtn while recording)
-        m_recBadge = wuxc::Button();
-        m_recBadge.Visibility(wux::Visibility::Collapsed);
-        m_recBadge.VerticalAlignment(wux::VerticalAlignment::Center);
-        m_recBadge.Margin(wux::ThicknessHelper::FromLengths(4, 0, 8, 0));
-        m_recBadge.Background(ThemeBrush(L"SystemFillColorCriticalBrush"));
-        m_recBadge.Foreground(MakeBrush(0xFF, 0xFF, 0xFF, 0xFF));
-        wuxc::ToolTipService::SetToolTip(m_recBadge, winrt::box_value(L"Stop recording (Ctrl+Shift+R)"));
-        m_recBadge.Click([this](auto const &, auto const &) { ToggleRecording(); });
-        wuxc::Grid::SetColumn(m_recBadge, 1);
-        m_commandRow.Children().Append(m_recBadge);
 
         // Tools DropDown button — shown ONLY in Narrow/Snapped mode when the right Inspector Rail collapses
         m_toolsDropBtn = muxc::DropDownButton();
@@ -877,7 +895,7 @@ class DeviceWindow {
         m_guestAppsPanel = nullptr;
         m_guestAppsStatus = nullptr;
         m_filesListPanel = nullptr;
-        m_filesPathText = nullptr;
+        m_filesBreadcrumb = nullptr;
         m_filesStatusText = nullptr;
         m_storeStatusText = nullptr;
         m_storeListPanel = nullptr;
@@ -1229,12 +1247,34 @@ class DeviceWindow {
         }
     }
 
+    void UpdateFilesBreadcrumb(std::string const &path) {
+        if (!m_filesBreadcrumb)
+            return;
+        auto crumbs = winrt::single_threaded_observable_vector<wf::IInspectable>();
+        crumbs.Append(winrt::box_value(Utf8ToWide(m_device.displayName)));
+        size_t pos = 0;
+        while (pos < path.size()) {
+            while (pos < path.size() && path[pos] == '/')
+                ++pos;
+            if (pos >= path.size())
+                break;
+            size_t next = path.find('/', pos);
+            std::string seg = (next == std::string::npos) ? path.substr(pos) : path.substr(pos, next - pos);
+            if (!seg.empty())
+                crumbs.Append(winrt::box_value(Utf8ToWide(seg)));
+            if (next == std::string::npos)
+                break;
+            pos = next + 1;
+        }
+        m_filesBreadcrumb.ItemsSource(crumbs);
+    }
+
     void RefreshGuestFilesPanel() {
-        if (!m_filesListPanel || !m_filesPathText || !m_filesStatusText)
+        if (!m_filesListPanel || !m_filesStatusText)
             return;
         auto gs = m_app->Bridge().GetGuestState(m_device.id);
         m_guestFilesPath = gs.filesPath.empty() ? "/var/mobile/Media" : gs.filesPath;
-        m_filesPathText.Text(Utf8ToWide(m_guestFilesPath));
+        UpdateFilesBreadcrumb(m_guestFilesPath);
         m_filesStatusText.Text(
             Utf8ToWide(gs.filesStatus.empty() ? (gs.agentAlive ? "" : "Waiting for guest agent") : gs.filesStatus));
         m_filesListPanel.Children().Clear();
@@ -1313,13 +1353,36 @@ class DeviceWindow {
         wuxc::StackPanel sp;
         sp.Spacing(10);
 
-        m_filesPathText = wuxc::TextBlock();
-        m_filesPathText.FontFamily(wuxm::FontFamily(L"Cascadia Mono, Consolas"));
-        m_filesPathText.FontSize(12);
-        m_filesPathText.TextTrimming(wux::TextTrimming::CharacterEllipsis);
-        m_filesPathText.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
-        m_filesPathText.Text(Utf8ToWide(m_guestFilesPath));
-        sp.Children().Append(m_filesPathText);
+        m_filesBreadcrumb = muxc::BreadcrumbBar();
+        m_filesBreadcrumb.ItemClicked(
+            [this](muxc::BreadcrumbBar const &, muxc::BreadcrumbBarItemClickedEventArgs const &args) {
+                int idx = args.Index();
+                if (idx <= 0) {
+                    m_guestFilesPath = "/";
+                } else {
+                    std::string built;
+                    int segCount = 0;
+                    size_t pos = 0;
+                    while (pos < m_guestFilesPath.size() && segCount < idx) {
+                        while (pos < m_guestFilesPath.size() && m_guestFilesPath[pos] == '/')
+                            ++pos;
+                        if (pos >= m_guestFilesPath.size())
+                            break;
+                        size_t next = m_guestFilesPath.find('/', pos);
+                        std::string seg = (next == std::string::npos) ? m_guestFilesPath.substr(pos)
+                                                                      : m_guestFilesPath.substr(pos, next - pos);
+                        built += "/" + seg;
+                        ++segCount;
+                        if (next == std::string::npos)
+                            break;
+                        pos = next + 1;
+                    }
+                    m_guestFilesPath = built.empty() ? "/" : built;
+                }
+                m_app->Bridge().ListGuestFiles(m_device.id, m_guestFilesPath);
+            });
+        UpdateFilesBreadcrumb(m_guestFilesPath);
+        sp.Children().Append(m_filesBreadcrumb);
 
         wuxc::StackPanel actions;
         actions.Orientation(wuxc::Orientation::Horizontal);
@@ -1583,6 +1646,46 @@ class DeviceWindow {
             sp.Children().Append(makeExpander(L"Location and tilt", sens, false));
         }
 
+        // Power & USB (native WinUI Slider + ToggleSwitches)
+        {
+            wuxc::StackPanel pwr;
+            pwr.Spacing(10);
+
+            wuxc::Slider batSlider;
+            batSlider.Header(winrt::box_value(L"Battery level"));
+            batSlider.Minimum(0);
+            batSlider.Maximum(100);
+            batSlider.Value(m_batteryLevel);
+            batSlider.ValueChanged([this](auto const &, wuxcp::RangeBaseValueChangedEventArgs const &args) {
+                int next = static_cast<int>(std::lround(args.NewValue()));
+                if (next != m_batteryLevel) {
+                    m_batteryLevel = next;
+                    m_app->Bridge().SetBattery(m_device.id, m_batteryLevel, m_isCharging);
+                }
+            });
+            pwr.Children().Append(batSlider);
+
+            wuxc::ToggleSwitch chgToggle;
+            chgToggle.Header(winrt::box_value(L"Charging"));
+            chgToggle.IsOn(m_isCharging);
+            chgToggle.Toggled([this, chgToggle](auto const &, auto const &) {
+                m_isCharging = chgToggle.IsOn();
+                m_app->Bridge().SetBattery(m_device.id, m_batteryLevel, m_isCharging);
+            });
+            pwr.Children().Append(chgToggle);
+
+            wuxc::ToggleSwitch usbToggle;
+            usbToggle.Header(winrt::box_value(L"USB connected"));
+            usbToggle.IsOn(m_usbConnected);
+            usbToggle.Toggled([this, usbToggle](auto const &, auto const &) {
+                m_usbConnected = usbToggle.IsOn();
+                m_app->Bridge().SetUSB(m_device.id, m_usbConnected);
+            });
+            pwr.Children().Append(usbToggle);
+
+            sp.Children().Append(makeExpander(L"Power and USB", pwr, false));
+        }
+
         return sp;
     }
 
@@ -1752,56 +1855,6 @@ class DeviceWindow {
         }
     }
 
-    void ToggleRecording() {
-        m_isRecording = !m_isRecording;
-        if (m_isRecording) {
-            m_recStart = std::chrono::steady_clock::now();
-            m_lastRecSecs = -1;
-            if (m_recBtn)
-                m_recBtn.Visibility(wux::Visibility::Collapsed);
-            if (m_recBadge)
-                m_recBadge.Visibility(wux::Visibility::Visible);
-            if (m_miRecord)
-                m_miRecord.Text(L"Stop recording");
-            if (m_narrowRecord)
-                m_narrowRecord.Text(L"Stop recording");
-            if (m_hwnd)
-                NativeDialogs::SetTaskbarProgress(m_hwnd, TBPF_ERROR, 100, 100);
-            UpdateRecordingClock();
-            AppendLog(L"Started recording");
-        } else {
-            if (m_recBtn)
-                m_recBtn.Visibility(wux::Visibility::Visible);
-            if (m_recBadge)
-                m_recBadge.Visibility(wux::Visibility::Collapsed);
-            if (m_miRecord)
-                m_miRecord.Text(L"Start recording");
-            if (m_narrowRecord)
-                m_narrowRecord.Text(L"Start recording");
-            if (m_hwnd)
-                NativeDialogs::SetTaskbarProgress(m_hwnd, TBPF_NOPROGRESS);
-            auto secs =
-                std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - m_recStart).count();
-            wchar_t msg[128];
-            swprintf_s(msg, L"Saved %lld s recording to Videos\\Light Touch.", secs);
-            ShowBanner(muxc::InfoBarSeverity::Success, L"Recording saved", msg, L"Open folder",
-                       [folder = m_app->Settings().recordingFolder]() { NativeDialogs::OpenFolderInExplorer(folder); });
-        }
-    }
-
-    void UpdateRecordingClock() {
-        if (!m_recBadge)
-            return;
-        auto secs =
-            std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - m_recStart).count();
-        if (secs == m_lastRecSecs)
-            return;
-        m_lastRecSecs = secs;
-        wchar_t buf[32];
-        swprintf_s(buf, L"● Stop  %02lld:%02lld", secs / 60, secs % 60);
-        m_recBadge.Content(winrt::box_value(buf));
-    }
-
     void ToggleFullScreen() {
         if (!m_hwnd)
             return;
@@ -1926,15 +1979,12 @@ class DeviceWindow {
     wuxc::Button m_narrowMenuBtn{nullptr};
     wuxc::ToggleMenuFlyoutItem m_miBezel{nullptr};
     wuxc::ToggleMenuFlyoutItem m_miFullScreen{nullptr};
-    wuxc::MenuFlyoutItem m_miRecord{nullptr};
+    wuxc::MenuFlyoutItem m_miPauseResume{nullptr};
     wuxc::ToggleMenuFlyoutItem m_narrowBezel{nullptr};
     wuxc::ToggleMenuFlyoutItem m_narrowFullScreen{nullptr};
-    wuxc::MenuFlyoutItem m_narrowRecord{nullptr};
     wuxc::Grid m_commandRow{nullptr};
     wuxc::CommandBar m_cmdBar{nullptr};
     wuxc::AppBarButton m_shotBtn{nullptr};
-    wuxc::AppBarButton m_recBtn{nullptr};
-    wuxc::Button m_recBadge{nullptr};
     muxc::DropDownButton m_toolsDropBtn{nullptr};
     muxc::InfoBar m_infoBar{nullptr};
 
@@ -1952,7 +2002,7 @@ class DeviceWindow {
     wuxc::StackPanel m_storeListPanel{nullptr};
     wuxc::TextBlock m_guestAppsStatus{nullptr};
     wuxc::StackPanel m_guestAppsPanel{nullptr};
-    wuxc::TextBlock m_filesPathText{nullptr};
+    muxc::BreadcrumbBar m_filesBreadcrumb{nullptr};
     wuxc::TextBlock m_filesStatusText{nullptr};
     wuxc::StackPanel m_filesListPanel{nullptr};
     std::function<void()> m_populateInstalledFn;
@@ -1966,13 +2016,14 @@ class DeviceWindow {
     bool m_isNarrow = false;
     bool m_isFullScreen = false;
     bool m_alwaysOnTop = false;
+    bool m_isPaused = false;
     LONG m_savedStyle = 0;
     WINDOWPLACEMENT m_savedPlacement{sizeof(WINDOWPLACEMENT)};
     int m_focusRegion = 1;
 
-    bool m_isRecording = false;
-    std::chrono::steady_clock::time_point m_recStart{};
-    int64_t m_lastRecSecs = -1;
+    int m_batteryLevel = 100;
+    bool m_isCharging = true;
+    bool m_usbConnected = true;
 
     // Persistent per-device tool drafts (survive snapping / narrow mode!)
     std::string m_appsSearchDraft;
