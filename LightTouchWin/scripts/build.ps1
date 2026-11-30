@@ -64,6 +64,13 @@ if (Test-Path $macAssets) {
     }
 }
 
+# Stage cross-platform device icons exported from macOS CoreTypes
+$deviceIcons = "$root\..\Assets\DeviceIcons"
+if (Test-Path $deviceIcons) {
+    New-Item -ItemType Directory -Force -Path "$outDir\assets\icons" | Out-Null
+    Copy-Item -Force "$deviceIcons\*.png" "$outDir\assets\icons\"
+}
+
 # Stage firmware-catalog.json beside LightTouchWin.exe
 $catalogCandidates = @(
     "$root\..\LightTouchMac\Resources\firmware-catalog.json",

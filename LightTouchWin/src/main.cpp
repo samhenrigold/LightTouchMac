@@ -6,19 +6,62 @@
 #include "DevicePropertiesWindow.h"
 #include "DeviceWindow.h"
 
-void AppController::ShowDevicesWindow(bool goToSettings) {
-    if (!m_devicesWindow) {
-        m_devicesWindow = new DevicesWindow(this);
-        if (!m_devicesWindow->Create()) {
-            delete m_devicesWindow;
-            m_devicesWindow = nullptr;
-            return;
+void AppController::ShowMainWindow(std::string const &initialDeviceID, bool autoBootQemu, bool openTools) {
+    if (m_mainWindow) {
+        if (!initialDeviceID.empty()) {
+            m_mainWindow->SelectDevice(initialDeviceID, autoBootQemu);
+        }
+        if (openTools) {
+            m_mainWindow->OpenTool(DeviceWindow::ToolKind::Apps);
+        }
+        m_mainWindow->Activate();
+        return;
+    }
+
+    DeviceRecord initialDev{};
+    if (!initialDeviceID.empty()) {
+        if (auto found = FindDevice(initialDeviceID)) {
+            initialDev = *found;
         }
     }
-    if (goToSettings) {
-        m_devicesWindow->NavigateTo(DevicesWindow::Page::Settings);
+    if (initialDev.id.empty() && !m_devices.empty()) {
+        for (auto const &d : m_devices) {
+            if (d.isBootableLocally) {
+                initialDev = d;
+                break;
+            }
+        }
+        if (initialDev.id.empty()) {
+            initialDev = m_devices[0];
+        }
     }
-    m_devicesWindow->Activate();
+
+    m_mainWindow = new DeviceWindow(this, initialDev);
+    if (!m_mainWindow->Create(0, autoBootQemu)) {
+        delete m_mainWindow;
+        m_mainWindow = nullptr;
+        return;
+    }
+    if (openTools) {
+        m_mainWindow->OpenTool(DeviceWindow::ToolKind::Apps);
+    }
+    RefreshDeviceCache();
+    NotifyAllWindows();
+    m_mainWindow->Activate();
+}
+
+void AppController::ShowDevicesWindow(bool goToSettings) {
+    if (!m_mainWindow) {
+        ShowMainWindow("", false, false);
+    }
+    if (m_mainWindow) {
+        if (goToSettings) {
+            m_mainWindow->ShowSection(DeviceWindow::MainSection::Settings);
+        } else {
+            m_mainWindow->ShowSection(DeviceWindow::MainSection::Device);
+        }
+        m_mainWindow->Activate();
+    }
 }
 
 void AppController::ShowAddDeviceWindow(HWND ownerHwnd, std::wstring const &initialIpsw) {
@@ -28,6 +71,8 @@ void AppController::ShowAddDeviceWindow(HWND ownerHwnd, std::wstring const &init
     }
     m_addDeviceWindow = new AddDeviceWindow(this);
     HWND owner = ownerHwnd ? ownerHwnd : GetActiveWindow();
+    if (!owner && m_mainWindow)
+        owner = m_mainWindow->Handle();
     if (!owner && m_devicesWindow)
         owner = m_devicesWindow->Handle();
     if (!m_addDeviceWindow->Create(owner, initialIpsw)) {
@@ -45,7 +90,7 @@ void AppController::ShowDevicePropertiesWindow(std::string const &deviceID, HWND
     auto dev = FindDevice(deviceID);
     if (!dev)
         return;
-    HWND owner = ownerHwnd ? ownerHwnd : (m_devicesWindow ? m_devicesWindow->Handle() : nullptr);
+    HWND owner = ownerHwnd ? ownerHwnd : (m_mainWindow ? m_mainWindow->Handle() : nullptr);
     auto *win = new DevicePropertiesWindow(this, *dev);
     m_propsWindows[deviceID] = win;
     if (!win->Create(owner)) {
@@ -74,36 +119,27 @@ void AppController::OnDevicePropertiesWindowClosed(std::string const &deviceID) 
 }
 
 void AppController::OpenOrActivateDevice(std::string const &deviceID, bool autoBootQemu) {
-    // Persistent DeviceID deduplication: opening a device twice brings the same window forward
-    auto it = m_deviceWindows.find(deviceID);
-    if (it != m_deviceWindows.end() && it->second) {
-        it->second->Activate();
-        return;
-    }
-
-    auto dev = FindDevice(deviceID);
-    if (!dev)
-        return;
-
-    int offset = static_cast<int>(m_deviceWindows.size());
-    auto *win = new DeviceWindow(this, *dev);
-    m_deviceWindows[deviceID] = win;
-    if (!win->Create(offset, autoBootQemu)) {
-        m_deviceWindows.erase(deviceID);
-        delete win;
-        return;
-    }
-    RefreshDeviceCache();
-    NotifyAllWindows();
-    // Ensure newly opened device window stays firmly above a maximized DevicesWindow
-    win->Activate();
+    ShowMainWindow(deviceID, autoBootQemu, false);
 }
 
 void AppController::ShutDownDevice(std::string const &deviceID) {
-    auto it = m_deviceWindows.find(deviceID);
-    if (it != m_deviceWindows.end() && it->second && it->second->Handle()) {
-        PostMessageW(it->second->Handle(), WM_CLOSE, 0, 0);
+    if (m_mainWindow) {
+        m_mainWindow->ShutDownDeviceById(deviceID);
+    } else {
+        m_bridge.StopDevice(deviceID);
+        MarkDeviceRunning(deviceID, false);
     }
+}
+
+void AppController::OnMainWindowClosed() {
+    for (auto const &[id, _] : m_runningDevices) {
+        m_bridge.StopDevice(id);
+    }
+    m_runningDevices.clear();
+    auto *w = m_mainWindow;
+    m_mainWindow = nullptr;
+    delete w;
+    CheckExitIfNoWindows();
 }
 
 void AppController::OnDevicesWindowClosed() {
@@ -114,8 +150,8 @@ void AppController::OnDevicesWindowClosed() {
 }
 
 void AppController::OnDeviceWindowClosed(std::string const &deviceID) {
-    // Closing a device window shuts down its active session
     m_bridge.StopDevice(deviceID);
+    m_runningDevices.erase(deviceID);
     auto it = m_deviceWindows.find(deviceID);
     if (it != m_deviceWindows.end()) {
         auto *w = it->second;
@@ -128,6 +164,8 @@ void AppController::OnDeviceWindowClosed(std::string const &deviceID) {
 }
 
 void AppController::ApplyThemeToAllWindows() {
+    if (m_mainWindow)
+        m_mainWindow->ApplyTheme();
     if (m_devicesWindow)
         m_devicesWindow->ApplyTheme();
     if (m_addDeviceWindow)
@@ -143,6 +181,8 @@ void AppController::ApplyThemeToAllWindows() {
 }
 
 void AppController::NotifyAllWindows() {
+    if (m_mainWindow)
+        m_mainWindow->RefreshFromModel();
     if (m_devicesWindow)
         m_devicesWindow->RefreshFromModel();
     for (auto &[id, win] : m_propsWindows) {
@@ -182,7 +222,7 @@ bool AppController::PreTranslateAny(MSG *msg) {
 }
 
 void AppController::CheckExitIfNoWindows() {
-    if (!m_devicesWindow && !m_addDeviceWindow && m_propsWindows.empty() && m_deviceWindows.empty()) {
+    if (!m_mainWindow && !m_devicesWindow && !m_addDeviceWindow && m_propsWindows.empty() && m_deviceWindows.empty()) {
         PostQuitMessage(0);
     }
 }
@@ -212,33 +252,16 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
                                              : "Swift bridge not loaded (fallback mode)");
 
         std::wstring cmdLine = lpCmdLine ? lpCmdLine : L"";
-        controller.ShowDevicesWindow(false);
-
-        // Optional demo / showcase CLI flags for live ThinkPad visual verification:
-        //   --open-demo   opens the bundled iPod touch 2G device window side-by-side with Devices
-        //   --tools       opens the docked Controls/Apps pane on the device window
-        if (cmdLine.find(L"--open-demo") != std::wstring::npos) {
-            auto const &devs = controller.Devices();
-            std::string targetId;
-            for (auto const &d : devs) {
-                if (d.board == "n72ap") {
-                    targetId = d.id;
-                    break;
-                }
-            }
-            if (targetId.empty() && !devs.empty())
-                targetId = devs[0].id;
-            if (!targetId.empty()) {
-                bool bootLive = (cmdLine.find(L"--live-qemu") != std::wstring::npos);
-                controller.OpenOrActivateDevice(targetId, bootLive);
-                if (cmdLine.find(L"--tools") != std::wstring::npos) {
-                    auto it = controller.OpenDeviceWindows().find(targetId);
-                    if (it != controller.OpenDeviceWindows().end() && it->second) {
-                        it->second->OpenTool(DeviceWindow::ToolKind::Apps);
-                    }
-                }
+        std::string targetId;
+        for (auto const &d : controller.Devices()) {
+            if (d.board == "n72ap") {
+                targetId = d.id;
+                break;
             }
         }
+        bool openTools = (cmdLine.find(L"--tools") != std::wstring::npos);
+        bool bootLive = (cmdLine.find(L"--no-boot") == std::wstring::npos);
+        controller.ShowMainWindow(targetId, bootLive, openTools);
 
         MSG msg{};
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {

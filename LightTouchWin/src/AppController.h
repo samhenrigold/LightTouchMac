@@ -134,9 +134,10 @@ class AppController {
     void RefreshDeviceCache() {
         if (m_swiftConnected) {
             auto fresh = m_bridge.GetDevices();
-            // Merge transient local states (open window running state, preparation jobs)
+            // Merge transient local states (running sessions, preparation jobs)
             for (auto &d : fresh) {
-                if (m_deviceWindows.count(d.id)) {
+                if (m_runningDevices.count(d.id) || m_deviceWindows.count(d.id)) {
+                    d.isLiveQemuRunning = true;
                     d.status = "Running";
                 }
                 auto pit = m_prepJobs.find(d.id);
@@ -224,12 +225,25 @@ class AppController {
 
     bool HasActivePrepJobs() const { return !m_prepJobs.empty(); }
 
+    void MarkDeviceRunning(std::string const &deviceID, bool running) {
+        if (running)
+            m_runningDevices[deviceID] = true;
+        else
+            m_runningDevices.erase(deviceID);
+        RefreshDeviceCache();
+        NotifyAllWindows();
+    }
+
+    bool IsDeviceRunning(std::string const &deviceID) const { return m_runningDevices.count(deviceID) > 0; }
+
     // Window lifecycle & routing (defined in main.cpp after full window types are visible)
+    void ShowMainWindow(std::string const &initialDeviceID = "", bool autoBootQemu = true, bool openTools = false);
     void ShowDevicesWindow(bool goToSettings = false);
     void ShowAddDeviceWindow(HWND ownerHwnd = nullptr, std::wstring const &initialIpsw = L"");
     void ShowDevicePropertiesWindow(std::string const &deviceID, HWND ownerHwnd = nullptr);
     void OpenOrActivateDevice(std::string const &deviceID, bool autoBootQemu = true);
     void ShutDownDevice(std::string const &deviceID);
+    void OnMainWindowClosed();
     void OnDevicesWindowClosed();
     void OnAddDeviceWindowClosed();
     void OnDevicePropertiesWindowClosed(std::string const &deviceID);
@@ -242,6 +256,7 @@ class AppController {
     void RegisterXamlSource(HWND hwnd, wuxh::DesktopWindowXamlSource const &src) { m_xamlSources[hwnd] = src; }
     void UnregisterXamlSource(HWND hwnd) { m_xamlSources.erase(hwnd); }
 
+    DeviceWindow *GetMainWindow() const { return m_mainWindow; }
     DevicesWindow *GetDevicesWindow() const { return m_devicesWindow; }
     std::unordered_map<std::string, DeviceWindow *> const &OpenDeviceWindows() const { return m_deviceWindows; }
 
@@ -267,7 +282,9 @@ class AppController {
     AppSettings m_settings;
     std::vector<DeviceRecord> m_devices;
     std::unordered_map<std::string, PrepJob> m_prepJobs;
+    std::unordered_map<std::string, bool> m_runningDevices;
 
+    DeviceWindow *m_mainWindow = nullptr;
     DevicesWindow *m_devicesWindow = nullptr;
     AddDeviceWindow *m_addDeviceWindow = nullptr;
     std::unordered_map<std::string, DevicePropertiesWindow *> m_propsWindows;
