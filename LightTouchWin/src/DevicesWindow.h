@@ -204,9 +204,8 @@ class DevicesWindow {
                         if (dropped.size() >= 5 && _wcsicmp(dropped.c_str() + dropped.size() - 5, L".ipsw") == 0) {
                             self->m_app->ShowAddDeviceWindow(hwnd, dropped);
                         } else {
-                            self->ShowInfoBanner(muxc::InfoBarSeverity::Informational, L"Drop onto a device window",
-                                                 L"Drop .ipsw files here to add a device, or drop .ipa files onto a "
-                                                 L"running device window.");
+                            self->ShowInfoBanner(muxc::InfoBarSeverity::Informational, L"Unsupported file",
+                                                 L"Drop .ipsw files here, or drop .ipa files onto a device window.");
                         }
                     }
                     DragFinish(drop);
@@ -1171,8 +1170,8 @@ class DevicesWindow {
         m_app->RefreshDeviceCache();
         m_selectedDeviceID.clear();
         SyncDeviceList();
-        ShowInfoBanner(muxc::InfoBarSeverity::Informational, L"Removed from library",
-                       Utf8ToWide(removedName + " was removed. Its files on disk were kept."), L"Undo",
+        ShowInfoBanner(muxc::InfoBarSeverity::Informational, L"Removed",
+                       Utf8ToWide(removedName + " removed. Disk files kept."), L"Undo",
                        [this, removedId, removedName]() {
                            m_app->Bridge().AddDevice(removedId, removedName);
                            m_app->RefreshDeviceCache();
@@ -1258,7 +1257,7 @@ class DevicesWindow {
             NativeDialogs::OpenFolderInExplorer(Utf8ToWide(m_app->StateRoot()));
         });
         root.Children().Append(
-            MakeSettingsCard(L"\uE8EA", L"Personal devices", devCountStr.c_str(), openLib, &m_storageDevCount));
+            MakeSettingsCard(L"\uE8EA", L"Devices", devCountStr.c_str(), openLib, &m_storageDevCount));
 
         wuxc::Button refreshStorageBtn;
         refreshStorageBtn.Content(winrt::box_value(L"Refresh"));
@@ -1266,16 +1265,27 @@ class DevicesWindow {
             m_app->Bridge().RefreshStorage();
             NavigateTo(Page::Storage);
         });
-        std::wstring totalSub = st.measured ? (fmtBytes(st.totalBytes) + L" total (Decrypted & logs: " +
-                                               fmtBytes(st.decryptedBytes + st.logsBytes) + L")")
-                                            : L"Measuring storage usage…";
-        root.Children().Append(MakeSettingsCard(L"\uEDA2", L"Library footprint", totalSub.c_str(), refreshStorageBtn));
+        std::wstring totalSub = st.measured ? fmtBytes(st.totalBytes) : L"Calculating…";
+        root.Children().Append(MakeSettingsCard(L"\uEDA2", L"Total storage", totalSub.c_str(), refreshStorageBtn));
 
         wuxc::Button cleanBtn;
         cleanBtn.Content(winrt::box_value(L"Clean cache"));
         cleanBtn.IsEnabled(st.ipswBytes > 0);
+        cleanBtn.Click([this](auto const &, auto const &) {
+            std::error_code ec;
+            auto downloadsDir = std::filesystem::path(Utf8ToWide(m_app->StateRoot())) / L"Downloads";
+            if (std::filesystem::exists(downloadsDir, ec)) {
+                for (auto const &entry : std::filesystem::directory_iterator(downloadsDir, ec)) {
+                    if (entry.is_regular_file(ec) && entry.path().extension() == L".ipsw") {
+                        std::filesystem::remove(entry.path(), ec);
+                    }
+                }
+            }
+            m_app->Bridge().RefreshStorage();
+            NavigateTo(Page::Storage);
+        });
         std::wstring ipswSub = st.measured ? fmtBytes(st.ipswBytes) : L"0 B";
-        root.Children().Append(MakeSettingsCard(L"\uE74D", L"Downloaded IPSW cache", ipswSub.c_str(), cleanBtn));
+        root.Children().Append(MakeSettingsCard(L"\uE74D", L"Firmware cache", ipswSub.c_str(), cleanBtn));
 
         outer.Children().Append(root);
         sv.Content(outer);
@@ -1328,8 +1338,7 @@ class DevicesWindow {
                     m_app->ApplyThemeToAllWindows();
                 }
             });
-            root.Children().Append(
-                MakeSettingsCard(L"\uE790", L"App theme", L"Choose Light, Dark, or follow Windows", themeCombo));
+            root.Children().Append(MakeSettingsCard(L"\uE790", L"Theme", L"Light, Dark, or system", themeCombo));
         }
 
         addSectionTitle(L"Input and capture");
@@ -1411,8 +1420,8 @@ class DevicesWindow {
             bezelToggle.Toggled([this, bezelToggle](auto const &, auto const &) {
                 m_app->Settings().includeBezelInCapture = bezelToggle.IsOn();
             });
-            root.Children().Append(MakeSettingsCard(L"\uE8EA", L"Include device frame in captures",
-                                                    L"Applies to screenshots and recordings", bezelToggle));
+            root.Children().Append(
+                MakeSettingsCard(L"\uE8EA", L"Include device frame", L"Show bezel in captures", bezelToggle));
 
             wuxc::ComboBox clipCombo;
             clipCombo.Width(190);
@@ -1423,8 +1432,8 @@ class DevicesWindow {
             clipCombo.SelectionChanged([this, clipCombo](auto const &, auto const &) {
                 m_app->Settings().clipboardPolicy = std::max(0, clipCombo.SelectedIndex());
             });
-            root.Children().Append(MakeSettingsCard(L"\uE77F", L"Clipboard sharing",
-                                                    L"Share Windows clipboard with the focused device", clipCombo));
+            root.Children().Append(
+                MakeSettingsCard(L"\uE77F", L"Clipboard", L"Sync Windows clipboard with device", clipCombo));
         }
 
         addSectionTitle(L"About");
@@ -1435,7 +1444,7 @@ class DevicesWindow {
             m_copyDiagBtn = wuxc::Button();
             m_copyDiagBtn.Content(winrt::box_value(L"Copy diagnostics"));
             m_copyDiagBtn.Click([this](auto const &, auto const &) {
-                std::wstring diag = L"Light Touch for Windows x64\r\nWinUI 2.7.3 + Swift LightTouchCore";
+                std::wstring diag = L"Light Touch (Windows x64)\r\nState: " + Utf8ToWide(m_app->StateRoot());
                 NativeDialogs::CopyTextToClipboard(m_hwnd, diag);
                 if (m_copyDiagBtn)
                     m_copyDiagBtn.Content(winrt::box_value(L"Copied"));
@@ -1443,13 +1452,13 @@ class DevicesWindow {
                     SetTimer(m_hwnd, kCopiedTimerId, 2000, nullptr);
             });
             wuxc::Button logBtn;
-            logBtn.Content(winrt::box_value(L"Open logs"));
-            logBtn.Click([](auto const &, auto const &) {
-                NativeDialogs::OpenFolderInExplorer(L"C:\\Users\\shg\\Developer\\LightTouchWindows\\build");
+            logBtn.Content(winrt::box_value(L"Open state folder"));
+            logBtn.Click([this](auto const &, auto const &) {
+                NativeDialogs::OpenFolderInExplorer(Utf8ToWide(m_app->StateRoot()));
             });
             btns.Children().Append(m_copyDiagBtn);
             btns.Children().Append(logBtn);
-            root.Children().Append(MakeSettingsCard(L"\uE946", L"Light Touch for Windows", L"x64 · Version 0.1", btns));
+            root.Children().Append(MakeSettingsCard(L"\uE946", L"Light Touch", L"Windows x64", btns));
         }
 
         outer.Children().Append(root);

@@ -186,7 +186,7 @@ class DevicePropertiesWindow {
     wuxm::Brush ThemeBrush(wchar_t const *key) { return SemanticBrushForTheme(key, m_app->Settings().themeMode); }
 
     std::wstring DeviceFolderPath() const {
-        return L"C:\\Users\\shg\\Developer\\LightTouchWindows\\State\\library\\" + Utf8ToWide(m_device.id);
+        return Utf8ToWide(m_app->StateRoot()) + L"\\Overlays\\" + Utf8ToWide(m_device.id);
     }
 
     void BuildUI() {

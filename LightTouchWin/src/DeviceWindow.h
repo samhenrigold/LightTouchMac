@@ -106,6 +106,7 @@ class DeviceWindow {
             SetWindowTextW(m_hwnd, title.c_str());
         }
         RefreshStoreResults();
+        RefreshGuestViews();
     }
 
     void ApplyTheme() {
@@ -219,6 +220,9 @@ class DeviceWindow {
                 case WM_SIZE: {
                     int w = LOWORD(lParam);
                     int h = HIWORD(lParam);
+                    if (self->m_device.isLiveQemuRunning) {
+                        self->m_app->Bridge().SetScreenVisible(self->m_device.id, wParam != SIZE_MINIMIZED);
+                    }
                     if (self->m_islandHwnd) {
                         SetWindowPos(self->m_islandHwnd, nullptr, 0, 0, w, h,
                                      SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOZORDER);
@@ -343,9 +347,14 @@ class DeviceWindow {
             } else if (ctrl && shift && key == winrt::Windows::System::VirtualKey::S) {
                 TakeScreenshot();
                 e.Handled(true);
-            } else if (ctrl && shift && key == winrt::Windows::System::VirtualKey::R) {
-                ToggleRecording();
-                e.Handled(true);
+            } else if (ctrl && !shift && key == winrt::Windows::System::VirtualKey::V) {
+                if (m_device.isLiveQemuRunning && m_app->Settings().clipboardPolicy != 0) {
+                    auto clip = NativeDialogs::ReadClipboardText(m_hwnd);
+                    if (!clip.empty()) {
+                        m_app->Bridge().SendPaste(m_device.id, clip);
+                        e.Handled(true);
+                    }
+                }
             } else if (ctrl && !shift && key == winrt::Windows::System::VirtualKey::W) {
                 PostMessageW(m_hwnd, WM_CLOSE, 0, 0);
                 e.Handled(true);
@@ -589,10 +598,6 @@ class DeviceWindow {
         miShot.KeyboardAcceleratorTextOverride(L"Ctrl+Shift+S");
         mCap.Items().Append(miShot);
 
-        m_miRecord = makeItem(L"Start recording", [this]() { ToggleRecording(); });
-        m_miRecord.KeyboardAcceleratorTextOverride(L"Ctrl+Shift+R");
-        mCap.Items().Append(m_miRecord);
-
         mCap.Items().Append(wuxc::MenuFlyoutSeparator());
 
         wuxc::ToggleMenuFlyoutItem miCapBezel;
@@ -613,8 +618,8 @@ class DeviceWindow {
         mHelp.Title(L"Help");
         SetAccessKey(mHelp, L"H");
         mHelp.Items().Append(makeItem(L"Keyboard shortcuts", [this]() {
-            ShowBanner(muxc::InfoBarSeverity::Informational, L"Keyboard shortcuts",
-                       L"F6: Cycle focus  •  F11: Full screen  •  Ctrl+Shift+S: Screenshot  •  Ctrl+Shift+R: Record");
+            ShowBanner(muxc::InfoBarSeverity::Informational, L"Shortcuts",
+                       L"F6: Focus  •  F11: Full screen  •  Ctrl+V: Paste  •  Ctrl+Shift+S: Screenshot");
         }));
         mHelp.Items().Append(makeItem(L"About Light Touch", [this]() { m_app->ShowDevicesWindow(true); }));
         m_menuBar.Items().Append(mHelp);
@@ -652,9 +657,6 @@ class DeviceWindow {
         auto nShot = makeItem(L"Screenshot", [this]() { TakeScreenshot(); });
         nShot.KeyboardAcceleratorTextOverride(L"Ctrl+Shift+S");
         nf.Items().Append(nShot);
-        m_narrowRecord = makeItem(L"Start recording", [this]() { ToggleRecording(); });
-        m_narrowRecord.KeyboardAcceleratorTextOverride(L"Ctrl+Shift+R");
-        nf.Items().Append(m_narrowRecord);
         nf.Items().Append(wuxc::MenuFlyoutSeparator());
         m_narrowBezel = wuxc::ToggleMenuFlyoutItem();
         m_narrowBezel.Text(L"Show device frame");
@@ -703,7 +705,7 @@ class DeviceWindow {
         wuxc::AppBarButton homeBtn;
         homeBtn.Icon(MakeGlyph(L"\uE80F"));
         homeBtn.Label(L"Home");
-        wuxc::ToolTipService::SetToolTip(homeBtn, winrt::box_value(L"Press Home button"));
+        wuxc::ToolTipService::SetToolTip(homeBtn, winrt::box_value(L"Home"));
         homeBtn.Click([this](auto const &, auto const &) {
             if (m_displayView)
                 m_displayView->TriggerHomeButton();
@@ -713,7 +715,7 @@ class DeviceWindow {
         wuxc::AppBarButton rotBtn;
         rotBtn.Icon(MakeGlyph(L"\uE7AD"));
         rotBtn.Label(L"Rotate");
-        wuxc::ToolTipService::SetToolTip(rotBtn, winrt::box_value(L"Rotate clockwise"));
+        wuxc::ToolTipService::SetToolTip(rotBtn, winrt::box_value(L"Rotate"));
         rotBtn.Click([this](auto const &, auto const &) {
             if (m_displayView)
                 m_displayView->RotateClockwise();
@@ -724,16 +726,9 @@ class DeviceWindow {
         m_shotBtn = wuxc::AppBarButton();
         m_shotBtn.Icon(MakeGlyph(L"\uE722"));
         m_shotBtn.Label(L"Screenshot");
-        wuxc::ToolTipService::SetToolTip(m_shotBtn, winrt::box_value(L"Take screenshot (Ctrl+Shift+S)"));
+        wuxc::ToolTipService::SetToolTip(m_shotBtn, winrt::box_value(L"Screenshot (Ctrl+Shift+S)"));
         m_shotBtn.Click([this](auto const &, auto const &) { TakeScreenshot(); });
         m_cmdBar.PrimaryCommands().Append(m_shotBtn);
-
-        m_recBtn = wuxc::AppBarButton();
-        m_recBtn.Icon(MakeGlyph(L"\uE7C8"));
-        m_recBtn.Label(L"Record");
-        wuxc::ToolTipService::SetToolTip(m_recBtn, winrt::box_value(L"Start recording (Ctrl+Shift+R)"));
-        m_recBtn.Click([this](auto const &, auto const &) { ToggleRecording(); });
-        m_cmdBar.PrimaryCommands().Append(m_recBtn);
 
         m_commandRow.Children().Append(m_cmdBar);
 
@@ -772,8 +767,8 @@ class DeviceWindow {
         };
         addToolItem(L"Apps", L"\uE71D", ToolKind::Apps);
         addToolItem(L"Files", L"\uE8B7", ToolKind::Files);
-        addToolItem(L"Controls & Carrier", L"\uE7F4", ToolKind::Controls);
-        addToolItem(L"Network & Wayback", L"\uE774", ToolKind::Network);
+        addToolItem(L"Controls", L"\uE7F4", ToolKind::Controls);
+        addToolItem(L"Network", L"\uE774", ToolKind::Network);
         tf.Items().Append(wuxc::MenuFlyoutSeparator());
         addToolItem(L"Advanced", L"\uE9D9", ToolKind::Advanced);
         m_toolsDropBtn.Flyout(tf);
@@ -878,6 +873,14 @@ class DeviceWindow {
         if (!m_toolBorder)
             return;
         m_logTextBlock = nullptr;
+        m_advancedMetaText = nullptr;
+        m_guestAppsPanel = nullptr;
+        m_guestAppsStatus = nullptr;
+        m_filesListPanel = nullptr;
+        m_filesPathText = nullptr;
+        m_filesStatusText = nullptr;
+        m_storeStatusText = nullptr;
+        m_storeListPanel = nullptr;
         if (m_activeTool == ToolKind::None) {
             m_toolBorder.Child(nullptr);
             return;
@@ -997,40 +1000,34 @@ class DeviceWindow {
         search.Text(Utf8ToWide(m_appsSearchDraft));
         storeSp.Children().Append(search);
 
-        // Tab 2 content: Installed (rebuilt live when an app is installed!)
+        // Tab 2 content: Installed (live from GuestAgent)
         wuxc::StackPanel instSp;
         instSp.Spacing(8);
         instSp.Margin(wux::ThicknessHelper::FromLengths(0, 6, 0, 0));
         instSp.Visibility(m_appsTabIsInstalled ? wux::Visibility::Visible : wux::Visibility::Collapsed);
 
-        auto populateInstalled = [this, instSp]() {
-            instSp.Children().Clear();
-            if (m_installedApps.empty()) {
-                wuxc::TextBlock empty;
-                empty.Text(L"No installed apps yet.");
-                empty.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
-                instSp.Children().Append(empty);
-                return;
-            }
-            for (auto const &appName : m_installedApps) {
-                wuxc::Border card;
-                card.Background(ThemeBrush(L"CardBackgroundFillColorDefaultBrush"));
-                card.BorderBrush(ThemeBrush(L"CardStrokeColorDefaultBrush"));
-                card.BorderThickness(wux::ThicknessHelper::FromUniformLength(1));
-                card.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(6));
-                card.Padding(wux::ThicknessHelper::FromLengths(10, 8, 10, 8));
-                wuxc::StackPanel row;
-                row.Orientation(wuxc::Orientation::Horizontal);
-                row.Spacing(10);
-                row.Children().Append(MakeGlyph(L"\uE71D", 16));
-                wuxc::TextBlock tb;
-                tb.Text(appName);
-                tb.VerticalAlignment(wux::VerticalAlignment::Center);
-                row.Children().Append(tb);
-                card.Child(row);
-                instSp.Children().Append(card);
-            }
-        };
+        wuxc::StackPanel instHeader;
+        instHeader.Orientation(wuxc::Orientation::Horizontal);
+        instHeader.Spacing(8);
+        wuxc::Button refreshAppsBtn;
+        refreshAppsBtn.Content(winrt::box_value(L"Refresh"));
+        refreshAppsBtn.Click([this](auto const &, auto const &) { m_app->Bridge().ListGuestApps(m_device.id); });
+        instHeader.Children().Append(refreshAppsBtn);
+        m_guestAppsStatus = wuxc::TextBlock();
+        m_guestAppsStatus.FontSize(12);
+        m_guestAppsStatus.VerticalAlignment(wux::VerticalAlignment::Center);
+        m_guestAppsStatus.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
+        instHeader.Children().Append(m_guestAppsStatus);
+        instSp.Children().Append(instHeader);
+
+        m_guestAppsPanel = wuxc::StackPanel();
+        m_guestAppsPanel.Spacing(6);
+        instSp.Children().Append(m_guestAppsPanel);
+
+        auto populateInstalled = [this]() { RefreshGuestAppsPanel(); };
+        if (m_appsTabIsInstalled && m_device.isLiveQemuRunning) {
+            m_app->Bridge().ListGuestApps(m_device.id);
+        }
         populateInstalled();
 
         m_storeStatusText = wuxc::TextBlock();
@@ -1064,14 +1061,16 @@ class DeviceWindow {
             }
         });
 
-        topNav.ItemInvoked([this, storeSp, instSp,
-                            populateInstalled](auto const &, muxc::NavigationViewItemInvokedEventArgs const &args) {
+        topNav.ItemInvoked([this, storeSp, instSp](auto const &, muxc::NavigationViewItemInvokedEventArgs const &args) {
             if (auto container = args.InvokedItemContainer()) {
                 if (auto tag = container.Tag().try_as<winrt::hstring>()) {
                     bool isStore = (*tag == L"store");
                     m_appsTabIsInstalled = !isStore;
-                    if (!isStore)
-                        populateInstalled();
+                    if (!isStore) {
+                        if (m_device.isLiveQemuRunning)
+                            m_app->Bridge().ListGuestApps(m_device.id);
+                        RefreshGuestAppsPanel();
+                    }
                     storeSp.Visibility(isStore ? wux::Visibility::Visible : wux::Visibility::Collapsed);
                     instSp.Visibility(isStore ? wux::Visibility::Collapsed : wux::Visibility::Visible);
                 }
@@ -1088,8 +1087,7 @@ class DeviceWindow {
         if (!m_storeListPanel || !m_storeStatusText)
             return;
         auto st = m_app->Bridge().GetStoreResults(m_device.id);
-        m_storeStatusText.Text(
-            Utf8ToWide(st.statusText.empty() ? "Search Legacy Store for compatible apps" : st.statusText));
+        m_storeStatusText.Text(Utf8ToWide(st.statusText));
         m_storeListPanel.Children().Clear();
 
         for (auto const &app : st.apps) {
@@ -1148,18 +1146,13 @@ class DeviceWindow {
             instBtn.Content(winrt::box_value(alreadyInstalled ? L"Installed" : L"Get"));
             instBtn.IsEnabled(!alreadyInstalled && app.compatible);
             instBtn.VerticalAlignment(wux::VerticalAlignment::Center);
-            instBtn.Click([this, instBtn, wname, url = app.downloadURL](auto const &, auto const &) {
-                instBtn.Content(winrt::box_value(L"Installed"));
-                instBtn.IsEnabled(false);
-                if (std::find(m_installedApps.begin(), m_installedApps.end(), wname) == m_installedApps.end()) {
-                    m_installedApps.push_back(wname);
-                }
-                if (m_populateInstalledFn)
-                    m_populateInstalledFn();
-                AppendLog(L"Legacy Store queued " + wname + L" (" + Utf8ToWide(url) + L")");
-                ShowBanner(muxc::InfoBarSeverity::Success, L"Queued " + wname,
-                           L"Ready for " + Utf8ToWide(m_device.displayName) + L".");
-            });
+            instBtn.Click(
+                [this, instBtn, wname, appName = app.name, url = app.downloadURL](auto const &, auto const &) {
+                    instBtn.Content(winrt::box_value(L"Downloading…"));
+                    instBtn.IsEnabled(false);
+                    m_app->Bridge().DownloadStoreIpa(m_device.id, appName, url);
+                    AppendLog(L"Downloading " + wname);
+                });
             wuxc::Grid::SetColumn(instBtn, 2);
             row.Children().Append(instBtn);
 
@@ -1168,95 +1161,210 @@ class DeviceWindow {
         }
     }
 
-    wux::UIElement BuildFilesTool() {
-        wuxc::StackPanel sp;
-        sp.Spacing(12);
-
-        // Native Windows 11 BreadcrumbBar
-        muxc::BreadcrumbBar crumb;
-        auto crumbs = winrt::single_threaded_observable_vector<wf::IInspectable>();
-        crumbs.Append(winrt::box_value(Utf8ToWide(m_device.displayName)));
-        crumbs.Append(winrt::box_value(L"Media"));
-        crumbs.Append(winrt::box_value(L"DCIM"));
-        crumb.ItemsSource(crumbs);
-        sp.Children().Append(crumb);
-
-        wuxc::StackPanel actions;
-        actions.Orientation(wuxc::Orientation::Horizontal);
-        actions.Spacing(8);
-        wuxc::Button importBtn;
-        importBtn.Content(winrt::box_value(L"Import media…"));
-        importBtn.Click([this](auto const &, auto const &) {
-            auto picked = NativeDialogs::PickFileOpen(m_hwnd, L"Import Media to Device", L"Media Files",
-                                                      L"*.png;*.jpg;*.mp3;*.m4a");
-            if (picked) {
-                ShowBanner(muxc::InfoBarSeverity::Success, L"Media imported",
-                           L"Copied " + std::filesystem::path(*picked).filename().wstring() +
-                               L" into guest Media library.");
+    void RefreshGuestViews() {
+        auto gs = m_app->Bridge().GetGuestState(m_device.id);
+        if (!gs.transferStatus.empty() && gs.transferStatus != m_lastTransferStatus) {
+            m_lastTransferStatus = gs.transferStatus;
+            AppendLog(Utf8ToWide(gs.transferStatus));
+            if (gs.transferStatus.find("failed") != std::string::npos) {
+                ShowBanner(muxc::InfoBarSeverity::Error, L"Transfer failed", Utf8ToWide(gs.transferStatus));
+            } else if (gs.transferStatus.find("Saved ") == 0 || gs.transferStatus.find("Uploaded ") == 0 ||
+                       gs.transferStatus.find("Downloaded ") == 0) {
+                ShowBanner(muxc::InfoBarSeverity::Success, Utf8ToWide(gs.transferStatus), L"");
             }
-        });
-        actions.Children().Append(importBtn);
-
-        wuxc::Button saveBtn;
-        saveBtn.Content(winrt::box_value(L"Save to PC…"));
-        saveBtn.Click([this](auto const &, auto const &) {
-            auto picked = NativeDialogs::PickFileSave(m_hwnd, L"Save Guest File to PC", L"IMG_0001.PNG",
-                                                      L"PNG Image (*.png)", L"*.png");
-            if (picked) {
-                std::vector<uint8_t> bgra;
-                int w = 0, h = 0;
-                if (m_displayView) {
-                    m_displayView->GetCaptureFramebuffer(false, bgra, w, h);
-                    NativeDialogs::SaveBgraToPng(*picked, bgra.data(), w, h);
-                }
-                ShowBanner(muxc::InfoBarSeverity::Success, L"Saved to PC", *picked);
+        }
+        RefreshGuestAppsPanel();
+        RefreshGuestFilesPanel();
+        if (m_advancedMetaText) {
+            std::wstring agentStr =
+                gs.agentAlive ? L"Connected" : (m_device.isLiveQemuRunning ? L"Waiting" : L"Offline");
+            std::wstring txt = L"Device: " + Utf8ToWide(m_device.displayName) + L"\nBoard: " +
+                               Utf8ToWide(m_device.board + " (" + m_device.build + ")") + L"\nStatus: " +
+                               Utf8ToWide(m_device.status) + L"\nGuest agent: " + agentStr;
+            if (!gs.frontmost.empty()) {
+                txt += L"\nFrontmost: " + Utf8ToWide(gs.frontmost);
             }
-        });
-        actions.Children().Append(saveBtn);
-        sp.Children().Append(actions);
+            m_advancedMetaText.Text(txt);
+        }
+    }
 
-        // Native selectable ListView with Fluent folder/file glyphs
-        wuxc::ListView list;
-        list.SelectionMode(wuxc::ListViewSelectionMode::Single);
-        list.ItemContainerTransitions().Clear();
-        std::wstring imgSub =
-            L"PNG image · " + std::to_wstring(m_device.screenWidth) + L" × " + std::to_wstring(m_device.screenHeight);
-        struct FileRow {
-            wchar_t const *name;
-            std::wstring sub;
-            bool isFolder;
-        };
-        const FileRow entries[] = {{L"100APPLE", L"Folder", true},
-                                   {L"IMG_0001.PNG", imgSub, false},
-                                   {L"Downloads", L"Folder", true},
-                                   {L"Recordings", L"Folder", true}};
-        for (auto const &e : entries) {
-            wuxc::ListViewItem lvi;
-            lvi.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
-            lvi.Padding(wux::ThicknessHelper::FromLengths(8, 6, 8, 6));
+    void RefreshGuestAppsPanel() {
+        if (!m_guestAppsPanel || !m_guestAppsStatus)
+            return;
+        auto gs = m_app->Bridge().GetGuestState(m_device.id);
+        m_guestAppsStatus.Text(
+            Utf8ToWide(gs.appsStatus.empty() ? (gs.agentAlive ? "Ready" : "Waiting for guest agent") : gs.appsStatus));
+        m_guestAppsPanel.Children().Clear();
+        for (auto const &app : gs.apps) {
+            wuxc::Border card;
+            card.Background(ThemeBrush(L"CardBackgroundFillColorDefaultBrush"));
+            card.BorderBrush(ThemeBrush(L"CardStrokeColorDefaultBrush"));
+            card.BorderThickness(wux::ThicknessHelper::FromUniformLength(1));
+            card.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(6));
+            card.Padding(wux::ThicknessHelper::FromLengths(10, 8, 10, 8));
 
-            wuxc::StackPanel row;
-            row.Orientation(wuxc::Orientation::Horizontal);
-            row.Spacing(10);
-            auto ic = MakeGlyph(e.isFolder ? L"\uE8B7" : L"\uE8A5", 16);
+            wuxc::Grid row;
+            wuxc::ColumnDefinition c1, c2;
+            c1.Width(wux::GridLengthHelper::FromValueAndType(1, wux::GridUnitType::Star));
+            c2.Width(wux::GridLengthHelper::Auto());
+            row.ColumnDefinitions().Append(c1);
+            row.ColumnDefinitions().Append(c2);
+
+            wuxc::TextBlock tb;
+            tb.Text(Utf8ToWide(app.name));
+            tb.VerticalAlignment(wux::VerticalAlignment::Center);
+            tb.TextTrimming(wux::TextTrimming::CharacterEllipsis);
+            row.Children().Append(tb);
+
+            wuxc::Button openBtn;
+            openBtn.Content(winrt::box_value(L"Open"));
+            openBtn.Click([this, bid = app.bundleID](auto const &, auto const &) {
+                m_app->Bridge().LaunchGuestApp(m_device.id, bid);
+            });
+            wuxc::Grid::SetColumn(openBtn, 1);
+            row.Children().Append(openBtn);
+
+            card.Child(row);
+            m_guestAppsPanel.Children().Append(card);
+        }
+    }
+
+    void RefreshGuestFilesPanel() {
+        if (!m_filesListPanel || !m_filesPathText || !m_filesStatusText)
+            return;
+        auto gs = m_app->Bridge().GetGuestState(m_device.id);
+        m_guestFilesPath = gs.filesPath.empty() ? "/var/mobile/Media" : gs.filesPath;
+        m_filesPathText.Text(Utf8ToWide(m_guestFilesPath));
+        m_filesStatusText.Text(
+            Utf8ToWide(gs.filesStatus.empty() ? (gs.agentAlive ? "" : "Waiting for guest agent") : gs.filesStatus));
+        m_filesListPanel.Children().Clear();
+
+        for (auto const &e : gs.files) {
+            wuxc::Border card;
+            card.Background(ThemeBrush(L"CardBackgroundFillColorDefaultBrush"));
+            card.BorderBrush(ThemeBrush(L"CardStrokeColorDefaultBrush"));
+            card.BorderThickness(wux::ThicknessHelper::FromUniformLength(1));
+            card.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(6));
+            card.Padding(wux::ThicknessHelper::FromLengths(10, 6, 10, 6));
+
+            wuxc::Grid row;
+            wuxc::ColumnDefinition c1, c2, c3;
+            c1.Width(wux::GridLengthHelper::Auto());
+            c2.Width(wux::GridLengthHelper::FromValueAndType(1, wux::GridUnitType::Star));
+            c3.Width(wux::GridLengthHelper::Auto());
+            row.ColumnDefinitions().Append(c1);
+            row.ColumnDefinitions().Append(c2);
+            row.ColumnDefinitions().Append(c3);
+
+            auto ic = MakeGlyph(e.isDir ? L"\uE8B7" : L"\uE8A5", 16);
+            ic.Margin(wux::ThicknessHelper::FromLengths(0, 0, 10, 0));
             ic.VerticalAlignment(wux::VerticalAlignment::Center);
             row.Children().Append(ic);
 
             wuxc::StackPanel textCol;
+            textCol.Margin(wux::ThicknessHelper::FromLengths(0, 0, 8, 0));
             wuxc::TextBlock nm;
-            nm.Text(e.name);
-            wuxc::TextBlock sub;
-            sub.Text(e.sub);
-            sub.FontSize(12);
-            sub.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
+            nm.Text(Utf8ToWide(e.name));
+            nm.TextTrimming(wux::TextTrimming::CharacterEllipsis);
             textCol.Children().Append(nm);
-            textCol.Children().Append(sub);
+            if (!e.isDir) {
+                wchar_t szBuf[32];
+                if (e.size >= 1024 * 1024)
+                    swprintf_s(szBuf, L"%.1f MB", static_cast<double>(e.size) / (1024.0 * 1024.0));
+                else if (e.size >= 1024)
+                    swprintf_s(szBuf, L"%.1f KB", static_cast<double>(e.size) / 1024.0);
+                else
+                    swprintf_s(szBuf, L"%lld B", static_cast<long long>(e.size));
+                wuxc::TextBlock sub;
+                sub.Text(szBuf);
+                sub.FontSize(11);
+                sub.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
+                textCol.Children().Append(sub);
+            }
+            wuxc::Grid::SetColumn(textCol, 1);
             row.Children().Append(textCol);
 
-            lvi.Content(row);
-            list.Items().Append(lvi);
+            wuxc::Button actBtn;
+            actBtn.Content(winrt::box_value(e.isDir ? L"Open" : L"Save"));
+            actBtn.VerticalAlignment(wux::VerticalAlignment::Center);
+            if (e.isDir) {
+                actBtn.Click([this, p = e.path](auto const &, auto const &) {
+                    m_guestFilesPath = p;
+                    m_app->Bridge().ListGuestFiles(m_device.id, p);
+                });
+            } else {
+                actBtn.Click([this, p = e.path, name = e.name](auto const &, auto const &) {
+                    auto picked = NativeDialogs::PickFileSave(m_hwnd, L"Save file", Utf8ToWide(name).c_str(),
+                                                              L"All Files (*.*)", L"*.*");
+                    if (picked) {
+                        m_app->Bridge().PullGuestFile(m_device.id, p, WideToUtf8(*picked));
+                    }
+                });
+            }
+            wuxc::Grid::SetColumn(actBtn, 2);
+            row.Children().Append(actBtn);
+
+            card.Child(row);
+            m_filesListPanel.Children().Append(card);
         }
-        sp.Children().Append(list);
+    }
+
+    wux::UIElement BuildFilesTool() {
+        wuxc::StackPanel sp;
+        sp.Spacing(10);
+
+        m_filesPathText = wuxc::TextBlock();
+        m_filesPathText.FontFamily(wuxm::FontFamily(L"Cascadia Mono, Consolas"));
+        m_filesPathText.FontSize(12);
+        m_filesPathText.TextTrimming(wux::TextTrimming::CharacterEllipsis);
+        m_filesPathText.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
+        m_filesPathText.Text(Utf8ToWide(m_guestFilesPath));
+        sp.Children().Append(m_filesPathText);
+
+        wuxc::StackPanel actions;
+        actions.Orientation(wuxc::Orientation::Horizontal);
+        actions.Spacing(8);
+
+        wuxc::Button upBtn;
+        upBtn.Content(winrt::box_value(L"Up"));
+        upBtn.Click([this](auto const &, auto const &) {
+            auto pos = m_guestFilesPath.find_last_of('/');
+            std::string parent = (pos == std::string::npos || pos == 0) ? "/" : m_guestFilesPath.substr(0, pos);
+            m_guestFilesPath = parent;
+            m_app->Bridge().ListGuestFiles(m_device.id, parent);
+        });
+        actions.Children().Append(upBtn);
+
+        wuxc::Button refreshBtn;
+        refreshBtn.Content(winrt::box_value(L"Refresh"));
+        refreshBtn.Click(
+            [this](auto const &, auto const &) { m_app->Bridge().ListGuestFiles(m_device.id, m_guestFilesPath); });
+        actions.Children().Append(refreshBtn);
+
+        wuxc::Button uploadBtn;
+        uploadBtn.Content(winrt::box_value(L"Upload…"));
+        uploadBtn.Click([this](auto const &, auto const &) {
+            auto picked = NativeDialogs::PickFileOpen(m_hwnd, L"Upload file", L"All Files (*.*)", L"*.*");
+            if (picked) {
+                m_app->Bridge().PushGuestFile(m_device.id, WideToUtf8(*picked), m_guestFilesPath);
+            }
+        });
+        actions.Children().Append(uploadBtn);
+        sp.Children().Append(actions);
+
+        m_filesStatusText = wuxc::TextBlock();
+        m_filesStatusText.FontSize(12);
+        m_filesStatusText.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
+        sp.Children().Append(m_filesStatusText);
+
+        m_filesListPanel = wuxc::StackPanel();
+        m_filesListPanel.Spacing(6);
+        sp.Children().Append(m_filesListPanel);
+
+        if (m_device.isLiveQemuRunning) {
+            m_app->Bridge().ListGuestFiles(m_device.id, m_guestFilesPath);
+        }
+        RefreshGuestFilesPanel();
         return sp;
     }
 
@@ -1306,11 +1414,13 @@ class DeviceWindow {
             bRotL.Click([this](auto const &, auto const &) {
                 if (m_displayView)
                     m_displayView->RotateCounterClockwise();
+                m_app->Bridge().SendRotate(m_device.id, false);
             });
             bRotR.Content(winrt::box_value(L"Rotate right"));
             bRotR.Click([this](auto const &, auto const &) {
                 if (m_displayView)
                     m_displayView->RotateClockwise();
+                m_app->Bridge().SendRotate(m_device.id, true);
             });
             row2.Children().Append(bRotL);
             row2.Children().Append(bRotR);
@@ -1325,31 +1435,33 @@ class DeviceWindow {
             car.Spacing(10);
 
             wuxc::TextBox carrierBox;
-            carrierBox.Header(winrt::box_value(L"Carrier name"));
+            carrierBox.Header(winrt::box_value(L"Carrier"));
             carrierBox.Text(Utf8ToWide(m_carrierDraft));
             carrierBox.TextChanged([this, carrierBox](auto const &, auto const &) {
                 m_carrierDraft = WideToUtf8(carrierBox.Text());
                 if (m_displayView)
                     m_displayView->SetCarrierName(m_carrierDraft);
+                if (!m_carrierDraft.empty())
+                    m_app->Bridge().ModemSet(m_device.id, "carrier", m_carrierDraft);
             });
             car.Children().Append(carrierBox);
 
             wuxc::TextBox numBox;
-            numBox.Header(winrt::box_value(L"From number"));
+            numBox.Header(winrt::box_value(L"From"));
             numBox.Text(Utf8ToWide(m_smsNumberDraft));
             numBox.TextChanged(
                 [this, numBox](auto const &, auto const &) { m_smsNumberDraft = WideToUtf8(numBox.Text()); });
             car.Children().Append(numBox);
 
             wuxc::Button sendBtn;
-            sendBtn.Content(winrt::box_value(L"Send text"));
+            sendBtn.Content(winrt::box_value(L"Send SMS"));
             sendBtn.IsEnabled(!m_smsMessageDraft.empty());
             if (auto st = ThemeStyle(L"AccentButtonStyle"))
                 sendBtn.Style(st);
 
             wuxc::TextBox msgBox;
-            msgBox.Header(winrt::box_value(L"Text message"));
-            msgBox.PlaceholderText(L"Type a simulated SMS…");
+            msgBox.Header(winrt::box_value(L"Message"));
+            msgBox.PlaceholderText(L"Message text");
             msgBox.Text(Utf8ToWide(m_smsMessageDraft));
             msgBox.TextChanged([this, msgBox, sendBtn](auto const &, auto const &) {
                 m_smsMessageDraft = WideToUtf8(msgBox.Text());
@@ -1358,9 +1470,10 @@ class DeviceWindow {
             auto doSend = [this, msgBox, sendBtn]() {
                 if (m_smsMessageDraft.empty())
                     return;
+                m_app->Bridge().ModemSet(m_device.id, "incoming-sms", m_smsNumberDraft + "|" + m_smsMessageDraft);
                 if (m_displayView)
                     m_displayView->PushIncomingSMS(m_smsNumberDraft, m_smsMessageDraft);
-                AppendLog(L"Simulated SMS delivered from " + Utf8ToWide(m_smsNumberDraft));
+                AppendLog(L"SMS sent from " + Utf8ToWide(m_smsNumberDraft));
                 m_smsMessageDraft.clear();
                 msgBox.Text(L"");
                 sendBtn.IsEnabled(false);
@@ -1381,18 +1494,18 @@ class DeviceWindow {
             sendRow.Children().Append(sendBtn);
 
             wuxc::Button callBtn;
-            callBtn.Content(winrt::box_value(L"Simulate call"));
+            callBtn.Content(winrt::box_value(L"Incoming call"));
             callBtn.Click([this](auto const &, auto const &) {
+                m_app->Bridge().ModemSet(m_device.id, "incoming-call", m_smsNumberDraft);
                 if (m_displayView)
-                    m_displayView->PushIncomingSMS(m_smsNumberDraft, "Incoming call…");
-                ShowBanner(muxc::InfoBarSeverity::Informational, L"Simulated call sent",
-                           L"Ringing " + Utf8ToWide(m_device.displayName) + L" from " + Utf8ToWide(m_smsNumberDraft) +
-                               L".");
+                    m_displayView->PushIncomingSMS(m_smsNumberDraft, "Incoming call");
+                ShowBanner(muxc::InfoBarSeverity::Informational, L"Incoming call",
+                           L"From " + Utf8ToWide(m_smsNumberDraft));
             });
             sendRow.Children().Append(callBtn);
             car.Children().Append(sendRow);
 
-            sp.Children().Append(makeExpander(L"Carrier (Simulated)", car, true));
+            sp.Children().Append(makeExpander(L"Carrier", car, true));
         }
 
         // Sensors: Location (real WinUI 2.7 NumberBox with bounds & NaN guard) + Tilt
@@ -1427,8 +1540,11 @@ class DeviceWindow {
             wuxc::Button applyLoc;
             applyLoc.Content(winrt::box_value(L"Apply location"));
             applyLoc.Click([this](auto const &, auto const &) {
+                char fixBuf[128];
+                snprintf(fixBuf, sizeof(fixBuf), "%.6f,%.6f,0,0.00,-1.0,5", m_lat, m_lon);
+                m_app->Bridge().ModemSet(m_device.id, "gps-fix", fixBuf);
                 wchar_t buf[128];
-                swprintf_s(buf, L"Simulated location set to %.4f, %.4f", m_lat, m_lon);
+                swprintf_s(buf, L"%.4f, %.4f", m_lat, m_lon);
                 ShowBanner(muxc::InfoBarSeverity::Success, L"Location updated", buf);
             });
             sens.Children().Append(applyLoc);
@@ -1475,10 +1591,10 @@ class DeviceWindow {
         sp.Spacing(14);
 
         muxc::RadioButtons modes;
-        modes.Header(winrt::box_value(L"Network mode for this device"));
+        modes.Header(winrt::box_value(L"Network"));
         modes.Items().Append(winrt::box_value(L"Live web"));
-        modes.Items().Append(winrt::box_value(L"Wayback Machine (historical browsing)"));
-        modes.Items().Append(winrt::box_value(L"Offline (no network)"));
+        modes.Items().Append(winrt::box_value(L"Wayback Machine"));
+        modes.Items().Append(winrt::box_value(L"Offline"));
         modes.SelectedIndex(m_networkMode);
         sp.Children().Append(modes);
 
@@ -1530,6 +1646,7 @@ class DeviceWindow {
         modes.SelectionChanged([this, modes, wbPanel](auto const &, auto const &) {
             m_networkMode = std::max(0, modes.SelectedIndex());
             wbPanel.Visibility(m_networkMode == 1 ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+            m_app->Bridge().SetNetRestrict(m_device.id, m_networkMode == 2);
         });
 
         return sp;
@@ -1539,23 +1656,31 @@ class DeviceWindow {
         wuxc::StackPanel sp;
         sp.Spacing(12);
 
-        wuxc::TextBlock meta;
-        meta.IsTextSelectionEnabled(true);
-        meta.TextWrapping(wux::TextWrapping::Wrap);
-        meta.Text(L"Device: " + Utf8ToWide(m_device.displayName) + L"\nBoard: " +
-                  Utf8ToWide(m_device.board + " · Build " + m_device.build) +
-                  L"\nRenderer: D3D11 SwapChainPanel (WinUI 2.7)" + L"\nEmulator: " +
-                  (m_device.isLiveQemuRunning ? L"Live qemu-arm.dll" : L"Interactive preview"));
-        sp.Children().Append(meta);
+        auto gs = m_app->Bridge().GetGuestState(m_device.id);
+        std::wstring agentStr = gs.agentAlive ? L"Connected" : (m_device.isLiveQemuRunning ? L"Waiting" : L"Offline");
+        std::wstring metaTxt = L"Device: " + Utf8ToWide(m_device.displayName) + L"\nBoard: " +
+                               Utf8ToWide(m_device.board + " (" + m_device.build + ")") + L"\nStatus: " +
+                               Utf8ToWide(m_device.status) + L"\nGuest agent: " + agentStr;
+        if (!gs.frontmost.empty()) {
+            metaTxt += L"\nFrontmost: " + Utf8ToWide(gs.frontmost);
+        }
+
+        m_advancedMetaText = wuxc::TextBlock();
+        m_advancedMetaText.IsTextSelectionEnabled(true);
+        m_advancedMetaText.TextWrapping(wux::TextWrapping::Wrap);
+        m_advancedMetaText.Text(metaTxt);
+        sp.Children().Append(m_advancedMetaText);
 
         wuxc::StackPanel btns;
         btns.Orientation(wuxc::Orientation::Horizontal);
         btns.Spacing(8);
         wuxc::Button copyBtn;
         copyBtn.Content(winrt::box_value(L"Copy details"));
-        copyBtn.Click([this, meta](auto const &, auto const &) {
-            NativeDialogs::CopyTextToClipboard(m_hwnd, std::wstring(meta.Text()));
-            ShowBanner(muxc::InfoBarSeverity::Success, L"Copied", L"Device diagnostic details copied to clipboard.");
+        copyBtn.Click([this](auto const &, auto const &) {
+            if (m_advancedMetaText) {
+                NativeDialogs::CopyTextToClipboard(m_hwnd, std::wstring(m_advancedMetaText.Text()));
+                ShowBanner(muxc::InfoBarSeverity::Success, L"Copied", L"");
+            }
         });
         btns.Children().Append(copyBtn);
 
@@ -1715,15 +1840,11 @@ class DeviceWindow {
         for (auto const &f : files) {
             auto fname = std::filesystem::path(f).filename().wstring();
             if (f.size() >= 4 && _wcsicmp(f.c_str() + f.size() - 4, L".ipa") == 0) {
-                m_installedApps.push_back(fname);
-                if (m_activeTool == ToolKind::Apps)
-                    RebuildToolPane();
-                ShowBanner(muxc::InfoBarSeverity::Success, L"Install on " + Utf8ToWide(m_device.displayName),
-                           L"Queued " + fname + L" for installation (source file preserved).");
+                m_app->Bridge().PushGuestFile(m_device.id, WideToUtf8(f), "/var/mobile/Media");
+                ShowBanner(muxc::InfoBarSeverity::Informational, L"Uploading " + fname, L"");
                 AppendLog(L"Dropped IPA: " + f);
             } else {
-                ShowBanner(muxc::InfoBarSeverity::Warning, L"Unsupported file",
-                           fname + L" cannot be installed as an app on " + Utf8ToWide(m_device.displayName) + L".");
+                ShowBanner(muxc::InfoBarSeverity::Warning, L"Unsupported file", L"Only .ipa files can be installed.");
             }
         }
     }
@@ -1826,9 +1947,17 @@ class DeviceWindow {
     std::map<ToolKind, wuxcp::ToggleButton> m_railButtons;
     wuxc::Button m_toolBackBtn{nullptr};
     wuxc::TextBlock m_logTextBlock{nullptr};
+    wuxc::TextBlock m_advancedMetaText{nullptr};
     wuxc::TextBlock m_storeStatusText{nullptr};
     wuxc::StackPanel m_storeListPanel{nullptr};
+    wuxc::TextBlock m_guestAppsStatus{nullptr};
+    wuxc::StackPanel m_guestAppsPanel{nullptr};
+    wuxc::TextBlock m_filesPathText{nullptr};
+    wuxc::TextBlock m_filesStatusText{nullptr};
+    wuxc::StackPanel m_filesListPanel{nullptr};
     std::function<void()> m_populateInstalledFn;
+    std::string m_guestFilesPath = "/var/mobile/Media";
+    std::string m_lastTransferStatus;
 
     std::unique_ptr<D3D11DeviceView> m_displayView;
     ToolKind m_activeTool = ToolKind::None;

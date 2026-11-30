@@ -87,13 +87,45 @@ private struct StorageSnapshotDTO: Codable {
     let devices: [StorageDeviceDTO]
 }
 
+private struct GuestFileEntryDTO: Codable {
+    let name: String
+    let path: String
+    let isDir: Bool
+    let size: Int64
+}
+
+private struct GuestAppEntryDTO: Codable {
+    let bundleID: String
+    let name: String
+}
+
+private struct GuestStateDTO: Codable {
+    let agentAlive: Bool
+    let agentStatus: Int
+    let locked: Bool
+    let frontmost: String
+    let filesPath: String
+    let filesStatus: String
+    let files: [GuestFileEntryDTO]
+    let appsStatus: String
+    let apps: [GuestAppEntryDTO]
+    let transferStatus: String
+}
+
 // MARK: - Active Out-of-Process Device Session (DeviceRuntime.DeviceLink)
 
 private final class ActiveSession: @unchecked Sendable {
     let deviceID: String
     let link: DeviceLink
     let serialLogPath: String
+    let agentCache = GuestAgentCache()
     var isBooted = false
+    var filesPath = "/var/mobile/Media"
+    var filesStatus = ""
+    var files: [GuestFileEntryDTO] = []
+    var appsStatus = ""
+    var apps: [GuestAppEntryDTO] = []
+    var transferStatus = ""
 
     init(deviceID: String, link: DeviceLink, serialLogPath: String) {
         self.deviceID = deviceID
@@ -106,7 +138,7 @@ private final class StoreSessionState {
     var query: String = ""
     var isSearching: Bool = false
     var failed: Bool = false
-    var statusText: String = "Search Legacy Store for compatible apps"
+    var statusText: String = ""
     var apps: [CatalogApp] = []
     var task: Task<Void, Never>?
 }
@@ -763,6 +795,287 @@ private final class BridgeContext {
         }
         return "{}"
     }
+
+    // MARK: - Guest Services (Agent, Files, Apps, Modem, Network, Clipboard, Keyboard)
+
+    func setNetRestrict(deviceID: String, offline: Bool) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        session.link.send(.netRestrict(offline))
+    }
+
+    func modemSet(deviceID: String, property: String, value: String) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        session.link.request(.modemSet(property: property, value: value), timeout: 5) { _ in }
+    }
+
+    func sendPaste(deviceID: String, text: String) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        session.link.send(.paste(text))
+    }
+
+    func sendKey(deviceID: String, macKeyCode: Int, down: Bool) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        session.link.send(.key(macKeyCode: macKeyCode, down: down))
+    }
+
+    func setScreenVisible(deviceID: String, visible: Bool) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        session.link.send(.screenVisible(visible))
+    }
+
+    func guestStateJSON(deviceID: String) -> String {
+        let dto: GuestStateDTO = stateLock.withLock {
+            guard let s = sessions[deviceID] else {
+                return GuestStateDTO(
+                    agentAlive: false,
+                    agentStatus: 0,
+                    locked: false,
+                    frontmost: "",
+                    filesPath: "/var/mobile/Media",
+                    filesStatus: "Device is not running",
+                    files: [],
+                    appsStatus: "Device is not running",
+                    apps: [],
+                    transferStatus: ""
+                )
+            }
+            let agent = GuestAgent(link: s.link, cache: s.agentCache)
+            let rep = agent.report
+            return GuestStateDTO(
+                agentAlive: agent.isAlive,
+                agentStatus: agent.status,
+                locked: rep?.isLocked ?? false,
+                frontmost: rep?.foreground?.name ?? "",
+                filesPath: s.filesPath,
+                filesStatus: s.filesStatus,
+                files: s.files,
+                appsStatus: s.appsStatus,
+                apps: s.apps,
+                transferStatus: s.transferStatus
+            )
+        }
+        let enc = JSONEncoder()
+        if let data = try? enc.encode(dto), let s = String(data: data, encoding: .utf8) {
+            return s
+        }
+        return "{}"
+    }
+
+    private nonisolated static func parseLsOutput(_ text: String, dir: String) -> [GuestFileEntryDTO] {
+        let base = dir.hasSuffix("/") ? String(dir.dropLast()) : dir
+        var rows: [GuestFileEntryDTO] = []
+        for rawLine in text.split(separator: "\n") {
+            let line = String(rawLine).trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty || line.hasPrefix("total ") { continue }
+            let parts = line.split(
+                maxSplits: 8, omittingEmptySubsequences: true, whereSeparator: { $0 == " " || $0 == "\t" })
+            guard parts.count >= 9 else { continue }
+            let perms = String(parts[0])
+            let size = Int64(parts[4]) ?? 0
+            var name = String(parts[8])
+            if let arrow = name.range(of: " -> ") {
+                name = String(name[..<arrow.lowerBound])
+            }
+            if name == "." || name == ".." { continue }
+            let isDir = perms.hasPrefix("d")
+            let fullPath = base.isEmpty ? "/\(name)" : "\(base)/\(name)"
+            rows.append(GuestFileEntryDTO(name: name, path: fullPath, isDir: isDir, size: size))
+        }
+        return rows.sorted {
+            if $0.isDir != $1.isDir { return $0.isDir }
+            return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+    }
+
+    func listGuestFiles(deviceID: String, path: String) {
+        let cleanPath = path.isEmpty ? "/var/mobile/Media" : path
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        let lock = self.stateLock
+        let cb = self.callback
+        let ud = self.userData
+        lock.withLock {
+            session.filesPath = cleanPath
+            session.filesStatus = "Loading…"
+        }
+        cb?(ud)
+        Task.detached {
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            guard agent.isAlive else {
+                lock.withLock {
+                    session.files = []
+                    session.filesStatus = "Waiting for guest agent"
+                }
+                cb?(ud)
+                return
+            }
+            do {
+                let out = try await agent.spawn(["/bin/ls", "-la", cleanPath])
+                let parsed = Self.parseLsOutput(String(decoding: out, as: UTF8.self), dir: cleanPath)
+                lock.withLock {
+                    session.filesPath = cleanPath
+                    session.files = parsed
+                    session.filesStatus = parsed.isEmpty ? "Empty folder" : "\(parsed.count) items"
+                }
+            } catch {
+                lock.withLock {
+                    session.files = []
+                    session.filesStatus = error.localizedDescription
+                }
+            }
+            cb?(ud)
+        }
+    }
+
+    func pullGuestFile(deviceID: String, remotePath: String, localPath: String) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        let lock = self.stateLock
+        let cb = self.callback
+        let ud = self.userData
+        lock.withLock { session.transferStatus = "Downloading \(URL(fileURLWithPath: remotePath).lastPathComponent)…" }
+        cb?(ud)
+        Task.detached {
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            do {
+                guard let data = try await agent.get(remotePath, limit: 32 * 1024 * 1024) else {
+                    lock.withLock { session.transferStatus = "File not found on device" }
+                    cb?(ud)
+                    return
+                }
+                try data.write(to: URL(fileURLWithPath: localPath), options: .atomic)
+                lock.withLock { session.transferStatus = "Saved \(URL(fileURLWithPath: localPath).lastPathComponent)" }
+            } catch {
+                lock.withLock { session.transferStatus = "Download failed: \(error.localizedDescription)" }
+            }
+            cb?(ud)
+        }
+    }
+
+    func pushGuestFile(deviceID: String, localPath: String, remoteDir: String) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        let lock = self.stateLock
+        let cb = self.callback
+        let ud = self.userData
+        let fileName = URL(fileURLWithPath: localPath).lastPathComponent
+        let base = remoteDir.hasSuffix("/") ? String(remoteDir.dropLast()) : remoteDir
+        let remotePath = "\(base)/\(fileName)"
+        lock.withLock { session.transferStatus = "Uploading \(fileName)…" }
+        cb?(ud)
+        Task.detached {
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            do {
+                let data = try Data(contentsOf: URL(fileURLWithPath: localPath))
+                try await agent.put(remotePath, mode: 0o644, data)
+                let out = try? await agent.spawn(["/bin/ls", "-la", remoteDir])
+                lock.withLock {
+                    session.transferStatus = "Uploaded \(fileName)"
+                    if let out {
+                        let parsed = Self.parseLsOutput(String(decoding: out, as: UTF8.self), dir: remoteDir)
+                        session.files = parsed
+                        session.filesStatus = "\(parsed.count) items"
+                    }
+                }
+            } catch {
+                lock.withLock { session.transferStatus = "Upload failed: \(error.localizedDescription)" }
+            }
+            cb?(ud)
+        }
+    }
+
+    func listGuestApps(deviceID: String) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        let lock = self.stateLock
+        let cb = self.callback
+        let ud = self.userData
+        lock.withLock { session.appsStatus = "Loading…" }
+        cb?(ud)
+        Task.detached {
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            guard agent.isAlive else {
+                lock.withLock {
+                    session.apps = []
+                    session.appsStatus = "Waiting for guest agent"
+                }
+                cb?(ud)
+                return
+            }
+            do {
+                let script =
+                    "for d in /var/mobile/Applications/*/*.app /Applications/*.app; do "
+                    + "[ -d \"$d\" ] || continue; "
+                    + "n=$(basename \"$d\" .app); "
+                    + "echo \"$n\"; done"
+                let out = try await agent.spawn(["/bin/sh", "-c", script])
+                let lines = String(decoding: out, as: UTF8.self)
+                    .split(separator: "\n")
+                    .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }
+                let unique = Array(Set(lines)).sorted {
+                    $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+                }
+                let dtos = unique.map { GuestAppEntryDTO(bundleID: $0, name: $0) }
+                lock.withLock {
+                    session.apps = dtos
+                    session.appsStatus = dtos.isEmpty ? "No apps found" : "\(dtos.count) apps"
+                }
+            } catch {
+                lock.withLock {
+                    session.apps = []
+                    session.appsStatus = error.localizedDescription
+                }
+            }
+            cb?(ud)
+        }
+    }
+
+    func launchGuestApp(deviceID: String, bundleID: String) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        let lock = self.stateLock
+        let cb = self.callback
+        let ud = self.userData
+        Task.detached {
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            do {
+                try await agent.launch(bundleID)
+                lock.withLock { session.transferStatus = "Launched \(bundleID)" }
+            } catch {
+                lock.withLock { session.transferStatus = "Launch failed: \(error.localizedDescription)" }
+            }
+            cb?(ud)
+        }
+    }
+
+    func downloadStoreApp(deviceID: String, appName: String, urlString: String) {
+        let lock = self.stateLock
+        let cb = self.callback
+        let ud = self.userData
+        let appsDir = stateRootURL.appendingPathComponent("Downloads", isDirectory: true)
+            .appendingPathComponent("Apps", isDirectory: true)
+        try? FileManager.default.createDirectory(at: appsDir, withIntermediateDirectories: true)
+        let safe = appName.map { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" ? $0 : "_" }
+        let destURL = appsDir.appendingPathComponent("\(String(safe)).ipa")
+        let session = lock.withLock { sessions[deviceID] }
+        lock.withLock { session?.transferStatus = "Downloading \(appName)…" }
+        cb?(ud)
+        Thread.detachNewThread {
+            do {
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: #"C:\Windows\System32\curl.exe"#)
+                proc.arguments = ["-fsSL", "-L", "--max-time", "120", "-o", destURL.path, urlString]
+                try proc.run()
+                proc.waitUntilExit()
+                guard proc.terminationStatus == 0 else {
+                    lock.withLock { session?.transferStatus = "Download failed (curl \(proc.terminationStatus))" }
+                    cb?(ud)
+                    return
+                }
+                Self.bridgeLog("downloadStoreApp(\(deviceID)): saved \(destURL.path)")
+                lock.withLock { session?.transferStatus = "Downloaded \(appName).ipa" }
+            } catch {
+                lock.withLock { session?.transferStatus = "Download failed: \(error.localizedDescription)" }
+            }
+            cb?(ud)
+        }
+    }
 }
 
 private func dupCString(_ s: String) -> UnsafeMutablePointer<CChar>? {
@@ -1148,5 +1461,172 @@ public func ltBridgeGetStorageJson(_ raw: UnsafeMutableRawPointer?) -> UnsafeMut
     return MainActor.assumeIsolated {
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
         return dupCString(ctx.storageJSON())
+    }
+}
+
+@_cdecl("lt_bridge_set_net_restrict")
+public func ltBridgeSetNetRestrict(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ offline: Int32
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.setNetRestrict(deviceID: did, offline: offline != 0)
+    }
+}
+
+@_cdecl("lt_bridge_modem_set")
+public func ltBridgeModemSet(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ property: UnsafePointer<CChar>?,
+    _ value: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID, let property, let value else { return }
+    let did = String(cString: deviceID)
+    let prop = String(cString: property)
+    let val = String(cString: value)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.modemSet(deviceID: did, property: prop, value: val)
+    }
+}
+
+@_cdecl("lt_bridge_key")
+public func ltBridgeKey(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ macKeyCode: Int32,
+    _ down: Int32
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.sendKey(deviceID: did, macKeyCode: Int(macKeyCode), down: down != 0)
+    }
+}
+
+@_cdecl("lt_bridge_screen_visible")
+public func ltBridgeScreenVisible(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ visible: Int32
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.setScreenVisible(deviceID: did, visible: visible != 0)
+    }
+}
+
+@_cdecl("lt_bridge_guest_state_json")
+public func ltBridgeGuestStateJson(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?
+) -> UnsafeMutablePointer<CChar>? {
+    guard let raw, let deviceID else { return dupCString("{}") }
+    let did = String(cString: deviceID)
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        return dupCString(ctx.guestStateJSON(deviceID: did))
+    }
+}
+
+@_cdecl("lt_bridge_guest_list_files")
+public func ltBridgeGuestListFiles(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ path: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    let p = path.map { String(cString: $0) } ?? "/var/mobile/Media"
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.listGuestFiles(deviceID: did, path: p)
+    }
+}
+
+@_cdecl("lt_bridge_guest_pull_file")
+public func ltBridgeGuestPullFile(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ remotePath: UnsafePointer<CChar>?,
+    _ localPath: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID, let remotePath, let localPath else { return }
+    let did = String(cString: deviceID)
+    let rp = String(cString: remotePath)
+    let lp = String(cString: localPath)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.pullGuestFile(deviceID: did, remotePath: rp, localPath: lp)
+    }
+}
+
+@_cdecl("lt_bridge_guest_push_file")
+public func ltBridgeGuestPushFile(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ localPath: UnsafePointer<CChar>?,
+    _ remoteDir: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID, let localPath, let remoteDir else { return }
+    let did = String(cString: deviceID)
+    let lp = String(cString: localPath)
+    let rd = String(cString: remoteDir)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.pushGuestFile(deviceID: did, localPath: lp, remoteDir: rd)
+    }
+}
+
+@_cdecl("lt_bridge_guest_list_apps")
+public func ltBridgeGuestListApps(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.listGuestApps(deviceID: did)
+    }
+}
+
+@_cdecl("lt_bridge_guest_launch_app")
+public func ltBridgeGuestLaunchApp(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ bundleID: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID, let bundleID else { return }
+    let did = String(cString: deviceID)
+    let bid = String(cString: bundleID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.launchGuestApp(deviceID: did, bundleID: bid)
+    }
+}
+
+@_cdecl("lt_bridge_store_download_ipa")
+public func ltBridgeStoreDownloadIpa(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ appName: UnsafePointer<CChar>?,
+    _ url: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID, let appName, let url else { return }
+    let did = String(cString: deviceID)
+    let name = String(cString: appName)
+    let u = String(cString: url)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.downloadStoreApp(deviceID: did, appName: name, urlString: u)
     }
 }

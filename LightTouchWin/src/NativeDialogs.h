@@ -217,4 +217,18 @@ inline void SetTaskbarProgress(HWND hwnd, TBPFLAG state, ULONGLONG completed = 0
     }
 }
 
+inline std::string ReadClipboardText(HWND owner) {
+    if (!IsClipboardFormatAvailable(CF_UNICODETEXT) || !OpenClipboard(owner))
+        return {};
+    std::string result;
+    if (HANDLE h = GetClipboardData(CF_UNICODETEXT)) {
+        if (auto *ptr = static_cast<wchar_t const *>(GlobalLock(h))) {
+            result = WideToUtf8(ptr);
+            GlobalUnlock(h);
+        }
+    }
+    CloseClipboard();
+    return result;
+}
+
 } // namespace NativeDialogs

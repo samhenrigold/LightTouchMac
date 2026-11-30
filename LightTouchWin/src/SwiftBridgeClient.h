@@ -78,6 +78,31 @@ struct StorageSnapshotRecord {
     std::vector<StorageDeviceRecord> devices;
 };
 
+struct GuestFileEntryRecord {
+    std::string name;
+    std::string path;
+    bool isDir = false;
+    int64_t size = 0;
+};
+
+struct GuestAppEntryRecord {
+    std::string bundleID;
+    std::string name;
+};
+
+struct GuestStateRecord {
+    bool agentAlive = false;
+    int agentStatus = 0;
+    bool locked = false;
+    std::string frontmost;
+    std::string filesPath = "/var/mobile/Media";
+    std::string filesStatus;
+    std::vector<GuestFileEntryRecord> files;
+    std::string appsStatus;
+    std::vector<GuestAppEntryRecord> apps;
+    std::string transferStatus;
+};
+
 class SwiftBridgeClient {
   public:
     using StateCallback = void (*)(void *);
@@ -138,6 +163,18 @@ class SwiftBridgeClient {
             reinterpret_cast<GetStoreResultsFn>(GetProcAddress(m_mod, "lt_bridge_get_store_results_json"));
         m_refreshStorage = reinterpret_cast<RefreshStorageFn>(GetProcAddress(m_mod, "lt_bridge_refresh_storage"));
         m_getStorage = reinterpret_cast<GetStorageFn>(GetProcAddress(m_mod, "lt_bridge_get_storage_json"));
+        m_setNetRestrict = reinterpret_cast<SetNetRestrictFn>(GetProcAddress(m_mod, "lt_bridge_set_net_restrict"));
+        m_modemSet = reinterpret_cast<ModemSetFn>(GetProcAddress(m_mod, "lt_bridge_modem_set"));
+        m_key = reinterpret_cast<KeyFn>(GetProcAddress(m_mod, "lt_bridge_key"));
+        m_screenVisible = reinterpret_cast<ScreenVisibleFn>(GetProcAddress(m_mod, "lt_bridge_screen_visible"));
+        m_getGuestState = reinterpret_cast<GetGuestStateFn>(GetProcAddress(m_mod, "lt_bridge_guest_state_json"));
+        m_listGuestFiles = reinterpret_cast<ListGuestFilesFn>(GetProcAddress(m_mod, "lt_bridge_guest_list_files"));
+        m_pullGuestFile = reinterpret_cast<PullGuestFileFn>(GetProcAddress(m_mod, "lt_bridge_guest_pull_file"));
+        m_pushGuestFile = reinterpret_cast<PushGuestFileFn>(GetProcAddress(m_mod, "lt_bridge_guest_push_file"));
+        m_listGuestApps = reinterpret_cast<ListGuestAppsFn>(GetProcAddress(m_mod, "lt_bridge_guest_list_apps"));
+        m_launchGuestApp = reinterpret_cast<LaunchGuestAppFn>(GetProcAddress(m_mod, "lt_bridge_guest_launch_app"));
+        m_storeDownloadIpa =
+            reinterpret_cast<StoreDownloadIpaFn>(GetProcAddress(m_mod, "lt_bridge_store_download_ipa"));
 
         if (!m_create || !m_getDevices)
             return false;
@@ -424,6 +461,103 @@ class SwiftBridgeClient {
         return out;
     }
 
+    void SetNetRestrict(std::string const &id, bool offline) {
+        if (m_handle && m_setNetRestrict)
+            m_setNetRestrict(m_handle, id.c_str(), offline ? 1 : 0);
+    }
+
+    void ModemSet(std::string const &id, std::string const &prop, std::string const &val) {
+        if (m_handle && m_modemSet)
+            m_modemSet(m_handle, id.c_str(), prop.c_str(), val.c_str());
+    }
+
+    void SendKey(std::string const &id, int32_t macKeyCode, bool down) {
+        if (m_handle && m_key)
+            m_key(m_handle, id.c_str(), macKeyCode, down ? 1 : 0);
+    }
+
+    void SetScreenVisible(std::string const &id, bool visible) {
+        if (m_handle && m_screenVisible)
+            m_screenVisible(m_handle, id.c_str(), visible ? 1 : 0);
+    }
+
+    void ListGuestFiles(std::string const &id, std::string const &path) {
+        if (m_handle && m_listGuestFiles)
+            m_listGuestFiles(m_handle, id.c_str(), path.c_str());
+    }
+
+    void PullGuestFile(std::string const &id, std::string const &remotePath, std::string const &localPath) {
+        if (m_handle && m_pullGuestFile)
+            m_pullGuestFile(m_handle, id.c_str(), remotePath.c_str(), localPath.c_str());
+    }
+
+    void PushGuestFile(std::string const &id, std::string const &localPath, std::string const &remoteDir) {
+        if (m_handle && m_pushGuestFile)
+            m_pushGuestFile(m_handle, id.c_str(), localPath.c_str(), remoteDir.c_str());
+    }
+
+    void ListGuestApps(std::string const &id) {
+        if (m_handle && m_listGuestApps)
+            m_listGuestApps(m_handle, id.c_str());
+    }
+
+    void LaunchGuestApp(std::string const &id, std::string const &bundleID) {
+        if (m_handle && m_launchGuestApp)
+            m_launchGuestApp(m_handle, id.c_str(), bundleID.c_str());
+    }
+
+    void DownloadStoreIpa(std::string const &id, std::string const &appName, std::string const &url) {
+        if (m_handle && m_storeDownloadIpa)
+            m_storeDownloadIpa(m_handle, id.c_str(), appName.c_str(), url.c_str());
+    }
+
+    GuestStateRecord GetGuestState(std::string const &id) {
+        GuestStateRecord out;
+        if (!m_handle || !m_getGuestState)
+            return out;
+        char *raw = m_getGuestState(m_handle, id.c_str());
+        if (!raw)
+            return out;
+        std::wstring wjson = Utf8ToWide(raw);
+        if (m_freeStr)
+            m_freeStr(raw);
+
+        winrt::Windows::Data::Json::JsonObject obj{nullptr};
+        if (!winrt::Windows::Data::Json::JsonObject::TryParse(wjson, obj))
+            return out;
+        out.agentAlive = obj.GetNamedBoolean(L"agentAlive", false);
+        out.agentStatus = static_cast<int>(obj.GetNamedNumber(L"agentStatus", 0));
+        out.locked = obj.GetNamedBoolean(L"locked", false);
+        out.frontmost = WideToUtf8(obj.GetNamedString(L"frontmost", L""));
+        out.filesPath = WideToUtf8(obj.GetNamedString(L"filesPath", L"/var/mobile/Media"));
+        out.filesStatus = WideToUtf8(obj.GetNamedString(L"filesStatus", L""));
+        out.appsStatus = WideToUtf8(obj.GetNamedString(L"appsStatus", L""));
+        out.transferStatus = WideToUtf8(obj.GetNamedString(L"transferStatus", L""));
+        if (obj.HasKey(L"files")) {
+            auto arr = obj.GetNamedArray(L"files");
+            for (uint32_t i = 0; i < arr.Size(); ++i) {
+                auto f = arr.GetObjectAt(i);
+                GuestFileEntryRecord r;
+                r.name = WideToUtf8(f.GetNamedString(L"name", L""));
+                r.path = WideToUtf8(f.GetNamedString(L"path", L""));
+                r.isDir = f.GetNamedBoolean(L"isDir", false);
+                r.size = static_cast<int64_t>(f.GetNamedNumber(L"size", 0));
+                out.files.push_back(std::move(r));
+            }
+        }
+        if (obj.HasKey(L"apps")) {
+            auto arr = obj.GetNamedArray(L"apps");
+            for (uint32_t i = 0; i < arr.Size(); ++i) {
+                auto a = arr.GetObjectAt(i);
+                GuestAppEntryRecord r;
+                r.bundleID = WideToUtf8(a.GetNamedString(L"bundleID", L""));
+                r.name = WideToUtf8(a.GetNamedString(L"name", L""));
+                out.apps.push_back(std::move(r));
+            }
+        }
+        return out;
+    }
+
   private:
     using CreateFn = void *(*)(const char *, const char *, StateCallback, void *);
     using DestroyFn = void (*)(void *);
@@ -452,6 +586,17 @@ class SwiftBridgeClient {
     using GetStoreResultsFn = char *(*)(void *, const char *);
     using RefreshStorageFn = void (*)(void *);
     using GetStorageFn = char *(*)(void *);
+    using SetNetRestrictFn = void (*)(void *, const char *, int32_t);
+    using ModemSetFn = void (*)(void *, const char *, const char *, const char *);
+    using KeyFn = void (*)(void *, const char *, int32_t, int32_t);
+    using ScreenVisibleFn = void (*)(void *, const char *, int32_t);
+    using GetGuestStateFn = char *(*)(void *, const char *);
+    using ListGuestFilesFn = void (*)(void *, const char *, const char *);
+    using PullGuestFileFn = void (*)(void *, const char *, const char *, const char *);
+    using PushGuestFileFn = void (*)(void *, const char *, const char *, const char *);
+    using ListGuestAppsFn = void (*)(void *, const char *);
+    using LaunchGuestAppFn = void (*)(void *, const char *, const char *);
+    using StoreDownloadIpaFn = void (*)(void *, const char *, const char *, const char *);
 
     HMODULE m_mod = nullptr;
     void *m_handle = nullptr;
@@ -482,4 +627,15 @@ class SwiftBridgeClient {
     GetStoreResultsFn m_getStoreResults = nullptr;
     RefreshStorageFn m_refreshStorage = nullptr;
     GetStorageFn m_getStorage = nullptr;
+    SetNetRestrictFn m_setNetRestrict = nullptr;
+    ModemSetFn m_modemSet = nullptr;
+    KeyFn m_key = nullptr;
+    ScreenVisibleFn m_screenVisible = nullptr;
+    GetGuestStateFn m_getGuestState = nullptr;
+    ListGuestFilesFn m_listGuestFiles = nullptr;
+    PullGuestFileFn m_pullGuestFile = nullptr;
+    PushGuestFileFn m_pushGuestFile = nullptr;
+    ListGuestAppsFn m_listGuestApps = nullptr;
+    LaunchGuestAppFn m_launchGuestApp = nullptr;
+    StoreDownloadIpaFn m_storeDownloadIpa = nullptr;
 };

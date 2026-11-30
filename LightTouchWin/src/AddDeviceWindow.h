@@ -193,13 +193,13 @@ class AddDeviceWindow {
 
     static std::wstring FormatDownloadSize(int64_t bytes) {
         if (bytes <= 0)
-            return L"Download size varies";
+            return L"";
         double mb = static_cast<double>(bytes) / (1024.0 * 1024.0);
         wchar_t buf[128];
         if (mb >= 1024.0) {
-            swprintf_s(buf, L"Estimated download: %.1f GB", mb / 1024.0);
+            swprintf_s(buf, L"%.1f GB download", mb / 1024.0);
         } else {
-            swprintf_s(buf, L"Estimated download: %.0f MB", mb);
+            swprintf_s(buf, L"%.0f MB download", mb);
         }
         return buf;
     }
@@ -321,7 +321,10 @@ class AddDeviceWindow {
         m_ipswBar.Title(L"Local firmware");
         m_ipswBar.Message(m_droppedIpswPath);
         m_ipswBar.IsOpen(!m_droppedIpswPath.empty());
-        m_ipswBar.Closed([this](auto const &, auto const &) { m_droppedIpswPath.clear(); });
+        m_ipswBar.Closed([this](auto const &, auto const &) {
+            m_droppedIpswPath.clear();
+            UpdateVersionDetails();
+        });
         form.Children().Append(m_ipswBar);
 
         wuxc::CheckBox expCheck;
@@ -360,6 +363,7 @@ class AddDeviceWindow {
                     m_ipswBar.Message(m_droppedIpswPath);
                     m_ipswBar.IsOpen(true);
                 }
+                UpdateVersionDetails();
             }
         });
         footer.Children().Append(chooseIpswBtn);
@@ -369,15 +373,15 @@ class AddDeviceWindow {
         rightBtns.Spacing(8);
 
         m_createBtn = wuxc::Button();
-        m_createBtn.Content(winrt::box_value(L"Create device"));
-        m_createBtn.MinWidth(112);
+        m_createBtn.Content(winrt::box_value(L"Create"));
+        m_createBtn.MinWidth(96);
         ApplyControlStyle(m_createBtn, L"AccentButtonStyle");
         m_createBtn.Click([this](auto const &, auto const &) { CommitCreate(); });
         rightBtns.Children().Append(m_createBtn);
 
         wuxc::Button cancelBtn;
         cancelBtn.Content(winrt::box_value(L"Cancel"));
-        cancelBtn.MinWidth(112);
+        cancelBtn.MinWidth(96);
         cancelBtn.Click([this](auto const &, auto const &) { PostMessageW(m_hwnd, WM_CLOSE, 0, 0); });
         rightBtns.Children().Append(cancelBtn);
 
@@ -502,13 +506,13 @@ class AddDeviceWindow {
         m_selectedEntryID = entry.id;
 
         std::wstring info = FormatDownloadSize(entry.downloadBytes);
-        if (entry.isAdded) {
-            info += L"  ·  Already in your library";
+        if (entry.isAdded && m_droppedIpswPath.empty()) {
+            info = info.empty() ? L"Already added" : (info + L" · Already added");
         }
         if (m_sizeInfo)
             m_sizeInfo.Text(info);
         if (m_createBtn)
-            m_createBtn.IsEnabled(!entry.isAdded);
+            m_createBtn.IsEnabled(!entry.isAdded || !m_droppedIpswPath.empty());
     }
 
     void CommitCreate() {
@@ -520,7 +524,7 @@ class AddDeviceWindow {
         if (vIdx < 0 || vIdx >= static_cast<int>(g.entries.size()))
             return;
         auto const &entry = g.entries[vIdx];
-        if (entry.isAdded)
+        if (entry.isAdded && m_droppedIpswPath.empty())
             return;
 
         std::string customName = m_nameBox ? WideToUtf8(m_nameBox.Text()) : g.name;

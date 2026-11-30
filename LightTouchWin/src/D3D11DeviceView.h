@@ -81,6 +81,7 @@ class D3D11DeviceView {
     }
 
     void TriggerHomeButton() {
+        m_homePressTicks = 8;
         if (m_bridge && m_device.isLiveQemuRunning) {
             m_bridge->SendButton(m_device.id, 0, true);
             m_pendingButtonReleases[0] = 6;
@@ -89,8 +90,8 @@ class D3D11DeviceView {
             if (m_syntheticUnlocked)
                 m_syntheticApp.clear();
             RenderSyntheticFrame();
-            Present();
         }
+        Present();
     }
 
     void TriggerLockButton() {
@@ -224,13 +225,18 @@ class D3D11DeviceView {
             }
         }
 
+        if (m_shakeTicks > 0) {
+            --m_shakeTicks;
+            dirty = true;
+        }
+        if (m_homePressTicks > 0) {
+            --m_homePressTicks;
+            dirty = true;
+        }
+
         if (!m_hasLiveFrames) {
             if (m_smsBannerTicks > 0) {
                 --m_smsBannerTicks;
-                dirty = true;
-            }
-            if (m_shakeTicks > 0) {
-                --m_shakeTicks;
                 dirty = true;
             }
             if (++m_animTick % 30 == 0)
@@ -251,23 +257,28 @@ class D3D11DeviceView {
             outH = m_guestH;
             return;
         }
-        // Composite guest pixels directly into the native-resolution 2D Mac device frame PNG!
+        // Composite guest pixels into the native-resolution 2D device frame PNG
         outW = m_artW;
         outH = m_artH;
         outBgra = m_artBgra;
-        const uint32_t *src = reinterpret_cast<const uint32_t *>(m_frameBuffer.data());
         uint32_t *dst = reinterpret_cast<uint32_t *>(outBgra.data());
-        int cx0 = std::max(0, m_artSpec.cutX);
-        int cy0 = std::max(0, m_artSpec.cutY);
-        int cx1 = std::min(m_artW, m_artSpec.cutX + m_artSpec.cutW);
-        int cy1 = std::min(m_artH, m_artSpec.cutY + m_artSpec.cutH);
+        float scaleX = static_cast<float>(m_artW) / static_cast<float>(std::max(1, m_artSpec.imgW));
+        float scaleY = static_cast<float>(m_artH) / static_cast<float>(std::max(1, m_artSpec.imgH));
+        float cutX = static_cast<float>(m_artSpec.cutX) * scaleX;
+        float cutY = static_cast<float>(m_artSpec.cutY) * scaleY;
+        float cutW = std::max(1.0f, static_cast<float>(m_artSpec.cutW) * scaleX);
+        float cutH = std::max(1.0f, static_cast<float>(m_artSpec.cutH) * scaleY);
+        int cx0 = std::max(0, static_cast<int>(std::floor(cutX)));
+        int cy0 = std::max(0, static_cast<int>(std::floor(cutY)));
+        int cx1 = std::min(m_artW, static_cast<int>(std::ceil(cutX + cutW)));
+        int cy1 = std::min(m_artH, static_cast<int>(std::ceil(cutY + cutH)));
         for (int y = cy0; y < cy1; ++y) {
-            float v = static_cast<float>(y - m_artSpec.cutY) / std::max(1, m_artSpec.cutH);
-            int sy = std::clamp(static_cast<int>(v * m_guestH), 0, m_guestH - 1);
+            float v = (static_cast<float>(y) - cutY) / cutH;
             for (int x = cx0; x < cx1; ++x) {
-                float u = static_cast<float>(x - m_artSpec.cutX) / std::max(1, m_artSpec.cutW);
-                int sx = std::clamp(static_cast<int>(u * m_guestW), 0, m_guestW - 1);
-                dst[y * m_artW + x] = src[sy * m_guestW + sx];
+                float u = (static_cast<float>(x) - cutX) / cutW;
+                dst[y * m_artW + x] =
+                    SampleBilinear(m_frameBuffer.data(), m_guestW, m_guestH, u * static_cast<float>(m_guestW - 1),
+                                   v * static_cast<float>(m_guestH - 1));
             }
         }
     }
@@ -298,8 +309,7 @@ class D3D11DeviceView {
         m_focusHost.UseSystemFocusVisuals(true);
         m_focusHost.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
         m_focusHost.VerticalContentAlignment(wux::VerticalAlignment::Stretch);
-        wuxa::AutomationProperties::SetName(m_focusHost, Utf8ToWide(m_device.displayName + " display, " +
-                                                                    m_device.status + ". F6 moves to device tools."));
+        wuxa::AutomationProperties::SetName(m_focusHost, Utf8ToWide(m_device.displayName));
 
         m_container = wuxc::Grid();
         m_container.Background(m_isDarkWell ? MakeBrush(0xFF, 0x1A, 0x1A, 0x1A) : MakeBrush(0xFF, 0xE8, 0xE8, 0xE8));
@@ -554,10 +564,10 @@ class D3D11DeviceView {
 
         LayoutRects out{};
         if (m_showBezel && m_hasFrameArt) {
-            float artW = static_cast<float>(m_artW);
-            float artH = static_cast<float>(m_artH);
-            float effArtW = (m_rotation % 180 == 0) ? artW : artH;
-            float effArtH = (m_rotation % 180 == 0) ? artH : artW;
+            float specW = static_cast<float>(std::max(1, m_artSpec.imgW));
+            float specH = static_cast<float>(std::max(1, m_artSpec.imgH));
+            float effArtW = (m_rotation % 180 == 0) ? specW : specH;
+            float effArtH = (m_rotation % 180 == 0) ? specH : specW;
 
             float scale = std::min(availW / effArtW, availH / effArtH);
             if (m_zoom == ZoomMode::ActualPixels) {
@@ -575,11 +585,11 @@ class D3D11DeviceView {
             out.frameRect.x = (sw - out.frameRect.w) * 0.5f;
             out.frameRect.y = (sh - out.frameRect.h) * 0.5f;
 
-            // Normalized screen cutout inside the unrotated 2D frame
-            float nx0 = static_cast<float>(m_artSpec.cutX) / artW;
-            float ny0 = static_cast<float>(m_artSpec.cutY) / artH;
-            float nx1 = static_cast<float>(m_artSpec.cutX + m_artSpec.cutW) / artW;
-            float ny1 = static_cast<float>(m_artSpec.cutY + m_artSpec.cutH) / artH;
+            // Normalized screen cutout inside the unrotated 2D frame (always normalized to Board.swift spec dimensions)
+            float nx0 = static_cast<float>(m_artSpec.cutX) / specW;
+            float ny0 = static_cast<float>(m_artSpec.cutY) / specH;
+            float nx1 = static_cast<float>(m_artSpec.cutX + m_artSpec.cutW) / specW;
+            float ny1 = static_cast<float>(m_artSpec.cutY + m_artSpec.cutH) / specH;
 
             // Rotate cutout box according to m_rotation
             float rx0 = nx0, ry0 = ny0, rx1 = nx1, ry1 = ny1;
@@ -649,11 +659,13 @@ class D3D11DeviceView {
             sv = u;
         }
 
-        float ax = su * static_cast<float>(m_artW);
-        float ay = sv * static_cast<float>(m_artH);
-        float hcx = static_cast<float>(m_artW) * 0.5f;
+        float specW = static_cast<float>(std::max(1, m_artSpec.imgW));
+        float specH = static_cast<float>(std::max(1, m_artSpec.imgH));
+        float ax = su * specW;
+        float ay = sv * specH;
+        float hcx = specW * 0.5f;
         float hcy =
-            static_cast<float>(m_artH - m_artSpec.homeBottomInset) - static_cast<float>(m_artSpec.homeDiameter) * 0.5f;
+            (specH - static_cast<float>(m_artSpec.homeBottomInset)) - static_cast<float>(m_artSpec.homeDiameter) * 0.5f;
         float hr = static_cast<float>(m_artSpec.homeDiameter) * 0.60f;
         float dx = ax - hcx;
         float dy = ay - hcy;
@@ -734,6 +746,93 @@ class D3D11DeviceView {
         return 0xFF000000u | (r << 16) | (g << 8) | b;
     }
 
+    void EnsureBezelCache(int sw, int sh, LayoutRects const &layout) {
+        if (m_bezelCacheW == sw && m_bezelCacheH == sh && m_bezelCacheRot == m_rotation && m_bezelCacheZoom == m_zoom &&
+            m_bezelCacheShow == m_showBezel && m_bezelCacheDark == m_isDarkWell && m_bezelCacheGuestW == m_guestW &&
+            m_bezelCacheGuestH == m_guestH && !m_bezelCache.empty()) {
+            return;
+        }
+        m_bezelCacheW = sw;
+        m_bezelCacheH = sh;
+        m_bezelCacheRot = m_rotation;
+        m_bezelCacheZoom = m_zoom;
+        m_bezelCacheShow = m_showBezel;
+        m_bezelCacheDark = m_isDarkWell;
+        m_bezelCacheGuestW = m_guestW;
+        m_bezelCacheGuestH = m_guestH;
+
+        m_bezelCache.assign(static_cast<size_t>(sw) * sh, m_isDarkWell ? 0xFF1A1A1Au : 0xFFE8E8E8u);
+
+        // Soft studio drop shadow behind device frame (or bare screen when frame is hidden)
+        auto const &fr = layout.frameRect;
+        float dpiScale = m_panel ? std::max(1.0f, m_panel.CompositionScaleX()) : 1.0f;
+        float shadowPad = 14.0f * dpiScale;
+        float shadowOffY = 6.0f * dpiScale;
+        float cornerR = (m_showBezel && m_hasFrameArt) ? (fr.w * 0.14f) : (4.0f * dpiScale);
+        int sx0 = std::max(0, static_cast<int>(std::floor(fr.x - shadowPad)));
+        int sy0 = std::max(0, static_cast<int>(std::floor(fr.y - shadowPad + shadowOffY)));
+        int sx1 = std::min(sw, static_cast<int>(std::ceil(fr.x + fr.w + shadowPad)));
+        int sy1 = std::min(sh, static_cast<int>(std::ceil(fr.y + fr.h + shadowPad + shadowOffY)));
+        float maxAlpha = m_isDarkWell ? 0.42f : 0.22f;
+        float cx0 = fr.x + cornerR;
+        float cy0 = fr.y + shadowOffY + cornerR;
+        float cx1 = fr.x + fr.w - cornerR;
+        float cy1 = fr.y + shadowOffY + fr.h - cornerR;
+
+        for (int y = sy0; y < sy1; ++y) {
+            uint32_t *row = m_bezelCache.data() + static_cast<size_t>(y) * sw;
+            float dy = 0.0f;
+            if (y < cy0)
+                dy = cy0 - y;
+            else if (y > cy1)
+                dy = y - cy1;
+            for (int x = sx0; x < sx1; ++x) {
+                float dx = 0.0f;
+                if (x < cx0)
+                    dx = cx0 - x;
+                else if (x > cx1)
+                    dx = x - cx1;
+                float dist = std::sqrt(dx * dx + dy * dy) - cornerR;
+                if (dist < shadowPad) {
+                    float t = (dist <= 0.0f) ? 1.0f : (1.0f - dist / shadowPad);
+                    uint32_t a = static_cast<uint32_t>(t * t * maxAlpha * 255.0f);
+                    if (a > 0) {
+                        row[x] = AlphaBlend(row[x], (a << 24));
+                    }
+                }
+            }
+        }
+
+        // Composite real 2D device frame PNG (bilinear sampled, alpha-blended onto well)
+        if (m_showBezel && m_hasFrameArt) {
+            int fx0 = std::max(0, static_cast<int>(std::floor(fr.x)));
+            int fy0 = std::max(0, static_cast<int>(std::floor(fr.y)));
+            int fx1 = std::min(sw, static_cast<int>(std::ceil(fr.x + fr.w)));
+            int fy1 = std::min(sh, static_cast<int>(std::ceil(fr.y + fr.h)));
+            for (int y = fy0; y < fy1; ++y) {
+                uint32_t *row = m_bezelCache.data() + static_cast<size_t>(y) * sw;
+                float v = (static_cast<float>(y) - fr.y) / std::max(1.0f, fr.h);
+                for (int x = fx0; x < fx1; ++x) {
+                    float u = (static_cast<float>(x) - fr.x) / std::max(1.0f, fr.w);
+                    float su = u, sv = v;
+                    if (m_rotation == 90) {
+                        su = v;
+                        sv = 1.0f - u;
+                    } else if (m_rotation == 180) {
+                        su = 1.0f - u;
+                        sv = 1.0f - v;
+                    } else if (m_rotation == 270) {
+                        su = 1.0f - v;
+                        sv = u;
+                    }
+                    uint32_t sample =
+                        SampleBilinear(m_artBgra.data(), m_artW, m_artH, su * (m_artW - 1), sv * (m_artH - 1));
+                    row[x] = AlphaBlend(row[x], sample);
+                }
+            }
+        }
+    }
+
     void Present() {
         if (!EnsureSwapChain())
             return;
@@ -766,57 +865,79 @@ class D3D11DeviceView {
         const int sw = static_cast<int>(m_swapW);
         const int sh = static_cast<int>(m_swapH);
 
-        // Clean neutral opaque matte display well matching Windows 11 surface palette
-        const uint32_t wellColor = m_isDarkWell ? 0xFF1A1A1Au : 0xFFE8E8E8u;
-        for (int y = 0; y < sh; ++y) {
-            uint32_t *row = reinterpret_cast<uint32_t *>(dst + y * pitch);
-            for (int x = 0; x < sw; ++x) {
-                row[x] = wellColor;
+        auto layout = ComputeLayout();
+        EnsureBezelCache(sw, sh, layout);
+
+        int shakeDx = (m_shakeTicks > 0) ? ((m_shakeTicks % 2 == 0) ? 8 : -8) : 0;
+        if (shakeDx == 0) {
+            for (int y = 0; y < sh; ++y) {
+                memcpy(dst + y * pitch, m_bezelCache.data() + static_cast<size_t>(y) * sw, static_cast<size_t>(sw) * 4);
             }
+        } else {
+            const uint32_t wellColor = m_isDarkWell ? 0xFF1A1A1Au : 0xFFE8E8E8u;
+            for (int y = 0; y < sh; ++y) {
+                uint32_t *row = reinterpret_cast<uint32_t *>(dst + y * pitch);
+                const uint32_t *cRow = m_bezelCache.data() + static_cast<size_t>(y) * sw;
+                for (int x = 0; x < sw; ++x) {
+                    int sx = x - shakeDx;
+                    row[x] = (sx >= 0 && sx < sw) ? cRow[sx] : wellColor;
+                }
+            }
+            layout.frameRect.x += static_cast<float>(shakeDx);
+            layout.screenRect.x += static_cast<float>(shakeDx);
         }
 
-        auto layout = ComputeLayout();
-        float shakeDx = (m_shakeTicks > 0) ? ((m_shakeTicks % 2 == 0) ? 8.0f : -8.0f) : 0.0f;
-        layout.frameRect.x += shakeDx;
-        layout.screenRect.x += shakeDx;
-
-        // 1. Composite real 2D Mac device frame PNG (bilinear sampled, alpha-blended onto studio well)
-        if (m_showBezel && m_hasFrameArt) {
+        // Subtle Home button press highlight on the 2D bezel
+        if (m_homePressTicks > 0 && m_showBezel && m_hasFrameArt) {
             auto const &fr = layout.frameRect;
-            int fx0 = std::max(0, static_cast<int>(std::floor(fr.x)));
-            int fy0 = std::max(0, static_cast<int>(std::floor(fr.y)));
-            int fx1 = std::min(sw, static_cast<int>(std::ceil(fr.x + fr.w)));
-            int fy1 = std::min(sh, static_cast<int>(std::ceil(fr.y + fr.h)));
-            for (int y = fy0; y < fy1; ++y) {
+            float specW = static_cast<float>(std::max(1, m_artSpec.imgW));
+            float specH = static_cast<float>(std::max(1, m_artSpec.imgH));
+            float su = 0.5f;
+            float sv = ((specH - static_cast<float>(m_artSpec.homeBottomInset)) -
+                        static_cast<float>(m_artSpec.homeDiameter) * 0.5f) /
+                       specH;
+            float u = su, v = sv;
+            if (m_rotation == 90) {
+                u = 1.0f - sv;
+                v = su;
+            } else if (m_rotation == 180) {
+                u = 1.0f - su;
+                v = 1.0f - sv;
+            } else if (m_rotation == 270) {
+                u = sv;
+                v = 1.0f - su;
+            }
+            float hcx = fr.x + u * fr.w;
+            float hcy = fr.y + v * fr.h;
+            float rad = (static_cast<float>(m_artSpec.homeDiameter) * 0.45f) *
+                        (fr.w / ((m_rotation % 180 == 0) ? specW : specH));
+            int hx0 = std::max(0, static_cast<int>(std::floor(hcx - rad)));
+            int hy0 = std::max(0, static_cast<int>(std::floor(hcy - rad)));
+            int hx1 = std::min(sw, static_cast<int>(std::ceil(hcx + rad)));
+            int hy1 = std::min(sh, static_cast<int>(std::ceil(hcy + rad)));
+            float r2 = rad * rad;
+            for (int y = hy0; y < hy1; ++y) {
                 uint32_t *row = reinterpret_cast<uint32_t *>(dst + y * pitch);
-                float v = (static_cast<float>(y) - fr.y) / std::max(1.0f, fr.h);
-                for (int x = fx0; x < fx1; ++x) {
-                    float u = (static_cast<float>(x) - fr.x) / std::max(1.0f, fr.w);
-                    float su = u, sv = v;
-                    if (m_rotation == 90) {
-                        su = v;
-                        sv = 1.0f - u;
-                    } else if (m_rotation == 180) {
-                        su = 1.0f - u;
-                        sv = 1.0f - v;
-                    } else if (m_rotation == 270) {
-                        su = 1.0f - v;
-                        sv = u;
+                float dy = static_cast<float>(y) - hcy;
+                for (int x = hx0; x < hx1; ++x) {
+                    float dx = static_cast<float>(x) - hcx;
+                    if (dx * dx + dy * dy <= r2) {
+                        row[x] = AlphaBlend(row[x], 0x38FFFFFFu);
                     }
-                    uint32_t sample =
-                        SampleBilinear(m_artBgra.data(), m_artW, m_artH, su * (m_artW - 1), sv * (m_artH - 1));
-                    row[x] = AlphaBlend(row[x], sample);
                 }
             }
         }
 
-        // 2. Blit crisp guest framebuffer inside the exact screen cutout rect
+        // Blit guest framebuffer inside the exact screen cutout rect (bilinear when non-integer scaled)
         auto const &sr = layout.screenRect;
         int gx0 = std::max(0, static_cast<int>(std::floor(sr.x)));
         int gy0 = std::max(0, static_cast<int>(std::floor(sr.y)));
         int gx1 = std::min(sw, static_cast<int>(std::ceil(sr.x + sr.w)));
         int gy1 = std::min(sh, static_cast<int>(std::ceil(sr.y + sr.h)));
         const uint32_t *src = reinterpret_cast<const uint32_t *>(m_frameBuffer.data());
+        float effGW = (m_rotation % 180 == 0) ? static_cast<float>(m_guestW) : static_cast<float>(m_guestH);
+        bool useNearest = (m_zoom == ZoomMode::ActualPixels || m_zoom == ZoomMode::Scale2x) ||
+                          (std::fabs(sr.w - effGW) < 1.0f || std::fabs(sr.w - effGW * 2.0f) < 1.0f);
 
         for (int y = gy0; y < gy1; ++y) {
             uint32_t *row = reinterpret_cast<uint32_t *>(dst + y * pitch);
@@ -834,9 +955,15 @@ class D3D11DeviceView {
                     su = 1.0f - v;
                     sv = u;
                 }
-                int sxIdx = std::clamp(static_cast<int>(su * m_guestW), 0, m_guestW - 1);
-                int syIdx = std::clamp(static_cast<int>(sv * m_guestH), 0, m_guestH - 1);
-                row[x] = src[syIdx * m_guestW + sxIdx];
+                if (useNearest) {
+                    int sxIdx = std::clamp(static_cast<int>(su * m_guestW), 0, m_guestW - 1);
+                    int syIdx = std::clamp(static_cast<int>(sv * m_guestH), 0, m_guestH - 1);
+                    row[x] = src[syIdx * m_guestW + sxIdx];
+                } else {
+                    row[x] =
+                        SampleBilinear(m_frameBuffer.data(), m_guestW, m_guestH, su * static_cast<float>(m_guestW - 1),
+                                       sv * static_cast<float>(m_guestH - 1));
+                }
             }
         }
 
@@ -848,8 +975,6 @@ class D3D11DeviceView {
     void HandleSyntheticTap(double nx, double ny, int phase) {
         if (phase == 0 && !m_syntheticUnlocked && ny > 0.80) {
             m_syntheticUnlocked = true;
-            if (m_onStatusHint)
-                m_onStatusHint(L"Unlocked device — click an app or press Home");
             RenderSyntheticFrame();
             Present();
         } else if (phase == 0 && m_syntheticUnlocked) {
@@ -1060,6 +1185,16 @@ class D3D11DeviceView {
     std::string m_smsBannerText;
     int m_smsBannerTicks = 0;
     int m_shakeTicks = 0;
+    int m_homePressTicks = 0;
     double m_tiltX = 0, m_tiltY = 0;
     uint32_t m_animTick = 0;
+
+    // Cached static studio well + drop shadow + 2D device frame
+    std::vector<uint32_t> m_bezelCache;
+    int m_bezelCacheW = 0, m_bezelCacheH = 0;
+    int m_bezelCacheRot = -1;
+    ZoomMode m_bezelCacheZoom = ZoomMode::Fit;
+    bool m_bezelCacheShow = false;
+    bool m_bezelCacheDark = false;
+    int m_bezelCacheGuestW = 0, m_bezelCacheGuestH = 0;
 };
