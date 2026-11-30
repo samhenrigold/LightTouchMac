@@ -115,7 +115,11 @@ struct N72NANDMigrationTests {
     func flags(_ url: URL) -> UInt32 {
         var st = stat()
         lstat(url.path, &st)
-        return st.st_flags
+        #if os(macOS)
+            return st.st_flags
+        #else
+            return 0
+        #endif
     }
 
     @Test func imageRecordsReadBackAsWrittenAndHolesReadBlank() throws {
@@ -133,7 +137,7 @@ struct N72NANDMigrationTests {
         #expect(try read.read(Page(cs: 0, page: 7)) == N72NANDImage.blankRecord)
         // as stored: XOR the blank record, so the blank page is a hole (zero)
         let fd = open(dir.appendingPathComponent("cs2.pages").path, O_RDONLY)
-        defer { close(fd) }
+        defer { POSIXFD.close(fd) }
         var spare = [UInt8](repeating: 0, count: 12)
         pread(fd, &spare, 12, off_t(7 * Self.stride + 4096))
         #expect(spare == [0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0, 0xFF, 0])
@@ -192,7 +196,7 @@ struct N72NANDMigrationTests {
                     let p = inBase ? Page(cs: 0, page: 5001) : N72NAND.predict(3)
                     let dir = inBase ? "base-nand" : "nand"
                     let fd = open(d.layout.migrating.appendingPathComponent("\(dir)/cs\(p.cs).pages").path, O_RDWR)
-                    defer { close(fd) }
+                    defer { POSIXFD.close(fd) }
                     var byte: UInt8 = 0
                     pread(fd, &byte, 1, off_t(p.page * Self.stride + 100))
                     byte ^= 0x40

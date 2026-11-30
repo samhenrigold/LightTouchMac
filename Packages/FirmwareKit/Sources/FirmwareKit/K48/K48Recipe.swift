@@ -205,7 +205,7 @@ final class K48Board: Board {
         var jailbreakKernel: Data?
         if c.cydia != nil {
             try c.fit.check(FitCheck.sandboxPatch(kernel), required: false)
-            jailbreakKernel = (try? SandboxPatch.apply([UInt8](kernel)).kernel).map(Data.init)
+            jailbreakKernel = (try? SandboxPatch.apply([UInt8](kernel)).kernel).map { Data($0) }
         }
         // both chains add it
         try c.fit.check(FitCheck.deviceTreeProperty(kernel, "arm-io/usb-complex", "hsic-enabled"), required: false)

@@ -18,7 +18,12 @@ import HostRuntime
 import HostServiceWire
 import Observation
 import Subprocess
-import System
+
+#if canImport(System)
+    import System
+#else
+    import SystemPackage
+#endif
 
 /// Observable: `session` is whether app management has a daemon (the controller's canManageApps).
 @MainActor @Observable public final class USBMux {
@@ -50,7 +55,7 @@ import System
 
     public private(set) var session: Session?
     private var daemonTask: Task<Void, Never>?
-    private var daemonPID: pid_t?
+    private var daemonPID: ProcessID?
 
     /// Called on the main actor if the daemon exits without us stopping it —
     /// the health signal that flips `canManageApps` off and tells the UI USB
@@ -216,8 +221,14 @@ import System
                 }
                 // Standard input carries a sandboxed daemon's grants, then ends; an unsandboxed one's just ends.
                 var ends: [Int32] = [-1, -1]
-                guard pipe(&ends) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-                _ = fcntl(ends[1], F_SETFD, FD_CLOEXEC)
+                #if os(Windows)
+                    guard _pipe(&ends, 4096, _O_BINARY | _O_NOINHERIT) == 0 else {
+                        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                    }
+                #else
+                    guard pipe(&ends) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+                    _ = fcntl(ends[1], F_SETFD, FD_CLOEXEC)
+                #endif
                 let grantsEnd = FileHandle(fileDescriptor: ends[1], closeOnDealloc: true)
                 _ = try await run(
                     .path(FilePath(command.executable)),
@@ -236,7 +247,7 @@ import System
                     if let grants = command.grants {
                         let (data, refused) = SandboxExtension.standardInput(
                             grants,
-                            for: execution.processIdentifier.value
+                            for: Int32(execution.processIdentifier.value)
                         )
                         if !refused.isEmpty { logEvent("usbmux: grants refused: \(refused)") }
                         try? grantsEnd.write(contentsOf: data)
@@ -246,7 +257,7 @@ import System
                     // app quit runs cleanup faster than the async teardown can.
                     // The pid file is what lets the NEXT launch reap this
                     // daemon when this one dies without running stop().
-                    let pid = execution.processIdentifier.value
+                    let pid = Int32(execution.processIdentifier.value)
                     await MainActor.run { [weak self] in
                         self?.daemonPID = pid
                         if let pidFile = self?.pidFile {
@@ -303,11 +314,21 @@ import System
 
     /// Whether the daemon still runs. Not kill(pid, 0): a daemon that exited stays a zombie until run() returns and
     /// reaps it, and that succeeds on a zombie, so a death was never noticed.
-    private nonisolated static func isRunning(_ pid: pid_t) -> Bool {
-        var info = proc_bsdinfo()
-        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return false }
-        return info.pbi_status != 5  // SZOMB
+    private nonisolated static func isRunning(_ pid: ProcessID) -> Bool {
+        #if os(macOS)
+            var info = proc_bsdinfo()
+            let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return false }
+            return info.pbi_status != 5  // SZOMB
+        #elseif os(Linux)
+            guard let statText = try? String(contentsOfFile: "/proc/\(pid)/stat", encoding: .utf8),
+                let closeParen = statText.lastIndex(of: ")")
+            else { return false }
+            let fields = statText[statText.index(after: closeParen)...].split(separator: " ")
+            return !fields.isEmpty && fields[0] != "Z"
+        #else
+            return false
+        #endif
     }
 
     private func reapStaleDaemon(_ pidFile: String?) {
@@ -317,7 +338,7 @@ import System
     /// Launch, with the library's lock held: every device's daemon left by a run that never stopped it. A daemon
     /// whose parent is alive belongs to a running app and is left alone.
     @discardableResult
-    public nonisolated static func reapOrphans(_ devices: [DeviceInstance], state: URL, logs: URL) -> [pid_t] {
+    public nonisolated static func reapOrphans(_ devices: [DeviceInstance], state: URL, logs: URL) -> [ProcessID] {
         devices.compactMap { reapOrphan(pidFile: $0.paths(state: state, logs: logs).usbmuxPID.path) }
     }
 
@@ -325,28 +346,40 @@ import System
     /// SIGKILLed, never ran stop()). Launch runs it over every device's pid file, so a device that isn't started
     /// again doesn't keep its daemon forever. The pid that was signalled, if any.
     @discardableResult
-    public nonisolated static func reapOrphan(pidFile: String) -> pid_t? {
-        guard let text = try? String(contentsOfFile: pidFile, encoding: .utf8),
-            let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)),
-            pid > 0, kill(pid, 0) == 0
-        else { return nil }
-        // Only an orphan (reparented to launchd): a daemon with a live parent
-        // belongs to another running Light Touch, never to this launch.
-        guard let identity = StorageLocations.daemonIdentity(pid), identity.parent == 1,
-            identity.uid == geteuid(), identity.path.hasSuffix("/usbmuxd")
-        else { return nil }
-        logEvent("usbmux: killing stale usbmuxd \(pid) from a previous run")
-        kill(pid, SIGTERM)
-        try? FileManager.default.removeItem(atPath: pidFile)
-        return pid
+    public nonisolated static func reapOrphan(pidFile: String) -> ProcessID? {
+        #if os(Windows)
+            return nil
+        #else
+            guard let text = try? String(contentsOfFile: pidFile, encoding: .utf8),
+                let pid = ProcessID(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+                pid > 0, kill(pid, 0) == 0
+            else { return nil }
+            // Only an orphan (reparented to launchd): a daemon with a live parent
+            // belongs to another running Light Touch, never to this launch.
+            guard let identity = StorageLocations.daemonIdentity(pid), identity.parent == 1,
+                identity.uid == geteuid(), identity.path.hasSuffix("/usbmuxd")
+            else { return nil }
+            logEvent("usbmux: killing stale usbmuxd \(pid) from a previous run")
+            kill(pid, SIGTERM)
+            try? FileManager.default.removeItem(atPath: pidFile)
+            return pid
+        #endif
     }
 
     public func stop() {
         // Kill synchronously: app termination won't wait for the async teardown
         // the task cancellation would otherwise run. Only ever our own child.
-        if let pid = daemonPID { kill(pid, SIGTERM) }
+        #if !os(Windows)
+            if let pid = daemonPID { kill(pid, SIGTERM) }
+        #endif
         if let pidFile { try? FileManager.default.removeItem(atPath: pidFile) }
-        for path in session?.paths ?? [] { unlink(path) }
+        for path in session?.paths ?? [] {
+            #if os(Windows)
+                _ = _unlink(path)
+            #else
+                unlink(path)
+            #endif
+        }
         daemonPID = nil
         daemonTask?.cancel()
         daemonTask = nil

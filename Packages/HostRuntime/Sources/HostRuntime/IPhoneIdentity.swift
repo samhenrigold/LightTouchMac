@@ -1,5 +1,24 @@
-import CryptoKit
 import Foundation
+
+#if canImport(CryptoKit)
+    import CryptoKit
+#endif
+
+private func sha256Bytes(_ data: Data) -> [UInt8] {
+    #if canImport(CryptoKit)
+        Array(SHA256.hash(data: data))
+    #else
+        PlatformDigest.sha256(data)
+    #endif
+}
+
+private func sha1Bytes(_ data: Data) -> [UInt8] {
+    #if canImport(CryptoKit)
+        Array(Insecure.SHA1.hash(data: data))
+    #else
+        PlatformDigest.sha1(data)
+    #endif
+}
 
 /// An iPhone's IMEI and UDID as pure functions of the unit's identity seed, shared by FirmwareKit (which writes them
 /// into identity.json and the lock) and the boot path (which derives them for bases prepared before they were recorded).
@@ -11,19 +30,19 @@ public enum IPhoneIdentity {
     public static let syntheticTAC = "00000000"
 
     public static func imei(seed: String) -> String {
-        let h = Array(SHA256.hash(data: Data(("imei:" + seed).utf8)))
+        let h = sha256Bytes(Data(("imei:" + seed).utf8))
         let body = syntheticTAC + h[0..<6].map { String($0 % 10) }.joined()
         return body + String(luhn(body))
     }
 
     public static func udid(serial: String, imei: String, wifiMAC: String, btMAC: String) -> String {
-        Insecure.SHA1.hash(data: Data((serial + imei + wifiMAC.lowercased() + btMAC.lowercased()).utf8))
+        sha1Bytes(Data((serial + imei + wifiMAC.lowercased() + btMAC.lowercased()).utf8))
             .map { String(format: "%02x", $0) }.joined()
     }
 
     /// iPhone 5 (n42ap) hashes the decimal ECID instead of the IMEI: SHA1(serial + decimal(ECID) + Wi-Fi MAC + BT MAC).
     public static func ecidUDID(serial: String, ecid: UInt64, wifiMAC: String, btMAC: String) -> String {
-        Insecure.SHA1.hash(data: Data((serial + String(ecid) + wifiMAC.lowercased() + btMAC.lowercased()).utf8))
+        sha1Bytes(Data((serial + String(ecid) + wifiMAC.lowercased() + btMAC.lowercased()).utf8))
             .map { String(format: "%02x", $0) }.joined()
     }
 
@@ -66,7 +85,7 @@ public enum IPhoneIdentity {
 public enum UnitSeed {
     /// The 40-bit ECID: SHA-256(seed) bytes 20..<25, odd.
     public static func ecid(seed: String) -> UInt64 {
-        Array(SHA256.hash(data: Data(seed.utf8)))[20..<25].reduce(UInt64(0)) { $0 << 8 | UInt64($1) } | 1
+        sha256Bytes(Data(seed.utf8))[20..<25].reduce(UInt64(0)) { $0 << 8 | UInt64($1) } | 1
     }
     /// As identity.json and the machine's ecid option write it.
     public static func ecid(seed: String) -> String { String(format: "0x%010llx", ecid(seed: seed) as UInt64) }

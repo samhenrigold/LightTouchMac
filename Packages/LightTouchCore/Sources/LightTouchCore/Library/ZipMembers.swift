@@ -2,7 +2,7 @@
 // Members are named exactly, never as patterns, so `[`, `]`, `*` and `?` in a bundle name are just characters.
 
 import Foundation
-import ZIPFoundation
+import ZipArchive
 
 public nonisolated enum ZipMembers {
     /// Every path in the archive; empty when it is not a readable zip.

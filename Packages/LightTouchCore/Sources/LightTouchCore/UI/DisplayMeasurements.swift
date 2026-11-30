@@ -1,15 +1,22 @@
-import CoreGraphics
+import Foundation
+
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 
 /// CoreGraphics synthesizes a 72-dpi size when hardware measurements are absent.
 /// Do not turn that estimate into a Physical Size command.
 public enum DisplayMeasurements {
-    /// The display `id` (NSScreen's NSScreenNumber) whose frame is `logical` points.
-    public static func pointsPerMillimeter(display id: CGDirectDisplayID, logical: CGSize) -> CGFloat? {
-        var millimeters = CGDisplayScreenSize(id)
-        let rotation = Int(CGDisplayRotation(id)) % 180
-        if rotation != 0 { millimeters = CGSize(width: millimeters.height, height: millimeters.width) }
-        return pointsPerMillimeter(logical: logical, hardware: millimeters, fallbackBounds: CGDisplayBounds(id).size)
-    }
+    #if canImport(CoreGraphics)
+        /// The display `id` (NSScreen's NSScreenNumber) whose frame is `logical` points.
+        public static func pointsPerMillimeter(display id: CGDirectDisplayID, logical: CGSize) -> CGFloat? {
+            var millimeters = CGDisplayScreenSize(id)
+            let rotation = Int(CGDisplayRotation(id)) % 180
+            if rotation != 0 { millimeters = CGSize(width: millimeters.height, height: millimeters.width) }
+            return pointsPerMillimeter(
+                logical: logical, hardware: millimeters, fallbackBounds: CGDisplayBounds(id).size)
+        }
+    #endif
 
     public static func pointsPerMillimeter(logical: CGSize, hardware: CGSize, fallbackBounds: CGSize) -> CGFloat? {
         let values = [logical.width, logical.height, hardware.width, hardware.height]

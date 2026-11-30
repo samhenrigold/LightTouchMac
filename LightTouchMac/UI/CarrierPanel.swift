@@ -10,8 +10,6 @@ import LightTouchCore
 import MapKit
 import SwiftUI
 
-extension EmulatorController: CarrierBackend {}
-
 struct CarrierPanel: View {
     @Bindable var model: CarrierPanelModel
     @State private var camera = MapCameraPosition.automatic

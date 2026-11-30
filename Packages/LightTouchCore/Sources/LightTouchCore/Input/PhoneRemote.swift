@@ -2,9 +2,12 @@
 // the panel's, and it shows the panel the way the device is held. The math, without the server and page
 // (PhoneRemoteController in the app; PhoneRemoteRequest reads its requests).
 
-import CoreGraphics
 import DeviceRuntime
 import Foundation
+
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 
 public enum PhoneRemote {
     /// The phone's gravity (DeviceMotionEvent's accelerationIncludingGravity, pointing down as iOS reports it: flat

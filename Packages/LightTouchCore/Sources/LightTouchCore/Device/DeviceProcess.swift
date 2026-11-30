@@ -1,7 +1,10 @@
-import CoreGraphics
 import DeviceRuntime
 import Foundation
 import HostRuntime
+
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 
 /// GUI presentation and native-log capture around the shared session owner.
 /// Spawn, boot, cancellation, death ordering and exclusive reaping live in DeviceRuntime.

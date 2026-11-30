@@ -26,10 +26,21 @@
 // release packs a base prepared in en-US whatever the building Mac's.
 
 import Crypto
-import Darwin
 import Foundation
 import HostRuntime
-import zlib
+
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#elseif canImport(ucrt)
+    import ucrt
+#endif
+#if canImport(zlib)
+    import zlib
+#else
+    import CFirmwareZlib
+#endif
 
 public enum PreparedBase {
     static let chunk = 1 << 20

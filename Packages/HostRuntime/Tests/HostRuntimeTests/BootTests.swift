@@ -368,7 +368,11 @@ extension BootTests {
                     wifi: true,
                     guestPackage: "offer",
                     machineOptions: ["wifi-mac": "02:11:22:33:44:66"].merging(
-                        Locale.current.region.map { ["wifi-country": $0.identifier] } ?? [:]
+                        Locale.current.region.flatMap {
+                            $0.identifier.count == 2 && $0.identifier.allSatisfy(\.isASCII)
+                                && $0.identifier.allSatisfy(\.isLetter)
+                                ? ["wifi-country": $0.identifier] : nil
+                        } ?? [:]
                     ) { a, _ in a }
                 ),
                 hardware: board.hardware!,
@@ -695,13 +699,15 @@ extension BootTests {
         try Data(#"{"storage_format": "nand-xor-ff-v2", "layout": "generated"}"#.utf8)
             .write(to: nand.appendingPathComponent("geometry.json"))
         try Data([1, 2, 3]).write(to: chip)
-        chmod(chip.path, 0o444)
-        chmod(nand.path, 0o555)
-        chflags(nand.path, UInt32(UF_IMMUTABLE))
-        defer {
-            chflags(nand.path, 0)
-            chmod(nand.path, 0o755)
-        }
+        #if os(macOS)
+            chmod(chip.path, 0o444)
+            chmod(nand.path, 0o555)
+            chflags(nand.path, UInt32(UF_IMMUTABLE))
+            defer {
+                chflags(nand.path, 0)
+                chmod(nand.path, 0o755)
+            }
+        #endif
         func argv() throws -> String {
             try f.prepare(.n81).configuration(
                 bootArgs: "",
@@ -716,10 +722,12 @@ extension BootTests {
         let live = PreparedDeviceBoot.liveNAND(overlay: f.overlay)
         let machine = try argv()
         #expect(machine.contains(",nand=\(live.path)") && !machine.contains("nand-overlay"))
-        for url in [live, live.appendingPathComponent("bus0-ce0.pages")] {
-            var st = stat()
-            #expect(lstat(url.path, &st) == 0 && st.st_flags == 0 && access(url.path, W_OK) == 0, "\(url.path)")
-        }
+        #if os(macOS)
+            for url in [live, live.appendingPathComponent("bus0-ce0.pages")] {
+                var st = stat()
+                #expect(lstat(url.path, &st) == 0 && st.st_flags == 0 && access(url.path, W_OK) == 0, "\(url.path)")
+            }
+        #endif
         try Data([9]).write(to: live.appendingPathComponent("bus0-ce0.pages"))  // the guest's write
         _ = try argv()
         #expect(try Data(contentsOf: live.appendingPathComponent("bus0-ce0.pages")) == Data([9]))
@@ -880,6 +888,17 @@ extension BootTests {
         argv.flatMap { value in
             value.replacingOccurrences(of: ",,", with: "\u{1}").split(separator: ",").compactMap { field -> String? in
                 let text = field.replacingOccurrences(of: "\u{1}", with: ",")
+                #if os(Windows)
+                    if let range = text.range(of: ":/"), range.lowerBound != text.startIndex {
+                        let drive = text.index(before: range.lowerBound)
+                        if text[drive].isLetter,
+                            drive == text.startIndex
+                                || [":", "="].contains(text[text.index(before: drive)])
+                        {
+                            return String(text[drive...])
+                        }
+                    }
+                #endif
                 guard let slash = text.firstIndex(of: "/"),
                     slash == text.startIndex || [":", "="].contains(text[text.index(before: slash)])
                 else { return nil }

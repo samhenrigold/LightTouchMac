@@ -25,11 +25,16 @@ public nonisolated enum ServicesSandbox {
     /// The group's container, whether or not it exists yet. Resolving through `containerURL` lets macOS grant an
     /// entitled, non-sandboxed app access to the protected group container without `secinitd`.
     public static var container: URL {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
-            ?? URL(fileURLWithPath: HelperSandbox.realHome, isDirectory: true).appendingPathComponent(
-                "Library/Group Containers/\(group)",
-                isDirectory: true
-            )
+        #if os(macOS)
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+                ?? URL(fileURLWithPath: HelperSandbox.realHome, isDirectory: true).appendingPathComponent(
+                    "Library/Group Containers/\(group)",
+                    isDirectory: true
+                )
+        #else
+            URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true).appendingPathComponent(
+                group, isDirectory: true)
+        #endif
     }
 
     /// Ensures the per-process socket folder inside `container` exists before `usbmuxd` binds `socketPath`. Called from
@@ -53,7 +58,7 @@ public nonisolated enum ServicesSandbox {
     /// sweep removes it once the process is gone, HelperSandbox.sweepStaleSockets), else the temporary directory.
     public static func socketFolder(sandboxed: Bool, in container: URL = container) -> String {
         guard sandboxed else { return NSTemporaryDirectory() }
-        let folder = container.appendingPathComponent("\(getpid())", isDirectory: true)
+        let folder = container.appendingPathComponent("\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
         try? FileManager.default.createDirectory(
             at: folder,
             withIntermediateDirectories: true,
@@ -79,8 +84,14 @@ public nonisolated enum ServicesSandbox {
 extension SandboxExtension {
     /// What a spawner writes to a sandboxed child's standard input (consumeStandardInput): tokens for `grants` only the
     /// unreaped child `pid` can take, as JSON, and each path refused with why.
-    public static func standardInput(_ grants: [Grant], for pid: pid_t) -> (data: Data, refused: [String]) {
-        let (tokens, refused) = issue(grants, to: .pid(pid))
-        return ((try? JSONEncoder().encode(tokens)) ?? Data(), refused)
-    }
+    #if os(macOS)
+        public static func standardInput(_ grants: [Grant], for pid: pid_t) -> (data: Data, refused: [String]) {
+            let (tokens, refused) = issue(grants, to: .pid(pid))
+            return ((try? JSONEncoder().encode(tokens)) ?? Data(), refused)
+        }
+    #else
+        public static func standardInput(_ grants: [Grant], for pid: Int32) -> (data: Data, refused: [String]) {
+            (Data(), [])
+        }
+    #endif
 }

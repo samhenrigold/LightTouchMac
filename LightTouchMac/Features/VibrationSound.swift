@@ -5,7 +5,7 @@
 import AVFoundation
 import LightTouchCore
 
-final class VibrationSound {
+final class VibrationSound: HostVibrationSink {
     /// UserDefaults key for Settings ▸ General ▸ Play vibration sound (on unless turned off).
     static let key = "PlayVibrationSound"
     static var isEnabled: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }

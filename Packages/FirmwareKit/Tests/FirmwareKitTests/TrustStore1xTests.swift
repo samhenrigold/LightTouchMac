@@ -1,10 +1,15 @@
 import Crypto
 import Foundation
 import HostRuntime
-import SQLite3
 import Testing
 
 @testable import FirmwareKit
+
+#if canImport(SQLite3)
+    import SQLite3
+#else
+    import CSQLiteDefense
+#endif
 
 @Suite(.detachesItsImages) struct TrustStore1xTests {
     static func tlv(_ tag: UInt8, _ body: [UInt8]) -> [UInt8] { [tag, UInt8(body.count)] + body }

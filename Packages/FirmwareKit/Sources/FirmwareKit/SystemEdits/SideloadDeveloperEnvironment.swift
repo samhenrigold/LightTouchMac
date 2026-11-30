@@ -1,6 +1,9 @@
-import CoreFoundation
 import Crypto
 import Foundation
+
+#if canImport(Darwin)
+    import CoreFoundation
+#endif
 
 extension SideloadTools {
     /// The explicitly selected installation helper needs dyld's developer
@@ -43,11 +46,17 @@ extension SideloadTools {
             var entitlements = try PropertyListSerialization.propertyList(
                 from: Data(entries[entitlementIndex].blob.dropFirst(8)), format: nil) as? [String: Any]
         else { throw invalid() }
-        if let enabled = entitlements["get-task-allow"] as? NSNumber,
-            CFGetTypeID(enabled) == CFBooleanGetTypeID(), enabled.boolValue
-        {
-            return input
-        }
+        #if canImport(Darwin)
+            if let enabled = entitlements["get-task-allow"] as? NSNumber,
+                CFGetTypeID(enabled) == CFBooleanGetTypeID(), enabled.boolValue
+            {
+                return input
+            }
+        #else
+            if let enabled = entitlements["get-task-allow"] as? Bool, enabled {
+                return input
+            }
+        #endif
         entitlements["get-task-allow"] = true
         let xml = try PropertyListSerialization.data(fromPropertyList: entitlements, format: .xml, options: 0)
         var entitlementBlob = Data(count: 8)

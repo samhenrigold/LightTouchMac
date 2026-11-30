@@ -8,17 +8,28 @@
 import Foundation
 import Observation
 
-/// Reads `read` under observation tracking; when anything it read changes, calls `onChange` (on the main actor,
-/// after the change, coalescing changes made in the same turn) and reads again, re-arming for the next change.
+/// Reads `read` under observation tracking; when anything it read changes, schedules `onChange` on the UI event loop
+/// (after the change, coalescing changes made in the same turn) and reads again, re-arming for the next change.
 /// Ends when cancelled or released.
 public final class ObservationLoop {
+    public typealias Scheduler = @Sendable (@escaping @MainActor () -> Void) -> Void
+
     private let read: () -> Void
     private let onChange: () -> Void
+    private let schedule: Scheduler
     private var generation = 0
 
     /// `read` runs now and after every change. With no `onChange`, `read` is the update itself (it applies what it
     /// reads); otherwise `read` names the values and `onChange` acts on them.
-    public init(read: @escaping () -> Void, onChange: @escaping () -> Void = {}) {
+    ///
+    /// Pass a custom `schedule` on platforms whose UI event loop is not driven by Swift's `MainActor`
+    /// (for example `g_idle_add` on GTK 4 or `DispatcherQueue.tryEnqueue` on WinUI 3).
+    public init(
+        schedule: @escaping Scheduler = { work in Task { @MainActor in work() } },
+        read: @escaping () -> Void,
+        onChange: @escaping () -> Void = {}
+    ) {
+        self.schedule = schedule
         self.read = read
         self.onChange = onChange
         arm()
@@ -35,9 +46,10 @@ public final class ObservationLoop {
 
     private func arm() {
         let armed = generation
+        let schedule = schedule
         withObservationTracking(read) { [weak self] in
             // Fired from the mutation's willSet: hop so `onChange` and the next read see the new value.
-            Task { @MainActor [weak self] in
+            schedule { [weak self] in
                 guard let self, armed == generation else { return }
                 generation += 1
                 onChange()

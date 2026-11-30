@@ -70,7 +70,7 @@ extension HFSPlusWriter {
 
         let fd = open(image.path, O_RDWR)
         guard fd >= 0 else { throw FirmwareError(.internal, "open \(image.path)") }
-        defer { Darwin.close(fd) }
+        defer { POSIXFD.close(fd) }
         func write(_ b: [UInt8], at: Int) throws {
             guard pwrite(fd, b, b.count, off_t(at)) == b.count else {
                 throw FirmwareError(.internal, "write \(image.lastPathComponent) at \(at)")

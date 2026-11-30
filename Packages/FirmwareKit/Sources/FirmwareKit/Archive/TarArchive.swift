@@ -9,7 +9,12 @@
 
 import BinaryParsing
 import Foundation
-import zlib
+
+#if canImport(zlib)
+    import zlib
+#else
+    import CFirmwareZlib
+#endif
 
 struct TarArchive {
     struct Member: Equatable {

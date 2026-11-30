@@ -17,7 +17,13 @@
 // ::/96, NAT64 64:ff9b::/96) is judged as that IPv4 address. A name is resolved once, refused if any of its
 // addresses is (or if it doesn't resolve), and connected to at exactly the addresses that were checked.
 
-import Darwin
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#elseif os(Windows)
+    import WinSDK
+#endif
 
 public nonisolated enum NetworkPolicy {
     public enum Reach: Sendable, Equatable { case `public`, localNetwork, host }
@@ -74,14 +80,33 @@ public nonisolated enum NetworkPolicy {
 
     /// This Mac's interface addresses, IPv4 carried in IPv6 as itself.
     public static func interfaceAddresses() -> Set<[UInt8]> {
-        var list: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&list) == 0 else { return [] }
-        defer { freeifaddrs(list) }
-        return Set(
-            sequence(first: list, next: { $0?.pointee.ifa_next }).compactMap {
-                $0.flatMap { endpoint($0.pointee.ifa_addr) }.map { canonical($0.bytes) }
+        #if os(Windows)
+            _ = winsockReady
+            var result: Set<[UInt8]> = [[127, 0, 0, 1]]
+            var name = [CChar](repeating: 0, count: 256)
+            if gethostname(&name, Int32(name.count)) == 0 {
+                var hints = ADDRINFOA()
+                var list: UnsafeMutablePointer<ADDRINFOA>?
+                if getaddrinfo(&name, nil, &hints, &list) == 0 {
+                    defer { freeaddrinfo(list) }
+                    for node in sequence(first: list, next: { $0?.pointee.ai_next }) {
+                        if let ep = node.flatMap({ endpoint($0.pointee.ai_addr) }) {
+                            result.insert(canonical(ep.bytes))
+                        }
+                    }
+                }
             }
-        )
+            return result
+        #else
+            var list: UnsafeMutablePointer<ifaddrs>?
+            guard getifaddrs(&list) == 0 else { return [] }
+            defer { freeifaddrs(list) }
+            return Set(
+                sequence(first: list, next: { $0?.pointee.ifa_next }).compactMap {
+                    $0.flatMap { endpoint($0.pointee.ifa_addr) }.map { canonical($0.bytes) }
+                }
+            )
+        #endif
     }
 
     public static func allows(_ reach: Reach, localNetwork: Bool) -> Bool {
@@ -92,12 +117,38 @@ public nonisolated enum NetworkPolicy {
     /// "[::1]", "fe80::1%en0"), or nil for a name.
     public static func address(_ host: String) -> [UInt8]? {
         let host = host.hasPrefix("[") && host.hasSuffix("]") ? String(host.dropFirst().dropLast()) : host
-        var hints = addrinfo()
-        hints.ai_flags = AI_NUMERICHOST
-        var list: UnsafeMutablePointer<addrinfo>?
-        guard getaddrinfo(host, nil, &hints, &list) == 0, let first = list else { return nil }
-        defer { freeaddrinfo(list) }
-        return endpoint(first.pointee.ai_addr)?.bytes
+        #if os(Windows)
+            _ = winsockReady
+            func parseNumeric(_ candidate: String) -> [UInt8]? {
+                var hints = ADDRINFOA()
+                hints.ai_flags = AI_NUMERICHOST
+                var list: UnsafeMutablePointer<ADDRINFOA>?
+                guard getaddrinfo(candidate, nil, &hints, &list) == 0, let first = list else { return nil }
+                defer { freeaddrinfo(list) }
+                return endpoint(first.pointee.ai_addr)?.bytes
+            }
+            if let bytes = parseNumeric(host) { return bytes }
+            if let pct = host.firstIndex(of: "%") {
+                let base = String(host[..<pct])
+                if base.contains(":"), let bytes = parseNumeric(base) { return bytes }
+            }
+            return nil
+        #else
+            func parseNumeric(_ candidate: String) -> [UInt8]? {
+                var hints = addrinfo()
+                hints.ai_flags = AI_NUMERICHOST
+                var list: UnsafeMutablePointer<addrinfo>?
+                guard getaddrinfo(candidate, nil, &hints, &list) == 0, let first = list else { return nil }
+                defer { freeaddrinfo(list) }
+                return endpoint(first.pointee.ai_addr)?.bytes
+            }
+            if let bytes = parseNumeric(host) { return bytes }
+            if let pct = host.firstIndex(of: "%") {
+                let base = String(host[..<pct])
+                if base.contains(":"), let bytes = parseNumeric(base) { return bytes }
+            }
+            return nil
+        #endif
     }
 
     /// What can be refused without resolving: a numeric address, "localhost" and its subdomains, a .local name
@@ -144,70 +195,131 @@ public nonisolated enum NetworkPolicy {
     /// getaddrinfo's TCP addresses for `host`, empty when it fails.
     public static func systemLookup(_ host: String, _ port: Int) -> [Endpoint] {
         let host = host.hasPrefix("[") && host.hasSuffix("]") ? String(host.dropFirst().dropLast()) : host
-        var hints = addrinfo()
-        hints.ai_socktype = SOCK_STREAM
-        var list: UnsafeMutablePointer<addrinfo>?
-        guard getaddrinfo(host, String(port), &hints, &list) == 0 else { return [] }
-        defer { freeaddrinfo(list) }
-        return sequence(first: list, next: { $0?.pointee.ai_next }).compactMap {
-            $0.flatMap { endpoint($0.pointee.ai_addr) }
-        }
+        #if os(Windows)
+            _ = winsockReady
+            var hints = ADDRINFOA()
+            hints.ai_socktype = SOCK_STREAM
+            var list: UnsafeMutablePointer<ADDRINFOA>?
+            guard getaddrinfo(host, String(port), &hints, &list) == 0 else { return [] }
+            defer { freeaddrinfo(list) }
+            return sequence(first: list, next: { $0?.pointee.ai_next }).compactMap {
+                $0.flatMap { endpoint($0.pointee.ai_addr) }
+            }
+        #else
+            var hints = addrinfo()
+            #if canImport(Darwin)
+                hints.ai_socktype = SOCK_STREAM
+            #else
+                hints.ai_socktype = Int32(SOCK_STREAM.rawValue)
+            #endif
+            var list: UnsafeMutablePointer<addrinfo>?
+            guard getaddrinfo(host, String(port), &hints, &list) == 0 else { return [] }
+            defer { freeaddrinfo(list) }
+            return sequence(first: list, next: { $0?.pointee.ai_next }).compactMap {
+                $0.flatMap { endpoint($0.pointee.ai_addr) }
+            }
+        #endif
     }
 
     /// A connected TCP socket to the first of `endpoints` that answers, or nil.
     public static func connect(_ endpoints: [Endpoint], timeout: Int = 10) -> Int32? {
-        func connect<T>(_ fd: Int32, _ address: T) -> Bool {
-            withUnsafePointer(to: address) {
-                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    Darwin.connect(fd, $0, socklen_t(MemoryLayout<T>.size)) == 0
+        #if os(Windows)
+            return nil
+        #else
+            func connect<T>(_ fd: Int32, _ address: T) -> Bool {
+                withUnsafePointer(to: address) {
+                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                        #if canImport(Darwin)
+                            Darwin.connect(fd, $0, socklen_t(MemoryLayout<T>.size)) == 0
+                        #else
+                            Glibc.connect(fd, $0, socklen_t(MemoryLayout<T>.size)) == 0
+                        #endif
+                    }
                 }
             }
-        }
-        for e in endpoints {
-            let fd = socket(e.bytes.count == 4 ? AF_INET : AF_INET6, SOCK_STREAM, 0)
-            guard fd >= 0 else { continue }
-            var limit = timeval(tv_sec: timeout, tv_usec: 0)
-            var on: Int32 = 1
-            setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
-            setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
-            let connected: Bool
-            if e.bytes.count == 4 {
-                var a = sockaddr_in()
-                a.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-                a.sin_family = sa_family_t(AF_INET)
-                a.sin_port = e.port.bigEndian
-                withUnsafeMutableBytes(of: &a.sin_addr) { $0.copyBytes(from: e.bytes) }
-                connected = connect(fd, a)
-            } else {
-                var a = sockaddr_in6()
-                a.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
-                a.sin6_family = sa_family_t(AF_INET6)
-                a.sin6_port = e.port.bigEndian
-                a.sin6_scope_id = e.scope
-                withUnsafeMutableBytes(of: &a.sin6_addr) { $0.copyBytes(from: e.bytes) }
-                connected = connect(fd, a)
+            for e in endpoints {
+                #if canImport(Darwin)
+                    let fd = socket(e.bytes.count == 4 ? AF_INET : AF_INET6, SOCK_STREAM, 0)
+                #else
+                    let fd = socket(e.bytes.count == 4 ? AF_INET : AF_INET6, Int32(SOCK_STREAM.rawValue), 0)
+                #endif
+                guard fd >= 0 else { continue }
+                var limit = timeval(tv_sec: timeout, tv_usec: 0)
+                setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
+                #if canImport(Darwin)
+                    var on: Int32 = 1
+                    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+                #endif
+                let connected: Bool
+                if e.bytes.count == 4 {
+                    var a = sockaddr_in()
+                    #if canImport(Darwin)
+                        a.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+                    #endif
+                    a.sin_family = sa_family_t(AF_INET)
+                    a.sin_port = e.port.bigEndian
+                    withUnsafeMutableBytes(of: &a.sin_addr) { $0.copyBytes(from: e.bytes) }
+                    connected = connect(fd, a)
+                } else {
+                    var a = sockaddr_in6()
+                    #if canImport(Darwin)
+                        a.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+                    #endif
+                    a.sin6_family = sa_family_t(AF_INET6)
+                    a.sin6_port = e.port.bigEndian
+                    a.sin6_scope_id = e.scope
+                    withUnsafeMutableBytes(of: &a.sin6_addr) { $0.copyBytes(from: e.bytes) }
+                    connected = connect(fd, a)
+                }
+                if connected { return fd }
+                close(fd)
             }
-            if connected { return fd }
-            close(fd)
-        }
-        return nil
+            return nil
+        #endif
     }
 
-    private static func endpoint(_ a: UnsafeMutablePointer<sockaddr>?) -> Endpoint? {
-        guard let a else { return nil }
-        let raw = UnsafeRawPointer(a)
-        switch Int32(a.pointee.sa_family) {
-        case AF_INET:
-            let s = raw.load(as: sockaddr_in.self)
-            return Endpoint(bytes: withUnsafeBytes(of: s.sin_addr) { Array($0) }, port: UInt16(bigEndian: s.sin_port))
-        case AF_INET6:
-            let s = raw.load(as: sockaddr_in6.self)
-            return Endpoint(
-                bytes: withUnsafeBytes(of: s.sin6_addr) { Array($0) },
-                port: UInt16(bigEndian: s.sin6_port),
-                scope: s.sin6_scope_id
-            )
-        default: return nil
+    #if os(Windows)
+        private static let winsockReady: Bool = {
+            var data = WSADATA()
+            return WSAStartup(WORD(0x0202), &data) == 0
+        }()
+
+        private static func endpoint(_ a: UnsafeMutablePointer<SOCKADDR>?) -> Endpoint? {
+            guard let a else { return nil }
+            let raw = UnsafeRawPointer(a)
+            switch Int32(a.pointee.sa_family) {
+            case AF_INET:
+                let s = raw.load(as: SOCKADDR_IN.self)
+                return Endpoint(
+                    bytes: withUnsafeBytes(of: s.sin_addr) { Array($0) }, port: UInt16(bigEndian: s.sin_port))
+            case AF_INET6:
+                let s = raw.load(as: SOCKADDR_IN6.self)
+                return Endpoint(
+                    bytes: withUnsafeBytes(of: s.sin6_addr) { Array($0) },
+                    port: UInt16(bigEndian: s.sin6_port),
+                    scope: s.sin6_scope_id
+                )
+            default: return nil
+            }
         }
-    }
+    #else
+        private static func endpoint(_ a: UnsafeMutablePointer<sockaddr>?) -> Endpoint? {
+            guard let a else { return nil }
+            let raw = UnsafeRawPointer(a)
+            switch Int32(a.pointee.sa_family) {
+            case AF_INET:
+                let s = raw.load(as: sockaddr_in.self)
+                return Endpoint(
+                    bytes: withUnsafeBytes(of: s.sin_addr) { Array($0) }, port: UInt16(bigEndian: s.sin_port))
+            case AF_INET6:
+                let s = raw.load(as: sockaddr_in6.self)
+                return Endpoint(
+                    bytes: withUnsafeBytes(of: s.sin6_addr) { Array($0) },
+                    port: UInt16(bigEndian: s.sin6_port),
+                    scope: s.sin6_scope_id
+                )
+            default: return nil
+            }
+        }
+    #endif
 }

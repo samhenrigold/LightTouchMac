@@ -61,9 +61,17 @@ extension GuestServices {
             } else {
                 old = [:]
             }
-            let new = NSMutableDictionary(dictionary: old)
+            let new = NSMutableDictionary()
+            for (k, v) in old {
+                if let key = k as? String { new.setObject(v, forKey: NSString(string: key)) }
+            }
             for d in defaults where d.domain == domain {
-                if let value = d.value { new[d.key] = value.object } else { new.removeObject(forKey: d.key) }
+                let key = NSString(string: d.key)
+                if let value = d.value {
+                    new.setObject(value.object, forKey: key)
+                } else {
+                    new.removeObject(forKey: key)
+                }
             }
             guard new != old else { continue }
             let data = try PropertyListSerialization.data(fromPropertyList: new, format: .binary, options: 0)

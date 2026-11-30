@@ -110,7 +110,11 @@ import Testing
     func flags(_ url: URL) -> UInt32 {
         var st = stat()
         lstat(url.path, &st)
-        return st.st_flags
+        #if os(macOS)
+            return st.st_flags
+        #else
+            return 0
+        #endif
     }
 
     @Test func imageRecordsReadBackAsWrittenAndHolesReadErased() throws {
@@ -128,7 +132,7 @@ import Testing
         #expect(try read.read(0, 7) == Self.image.blankRecord)
         // as stored: XOR 0xFF, so an erased page is a hole (zero) and the qemu-ios FMC reads it so
         let fd = open(dir.appendingPathComponent("cs2.pages").path, O_RDONLY)
-        defer { close(fd) }
+        defer { POSIXFD.close(fd) }
         var head = [UInt8](repeating: 0, count: 4)
         pread(fd, &head, 4, off_t(7 * Self.stride))
         #expect(head == [0xFF, 0xFF, 0xFF, 0xFF])
@@ -156,7 +160,11 @@ import Testing
         func allocated() -> Int {
             var st = stat()
             stat(dir.appendingPathComponent("cs1.pages").path, &st)
-            return Int(st.st_blocks) * 512
+            #if os(Windows)
+                return Int(st.st_size)
+            #else
+                return Int(st.st_blocks) * 512
+            #endif
         }
         let filled = allocated()
         try store.compact(1)
@@ -218,7 +226,7 @@ import Testing
                     let a = inBase ? Address(chip: 0, page: 2000 * 128 + 1) : Address(chip: 3, page: 3001 * 128)
                     let dir = inBase ? "base-nand" : "nand"
                     let fd = open(d.layout.migrating.appendingPathComponent("\(dir)/cs\(a.chip).pages").path, O_RDWR)
-                    defer { close(fd) }
+                    defer { POSIXFD.close(fd) }
                     var byte: UInt8 = 0
                     pread(fd, &byte, 1, off_t(a.page * Self.stride + 100))
                     byte ^= 0x40

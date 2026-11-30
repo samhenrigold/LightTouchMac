@@ -1,5 +1,8 @@
-import CoreGraphics
 import Foundation
+
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 
 /// Where the divider may rest. Pure numbers (ConsoleSplitView is the view).
 public struct ConsoleSplitLayout: Codable, Equatable {

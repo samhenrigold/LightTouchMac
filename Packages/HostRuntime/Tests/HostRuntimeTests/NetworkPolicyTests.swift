@@ -110,7 +110,13 @@ struct NetworkPolicyTests {
     /// A name that doesn't resolve, and a host that looks numeric but isn't an address, are refused (fail closed).
     @Test(arguments: ["nx.example", "127.0.0.1.", "1.2.3.4.5", "0x7g.1", "0177.0.0.1", "1:2", ""])
     func unresolvedIsRefused(host: String) {
-        #expect(throws: NetworkPolicy.Refusal.unresolved) {
+        #if os(Windows) || os(Linux)
+            // Winsock and glibc parse octal IPv4 ("0177.0.0.1" -> 127.0.0.1) as .host rather than .unresolved; still refused.
+            let expected: NetworkPolicy.Refusal = host == "0177.0.0.1" ? .host : .unresolved
+        #else
+            let expected: NetworkPolicy.Refusal = .unresolved
+        #endif
+        #expect(throws: expected) {
             try NetworkPolicy.resolve(host, port: 80, localNetwork: true) { _, _ in [] }
         }
     }

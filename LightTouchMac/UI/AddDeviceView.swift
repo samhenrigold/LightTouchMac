@@ -9,25 +9,15 @@
 import FirmwareSchema
 import HostRuntime
 import LightTouchCore
+import LightTouchPresentation
 import SwiftUI
 
 struct AddDeviceView: View {
-    struct Group: Identifiable {
-        let id: String
-        let name: String
-        let icon: NSImage
-        let entries: [FirmwareCatalog.Entry]
-    }
+    typealias Group = DeviceCreationModel.Group
 
-    let groups: [Group]
-    let added: Set<String>
-    let downloaded: Set<String>
-    /// Entries the bundled guest tools have a package for (GuestPackage.packaged).
-    let guestPackaged: Set<String>
+    @State private var model: DeviceCreationModel
     let onAdd: ([String]) -> Void
     let onCancel: () -> Void
-    @State private var selection: Set<String>
-    @State private var device: String?
     @AppStorage("addDeviceShowsExperimental") private var showsExperimental = false
 
     init(
@@ -40,74 +30,65 @@ struct AddDeviceView: View {
         onAdd: @escaping ([String]) -> Void,
         onCancel: @escaping () -> Void
     ) {
-        var boards: [String] = []
-        for entry in catalog.entries where !boards.contains(entry.board) { boards.append(entry.board) }
-        groups = boards.map { board in
-            let entries = catalog.entries.filter { $0.board == board }
-            let profile = entries[0].profile
-            return Group(
-                id: board,
-                name: profile?.preferredName ?? entries[0].productType,
-                icon: profile?.icon
-                    ?? Board.icon(modelCode: entries[0].productType, fallbackSymbol: "questionmark.square.dashed"),
-                entries: entries
+        let initialExperimental = UserDefaults.standard.bool(forKey: "addDeviceShowsExperimental")
+        _model = State(
+            initialValue: DeviceCreationModel(
+                catalog: catalog,
+                added: added,
+                downloaded: downloaded,
+                guestPackaged: guestPackaged,
+                selection: selection,
+                device: device,
+                showsExperimental: initialExperimental
             )
-        }
-        self.added = added
-        self.downloaded = downloaded
-        self.guestPackaged = guestPackaged
+        )
         self.onAdd = onAdd
         self.onCancel = onCancel
-        _selection = State(initialValue: selection)
-        _device = State(initialValue: device ?? catalog.entries.first { selection.contains($0.id) }?.board)
     }
 
-    /// Stable: supported (`available`), or a release supported from the user's own IPSW (not a beta or GM).
+    var groups: [Group] { model.groups }
+
     static func isStable(_ entry: FirmwareCatalog.Entry) -> Bool {
-        entry.status == .available || (entry.status == .userIPSW && entry.prerelease == nil)
+        DeviceCreationModel.isStable(entry)
     }
 
-    /// `groups` with only their stable builds unless `experimental`; a device left with none goes.
     static func shown(_ groups: [Group], experimental: Bool) -> [Group] {
-        experimental
-            ? groups
-            : groups.compactMap { group in
-                let entries = group.entries.filter(isStable)
-                return entries.isEmpty ? nil : Group(id: group.id, name: group.name, icon: group.icon, entries: entries)
-            }
+        DeviceCreationModel.shown(groups, experimental: experimental)
     }
 
-    /// What Add adds: the selected entries still shown, not already added and not coming soon, in catalog order,
-    /// whichever device they're under. Every row can be selected; Add dims when none of the selection can be added.
     static func picked(_ groups: [Group], selection: Set<String>, added: Set<String>) -> [String] {
-        groups.flatMap(\.entries).filter { $0.status != .comingSoon }.map(\.id)
-            .filter { selection.contains($0) && !added.contains($0) }
+        DeviceCreationModel.picked(groups, selection: selection, added: added)
     }
 
-    private var shownGroups: [Group] { Self.shown(groups, experimental: showsExperimental) }
-    private var picked: [String] { Self.picked(shownGroups, selection: selection, added: added) }
-    /// The device on the right: the chosen one while it's shown, else the first.
-    private var shownGroup: Group? { shownGroups.first { $0.id == device } ?? shownGroups.first }
+    func icon(for group: Group) -> NSImage {
+        group.entries.first?.profile?.icon
+            ?? Board.icon(modelCode: group.productType, fallbackSymbol: "questionmark.square.dashed")
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             // A fixed sidebar, as System Settings has: its names fit, and unlike NavigationSplitView's it can't be
             // collapsed in a sheet that has no toolbar to bring it back.
             HStack(spacing: 0) {
-                List(selection: Binding(get: { shownGroup?.id }, set: { id in id.map { device = $0 } })) {
-                    ForEach(shownGroups) { group in
+                List(
+                    selection: Binding(
+                        get: { model.shownGroup?.id },
+                        set: { id in id.map { model.selectedDeviceID = $0 } }
+                    )
+                ) {
+                    ForEach(model.shownGroups) { group in
                         Label {
                             Text(group.name)
                         } icon: {
-                            Image(nsImage: group.icon).resizable().scaledToFit()
+                            Image(nsImage: icon(for: group)).resizable().scaledToFit()
                         }
-                        .badge(group.entries.count { picked.contains($0.id) })
+                        .badge(model.pickedCount(in: group))
                     }
                 }
                 .listStyle(.sidebar)
                 .frame(width: 270)
                 Divider()
-                if let group = shownGroup { versions(group) } else { Spacer() }
+                if let group = model.shownGroup { versions(group) } else { Spacer() }
             }
             Divider()
             HStack {
@@ -116,13 +97,16 @@ struct AddDeviceView: View {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel)
                     .keyboardShortcut(.cancelAction)
-                Button("Add") { onAdd(picked) }
+                Button("Add") { onAdd(model.picked) }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(picked.isEmpty)
+                    .disabled(!model.canAdd)
             }
             .padding(16)
         }
         .frame(minWidth: 700, idealWidth: 800, minHeight: 500, idealHeight: 620)
+        .onChange(of: showsExperimental) { _, newValue in
+            model.showsExperimental = newValue
+        }
     }
 
     /// The sheet's window: resizable down to the view's minimum, at its last size (autosaved), else the ideal one.
@@ -147,11 +131,11 @@ struct AddDeviceView: View {
     private func versions(_ group: Group) -> some View {
         VStack(spacing: 0) {
             ScrollViewReader { list in
-                List(group.entries, selection: $selection) { entry in
+                List(group.entries, selection: $model.selection) { entry in
                     AddDeviceRow(
                         entry: entry,
-                        added: added.contains(entry.id),
-                        downloaded: downloaded.contains(entry.id)
+                        added: model.added.contains(entry.id),
+                        downloaded: model.downloaded.contains(entry.id)
                     )
                 }
                 .contextMenu(
@@ -159,21 +143,21 @@ struct AddDeviceView: View {
                     menu: { _ in },
                     // Double-click or Return in the list adds what's picked, as Add does.
                     primaryAction: { _ in
-                        if !picked.isEmpty { onAdd(picked) }
+                        if model.canAdd { onAdd(model.picked) }
                     }
                 )
                 // A device opened on a pick shows it.
                 .task(id: group.id) {
-                    if let pick = group.entries.first(where: { selection.contains($0.id) }) {
+                    if let pick = group.entries.first(where: { model.selection.contains($0.id) }) {
                         list.scrollTo(pick.id, anchor: .center)
                     }
                 }
             }
             Divider()
             AddDeviceSummary(
-                entries: shownGroups.flatMap(\.entries).filter { picked.contains($0.id) },
-                downloaded: downloaded,
-                guestPackaged: guestPackaged
+                entries: model.pickedEntries,
+                downloaded: model.downloaded,
+                guestPackaged: model.guestPackaged
             )
         }
     }
@@ -187,20 +171,12 @@ struct AddDeviceRow: View {
 
     private var status: String? { Self.statusText(entry.status) }
 
-    /// Nothing for a supported build; only what sets a build apart.
     static func statusText(_ status: FirmwareCatalog.Entry.Status) -> String? {
-        switch status {
-        case .available: nil
-        case .experimental: "Experimental"
-        case .untested: "Untested"
-        case .comingSoon: "Coming Soon"
-        case .userIPSW: "Requires an IPSW"
-        }
+        DeviceCreationModel.statusText(status)
     }
 
-    /// The bytes a download fetches: a developer beta's RAR archive, else the IPSW.
     static func downloadBytes(_ entry: FirmwareCatalog.Entry) -> Int64 {
-        entry.source.archiveBytes ?? entry.source.bytes ?? 0
+        DeviceCreationModel.downloadBytes(entry)
     }
 
     /// Where the IPSW stands: shipped prepared with the app, here, or what it takes to download.

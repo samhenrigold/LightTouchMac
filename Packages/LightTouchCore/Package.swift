@@ -19,11 +19,13 @@ let package = Package(
     products: [.library(name: "LightTouchCore", type: .static, targets: ["LightTouchCore"])],
     dependencies: [
         .package(path: "../HostRuntime"),
+        .package(path: "../ZipArchive"),
+        .package(path: "../LegacyStore"),
         .package(path: "../FirmwareKit"),
         .package(path: "../DeviceServices"),
         .package(path: "../DeviceRuntime"),
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", exact: "1.0.2"),
-        .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.20"),
+        .package(url: "https://github.com/apple/swift-system.git", exact: "1.8.1"),
         .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.0.3"),
         .package(url: "https://github.com/apple/swift-binary-parsing.git", exact: "0.0.4")
     ],
@@ -32,12 +34,16 @@ let package = Package(
             name: "LightTouchCore",
             dependencies: [
                 .product(name: "HostRuntime", package: "HostRuntime"),
+                .product(name: "ZipArchive", package: "ZipArchive"),
+                .product(name: "LegacyStore", package: "LegacyStore"),
                 .product(name: "FirmwareSchema", package: "FirmwareKit"),
                 .product(name: "HostServiceWire", package: "DeviceServices"),
                 .product(name: "HostServiceClient", package: "DeviceServices"),
                 .product(name: "DeviceRuntime", package: "DeviceRuntime"),
                 .product(name: "Subprocess", package: "swift-subprocess"),
-                .product(name: "ZIPFoundation", package: "ZIPFoundation"),
+                .product(
+                    name: "SystemPackage", package: "swift-system",
+                    condition: .when(platforms: [.linux, .windows, .android, .openbsd])),
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "BinaryParsing", package: "swift-binary-parsing")
             ],

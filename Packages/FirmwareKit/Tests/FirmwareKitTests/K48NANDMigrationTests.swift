@@ -117,7 +117,7 @@ struct K48NANDMigrationTests {
                 continue
             }
             let fd = open(url.path, O_RDONLY)
-            defer { close(fd) }
+            defer { POSIXFD.close(fd) }
             var h = SHA256()
             var buffer = [UInt8](repeating: 0, count: 1 << 20)
             for block in K48NANDImage.dataBlocks(fd, blockBytes: buffer.count).sorted() {
@@ -143,7 +143,11 @@ struct K48NANDMigrationTests {
     func flags(_ url: URL) -> UInt32 {
         var st = stat()
         lstat(url.path, &st)
-        return st.st_flags
+        #if os(macOS)
+            return st.st_flags
+        #else
+            return 0
+        #endif
     }
 
     @Test func migratesPageExactAndKeepsTheFormat1StoreUntilACleanStop() async throws {
@@ -201,7 +205,7 @@ struct K48NANDMigrationTests {
                         "\(dir)/\(K48NANDImage.name(cs, geo, "pages"))"
                     )
                     let fd = open(file.path, O_RDWR)
-                    defer { close(fd) }
+                    defer { POSIXFD.close(fd) }
                     var byte: UInt8 = 0
                     pread(fd, &byte, 1, off_t(offset))
                     byte ^= 0x40
@@ -381,8 +385,8 @@ struct K48NANDMigrationTests {
                     .first { FileManager.default.fileExists(atPath: $0.path) }
                 guard checkpoint == .built, let file else { return }
                 let fd = open(file.path, O_RDWR)
-                defer { close(fd) }
-                let offset = off_t((K48NANDImage.dataBlocks(fd, blockBytes: 1 << 20).min() ?? 0) << 20) + 4100
+                defer { POSIXFD.close(fd) }
+                let offset = Int64((K48NANDImage.dataBlocks(fd, blockBytes: 1 << 20).min() ?? 0) << 20) + 4100
                 var byte: UInt8 = 0
                 pread(fd, &byte, 1, offset)
                 byte ^= 0x01

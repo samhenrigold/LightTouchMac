@@ -3,6 +3,7 @@ import FirmwareSchema
 import HostRuntime
 import HostServiceWire
 import LightTouchCore
+import LightTouchPresentation
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -39,7 +40,8 @@ extension MainWindowController {
                 canDelete: { [weak self] instance in self?.canDeleteFromStorage(instance) ?? false },
                 label: { [weak self] instance in
                     self?.sidebarLabel(instance)
-                }
+                },
+                onError: { error in NSApp.presentError(error) }
             )
             let settings = SettingsWindowController(general: GeneralSettingsView(), capture: capture, storage: storage)
             storageUsage = storage

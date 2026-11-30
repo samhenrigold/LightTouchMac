@@ -1,0 +1,119 @@
+param(
+    [switch]$RebuildPch,
+    [string]$RuntimeDir = "C:\Users\shg\Developer\LightTouchWindows",
+    [string]$CrossDir = "C:\Users\shg\Developer\LightTouchCross"
+)
+$ErrorActionPreference = "Stop"
+
+$root = Split-Path -Parent $PSScriptRoot
+$buildDir = "$root\build"
+$outDir = "$buildDir\out"
+New-Item -ItemType Directory -Force -Path $buildDir, $outDir | Out-Null
+
+Get-Process LightTouchWin, LightTouchWindows -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 300
+
+# Locate WinUI 2.7 package and generated C++/WinRT projections (local or shared runtime dir)
+$pkgRoot = if (Test-Path "$root\packages\Microsoft.UI.Xaml.2.7.3") { "$root\packages\Microsoft.UI.Xaml.2.7.3" } else { "$RuntimeDir\packages\Microsoft.UI.Xaml.2.7.3" }
+$genInc = if (Test-Path "$root\generated") { "$root\generated" } else { "$RuntimeDir\generated" }
+
+# Generate manifest if missing
+$appxManifest = "$pkgRoot\appx_x64\AppxManifest.xml"
+$manifestOut = "$outDir\LightTouchWin.exe.manifest"
+if (-not (Test-Path $manifestOut) -and (Test-Path $appxManifest)) {
+    python "$root\scripts\gen_manifest.py" $appxManifest $manifestOut
+}
+
+# Copy WinUI 2.7 runtime files, VCLibs *_app.dll, and device bezel assets if missing
+if ((Test-Path "$pkgRoot\appx_x64\Microsoft.UI.Xaml.dll") -and -not (Test-Path "$outDir\Microsoft.UI.Xaml.dll")) {
+    Copy-Item -Force "$pkgRoot\appx_x64\Microsoft.UI.Xaml.dll" "$outDir\"
+}
+if ((Test-Path "$pkgRoot\appx_x64\resources.pri") -and -not (Test-Path "$outDir\resources.pri")) {
+    Copy-Item -Force "$pkgRoot\appx_x64\resources.pri" "$outDir\"
+}
+if (Test-Path "$RuntimeDir\build\out") {
+    Get-ChildItem "$RuntimeDir\build\out\*_app.dll" -ErrorAction SilentlyContinue | ForEach-Object {
+        if (-not (Test-Path "$outDir\$($_.Name)")) { Copy-Item -Force $_.FullName "$outDir\" }
+    }
+    if ((Test-Path "$RuntimeDir\build\out\assets") -and -not (Test-Path "$outDir\assets")) {
+        Copy-Item -Recurse -Force "$RuntimeDir\build\out\assets" "$outDir\assets"
+    }
+}
+
+# Stage firmware-catalog.json beside LightTouchWin.exe
+$catalogCandidates = @(
+    "$root\..\LightTouchMac\Resources\firmware-catalog.json",
+    "$CrossDir\State\firmware-catalog.json"
+)
+foreach ($c in $catalogCandidates) {
+    if (Test-Path $c) {
+        Copy-Item -Force $c "$outDir\firmware-catalog.json"
+        break
+    }
+}
+
+# Stage latest Swift bridge DLL, LightTouchDevice.exe, and firmwarekit.exe if built
+$swiftDllCandidates = @(
+    "$root\SwiftBridge\.build\out\Products\Debug-windows-x86_64\LightTouchSwiftBridge.dll",
+    "$root\SwiftBridge\.build\debug\LightTouchSwiftBridge.dll"
+)
+foreach ($d in $swiftDllCandidates) {
+    if (Test-Path $d) {
+        Copy-Item -Force $d "$outDir\LightTouchSwiftBridge.dll"
+        break
+    }
+}
+
+$helperCandidates = @(
+    "$root\..\Packages\DeviceRuntime\.build\out\Products\Debug-windows-x86_64\LightTouchDevice.exe",
+    "$root\..\Packages\DeviceRuntime\.build\debug\LightTouchDevice.exe",
+    "$CrossDir\Packages\DeviceRuntime\.build\out\Products\Debug-windows-x86_64\LightTouchDevice.exe",
+    "$CrossDir\Packages\DeviceRuntime\.build\debug\LightTouchDevice.exe"
+)
+foreach ($h in $helperCandidates) {
+    if (Test-Path $h) {
+        Copy-Item -Force $h "$outDir\LightTouchDevice.exe"
+        break
+    }
+}
+
+$fwCandidates = @(
+    "$root\..\Packages\FirmwareKit\.build\debug\firmwarekit.exe",
+    "$CrossDir\Packages\FirmwareKit\.build\debug\firmwarekit.exe"
+)
+foreach ($f in $fwCandidates) {
+    if (Test-Path $f) {
+        Copy-Item -Force $f "$outDir\firmwarekit.exe"
+        break
+    }
+}
+
+# Build using vcvars64 + cl.exe
+$vcvars = "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
+$sdkInc = "C:\Program Files (x86)\Windows Kits\10\Include\10.0.22621.0\cppwinrt"
+
+$sources = Get-ChildItem "$root\src" -Filter "*.cpp" | Where-Object { $_.Name -ne "pch.cpp" -and -not $_.Name.StartsWith("._") } | ForEach-Object { "`"$($_.FullName)`"" }
+$srcList = $sources -join " "
+
+$pchObj = "$buildDir\pch.obj"
+$pchFile = "$buildDir\pch.pch"
+$pchCmd = ""
+if ($RebuildPch -or -not (Test-Path $pchFile) -or -not (Test-Path $pchObj)) {
+    $pchCmd = "cl.exe /nologo /utf-8 /std:c++20 /EHsc /bigobj /MD /O2 /Zi /W3 /DUNICODE /D_UNICODE /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN /DNOMINMAX /I`"$root\src`" /I`"$genInc`" /I`"$sdkInc`" /Yc`"pch.h`" /Fp`"$pchFile`" /Fo`"$pchObj`" /Fd`"$buildDir\vc140.pdb`" /c `"$root\src\pch.cpp`" || exit /b 1"
+}
+
+$compileCmd = "cl.exe /nologo /utf-8 /std:c++20 /EHsc /bigobj /MD /O2 /Zi /W3 /DUNICODE /D_UNICODE /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN /DNOMINMAX /I`"$root\src`" /I`"$genInc`" /I`"$sdkInc`" /Yu`"pch.h`" /Fp`"$pchFile`" /Fo`"$buildDir\\`" /Fd`"$buildDir\vc140.pdb`" /Fe`"$outDir\LightTouchWin.exe`" $srcList `"$pchObj`" /link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTINPUT:`"$manifestOut`" user32.lib gdi32.lib advapi32.lib windowsapp.lib d3d11.lib dxgi.lib dwmapi.lib comctl32.lib shell32.lib ole32.lib shlwapi.lib uxtheme.lib windowscodecs.lib || exit /b 1"
+
+$bat = @"
+@echo off
+call "$vcvars" >nul
+$pchCmd
+$compileCmd
+"@
+$batPath = "$buildDir\do_build.cmd"
+Set-Content -Path $batPath -Value $bat -Encoding ASCII
+& cmd.exe /c $batPath
+if ($LASTEXITCODE -ne 0) {
+    throw "Build failed with exit code $LASTEXITCODE"
+}
+Write-Host "BUILD SUCCEEDED: $outDir\LightTouchWin.exe"

@@ -1,7 +1,7 @@
 import Foundation
 import HostRuntime
 import Testing
-import ZIPFoundation
+import ZipArchive
 
 @testable import FirmwareKit
 

@@ -1,7 +1,12 @@
 // The byte readers and writers FirmwareKit's formats share: integers at offsets of an image, hex, zlib's CRC-32.
 import BinaryParsing
 import Foundation
-import zlib
+
+#if canImport(zlib)
+    import zlib
+#else
+    import CFirmwareZlib
+#endif
 
 /// The integer at offset `o` of `b`, read through ParserSpan: one past the end throws (FirmwareError's
 /// unsupported) where a subscript would trap. What these read comes from firmware files and guest storage.
@@ -69,7 +74,7 @@ func put32(_ b: inout [UInt8], _ o: Int, _ v: UInt32) {
 
 /// zlib's CRC-32 of `b`.
 func crc(_ b: ArraySlice<UInt8>) -> UInt32 {
-    UInt32(b.withUnsafeBufferPointer { zlib.crc32(0, $0.baseAddress, uInt($0.count)) })
+    UInt32(b.withUnsafeBufferPointer { crc32(0, $0.baseAddress, uInt($0.count)) })
 }
 
 extension Sequence<UInt8> {

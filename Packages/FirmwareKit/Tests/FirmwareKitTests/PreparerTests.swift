@@ -1,9 +1,17 @@
 import Crypto
-import Darwin
 import Foundation
 import Testing
 
 @testable import FirmwareKit
+
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#elseif canImport(WinSDK)
+    import ucrt
+    import WinSDK
+#endif
 
 /// The preparer contract's stream and cancel, through the built `firmwarekit` (skipped when it isn't built).
 @Suite(.detachesItsImages) struct PreparerTests {
@@ -165,38 +173,40 @@ import Testing
         #expect(Self.object(Preparer.errorEvent(FirmwareError(.unsupported, "x")).json)?["piece"] == nil)
     }
 
-    /// Cancel's process sweep: a grandchild is found and stopped.
-    @Test func terminatesDescendants() async throws {
-        // Spawned and reaped here rather than through Process, whose waitUntilExit once missed the exit under load and hung the plan.
-        var sh: pid_t = 0
-        let argv: [UnsafeMutablePointer<CChar>?] =
-            ["/bin/sh", "-c", "sleep 600 & wait"].map { (s: String) in strdup(s) } + [nil]
-        defer { for arg in argv { free(arg) } }
-        try #require(posix_spawn(&sh, "/bin/sh", nil, nil, argv, environ) == 0)
-        var reaped = false
-        defer {
-            if !reaped {
-                kill(sh, SIGKILL)
-                waitpid(sh, nil, 0)
+    #if os(macOS)
+        /// Cancel's process sweep: a grandchild is found and stopped.
+        @Test func terminatesDescendants() async throws {
+            // Spawned and reaped here rather than through Process, whose waitUntilExit once missed the exit under load and hung the plan.
+            var sh: pid_t = 0
+            let argv: [UnsafeMutablePointer<CChar>?] =
+                ["/bin/sh", "-c", "sleep 600 & wait"].map { (s: String) in strdup(s) } + [nil]
+            defer { for arg in argv { free(arg) } }
+            try #require(posix_spawn(&sh, "/bin/sh", nil, nil, argv, environ) == 0)
+            var reaped = false
+            defer {
+                if !reaped {
+                    kill(sh, SIGKILL)
+                    waitpid(sh, nil, 0)
+                }
             }
+            var kids: [pid_t] = []
+            for _ in 0..<100 where kids.isEmpty {
+                usleep(20_000)
+                kids = Preparer.descendants(of: sh)
+            }
+            #expect(kids.count == 1)
+            let t0 = Date()
+            await Preparer.terminateDescendants(of: sh, grace: 1)
+            // Its `wait` returns once sleep is gone: 60 s is well short of sleep's 600, and at load 100 or more a shell
+            // has taken over 10 s to be scheduled and exit.
+            while !reaped, Date().timeIntervalSince(t0) < 60 {
+                reaped = waitpid(sh, nil, WNOHANG) == sh
+                if !reaped { usleep(20_000) }
+            }
+            #expect(reaped)
+            #expect(kids.allSatisfy { kill($0, 0) != 0 })
         }
-        var kids: [pid_t] = []
-        for _ in 0..<100 where kids.isEmpty {
-            usleep(20_000)
-            kids = Preparer.descendants(of: sh)
-        }
-        #expect(kids.count == 1)
-        let t0 = Date()
-        await Preparer.terminateDescendants(of: sh, grace: 1)
-        // Its `wait` returns once sleep is gone: 60 s is well short of sleep's 600, and at load 100 or more a shell
-        // has taken over 10 s to be scheduled and exit.
-        while !reaped, Date().timeIntervalSince(t0) < 60 {
-            reaped = waitpid(sh, nil, WNOHANG) == sh
-            if !reaped { usleep(20_000) }
-        }
-        #expect(reaped)
-        #expect(kids.allSatisfy { kill($0, 0) != 0 })
-    }
+    #endif
 
     struct Run {
         var lines: [[String: Any]]
@@ -257,14 +267,18 @@ import Testing
     /// FileHandle chunks (which OOM-killed firmwarekit on 8 GB Macs during n42ap's 17.9 GB PPN store hashing).
     @Test func nandListingStaysBoundedInMemory() throws {
         func residentBytes() -> UInt64 {
-            var info = mach_task_basic_info()
-            var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size) / 4
-            let kr = withUnsafeMutablePointer(to: &info) {
-                $0.withMemoryRebound(to: integer_t.self, capacity: 1) {
-                    task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
+            #if os(macOS)
+                var info = mach_task_basic_info()
+                var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size) / 4
+                let kr = withUnsafeMutablePointer(to: &info) {
+                    $0.withMemoryRebound(to: integer_t.self, capacity: 1) {
+                        task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
+                    }
                 }
-            }
-            return kr == KERN_SUCCESS ? info.resident_size : 0
+                return kr == KERN_SUCCESS ? info.resident_size : 0
+            #else
+                return 0
+            #endif
         }
         try Oracle.withTemp { dir in
             let fileBytes = 512 << 20

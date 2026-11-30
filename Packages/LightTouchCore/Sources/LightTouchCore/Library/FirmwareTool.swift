@@ -3,7 +3,12 @@ import Foundation
 import HostRuntime
 import HostServiceWire
 import Subprocess
-import System
+
+#if canImport(System)
+    import System
+#else
+    import SystemPackage
+#endif
 
 /// Narrow host boundary: the GUI requests operations; FirmwareKit owns formats.
 public nonisolated enum FirmwareTool {

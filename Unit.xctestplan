@@ -18,6 +18,27 @@
     },
     {
       "target": {
+        "containerPath": "container:Packages\/LightTouchPresentation",
+        "identifier": "LightTouchPresentationTests",
+        "name": "LightTouchPresentationTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages\/LegacyStore",
+        "identifier": "LegacyStoreTests",
+        "name": "LegacyStoreTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages\/ZipArchive",
+        "identifier": "ZipArchiveTests",
+        "name": "ZipArchiveTests"
+      }
+    },
+    {
+      "target": {
         "containerPath": "container:Packages\/HostRuntime",
         "identifier": "HostRuntimeTests",
         "name": "HostRuntimeTests"

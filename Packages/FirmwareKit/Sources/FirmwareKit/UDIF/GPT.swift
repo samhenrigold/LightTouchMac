@@ -1,6 +1,11 @@
 // Select the HFS partition in a 512-byte-sector GPT root image, as shipped in 14G61.
 import Foundation
-import zlib
+
+#if canImport(zlib)
+    import zlib
+#else
+    import CFirmwareZlib
+#endif
 
 enum GPT {
     static let hfsType = Data([

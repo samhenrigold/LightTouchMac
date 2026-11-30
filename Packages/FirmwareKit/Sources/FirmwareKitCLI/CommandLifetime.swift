@@ -5,8 +5,10 @@ import HostRuntime
 @MainActor final class CommandLifetime {
     private let operation: Task<Int32, Never>
     private var cancellation: Task<Void, Never>?
-    private var signals: [DispatchSourceSignal] = []
-    private var parentWatch: DispatchSourceProcess?
+    #if os(macOS)
+        private var signals: [DispatchSourceSignal] = []
+        private var parentWatch: DispatchSourceProcess?
+    #endif
     private let output: PipeOutput
     private let cleanup: (@Sendable () async throws -> Void)?
 
@@ -18,21 +20,23 @@ import HostRuntime
         self.output = output
         self.cleanup = cleanup
         self.operation = Task { await operation() }
-        signals = [SIGTERM, SIGINT].map { sig in
-            signal(sig, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
-            source.setEventHandler { [weak self] in
-                Task { @MainActor in self?.cancel(sig == SIGTERM ? "SIGTERM" : "SIGINT") }
+        #if os(macOS)
+            signals = [SIGTERM, SIGINT].map { sig in
+                signal(sig, SIG_IGN)
+                let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+                source.setEventHandler { [weak self] in
+                    Task { @MainActor in self?.cancel(sig == SIGTERM ? "SIGTERM" : "SIGINT") }
+                }
+                source.resume()
+                return source
             }
+            let parent = getppid()
+            let source = DispatchSource.makeProcessSource(identifier: parent, eventMask: .exit, queue: .main)
+            source.setEventHandler { [weak self] in Task { @MainActor in self?.cancel("parent exited") } }
             source.resume()
-            return source
-        }
-        let parent = getppid()
-        let source = DispatchSource.makeProcessSource(identifier: parent, eventMask: .exit, queue: .main)
-        source.setEventHandler { [weak self] in Task { @MainActor in self?.cancel("parent exited") } }
-        source.resume()
-        parentWatch = source
-        if parent == 1 || getppid() != parent { cancel("no parent") }
+            parentWatch = source
+            if parent == 1 || getppid() != parent { cancel("no parent") }
+        #endif
     }
     private func cancel(_ reason: String) {
         guard cancellation == nil else { return }

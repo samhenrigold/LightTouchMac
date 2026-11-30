@@ -251,7 +251,7 @@ public enum K48NAND {
         }
 
         func close() {
-            for fd in fds { Darwin.close(fd) }
+            for fd in fds { POSIXFD.close(fd) }
             fds = []
         }
         deinit { close() }
@@ -567,7 +567,7 @@ public enum K48NAND {
             guard let base = b.baseAddress else { return }
             var off = 0
             while off < b.count,
-                let hit = old.withUnsafeBytes({ memmem(base + off, b.count - off, $0.baseAddress, old.count) })
+                let hit = old.withUnsafeBytes({ memmem(base + off, b.count - off, $0.baseAddress!, old.count) })
             {
                 let at = base.distance(to: UnsafeRawPointer(hit))
                 let (pg, o) = at.quotientAndRemainder(dividingBy: page)

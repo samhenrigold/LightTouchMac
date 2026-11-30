@@ -1,4 +1,9 @@
-import CoreGraphics
+import Foundation
+import HostRuntime
+
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 
 /// Xcode Simulator's two fingers from one mouse. Option adds a second finger
 /// mirrored through the panel center, so a drag pinches or rotates. Adding

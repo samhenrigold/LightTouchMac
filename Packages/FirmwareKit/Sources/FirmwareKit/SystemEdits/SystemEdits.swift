@@ -951,13 +951,7 @@ public enum SystemEdits {
     /// Applies `edit` to the plist at `url` in place (keeping its binary/XML format and its catalog record).
     static func rewritePlist(_ url: URL, _ edit: (NSMutableDictionary) throws -> Void) throws {
         var fmt = PropertyListSerialization.PropertyListFormat.xml
-        guard
-            let d = try PropertyListSerialization.propertyList(
-                from: DevicePath.read(url),
-                options: .mutableContainersAndLeaves,
-                format: &fmt
-            ) as? NSMutableDictionary
-        else {
+        guard let d = try mutablePlistDictionary(from: DevicePath.read(url), format: &fmt) else {
             throw FirmwareError(.unsupported, "\(url.lastPathComponent) is not a dictionary plist")
         }
         try edit(d)
@@ -971,13 +965,7 @@ public enum SystemEdits {
     static func rewritePlist(_ v: any VolumeFiles, _ path: String, _ edit: (NSMutableDictionary) throws -> Void) throws
     {
         var fmt = PropertyListSerialization.PropertyListFormat.xml
-        guard
-            let d = try PropertyListSerialization.propertyList(
-                from: v.contents(at: path),
-                options: .mutableContainersAndLeaves,
-                format: &fmt
-            ) as? NSMutableDictionary
-        else {
+        guard let d = try mutablePlistDictionary(from: v.contents(at: path), format: &fmt) else {
             throw FirmwareError(.unsupported, "\((path as NSString).lastPathComponent) is not a dictionary plist")
         }
         try edit(d)
@@ -1059,33 +1047,58 @@ public enum SystemEdits {
     /// `keepingExisting` (tar -k): whatever is at a name already, a link included, stays as it is; only into a folder
     /// that is there does the copy go on.
     static func copyTree(_ src: URL, _ dst: URL, keepingExisting: Bool = false) throws {
-        guard let st = try DevicePath.status(src) else { throw DevicePath.failure("copy", src, ENOENT) }
-        if keepingExisting, let there = try DevicePath.kind(dst) {
-            guard there == S_IFDIR, st.st_mode & S_IFMT == S_IFDIR else { return }
-            for n in try DevicePath.contents(src) {
-                try copyTree(src.appendingPathComponent(n), dst.appendingPathComponent(n), keepingExisting: true)
+        #if os(macOS)
+            guard let st = try DevicePath.status(src) else { throw DevicePath.failure("copy", src, ENOENT) }
+            if keepingExisting, let there = try DevicePath.kind(dst) {
+                guard there == S_IFDIR, st.st_mode & S_IFMT == S_IFDIR else { return }
+                for n in try DevicePath.contents(src) {
+                    try copyTree(src.appendingPathComponent(n), dst.appendingPathComponent(n), keepingExisting: true)
+                }
+                return
             }
-            return
-        }
-        switch st.st_mode & S_IFMT {
-        case S_IFLNK:
-            try DevicePath.symlink(dst, to: DevicePath.linkTarget(src))
-            return
-        case S_IFDIR:
-            if !DevicePath.exists(dst) {
-                try DevicePath.mkdirs(dst)
+            switch st.st_mode & S_IFMT {
+            case S_IFLNK:
+                try DevicePath.symlink(dst, to: DevicePath.linkTarget(src))
+                return
+            case S_IFDIR:
+                if !DevicePath.exists(dst) {
+                    try DevicePath.mkdirs(dst)
+                }
+                for n in try DevicePath.contents(src) {
+                    try copyTree(
+                        src.appendingPathComponent(n),
+                        dst.appendingPathComponent(n),
+                        keepingExisting: keepingExisting
+                    )
+                }
+            default:
+                try put(DevicePath.read(src), dst)
             }
-            for n in try DevicePath.contents(src) {
-                try copyTree(
-                    src.appendingPathComponent(n),
-                    dst.appendingPathComponent(n),
-                    keepingExisting: keepingExisting
-                )
+            try DevicePath.setPermissions(dst, st.st_mode & 0o7777)
+            try DevicePath.setModified(dst, st.st_mtimespec)
+        #else
+            guard let kind = try DevicePath.kind(src) else {
+                throw FirmwareError(.internal, "copy \(src.path): missing")
             }
-        default:
-            try put(DevicePath.read(src), dst)
-        }
-        try DevicePath.setPermissions(dst, st.st_mode & 0o7777)
-        try DevicePath.setModified(dst, st.st_mtimespec)
+            if keepingExisting, let there = try DevicePath.kind(dst) {
+                guard there == S_IFDIR, kind == S_IFDIR else { return }
+                for n in try DevicePath.contents(src) {
+                    try copyTree(src.appendingPathComponent(n), dst.appendingPathComponent(n), keepingExisting: true)
+                }
+                return
+            }
+            if kind == S_IFDIR {
+                if !DevicePath.exists(dst) { try DevicePath.mkdirs(dst) }
+                for n in try DevicePath.contents(src) {
+                    try copyTree(
+                        src.appendingPathComponent(n),
+                        dst.appendingPathComponent(n),
+                        keepingExisting: keepingExisting
+                    )
+                }
+            } else {
+                try put(DevicePath.read(src), dst)
+            }
+        #endif
     }
 }

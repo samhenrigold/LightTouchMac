@@ -36,26 +36,26 @@ public enum FirmwareCommand {
             /// fit.json: the fit checks' survey, and the volume images in volumes/; no device.
             case volumes
         }
-        @Option(help: "The catalog entry, as JSON.") public var entry: String? = nil
-        @Option(help: "A catalog, with --id.") public var catalog: String? = nil
-        @Option(help: "The entry's id in --catalog.") public var id: String? = nil
+        @Option(help: "The catalog entry, as JSON.") public var entry: String?
+        @Option(help: "A catalog, with --id.") public var catalog: String?
+        @Option(help: "The entry's id in --catalog.") public var id: String?
         @Option public var ipsw: String
         @Option(help: "The staging directory.") public var out: String
-        @Option public var seed: String? = nil
+        @Option public var seed: String?
         @Option(help: "LightTouchDevice, for the one-shot boots (default: the one beside firmwarekit).")
-        public var helper: String? = nil
-        @Option(help: "The decrypt cache.") public var cache: String? = nil
-        @Option(help: "Default: the app bundle's packed guest tools.") public var guestTools: String? = nil
-        @Option(help: "recipe.keybag_ramdisk_from's entry.") public var siblingEntry: String? = nil
-        @Option public var siblingIpsw: String? = nil
-        @Option public var stopAfter: Stop? = nil
+        public var helper: String?
+        @Option(help: "The decrypt cache.") public var cache: String?
+        @Option(help: "Default: the app bundle's packed guest tools.") public var guestTools: String?
+        @Option(help: "recipe.keybag_ramdisk_from's entry.") public var siblingEntry: String?
+        @Option public var siblingIpsw: String?
+        @Option public var stopAfter: Stop?
         @Option(help: "The device's language and region, as a BCP 47 tag (fr-FR) (default: the Mac's).")
-        public var language: String? = nil
+        public var language: String?
         @Option(
             help:
                 "The device's keyboards besides its language's, as Mac input source IDs (default: the Mac's enabled ones)."
         )
-        public var keyboards: String? = nil
+        public var keyboards: String?
         @Flag(help: "Adds the GL fixture job to a test device.") public var glTest = false
         @Flag(help: "Seeds Setup Assistant's finished state (iOS 5 and later): the device starts at the Home screen.")
         public var skipSetup = false
@@ -68,7 +68,7 @@ public enum FirmwareCommand {
             help:
                 "How the volumes are edited: kernel (mounted) or writer (in their images; experimental) (default: FIRMWAREKIT_HFS, else kernel)."
         )
-        public var hfs: HFSRoute? = nil
+        public var hfs: HFSRoute?
 
         public init() {}
         public init(
@@ -131,13 +131,13 @@ public enum FirmwareCommand {
         @Option public var out: String
         @Option public var seed: String
         @Option(help: "The device's language and region, as a BCP 47 tag (fr-FR) (default: the Mac's).")
-        public var language: String? = nil
+        public var language: String?
         @Option(
             help:
                 "The device's keyboards besides its language's, as Mac input source IDs (default: the Mac's enabled ones)."
         )
-        public var keyboards: String? = nil
-        @Option(help: "As create's.") public var hfs: HFSRoute? = nil
+        public var keyboards: String?
+        @Option(help: "As create's.") public var hfs: HFSRoute?
 
         public init() {}
         public init(blob: URL, out: URL, seed: String, hfs: HFSRoute? = nil) {
@@ -220,16 +220,16 @@ public enum FirmwareCommand {
         }
         @Option public var device: String
         @Option public var action: Action
-        @Option public var session: String? = nil
+        @Option public var session: String?
         @Option public var recordPolicy: RecordPolicy = .standalone
-        @Option(help: "A DER certificate, for trust-anchor.") public var cert: String? = nil
-        @Option public var mountPoint: String? = nil
-        @Option(help: "The decrypt cache, for jailbreak.") public var cache: String? = nil
-        @Option(help: "A plist of preference changes, for preferences.") public var prefs: String? = nil
-        @Option(help: "A .pxl, .zip or .app, for install-package.") public var package: String? = nil
-        @Option(help: "A package's identifier, for uninstall-package.") public var identifier: String? = nil
+        @Option(help: "A DER certificate, for trust-anchor.") public var cert: String?
+        @Option public var mountPoint: String?
+        @Option(help: "The decrypt cache, for jailbreak.") public var cache: String?
+        @Option(help: "A plist of preference changes, for preferences.") public var prefs: String?
+        @Option(help: "A .pxl, .zip or .app, for install-package.") public var package: String?
+        @Option(help: "A package's identifier, for uninstall-package.") public var identifier: String?
         @Option(help: "Default: the app bundle's packed guest tools (jailbreak on 1.x: its Installer.app).")
-        public var guestTools: String? = nil
+        public var guestTools: String?
 
         public init() {}
         public init(
@@ -280,8 +280,8 @@ public enum FirmwareCommand {
         public static let configuration = CommandConfiguration(commandName: "mount")
         @Option public var device: String
         @Option public var volume: Volume = .all
-        @Option(help: "Default: a new temporary directory.") public var out: String? = nil
-        @Option public var root: String? = nil
+        @Option(help: "Default: a new temporary directory.") public var out: String?
+        @Option public var root: String?
         @Option public var recordPolicy: RecordPolicy = .standalone
 
         public init() {}
@@ -307,7 +307,7 @@ public enum FirmwareCommand {
         public static let configuration = CommandConfiguration(commandName: "export")
         @Option public var device: String
         @Option public var volume: Volume = .all
-        @Option(help: "Default: a new temporary directory.") public var out: String? = nil
+        @Option(help: "Default: a new temporary directory.") public var out: String?
         @Option public var recordPolicy: RecordPolicy = .standalone
 
         public init() {}
@@ -335,7 +335,7 @@ public enum FirmwareCommand {
     public struct CachePrune: FirmwareCommandLine {
         public static let configuration = CommandConfiguration(commandName: "cache-prune")
         @Option public var root: String
-        @Option(help: "An IPSW's SHA-1.") public var ipsw: String? = nil
+        @Option(help: "An IPSW's SHA-1.") public var ipsw: String?
 
         public init() {}
         public init(root: URL) {
@@ -373,7 +373,7 @@ public enum FirmwareCommand {
         public static let configuration = CommandConfiguration(commandName: "fit")
         @Option(help: "A mounted system volume.") public var root: String
         @Option public var arch = "armv7"
-        @Option public var host: String? = nil
+        @Option public var host: String?
         @Argument public var files: [String] = []
 
         public init() {}
@@ -416,7 +416,7 @@ public enum FirmwareCommand {
         @Option public var payload: String
         @Option(help: "A private directory.") public var state: String
         @Option public var instance: String
-        @Option public var publicKey: String? = nil
+        @Option public var publicKey: String?
         @Option public var serial: Int
 
         public init() {}

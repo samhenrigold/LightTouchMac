@@ -2,9 +2,12 @@
 // both move), and the size snaps only to what the board's panel= takes (DeviceInfo, the emulator's limits). At a
 // limit the edge stops and `limit` says why. No minimum beyond the emulator's own, and wider than tall is allowed.
 
-import CoreGraphics
 import Foundation
 import HostRuntime
+
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 
 nonisolated public struct FreeFormResize: Sendable {
     public let board: Board

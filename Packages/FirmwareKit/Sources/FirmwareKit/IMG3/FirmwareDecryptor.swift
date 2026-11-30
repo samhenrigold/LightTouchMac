@@ -123,15 +123,26 @@ public enum FirmwareDecryptor {
         if rootfs {
             let os = try path("OS")
             let out = dir.appendingPathComponent("rootfs.dmg")
-            try ipsw.stream(os) { input in
-                try RootFilesystemImage.extract(from: input.fileDescriptor, output: out) {
-                    let k = try entry.key(forPath: os)
-                    guard let key = Data(hex: k.key), key.count == 36 else {
-                        throw FirmwareError(.keyMissing, "\(entry.id): no key for the root filesystem \(os)")
-                    }
-                    return key
+            let keyProvider: () throws -> Data = {
+                let k = try entry.key(forPath: os)
+                guard let key = Data(hex: k.key), key.count == 36 else {
+                    throw FirmwareError(.keyMissing, "\(entry.id): no key for the root filesystem \(os)")
                 }
+                return key
             }
+            #if os(Windows)
+                let tmp = dir.appendingPathComponent(".rootfs-\(UUID().uuidString).dmg")
+                defer { try? FileManager.default.removeItem(at: tmp) }
+                try ipsw.extract(os, to: tmp)
+                let fd = open(tmp.path, O_RDONLY)
+                guard fd >= 0 else { throw FirmwareError(.internal, "open \(tmp.path)") }
+                defer { close(fd) }
+                try RootFilesystemImage.extract(from: fd, output: out, key: keyProvider)
+            #else
+                try ipsw.stream(os) { input in
+                    try RootFilesystemImage.extract(from: input.fileDescriptor, output: out, key: keyProvider)
+                }
+            #endif
             files.append("rootfs.dmg")
         }
         return Result(plainTail: plainTail, paths: comp, files: files)

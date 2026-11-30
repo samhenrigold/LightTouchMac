@@ -140,7 +140,7 @@ public enum Activation {
         let metadata = open(file.path, O_RDONLY | O_NOFOLLOW)
         guard metadata >= 0 else { throw ActivationFailure("Cannot open activation target") }
         var original = stat()
-        guard fstat(metadata, &original) == 0, original.st_mode & S_IFMT == S_IFREG else {
+        guard fstat(metadata, &original) == 0, (UInt32(original.st_mode) & 0o170000) == 0o100000 else {
             close(metadata)
             throw ActivationFailure("Activation target is not a regular file")
         }

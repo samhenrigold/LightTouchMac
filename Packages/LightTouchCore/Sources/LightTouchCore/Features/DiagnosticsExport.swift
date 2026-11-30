@@ -5,7 +5,12 @@
 
 import Foundation
 import Subprocess
-import System
+
+#if canImport(System)
+    import System
+#else
+    import SystemPackage
+#endif
 
 // MARK: - Diagnostics storage
 
@@ -17,26 +22,44 @@ public nonisolated enum DiagnosticsExport {
         let info = bundle.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "?"
         let build = info["CFBundleVersion"] as? String ?? "?"
-        func sysctl(_ name: String) -> String? {
-            var size = 0
-            guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
-            var value = [CChar](repeating: 0, count: size)
-            guard sysctlbyname(name, &value, &size, nil, 0) == 0 else { return nil }
-            return String(decoding: value.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-        }
-        var translated: Int32 = 0
-        var size = MemoryLayout<Int32>.size
-        let rosetta = sysctlbyname("sysctl.proc_translated", &translated, &size, nil, 0) == 0 && translated == 1
-        #if arch(arm64)
-            let arch = "arm64"
+        #if os(macOS)
+            func sysctl(_ name: String) -> String? {
+                var size = 0
+                guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
+                var value = [CChar](repeating: 0, count: size)
+                guard sysctlbyname(name, &value, &size, nil, 0) == 0 else { return nil }
+                return String(decoding: value.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+            }
+            var translated: Int32 = 0
+            var size = MemoryLayout<Int32>.size
+            let rosetta = sysctlbyname("sysctl.proc_translated", &translated, &size, nil, 0) == 0 && translated == 1
+            #if arch(arm64)
+                let arch = "arm64"
+            #else
+                let arch = rosetta ? "x86_64 (Rosetta)" : "x86_64"
+            #endif
+            return """
+                Light Touch \(version) (\(build))
+                macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
+                \(arch) on \(sysctl("hw.model") ?? "?")\(sysctl("machdep.cpu.brand_string").map { ", \($0)" } ?? "")
+                """
         #else
-            let arch = rosetta ? "x86_64 (Rosetta)" : "x86_64"
+            #if arch(arm64)
+                let arch = "arm64"
+            #else
+                let arch = "x86_64"
+            #endif
+            #if os(Windows)
+                let osName = "Windows"
+            #else
+                let osName = "Linux"
+            #endif
+            return """
+                Light Touch \(version) (\(build))
+                \(osName) \(ProcessInfo.processInfo.operatingSystemVersionString)
+                \(arch)
+                """
         #endif
-        return """
-            Light Touch \(version) (\(build))
-            macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
-            \(arch) on \(sysctl("hw.model") ?? "?")\(sysctl("machdep.cpu.brand_string").map { ", \($0)" } ?? "")
-            """
     }
 
     /// The newest crash reports (.ips) of the app's own executables (Contents/MacOS: the app, its helper,
@@ -178,8 +201,15 @@ nonisolated extension DiagnosticsExport {
         }
         public static var current: HostIdentity {
             // gethostname, not ProcessInfo.hostName: that one resolves the name (mDNS), which asks for Local Network
-            var buffer = [CChar](repeating: 0, count: Int(MAXHOSTNAMELEN) + 1)
-            let host = gethostname(&buffer, buffer.count) == 0 ? String(cString: buffer) : ""
+            #if os(Windows)
+                let host = ProcessInfo.processInfo.hostName
+            #else
+                var buffer = [CChar](repeating: 0, count: 256)
+                let host =
+                    gethostname(&buffer, buffer.count) == 0
+                    ? String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+                    : ""
+            #endif
             return HostIdentity(
                 home: NSHomeDirectory(),
                 names: [NSUserName(), NSFullUserName(), host, host.replacingOccurrences(of: ".local", with: "")]

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import ZipArchive
 
 import enum HostRuntime.GuestPack
 
@@ -59,7 +60,7 @@ enum FitFixture {
             let data = try v.contents(r)
             let to = out.appendingPathComponent(rel)
             try SystemEdits.mkdirs(to.deletingLastPathComponent())
-            try SystemEdits.put(data, to, mode: r.mode & 0o7777)
+            try SystemEdits.put(data, to, mode: mode_t(r.mode & 0o7777))
             if let m = MachO32.slice(data, arch: arch(id))?.image {
                 queue += (links ? m.dylibs().map(\.name) : m.reexported()).map { String($0.drop { $0 == "/" }) }
             }
@@ -122,7 +123,7 @@ enum FitFixture {
         let index = try JSONSerialization.data(withJSONObject: [
             "format": 1, "entries": entries.map { ["name": $0.name, "size": $0.data.count] }
         ])
-        let stream = try (entries.reduce(Data()) { $0 + $1.data } as NSData).compressed(using: .zlib) as Data
+        let stream = try entries.reduce(Data()) { $0 + $1.data }.rawDeflated()
         var length = UInt32(index.count).littleEndian
         try (GuestPack.magic + Data(bytes: &length, count: 4) + index + Data([0x78, 0x9c]) + stream).write(to: dst)
     }

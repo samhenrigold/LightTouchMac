@@ -1,8 +1,13 @@
-import Compression
 import Foundation
 import Testing
 
 @testable import FirmwareKit
+
+#if canImport(Compression)
+    import Compression
+#else
+    import CFirmwareZlib
+#endif
 
 /// The parsers over firmware files against cut-short and bit-flipped inputs: each throws or returns, never traps
 /// (a trap ends the test run). The inputs are made here; the flips are seeded, the same on every run.
@@ -101,11 +106,36 @@ import Testing
     @Test func decmpfsThrowsOnCorruption() throws {
         let content = [UInt8]((0..<200_000).map { UInt8(truncatingIfNeeded: $0 * 7 / 3) })
         func zlib(_ b: ArraySlice<UInt8>) -> [UInt8] {
-            var out = [UInt8](repeating: 0, count: b.count + 1024)
-            let n = Array(b).withUnsafeBufferPointer {
-                compression_encode_buffer(&out, out.count, $0.baseAddress!, b.count, nil, COMPRESSION_ZLIB)
-            }
-            return [0x78, 0x9C] + out.prefix(n)
+            #if canImport(Compression)
+                var out = [UInt8](repeating: 0, count: b.count + 1024)
+                let n = Array(b).withUnsafeBufferPointer {
+                    compression_encode_buffer(&out, out.count, $0.baseAddress!, b.count, nil, COMPRESSION_ZLIB)
+                }
+                return [0x78, 0x9C] + out.prefix(n)
+            #else
+                var stream = z_stream()
+                guard
+                    deflateInit_(&stream, Z_DEFAULT_COMPRESSION, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size))
+                        == Z_OK
+                else {
+                    return []
+                }
+                defer { deflateEnd(&stream) }
+                let input = Array(b)
+                var out = [UInt8](repeating: 0, count: input.count + 1024)
+                var produced = 0
+                input.withUnsafeBufferPointer { inPtr in
+                    out.withUnsafeMutableBufferPointer { outPtr in
+                        stream.next_in = UnsafeMutablePointer(mutating: inPtr.baseAddress)
+                        stream.avail_in = uInt(inPtr.count)
+                        stream.next_out = outPtr.baseAddress
+                        stream.avail_out = uInt(outPtr.count)
+                        _ = deflate(&stream, Z_FINISH)
+                        produced = outPtr.count - Int(stream.avail_out)
+                    }
+                }
+                return Array(out.prefix(produced))
+            #endif
         }
         func header(_ type: UInt32, _ size: Int) -> [UInt8] {
             var h = [UInt8](repeating: 0, count: 16)

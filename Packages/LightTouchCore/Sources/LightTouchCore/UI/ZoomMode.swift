@@ -2,9 +2,12 @@
 // Accurate) are recomputed from the pane, the display and the device; a fixed size is a p of its own, so it keeps
 // its size in points on any display. ⌘+ and ⌘− walk the ladder and the named sizes together.
 
-import CoreGraphics
 import Foundation
 import HostRuntime
+
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 
 nonisolated public enum ZoomMode: Equatable, Sendable {
     case fit

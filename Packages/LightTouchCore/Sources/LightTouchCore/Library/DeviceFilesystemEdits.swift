@@ -394,23 +394,33 @@ public final class DeviceFilesystemEdits {
     /// statfs: `url` is where a file system is mounted. realpath, not resolvingSymlinksInPath: that drops the
     /// /private of the temporary directory's /private/var/folders, where the mount table has it.
     public nonisolated static func isMountPoint(_ url: URL) -> Bool {
-        var fs = statfs()
-        guard statfs(url.path, &fs) == 0, let real = realpath(url.path, nil) else { return false }
-        defer { free(real) }
-        let mountedOn = withUnsafeBytes(of: &fs.f_mntonname) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
-        return mountedOn == String(cString: real)
+        #if os(macOS)
+            var fs = statfs()
+            guard statfs(url.path, &fs) == 0, let real = realpath(url.path, nil) else { return false }
+            defer { free(real) }
+            let mountedOn = withUnsafeBytes(of: &fs.f_mntonname) {
+                String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
+            }
+            return mountedOn == String(cString: real)
+        #else
+            return false
+        #endif
     }
 
     /// A file open for writing on the volume, or its free space or file count moving over half a second.
     @concurrent public nonisolated static func isBeingWritten(_ url: URL) async -> Bool {
-        func counts() -> [UInt64] {
-            var fs = statfs()
-            return statfs(url.path, &fs) == 0 ? [fs.f_bfree, fs.f_ffree] : []
-        }
-        let before = counts()
-        if hasWriter(onVolume: url) { return true }
-        try? await Task.sleep(for: .milliseconds(500))
-        return counts() != before
+        #if os(macOS)
+            func counts() -> [UInt64] {
+                var fs = statfs()
+                return statfs(url.path, &fs) == 0 ? [fs.f_bfree, fs.f_ffree] : []
+            }
+            let before = counts()
+            if hasWriter(onVolume: url) { return true }
+            try? await Task.sleep(for: .milliseconds(500))
+            return counts() != before
+        #else
+            return false
+        #endif
     }
 }
 
@@ -418,33 +428,38 @@ extension DeviceFilesystemEdits {
     /// Any process with a file open for writing on the volume mounted at `url` (libproc: what lsof's access mode
     /// shows, without spawning it).
     nonisolated static func hasWriter(onVolume url: URL) -> Bool {
-        guard let real = realpath(url.path, nil) else { return false }
-        let root = String(cString: real) + "/"
-        free(real)
-        let flags = UInt32(PROC_LISTPIDSPATH_PATH_IS_VOLUME | PROC_LISTPIDSPATH_EXCLUDE_EVTONLY)
-        let pidSize = MemoryLayout<pid_t>.size
-        let needed = proc_listpidspath(UInt32(PROC_ALL_PIDS), 0, url.path, flags, nil, 0)
-        guard needed > 0 else { return false }
-        var pids = [pid_t](repeating: 0, count: Int(needed) / pidSize + 16)
-        let listed = proc_listpidspath(UInt32(PROC_ALL_PIDS), 0, url.path, flags, &pids, Int32(pids.count * pidSize))
-        for pid in pids.prefix(max(0, Int(listed)) / pidSize) where pid > 0 {
-            let size = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
-            guard size > 0 else { continue }
-            var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(size) / MemoryLayout<proc_fdinfo>.stride)
-            let got = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, &fds, size)
-            for fd in fds.prefix(max(0, Int(got)) / MemoryLayout<proc_fdinfo>.stride)
-            where fd.proc_fdtype == UInt32(PROX_FDTYPE_VNODE) {
-                var info = vnode_fdinfowithpath()
-                let infoSize = Int32(MemoryLayout<vnode_fdinfowithpath>.size)
-                guard proc_pidfdinfo(pid, fd.proc_fd, PROC_PIDFDVNODEPATHINFO, &info, infoSize) == infoSize else {
-                    continue
+        #if os(macOS)
+            guard let real = realpath(url.path, nil) else { return false }
+            let root = String(cString: real) + "/"
+            free(real)
+            let flags = UInt32(PROC_LISTPIDSPATH_PATH_IS_VOLUME | PROC_LISTPIDSPATH_EXCLUDE_EVTONLY)
+            let pidSize = MemoryLayout<pid_t>.size
+            let needed = proc_listpidspath(UInt32(PROC_ALL_PIDS), 0, url.path, flags, nil, 0)
+            guard needed > 0 else { return false }
+            var pids = [pid_t](repeating: 0, count: Int(needed) / pidSize + 16)
+            let listed = proc_listpidspath(
+                UInt32(PROC_ALL_PIDS), 0, url.path, flags, &pids, Int32(pids.count * pidSize))
+            for pid in pids.prefix(max(0, Int(listed)) / pidSize) where pid > 0 {
+                let size = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
+                guard size > 0 else { continue }
+                var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(size) / MemoryLayout<proc_fdinfo>.stride)
+                let got = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, &fds, size)
+                for fd in fds.prefix(max(0, Int(got)) / MemoryLayout<proc_fdinfo>.stride)
+                where fd.proc_fdtype == UInt32(PROX_FDTYPE_VNODE) {
+                    var info = vnode_fdinfowithpath()
+                    let infoSize = Int32(MemoryLayout<vnode_fdinfowithpath>.size)
+                    guard proc_pidfdinfo(pid, fd.proc_fd, PROC_PIDFDVNODEPATHINFO, &info, infoSize) == infoSize else {
+                        continue
+                    }
+                    let path = withUnsafeBytes(of: info.pvip.vip_path) {
+                        String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
+                    }
+                    if info.pfi.fi_openflags & UInt32(FWRITE) != 0, path.hasPrefix(root) { return true }
                 }
-                let path = withUnsafeBytes(of: info.pvip.vip_path) {
-                    String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
-                }
-                if info.pfi.fi_openflags & UInt32(FWRITE) != 0, path.hasPrefix(root) { return true }
             }
-        }
-        return false
+            return false
+        #else
+            return false
+        #endif
     }
 }

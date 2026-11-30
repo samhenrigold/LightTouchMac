@@ -125,28 +125,30 @@ public protocol AppsHost: AnyObject {
         }
     }
 
-    public func importMedia(
-        _ media: PreparedMedia,
-        progress: @escaping @Sendable (Double) -> Void,
-        willCommit: () -> Void
-    ) async throws {
-        guard canQueueInstall else { throw DeviceToolsError.failed("The device is not ready for media import.") }
-        try await holdingDevice {
-            // iPhone OS 1.x and 2.x predate 3.1's SQLite MusicLibrary import API: write iTunesDB/Photo Database over AFC.
-            if FirstGenLibrary.usesBinaryDatabase(iosVersion: host.iosVersion) {
-                return try await FirstGenLibrary(services: try services, guest: host.guest).add(
-                    media,
-                    progress: progress,
-                    willCommit: willCommit
-                )
+    #if os(macOS)
+        public func importMedia(
+            _ media: PreparedMedia,
+            progress: @escaping @Sendable (Double) -> Void,
+            willCommit: () -> Void
+        ) async throws {
+            guard canQueueInstall else { throw DeviceToolsError.failed("The device is not ready for media import.") }
+            try await holdingDevice {
+                // iPhone OS 1.x and 2.x predate 3.1's SQLite MusicLibrary import API: write iTunesDB/Photo Database over AFC.
+                if FirstGenLibrary.usesBinaryDatabase(iosVersion: host.iosVersion) {
+                    return try await FirstGenLibrary(services: try services, guest: host.guest).add(
+                        media,
+                        progress: progress,
+                        willCommit: willCommit
+                    )
+                }
+                let device = MediaImport(services: try services, guest: host.guest)
+                try await device.stage(media, progress: progress)
+                try Task.checkCancellation()
+                willCommit()
+                try await device.commit(media)
             }
-            let device = MediaImport(services: try services, guest: host.guest)
-            try await device.stage(media, progress: progress)
-            try Task.checkCancellation()
-            willCommit()
-            try await device.commit(media)
         }
-    }
+    #endif
 
     public func restartSpringBoard() async throws {
         guard host.isRunning, !isInstalling else { return }

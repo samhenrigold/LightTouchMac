@@ -31,7 +31,7 @@ if args.count == 6 && args[1] == "--a6-volumes" {
             out: URL(fileURLWithPath: args[5]),
             log: {
                 print($0)
-                fflush(stdout)
+                fflush(nil)
             })
         print("Prepared new N42 volumes: \(r.system.path), \(r.data.path)")
         exit(0)
@@ -294,7 +294,7 @@ if args.count == 4 && args[1] == "--a6-nand" {
             data: .image(data), out: out.appendingPathComponent("nand"),
             log: {
                 print($0)
-                fflush(stdout)
+                fflush(nil)
             })
         exit(0)
     } catch { fail(String(describing: error)) }
@@ -559,7 +559,7 @@ do {
     let entry = try FirmwareEntry.load(from: entryPath)
     let dec = out.appendingPathComponent("decrypted")
     print("Decrypting supplied \(entry.id)")
-    fflush(stdout)
+    fflush(nil)
     _ = try FirmwareDecryptor.decrypt(ipsw: ipsw, entry: entry, into: dec, rootfs: true)
     let seed = "\(entry.id)-local"
     let identity = try UnitIdentity.synthesize(seed: seed, storage: "16g", modelNumber: "MC603").addingIMEI(seed: seed)
@@ -585,7 +585,7 @@ do {
         helpers: helpers, kernel: Data(contentsOf: dec.appendingPathComponent("kernelcache.mach")),
         log: {
             print($0)
-            fflush(stdout)
+            fflush(nil)
         })
     if fm.fileExists(atPath: helpers.appendingPathComponent("it_agent").path) {
         try SideloadTools.install(system: result.system, helpers: helpers)
@@ -611,7 +611,7 @@ do {
         out: out.appendingPathComponent("nand"),
         log: {
             print($0)
-            fflush(stdout)
+            fflush(nil)
         })
     let record: [String: Any] = [
         "entry": entry.id, "version": entry.version, "build": entry.build,

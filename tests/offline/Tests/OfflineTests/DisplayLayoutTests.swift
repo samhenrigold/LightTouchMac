@@ -9,6 +9,8 @@ import Testing
 extension SharedState {
     /// DisplayView's layouts: bezels off, a rotation with no new frame, free-form panels (no window ordered in).
     @Suite struct DisplayLayoutTests {
+        typealias EmulatorController = Display.EmulatorController
+
         init() {
             _ = NSApplication.shared
             NSApp.setActivationPolicy(.prohibited)

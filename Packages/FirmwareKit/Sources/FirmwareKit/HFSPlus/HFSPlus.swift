@@ -13,9 +13,16 @@
 // Paths are volume-relative, "/"-separated, no leading slash ("" is the root folder).
 
 import BinaryParsing
-import Compression
 import Crypto
 import Foundation
+
+#if canImport(Compression)
+    import Compression
+#elseif canImport(zlib)
+    import zlib
+#else
+    import CFirmwareZlib
+#endif
 
 public final class HFSPlusVolume {
     public struct Extent: Sendable, Equatable { public let start: UInt32, count: UInt32 }
@@ -267,9 +274,17 @@ public final class HFSPlusVolume {
                 throw FirmwareError(.unsupported, "\(name): decmpfs size past what its data holds")
             }
             var out = [UInt8](repeating: 0, count: max)
-            let n = compression_decode_buffer(&out, max, z, z.count, nil, COMPRESSION_ZLIB)
-            guard n > 0 || max == 0 else { throw FirmwareError(.unsupported, "\(name): bad decmpfs zlib data") }
-            return Array(out.prefix(n))
+            #if canImport(Compression)
+                let n = compression_decode_buffer(&out, max, z, z.count, nil, COMPRESSION_ZLIB)
+                guard n > 0 || max == 0 else { throw FirmwareError(.unsupported, "\(name): bad decmpfs zlib data") }
+                return Array(out.prefix(n))
+            #else
+                var destLen = uLong(max)
+                let src = Array(c)
+                let rc = uncompress(&out, &destLen, src, uLong(src.count))
+                guard rc == Z_OK else { throw FirmwareError(.unsupported, "\(name): bad decmpfs zlib data") }
+                return Array(out.prefix(Int(destLen)))
+            #endif
         }
         var out: [UInt8]
         switch type {

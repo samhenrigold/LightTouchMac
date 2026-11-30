@@ -75,8 +75,7 @@ extension VolumeFiles {
     /// The dictionary property list at `path` (any format), or nil when it is absent, refused or not one.
     public func plist(at path: String) -> NSMutableDictionary? {
         guard let d = try? contents(at: path) else { return nil }
-        return (try? PropertyListSerialization.propertyList(from: d, options: .mutableContainersAndLeaves, format: nil))
-            as? NSMutableDictionary
+        return (try? mutablePlistDictionary(from: d)) ?? nil
     }
 
     /// Every path under `top` (not `top` itself), parents before their children, symlinked folders not entered.

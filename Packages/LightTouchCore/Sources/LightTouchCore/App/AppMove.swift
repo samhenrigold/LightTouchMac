@@ -51,6 +51,8 @@ public nonisolated enum AppMove {
     }
 
     private static func unquarantine(_ url: URL) {
-        _ = url.withUnsafeFileSystemRepresentation { removexattr($0, "com.apple.quarantine", XATTR_NOFOLLOW) }
+        #if os(macOS)
+            _ = url.withUnsafeFileSystemRepresentation { removexattr($0, "com.apple.quarantine", XATTR_NOFOLLOW) }
+        #endif
     }
 }

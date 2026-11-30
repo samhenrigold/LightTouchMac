@@ -3,9 +3,12 @@
 // It follows the files live: a device folder moved to the Trash or removed in
 // Terminal leaves the list, and one put back returns (StateRootWatch).
 
-import CoreServices
 import Foundation
 import Observation
+
+#if canImport(CoreServices)
+    import CoreServices
+#endif
 
 @MainActor @Observable
 public final class DeviceLibrary {
@@ -61,60 +64,96 @@ public final class DeviceLibrary {
 nonisolated final class StateRootWatch: @unchecked Sendable {
     private let root: String
     private let onChange: @MainActor () -> Void
-    private var stream: FSEventStreamRef?
+    #if os(macOS)
+        private var stream: FSEventStreamRef?
+    #else
+        private var timer: (any DispatchSourceTimer)?
+    #endif
 
     init(root: URL, latency: TimeInterval = 0.2, onChange: @escaping @MainActor () -> Void) {
-        // FSEvents reports real paths (/private/var/..., which resolvingSymlinksInPath would undo).
-        if let real = realpath(root.path, nil) {
-            self.root = String(cString: real)
-            free(real)
-        } else {
-            self.root = root.path
-        }
         self.onChange = onChange
-        var context = FSEventStreamContext(
-            version: 0,
-            info: Unmanaged.passUnretained(self).toOpaque(),
-            retain: nil,
-            release: nil,
-            copyDescription: nil
-        )
-        let callback: FSEventStreamCallback = { _, info, count, paths, flags, _ in
-            guard let info else { return }
-            let watch = Unmanaged<StateRootWatch>.fromOpaque(info).takeUnretainedValue()
-            let paths = paths.assumingMemoryBound(to: UnsafePointer<CChar>.self)
-            guard (0..<count).contains(where: { watch.matters(String(cString: paths[$0]), flags[$0]) }) else { return }
-            MainActor.assumeIsolated { watch.onChange() }
-        }
-        guard
-            let stream = FSEventStreamCreate(
-                nil,
-                callback,
-                &context,
-                [self.root] as CFArray,
-                FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
-                latency,
-                FSEventStreamCreateFlags(kFSEventStreamCreateFlagWatchRoot)
+        #if os(macOS)
+            // FSEvents reports real paths (/private/var/..., which resolvingSymlinksInPath would undo).
+            if let real = realpath(root.path, nil) {
+                self.root = String(cString: real)
+                free(real)
+            } else {
+                self.root = root.path
+            }
+            var context = FSEventStreamContext(
+                version: 0,
+                info: Unmanaged.passUnretained(self).toOpaque(),
+                retain: nil,
+                release: nil,
+                copyDescription: nil
             )
-        else { return }
-        FSEventStreamSetDispatchQueue(stream, .main)
-        FSEventStreamStart(stream)
-        self.stream = stream
+            let callback: FSEventStreamCallback = { _, info, count, paths, flags, _ in
+                guard let info else { return }
+                let watch = Unmanaged<StateRootWatch>.fromOpaque(info).takeUnretainedValue()
+                let paths = paths.assumingMemoryBound(to: UnsafePointer<CChar>.self)
+                guard (0..<count).contains(where: { watch.matters(String(cString: paths[$0]), flags[$0]) }) else {
+                    return
+                }
+                MainActor.assumeIsolated { watch.onChange() }
+            }
+            guard
+                let stream = FSEventStreamCreate(
+                    nil,
+                    callback,
+                    &context,
+                    [self.root] as CFArray,
+                    FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
+                    latency,
+                    FSEventStreamCreateFlags(kFSEventStreamCreateFlagWatchRoot)
+                )
+            else { return }
+            FSEventStreamSetDispatchQueue(stream, .main)
+            FSEventStreamStart(stream)
+            self.stream = stream
+        #else
+            self.root = root.path
+            let devicesDir = root.appendingPathComponent("Devices", isDirectory: true).path
+            func snapshot() -> [String] {
+                let fm = FileManager.default
+                let top = (try? fm.contentsOfDirectory(atPath: root.path)) ?? []
+                let devs = (try? fm.contentsOfDirectory(atPath: devicesDir)) ?? []
+                return (top + devs.map { "Devices/\($0)" }).sorted()
+            }
+            var last = snapshot()
+            let timer = DispatchSource.makeTimerSource(queue: .main)
+            let interval = max(latency, 0.5)
+            timer.schedule(deadline: .now() + interval, repeating: interval)
+            timer.setEventHandler { [weak self] in
+                let current = snapshot()
+                if current != last {
+                    last = current
+                    MainActor.assumeIsolated { self?.onChange() }
+                }
+            }
+            timer.resume()
+            self.timer = timer
+        #endif
     }
 
-    func matters(_ path: String, _ flags: FSEventStreamEventFlags) -> Bool {
-        let rescan = kFSEventStreamEventFlagRootChanged | kFSEventStreamEventFlagMustScanSubDirs
-        if flags & FSEventStreamEventFlags(rescan) != 0 { return true }
-        guard path == root || path.hasPrefix(root + "/") else { return false }
-        let below = path.dropFirst(root.count).split(separator: "/")
-        return below.isEmpty || (below[0] == "Devices" && below.count <= 2)
-    }
+    #if os(macOS)
+        func matters(_ path: String, _ flags: FSEventStreamEventFlags) -> Bool {
+            let rescan = kFSEventStreamEventFlagRootChanged | kFSEventStreamEventFlagMustScanSubDirs
+            if flags & FSEventStreamEventFlags(rescan) != 0 { return true }
+            guard path == root || path.hasPrefix(root + "/") else { return false }
+            let below = path.dropFirst(root.count).split(separator: "/")
+            return below.isEmpty || (below[0] == "Devices" && below.count <= 2)
+        }
+    #endif
 
     deinit {
-        guard let stream else { return }
-        FSEventStreamStop(stream)
-        FSEventStreamInvalidate(stream)
-        FSEventStreamRelease(stream)
+        #if os(macOS)
+            guard let stream else { return }
+            FSEventStreamStop(stream)
+            FSEventStreamInvalidate(stream)
+            FSEventStreamRelease(stream)
+        #else
+            timer?.cancel()
+        #endif
     }
 }
 

@@ -1,12 +1,19 @@
 import Foundation
-import os
+
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#elseif canImport(ucrt)
+    import ucrt
+#endif
 
 /// A device helper's hold on its storage lease (Devices/<uuid>/work/lease): taken at hello, kept until the process
 /// exits, so a second helper on the same storage — from another Light Touch, or beside one still finishing its
 /// shutdown — is refused before it boots. Taken on the link's queue, read on the boot path.
 public nonisolated final class HeldLease: Sendable {
-    private let held = OSAllocatedUnfairLock<StorageLease?>(initialState: nil)
-    private let refusal = OSAllocatedUnfairLock<String?>(initialState: nil)
+    private let held = PlatformLock<StorageLease?>(initialState: nil)
+    private let refusal = PlatformLock<String?>(initialState: nil)
     public init() {}
 
     public var lease: StorageLease? { held.withLock { $0 } }

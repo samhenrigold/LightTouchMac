@@ -12,7 +12,17 @@ import Crypto
 import FirmwareSchema
 import Foundation
 import HostRuntime
-import SQLite3
+
+#if canImport(SQLite3)
+    import SQLite3
+#endif
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#elseif canImport(ucrt)
+    import ucrt
+#endif
 
 public enum TrustStore1x {
     static let path = "System/Library/Frameworks/Security.framework/TrustStore.sqlite3"

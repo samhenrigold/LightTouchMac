@@ -1,4 +1,8 @@
-import CoreGraphics
+import Foundation
+
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 
 /// The keys' modifiers, as the screen reads them (NSEvent.ModifierFlags' four).
 nonisolated public struct KeyModifiers: OptionSet, Sendable {

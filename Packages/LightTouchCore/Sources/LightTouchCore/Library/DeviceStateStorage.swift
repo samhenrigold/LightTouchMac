@@ -1,6 +1,13 @@
-import Darwin
 import Foundation
 import HostRuntime
+
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#elseif os(Windows)
+    import ucrt
+#endif
 
 /// Disk operations shared by the controller and the device-free regression check.
 public nonisolated enum DeviceStateStorage {
@@ -149,8 +156,12 @@ public nonisolated enum DeviceStateStorage {
         guard (try? fm.attributesOfItem(atPath: url.path)) != nil else { return }
         if (try? fm.removeItem(at: url)) != nil { return }
         for directory in directories(under: url) {
-            chflags(directory.path, 0)
-            chmod(directory.path, 0o700)
+            #if os(macOS)
+                chflags(directory.path, 0)
+                chmod(directory.path, 0o700)
+            #elseif !os(Windows)
+                chmod(directory.path, 0o700)
+            #endif
         }
         try fm.removeItem(at: url)
     }
@@ -178,9 +189,11 @@ public nonisolated enum DeviceStateStorage {
     /// done: a locked base returns at once instead of walking a root
     /// filesystem's worth of directories (seconds, at every launch).
     public static func lockBase(_ base: URL) {
-        var info = stat()
-        if lstat(base.path, &info) == 0, info.st_flags & UInt32(UF_IMMUTABLE) != 0 { return }
-        for directory in directories(under: base).reversed() { chflags(directory.path, UInt32(UF_IMMUTABLE)) }
+        #if os(macOS)
+            var info = stat()
+            if lstat(base.path, &info) == 0, info.st_flags & UInt32(UF_IMMUTABLE) != 0 { return }
+            for directory in directories(under: base).reversed() { chflags(directory.path, UInt32(UF_IMMUTABLE)) }
+        #endif
     }
 
     /// Delete Device: Devices/<uuid> is renamed to Devices/.deleting-<uuid>

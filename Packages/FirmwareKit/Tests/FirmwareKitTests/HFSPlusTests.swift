@@ -27,7 +27,9 @@ enum HFSOracle {
         try await mounted(img, owners: "off") { rel, p, st in
             var e = Walked(uid: owners[rel]?.0, gid: owners[rel]?.1)
             e.mode = Int(st.st_mode)
-            e.flags = Int(st.st_flags)
+            #if os(macOS)
+                e.flags = Int(st.st_flags)
+            #endif
             let type = st.st_mode & S_IFMT
             e.size = type == S_IFDIR ? 0 : Int(st.st_size)
             if type == S_IFLNK {

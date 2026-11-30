@@ -50,9 +50,25 @@ public enum JSONValue: Codable, Sendable, Equatable {
     public init(_ any: Any?) throws {
         switch any {
         case nil, is NSNull: self = .null
-        case let v as NSNumber where CFGetTypeID(v) == CFBooleanGetTypeID(): self = .bool(v.boolValue)
-        case let v as NSNumber where CFNumberIsFloatType(v): self = .double(v.doubleValue)
-        case let v as NSNumber: self = .int(v.int64Value)
+        #if canImport(Darwin)
+            case let v as NSNumber where CFGetTypeID(v) == CFBooleanGetTypeID(): self = .bool(v.boolValue)
+            case let v as NSNumber where CFNumberIsFloatType(v): self = .double(v.doubleValue)
+            case let v as NSNumber: self = .int(v.int64Value)
+        #else
+            case let v as Bool: self = .bool(v)
+            case let v as Int: self = .int(Int64(v))
+            case let v as Int64: self = .int(v)
+            case let v as Double: self = .double(v)
+            case let v as NSNumber:
+                let t = String(cString: v.objCType)
+                if t == "c" || t == "B" {
+                    self = .bool(v.boolValue)
+                } else if t == "f" || t == "d" {
+                    self = .double(v.doubleValue)
+                } else {
+                    self = .int(v.int64Value)
+                }
+        #endif
         case let v as String: self = .string(v)
         case let v as [Any]: self = .array(try v.map(JSONValue.init))
         case let v as [String: Any]: self = .object(try v.mapValues(JSONValue.init))

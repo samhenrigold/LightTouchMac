@@ -1,8 +1,11 @@
 // Keyboards: a prepared device's AppleKeyboards, the iOS keyboards for its language and the Mac's enabled keyboard
 // layouts and input modes, as the firmware's own TextInput bundles name them (seedLanguage).
 
-import Carbon
 import Foundation
+
+#if canImport(Carbon)
+    import Carbon
+#endif
 
 extension SystemEdits {
     /// One of the Mac's input sources (Text Input Sources): its ID, languages, localized name, and whether it is a
@@ -19,37 +22,42 @@ extension SystemEdits {
     /// The Mac's enabled keyboard layouts, input modes (an input method's ASCII-capable Roman mode left out: the Mac's
     /// layout stands for it) and Emoji & Symbols; with `ids` (`create --keyboards`), those installed sources instead.
     static func macKeyboards(_ ids: [String]? = nil) -> [MacKeyboard] {
-        let filter = ids == nil ? [kTISPropertyInputSourceIsEnabled as String: true] as CFDictionary : nil
-        guard let list = TISCreateInputSourceList(filter, ids != nil)?.takeRetainedValue() as? [TISInputSource] else {
-            return []
-        }
-        func value<T>(_ s: TISInputSource, _ key: CFString) -> T? {
-            TISGetInputSourceProperty(s, key).flatMap {
-                Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() as? T
+        #if canImport(Carbon)
+            let filter = ids == nil ? [kTISPropertyInputSourceIsEnabled as String: true] as CFDictionary : nil
+            guard let list = TISCreateInputSourceList(filter, ids != nil)?.takeRetainedValue() as? [TISInputSource]
+            else {
+                return []
             }
-        }
-        var found: [String: MacKeyboard] = [:]
-        var order: [String] = []
-        for s in list {
-            guard let id: String = value(s, kTISPropertyInputSourceID),
-                let type: String = value(s, kTISPropertyInputSourceType)
-            else { continue }
-            let layout = type == (kTISTypeKeyboardLayout as String)
-            let mode =
-                type == (kTISTypeKeyboardInputMode as String)
-                || type == (kTISTypeKeyboardInputMethodWithoutModes as String)
-            guard layout || (mode && value(s, kTISPropertyInputSourceIsASCIICapable) != true) || id == emojiPalette
-            else { continue }
-            if let ids, !ids.contains(id) { continue }
-            found[id] = MacKeyboard(
-                id: id,
-                languages: value(s, kTISPropertyInputSourceLanguages) ?? [],
-                name: value(s, kTISPropertyLocalizedName) ?? "",
-                layout: layout
-            )
-            order.append(id)
-        }
-        return (ids ?? order).compactMap { found[$0] }
+            func value<T>(_ s: TISInputSource, _ key: CFString) -> T? {
+                TISGetInputSourceProperty(s, key).flatMap {
+                    Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() as? T
+                }
+            }
+            var found: [String: MacKeyboard] = [:]
+            var order: [String] = []
+            for s in list {
+                guard let id: String = value(s, kTISPropertyInputSourceID),
+                    let type: String = value(s, kTISPropertyInputSourceType)
+                else { continue }
+                let layout = type == (kTISTypeKeyboardLayout as String)
+                let mode =
+                    type == (kTISTypeKeyboardInputMode as String)
+                    || type == (kTISTypeKeyboardInputMethodWithoutModes as String)
+                guard layout || (mode && value(s, kTISPropertyInputSourceIsASCIICapable) != true) || id == emojiPalette
+                else { continue }
+                if let ids, !ids.contains(id) { continue }
+                found[id] = MacKeyboard(
+                    id: id,
+                    languages: value(s, kTISPropertyInputSourceLanguages) ?? [],
+                    name: value(s, kTISPropertyLocalizedName) ?? "",
+                    layout: layout
+                )
+                order.append(id)
+            }
+            return (ids ?? order).compactMap { found[$0] }
+        #else
+            return []
+        #endif
     }
 
     /// The keyboards a firmware has: each TextInput bundle's UIKeyboardSupportedInputModes ("fr_FR", "ja_JP-Kana",

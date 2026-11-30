@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 
 /// Explicit private-library path policy; not imposed on caller-selected standalone stores.
@@ -13,11 +12,7 @@ public nonisolated enum StoragePathAuthority {
             tail.insert(head.lastPathComponent, at: 0)
             head.deleteLastPathComponent()
         }
-        let resolved =
-            realpath(head.path, nil).map { pointer in
-                defer { free(pointer) }
-                return String(cString: pointer)
-            } ?? head.path
+        let resolved = PlatformFS.canonicalPath(head.path)
         return tail.reduce(URL(fileURLWithPath: resolved)) { $0.appendingPathComponent($1) }.path
     }
 

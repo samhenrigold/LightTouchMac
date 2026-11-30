@@ -44,7 +44,18 @@ func verifyKeysCommand(_ command: FirmwareCommand.VerifyKeys) -> Never {
                         "verify-keys-\(getpid()).dmg"
                     )
                     defer { try? FileManager.default.removeItem(at: tmp) }
-                    try ipsw.stream(member) { try VFDecrypt.decrypt(from: $0.fileDescriptor, output: tmp, key: key) }
+                    #if os(Windows)
+                        let srcTmp = FileManager.default.temporaryDirectory.appendingPathComponent(
+                            "verify-keys-src-\(UUID().uuidString).dmg"
+                        )
+                        defer { try? FileManager.default.removeItem(at: srcTmp) }
+                        try ipsw.extract(member, to: srcTmp)
+                        try VFDecrypt.decrypt(input: srcTmp, output: tmp, key: key)
+                    #else
+                        try ipsw.stream(member) {
+                            try VFDecrypt.decrypt(from: $0.fileDescriptor, output: tmp, key: key)
+                        }
+                    #endif
                     let h = try FileHandle(forReadingFrom: tmp)
                     defer { try? h.close() }
                     let size = try h.seekToEnd()

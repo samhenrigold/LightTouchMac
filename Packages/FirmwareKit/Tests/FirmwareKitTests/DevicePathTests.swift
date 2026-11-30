@@ -1,8 +1,13 @@
 import Foundation
-import SQLite3
 import Testing
 
 @testable import FirmwareKit
+
+#if canImport(SQLite3)
+    import SQLite3
+#else
+    import CSQLiteDefense
+#endif
 
 /// Files on a device's volume are opened without following links (DevicePath): a link the device planted where an
 /// edit reads or writes, absolute or relative, on the file or on a folder above it, dangling or a hard link, leaves
@@ -55,7 +60,7 @@ struct DevicePathTests {
                     withDestinationPath: String(repeating: "../", count: up + 1) + "outside/canary"
                 )
             case .dangling: try fm.createSymbolicLink(atPath: u.path, withDestinationPath: missing.path)
-            case .hard: #expect(Darwin.link(canary.path, u.path) == 0)
+            case .hard: try fm.linkItem(at: canary, to: u)
             case .parent: break
             }
             return true

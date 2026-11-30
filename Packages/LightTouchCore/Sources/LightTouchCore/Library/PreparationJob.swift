@@ -3,7 +3,12 @@ import FirmwareSchema
 import Foundation
 import HostRuntime
 import Subprocess
-import System
+
+#if canImport(System)
+    import System
+#else
+    import SystemPackage
+#endif
 
 // One IPSW → device preparation: runs `firmwarekit create` into
 // State/Preparing/<id>/, reads its JSON Lines, and publishes the result as
@@ -218,7 +223,7 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
             StorageLocations.excludeFromBackup(Self.preparing(request.state))
             try JSONEncoder().encode(request.entry).write(to: entryFile)
             try StorageLocations.privateDirectory(request.log.deletingLastPathComponent())
-            FileManager.default.createFile(atPath: request.log.path, contents: nil)
+            _ = FileManager.default.createFile(atPath: request.log.path, contents: nil)
             let arguments: [String]
             if let blob = request.blob {
                 arguments =
@@ -240,7 +245,7 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
                         hfs: request.hfs
                     ).arguments
             }
-            let log = try FileDescriptor.open(request.log.path, .writeOnly)
+            let log = try FileDescriptor.open(FilePath(request.log.path), .writeOnly)
             let task = Task.detached { [self] in await run(arguments, log: log) }
             lock.withLock { self.task = task }
             if lock.withLock({ cancelled }) { task.cancel() }
@@ -264,7 +269,9 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
     /// The preparer, its JSON Lines read as they come, its stderr into the log.
     private func run(_ arguments: [String], log: FileDescriptor) async {
         var options = PlatformOptions()
-        options.teardownSequence = [.send(signal: .terminate, allowedDurationToNextStep: .seconds(5))]
+        #if !os(Windows)
+            options.teardownSequence = [.send(signal: .terminate, allowedDurationToNextStep: .seconds(5))]
+        #endif
         let status: Int32
         do {
             let result = try await Subprocess.run(
@@ -279,8 +286,10 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
             }
             status =
                 switch result.terminationStatus {
-                case .exited(let code): code
-                case .signaled(let signal): 128 + signal
+                case .exited(let code): Int32(truncatingIfNeeded: code)
+                #if !os(Windows)
+                    case .signaled(let signal): 128 + Int32(truncatingIfNeeded: signal)
+                #endif
                 }
         } catch {
             if lock.withLock({ cancelled }) { return finish(.cancelled) }

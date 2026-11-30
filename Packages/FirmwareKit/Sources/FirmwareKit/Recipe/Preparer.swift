@@ -187,49 +187,77 @@ public enum Preparer {
         let cfg = work.appendingPathComponent("oneshot.json")
         try JSONSerialization.data(withJSONObject: config).write(to: cfg)
         let out = Pipe()
-        // A sandboxed helper's files, issued to its pid once it runs (an unreaped child) and passed on its standard
-        // input (SandboxExtension): the work folder (this config) and the serial log's read-write, `grants`, and a
-        // Debug helper's emulator outside its bundle.
-        let sandboxed = HelperSandbox.isSandboxed(helper)
-        let grantPipe = sandboxed ? Pipe() : nil
-        let pid = try spawn(
-            helper,
-            HelperLaunch(.oneshot(config: cfg.path)).arguments,
-            stdin: grantPipe?.fileHandleForReading.fileDescriptor,
-            stdout: out.fileHandleForWriting.fileDescriptor,
-            inherit: inherit
-        )
-        try? out.fileHandleForWriting.close()
-        try? grantPipe?.fileHandleForReading.close()
-        if let grantPipe {
-            let (tokens, refused) = SandboxExtension.issue(
-                grants + [.init(work, .readWrite), .init(serial.deletingLastPathComponent(), .readWrite)]
-                    + HelperSandbox.emulatorGrants(helper: helper),
-                to: .pid(pid)
-            )
-            if !refused.isEmpty { log("one-shot: no sandbox grant for \(refused.joined(separator: ", "))") }
-            try? grantPipe.fileHandleForWriting.write(contentsOf: JSONEncoder().encode(tokens))
-            try? grantPipe.fileHandleForWriting.close()
-        }
-        final class Failure: @unchecked Sendable { var error: Error? }
-        let failure = Failure()
-        let finished = DispatchSemaphore(value: 0)
-        if let during {
-            Thread.detachNewThread {
-                do { try during() } catch {
-                    failure.error = error
-                    kill(pid, SIGTERM)
+        #if os(Windows)
+            let proc = Process()
+            proc.executableURL = helper
+            proc.arguments = HelperLaunch(.oneshot(config: cfg.path)).arguments
+            proc.standardOutput = out
+            try proc.run()
+            try? out.fileHandleForWriting.close()
+            final class Failure: @unchecked Sendable { var error: Error? }
+            let failure = Failure()
+            let finished = DispatchSemaphore(value: 0)
+            if let during {
+                Thread.detachNewThread {
+                    do { try during() } catch {
+                        failure.error = error
+                        proc.terminate()
+                    }
+                    finished.signal()
                 }
+            } else {
                 finished.signal()
             }
-        } else {
-            finished.signal()
-        }
-        let lines = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        var status: Int32 = 0
-        while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
-        finished.wait()
-        if let error = failure.error { throw error }
+            let lines = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            proc.waitUntilExit()
+            finished.wait()
+            if let error = failure.error { throw error }
+            let status: Int32 = proc.terminationStatus << 8
+        #else
+            // A sandboxed helper's files, issued to its pid once it runs (an unreaped child) and passed on its standard
+            // input (SandboxExtension): the work folder (this config) and the serial log's read-write, `grants`, and a
+            // Debug helper's emulator outside its bundle.
+            let sandboxed = HelperSandbox.isSandboxed(helper)
+            let grantPipe = sandboxed ? Pipe() : nil
+            let pid = try spawn(
+                helper,
+                HelperLaunch(.oneshot(config: cfg.path)).arguments,
+                stdin: grantPipe?.fileHandleForReading.fileDescriptor,
+                stdout: out.fileHandleForWriting.fileDescriptor,
+                inherit: inherit
+            )
+            try? out.fileHandleForWriting.close()
+            try? grantPipe?.fileHandleForReading.close()
+            if let grantPipe {
+                let (tokens, refused) = SandboxExtension.issue(
+                    grants + [.init(work, .readWrite), .init(serial.deletingLastPathComponent(), .readWrite)]
+                        + HelperSandbox.emulatorGrants(helper: helper),
+                    to: .pid(pid)
+                )
+                if !refused.isEmpty { log("one-shot: no sandbox grant for \(refused.joined(separator: ", "))") }
+                try? grantPipe.fileHandleForWriting.write(contentsOf: JSONEncoder().encode(tokens))
+                try? grantPipe.fileHandleForWriting.close()
+            }
+            final class Failure: @unchecked Sendable { var error: Error? }
+            let failure = Failure()
+            let finished = DispatchSemaphore(value: 0)
+            if let during {
+                Thread.detachNewThread {
+                    do { try during() } catch {
+                        failure.error = error
+                        kill(pid, SIGTERM)
+                    }
+                    finished.signal()
+                }
+            } else {
+                finished.signal()
+            }
+            let lines = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            var status: Int32 = 0
+            while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
+            finished.wait()
+            if let error = failure.error { throw error }
+        #endif
         let text = (try? String(contentsOf: serial, encoding: .isoLatin1)) ?? ""
         guard let line = lines.split(separator: "\n").last(where: { $0.contains("\"oneshot\"") }),
             let r = try? JSONDecoder().decode(OneShot.self, from: Data(line.utf8))
@@ -250,43 +278,52 @@ public enum Preparer {
         return (r, text)
     }
 
-    /// `executable` with `arguments`, standard input `stdin` (/dev/null when nil), standard output `stdout`, this
-    /// process's standard error, and `inherit`'s descriptors (child's number: this process's), nothing else; its pid.
-    /// (Process passes no descriptor beyond the standard three: a sandboxed one-shot's gdbstub listener is one.)
-    static func spawn(
-        _ executable: URL,
-        _ arguments: [String],
-        stdin: Int32?,
-        stdout: Int32,
-        inherit: [Int32: Int32]
-    ) throws -> pid_t {
-        var actions: posix_spawn_file_actions_t?
-        var attributes: posix_spawnattr_t?
-        posix_spawn_file_actions_init(&actions)
-        posix_spawnattr_init(&attributes)
-        defer {
-            posix_spawn_file_actions_destroy(&actions)
-            posix_spawnattr_destroy(&attributes)
+    #if !os(Windows)
+        /// `executable` with `arguments`, standard input `stdin` (/dev/null when nil), standard output `stdout`, this
+        /// process's standard error, and `inherit`'s descriptors (child's number: this process's), nothing else; its pid.
+        /// (Process passes no descriptor beyond the standard three: a sandboxed one-shot's gdbstub listener is one.)
+        static func spawn(
+            _ executable: URL,
+            _ arguments: [String],
+            stdin: Int32?,
+            stdout: Int32,
+            inherit: [Int32: Int32]
+        ) throws -> pid_t {
+            #if canImport(Darwin)
+                var actions: posix_spawn_file_actions_t?
+                var attributes: posix_spawnattr_t?
+            #else
+                var actions = posix_spawn_file_actions_t()
+                var attributes = posix_spawnattr_t()
+            #endif
+            posix_spawn_file_actions_init(&actions)
+            posix_spawnattr_init(&attributes)
+            defer {
+                posix_spawn_file_actions_destroy(&actions)
+                posix_spawnattr_destroy(&attributes)
+            }
+            if let stdin {
+                posix_spawn_file_actions_adddup2(&actions, stdin, 0)
+            } else {
+                posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
+            }
+            posix_spawn_file_actions_adddup2(&actions, stdout, 1)
+            posix_spawn_file_actions_adddup2(&actions, 2, 2)
+            for (child, parent) in inherit { posix_spawn_file_actions_adddup2(&actions, parent, child) }
+            #if canImport(Darwin)
+                posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_CLOEXEC_DEFAULT))
+            #endif
+            let argv = ([executable.path] + arguments).map { strdup($0) } + [nil]
+            defer { for arg in argv { free(arg) } }
+            var pid: pid_t = 0
+            let rc = posix_spawn(&pid, executable.path, &actions, &attributes, argv, environ)
+            guard rc == 0 else {
+                throw FirmwareError(
+                    .oneshotFailed, "can't start \(executable.lastPathComponent): \(String(cString: strerror(rc)))")
+            }
+            return pid
         }
-        if let stdin {
-            posix_spawn_file_actions_adddup2(&actions, stdin, 0)
-        } else {
-            posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
-        }
-        posix_spawn_file_actions_adddup2(&actions, stdout, 1)
-        posix_spawn_file_actions_adddup2(&actions, 2, 2)
-        for (child, parent) in inherit { posix_spawn_file_actions_adddup2(&actions, parent, child) }
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_CLOEXEC_DEFAULT))
-        let argv = ([executable.path] + arguments).map { strdup($0) } + [nil]
-        defer { for arg in argv { free(arg) } }
-        var pid: pid_t = 0
-        let rc = posix_spawn(&pid, executable.path, &actions, &attributes, argv, environ)
-        guard rc == 0 else {
-            throw FirmwareError(
-                .oneshotFailed, "can't start \(executable.lastPathComponent): \(String(cString: strerror(rc)))")
-        }
-        return pid
-    }
+    #endif
 
     /// The sibling entry's restore ramdisk (Update, else Restore), decrypted with that entry's key into `work`.
     static func siblingRamdisk(_ sib: FirmwareEntry, ipsw url: URL, work: URL) throws -> URL {
@@ -336,58 +373,68 @@ public enum Preparer {
     /// query/detach retries may take longer. Failure retains staging for inspection.
     /// Signal cancellation first stops owned recipe/helper descendants; no disk query is hidden.
     public struct ChildProcess: Sendable {
-        let pid: pid_t
+        let pid: ProcessID
         let seconds: UInt64
         let microseconds: UInt64
     }
     /// Capture before cancelling the operation; cleanup tools spawned afterward
     /// are different work and must not be swept into a later kill pass.
     public static func childrenForCancellation() -> [ChildProcess] {
-        childProcesses(of: getpid())
+        #if os(macOS)
+            childProcesses(of: getpid())
+        #else
+            []
+        #endif
     }
     public static func stopChildren(_ children: [ChildProcess]) async {
-        await Task.detached { await terminate(children, grace: 1) }.value
+        #if os(macOS)
+            await Task.detached { await terminate(children, grace: 1) }.value
+        #endif
     }
 
     public static func cancel(staging: URL) async throws {
-        await terminateDescendants(of: getpid(), grace: 1)
-        try await DiskImage.detachAll(under: staging)
+        #if os(macOS)
+            await terminateDescendants(of: getpid(), grace: 1)
+            try await DiskImage.detachAll(under: staging)
+        #endif
     }
 
-    /// Every process below `root` (depth first, children before their parent), as libproc sees it now.
-    static func descendants(of root: pid_t) -> [pid_t] {
-        var buf = [pid_t](repeating: 0, count: 512)
-        let n = Int(proc_listchildpids(root, &buf, Int32(buf.count * MemoryLayout<pid_t>.size)))
-        return buf.prefix(max(0, min(n, buf.count))).filter { $0 > 0 }.flatMap { descendants(of: $0) + [$0] }
-    }
+    #if os(macOS)
+        /// Every process below `root` (depth first, children before their parent), as libproc sees it now.
+        static func descendants(of root: pid_t) -> [pid_t] {
+            var buf = [pid_t](repeating: 0, count: 512)
+            let n = Int(proc_listchildpids(root, &buf, Int32(buf.count * MemoryLayout<pid_t>.size)))
+            return buf.prefix(max(0, min(n, buf.count))).filter { $0 > 0 }.flatMap { descendants(of: $0) + [$0] }
+        }
 
-    private static func childProcesses(of root: pid_t) -> [ChildProcess] {
-        descendants(of: root).compactMap { pid in
-            var info = proc_bsdinfo()
-            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else {
-                return nil
+        private static func childProcesses(of root: pid_t) -> [ChildProcess] {
+            descendants(of: root).compactMap { pid in
+                var info = proc_bsdinfo()
+                guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else {
+                    return nil
+                }
+                return ChildProcess(pid: pid, seconds: info.pbi_start_tvsec, microseconds: info.pbi_start_tvusec)
             }
-            return ChildProcess(pid: pid, seconds: info.pbi_start_tvsec, microseconds: info.pbi_start_tvusec)
         }
-    }
-    private static func isSameProcess(_ process: ChildProcess) -> Bool {
-        var info = proc_bsdinfo()
-        return proc_pidinfo(process.pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0
-            && info.pbi_start_tvsec == process.seconds && info.pbi_start_tvusec == process.microseconds
-            && info.pbi_status != SZOMB
-    }
-    static func terminateDescendants(of root: pid_t, grace: TimeInterval) async {
-        let children = childProcesses(of: root)
-        await Task.detached { await terminate(children, grace: grace) }.value
-    }
-    private static func terminate(_ children: [ChildProcess], grace: TimeInterval) async {
-        for process in children where isSameProcess(process) { kill(process.pid, SIGTERM) }
-        let deadline = ContinuousClock.now.advanced(by: .seconds(grace))
-        while ContinuousClock.now < deadline, children.contains(where: isSameProcess) {
-            try? await Task.sleep(for: .milliseconds(20))
+        private static func isSameProcess(_ process: ChildProcess) -> Bool {
+            var info = proc_bsdinfo()
+            return proc_pidinfo(process.pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0
+                && info.pbi_start_tvsec == process.seconds && info.pbi_start_tvusec == process.microseconds
+                && info.pbi_status != SZOMB
         }
-        for process in children where isSameProcess(process) { kill(process.pid, SIGKILL) }
-    }
+        static func terminateDescendants(of root: pid_t, grace: TimeInterval) async {
+            let children = childProcesses(of: root)
+            await Task.detached { await terminate(children, grace: grace) }.value
+        }
+        private static func terminate(_ children: [ChildProcess], grace: TimeInterval) async {
+            for process in children where isSameProcess(process) { kill(process.pid, SIGTERM) }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(grace))
+            while ContinuousClock.now < deadline, children.contains(where: isSameProcess) {
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            for process in children where isSameProcess(process) { kill(process.pid, SIGKILL) }
+        }
+    #endif
 
     // MARK: - Files
 
