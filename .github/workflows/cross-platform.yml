@@ -74,6 +74,7 @@ jobs:
           C:\msys64\usr\bin\bash.exe -lc "pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-sqlite3"
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\win-include", "$env:RUNNER_TEMP\win-libs" | Out-Null
           Copy-Item C:\msys64\ucrt64\include\zlib.h, C:\msys64\ucrt64\include\zconf.h, C:\msys64\ucrt64\include\sqlite3.h "$env:RUNNER_TEMP\win-include\"
+          (Get-Content "$env:RUNNER_TEMP\win-include\zconf.h") -replace '#\s*define\s+Z_HAVE_UNISTD_H', '/* #undef Z_HAVE_UNISTD_H */' | Set-Content "$env:RUNNER_TEMP\win-include\zconf.h"
           Copy-Item C:\msys64\ucrt64\lib\libz.dll.a "$env:RUNNER_TEMP\win-libs\z.lib"
           Copy-Item C:\msys64\ucrt64\lib\libsqlite3.dll.a "$env:RUNNER_TEMP\win-libs\sqlite3.lib"
           echo "C:\msys64\ucrt64\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
