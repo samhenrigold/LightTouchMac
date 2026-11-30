@@ -460,6 +460,11 @@ class D3D11DeviceView {
 
         m_container = wuxc::Grid();
         m_container.Background(m_isDarkWell ? MakeBrush(0xFF, 0x1A, 0x1A, 0x1A) : MakeBrush(0xFF, 0xE8, 0xE8, 0xE8));
+        m_container.SizeChanged([this](auto const &, wux::SizeChangedEventArgs const &e) {
+            wuxm::RectangleGeometry clip;
+            clip.Rect({0.0f, 0.0f, e.NewSize().Width, e.NewSize().Height});
+            m_container.Clip(clip);
+        });
         m_focusHost.Content(m_container);
 
         m_panel = wuxc::SwapChainPanel();
@@ -672,7 +677,7 @@ class D3D11DeviceView {
             desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
             desc.BufferCount = 2;
             desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
-            desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+            desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
 
             if (FAILED(factory->CreateSwapChainForComposition(m_d3dDevice.get(), &desc, nullptr, m_swapChain.put()))) {
                 return false;
@@ -881,19 +886,26 @@ class D3D11DeviceView {
                b;
     }
 
-    static inline uint32_t AlphaBlend(uint32_t dst, uint32_t src) {
-        uint32_t sa = (src >> 24) & 0xFF;
+    // Porter-Duff source-over for straight-alpha src over premultiplied-alpha dst (DXGI_ALPHA_MODE_PREMULTIPLIED)
+    static inline uint32_t AlphaBlend(uint32_t dstPremul, uint32_t srcStraight) {
+        uint32_t sa = (srcStraight >> 24) & 0xFF;
         if (sa == 0)
-            return dst;
+            return dstPremul;
+        uint32_t sr = ((srcStraight >> 16) & 0xFF) * sa / 255;
+        uint32_t sg = ((srcStraight >> 8) & 0xFF) * sa / 255;
+        uint32_t sb = (srcStraight & 0xFF) * sa / 255;
         if (sa == 255)
-            return src;
+            return 0xFF000000u | (sr << 16) | (sg << 8) | sb;
         uint32_t inv = 255 - sa;
-        uint32_t sr = (src >> 16) & 0xFF, sg = (src >> 8) & 0xFF, sb = src & 0xFF;
-        uint32_t dr = (dst >> 16) & 0xFF, dg = (dst >> 8) & 0xFF, db = dst & 0xFF;
-        uint32_t r = (sr * sa + dr * inv) / 255;
-        uint32_t g = (sg * sa + dg * inv) / 255;
-        uint32_t b = (sb * sa + db * inv) / 255;
-        return 0xFF000000u | (r << 16) | (g << 8) | b;
+        uint32_t da = (dstPremul >> 24) & 0xFF;
+        uint32_t dr = (dstPremul >> 16) & 0xFF;
+        uint32_t dg = (dstPremul >> 8) & 0xFF;
+        uint32_t db = dstPremul & 0xFF;
+        uint32_t oa = std::min<uint32_t>(255, sa + (da * inv + 127) / 255);
+        uint32_t or_ = std::min<uint32_t>(255, sr + (dr * inv + 127) / 255);
+        uint32_t og = std::min<uint32_t>(255, sg + (dg * inv + 127) / 255);
+        uint32_t ob = std::min<uint32_t>(255, sb + (db * inv + 127) / 255);
+        return (oa << 24) | (or_ << 16) | (og << 8) | ob;
     }
 
     void EnsureBezelCache(int sw, int sh, LayoutRects const &layout) {
@@ -911,7 +923,8 @@ class D3D11DeviceView {
         m_bezelCacheGuestW = m_guestW;
         m_bezelCacheGuestH = m_guestH;
 
-        m_bezelCache.assign(static_cast<size_t>(sw) * sh, m_isDarkWell ? 0xFF1A1A1Au : 0xFFE8E8E8u);
+        // Transparent premultiplied background so ONLY the device + shadow rotate over the static m_container well
+        m_bezelCache.assign(static_cast<size_t>(sw) * sh, 0x00000000u);
 
         // Soft studio drop shadow behind device frame (or bare screen when frame is hidden)
         auto const &fr = layout.frameRect;
@@ -1033,7 +1046,7 @@ class D3D11DeviceView {
                 memcpy(dst + y * pitch, m_bezelCache.data() + static_cast<size_t>(y) * sw, static_cast<size_t>(sw) * 4);
             }
         } else {
-            const uint32_t wellColor = m_isDarkWell ? 0xFF1A1A1Au : 0xFFE8E8E8u;
+            const uint32_t wellColor = 0x00000000u;
             for (int y = 0; y < sh; ++y) {
                 uint32_t *row = reinterpret_cast<uint32_t *>(dst + y * pitch);
                 const uint32_t *cRow = m_bezelCache.data() + static_cast<size_t>(y) * sw;
