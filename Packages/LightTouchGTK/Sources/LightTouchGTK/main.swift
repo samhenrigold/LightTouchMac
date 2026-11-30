@@ -487,13 +487,16 @@
                 resolved.overlay
             ]
             var env = ProcessInfo.processInfo.environment
-            let glesDir = "\(home)/LightTouchCross/mesa-gles"
-            if FileManager.default.fileExists(atPath: "\(glesDir)/libGLESv2.so") {
+            let angleDir = "\(home)/LightTouchCross/angle-linux-built"
+            if FileManager.default.fileExists(atPath: "\(angleDir)/libGLESv2.so") {
                 let existing = env["LD_LIBRARY_PATH"] ?? ""
-                env["LD_LIBRARY_PATH"] = existing.isEmpty ? glesDir : "\(glesDir):\(existing)"
-                env["EGL_PLATFORM"] = "surfaceless"
-                env["LIBGL_ALWAYS_SOFTWARE"] = "1"
-                env["IT_GLES_VERBOSE"] = "1"
+                env["LD_LIBRARY_PATH"] = existing.isEmpty ? angleDir : "\(angleDir):\(existing)"
+                env["IT_GLES_ANGLE_BACKEND"] = "swiftshader"
+                let icd = "\(angleDir)/vk_swiftshader_icd.json"
+                if FileManager.default.fileExists(atPath: icd) {
+                    env["VK_ICD_FILENAMES"] = icd
+                    env["VK_DRIVER_FILES"] = icd
+                }
             }
             proc.environment = env
             let pipe = Pipe()
@@ -888,19 +891,20 @@
             if let idx = CommandLine.arguments.firstIndex(of: "--screenshot"), idx + 1 < CommandLine.arguments.count {
                 self.screenshotPath = CommandLine.arguments[idx + 1]
                 _ = ltg_add_timer_ms(
-                    26_000,
+                    250,
                     { _ in
                         MainActor.assumeIsolated {
-                            if let w = LightTouchGTKApp.shared.windowWidget,
-                                let outPath = LightTouchGTKApp.shared.screenshotPath
-                            {
+                            let app = LightTouchGTKApp.shared
+                            guard app.sessionStatus.frameCount >= 25 else { return 1 }
+                            if let w = app.windowWidget, let outPath = app.screenshotPath {
                                 let ok = outPath.withCString { ltg_save_widget_png(w, $0) }
+                                if ok == 0 { return 1 }
                                 print(
-                                    "LightTouchGTK: saved screenshot to \(outPath) ok=\(ok) frames=\(LightTouchGTKApp.shared.sessionStatus.frameCount)"
+                                    "LightTouchGTK: saved screenshot to \(outPath) ok=\(ok) frames=\(app.sessionStatus.frameCount)"
                                 )
                                 fflush(nil)
                             }
-                            LightTouchGTKApp.shared.stopWorker()
+                            app.stopWorker()
                             exit(0)
                         }
                     }, nil)
