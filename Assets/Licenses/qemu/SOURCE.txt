@@ -1,0 +1,2 @@
+QEMU 11.0.5 for iOS devices (qemu-ios): https://github.com/samhenrigold/qemu-ios, commit b745e049bcc728f4dcfbc4258999caa71ec33ade.
+The emulator (Frameworks/libqemu-arm.dylib), ipod-helper and the guest tools (Resources/Guest) are built from that tree.

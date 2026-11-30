@@ -1,10 +1,12 @@
-// Shared cross-platform guest app, file, accessibility, tweak, and lifecycle operations
-// used by both LightTouchWin (via LightTouchSwiftBridge) and LightTouchGTK (Linux).
-// Mirrors the Mac app's semantics (e.g., User-only installed apps, auto-wake on sleep,
-// native MobileInstallation install/uninstall via `itinstall`, DiagnosticsExport, etc.).
+// Shared cross-platform guest app, file, accessibility, tweak, guest-package, and
+// lifecycle operations used by both LightTouchWin (via LightTouchSwiftBridge) and
+// LightTouchGTK (Linux). Reuses LightTouchCore's GuestPackage, GuestServices,
+// TweakApplier, HiddenApp, AccessibilityFeature, BugReportInfo, and DiagnosticsExport.
 
 import DeviceRuntime
+import FirmwareSchema
 import Foundation
+import HostRuntime
 import LightTouchCore
 import ZipArchive
 
@@ -12,12 +14,33 @@ public nonisolated struct GuestAppInfo: Sendable, Codable, Equatable, Identifiab
     public var id: String { bundleID }
     public var bundleID: String
     public var name: String
+    public var version: String
+    public var containerPath: String?
     public var iconPath: String?
 
-    public init(bundleID: String, name: String, iconPath: String? = nil) {
+    public init(
+        bundleID: String,
+        name: String,
+        version: String = "",
+        containerPath: String? = nil,
+        iconPath: String? = nil
+    ) {
         self.bundleID = bundleID
         self.name = name
+        self.version = version
+        self.containerPath = containerPath
         self.iconPath = iconPath
+    }
+}
+
+public nonisolated struct GuestFileContainer: Sendable, Codable, Equatable, Identifiable {
+    public var id: String { rootPath }
+    public var title: String
+    public var rootPath: String
+
+    public init(title: String, rootPath: String) {
+        self.title = title
+        self.rootPath = rootPath
     }
 }
 
@@ -81,18 +104,97 @@ public nonisolated enum GuestAppTools {
         boardRaw.hasPrefix("n42ap") ? "itinstall-armv7" : "itinstall"
     }
 
-    /// Resolves a bundled guest helper binary (`itinstall` / `itinstall-armv7`) from candidate directories.
+    /// Resolves a bundled guest helper or `.itpack` archive from candidate directories.
     public static func resolveGuestTool(named name: String, searchRoots: [URL]) -> URL? {
         let fm = FileManager.default
         for root in searchRoots {
-            let direct = root.appendingPathComponent(name)
-            if fm.fileExists(atPath: direct.path) { return direct }
-            let nested = root.appendingPathComponent("assets/guest/\(name)")
-            if fm.fileExists(atPath: nested.path) { return nested }
-            let repoAssets = root.appendingPathComponent("Assets/GuestTools/\(name)")
-            if fm.fileExists(atPath: repoAssets.path) { return repoAssets }
+            for candidate in [
+                root.appendingPathComponent(name),
+                root.appendingPathComponent("assets/guest/\(name)"),
+                root.appendingPathComponent("assets/GuestTools/\(name)"),
+                root.appendingPathComponent("Assets/GuestTools/\(name)"),
+                root.appendingPathComponent("guest-tools/\(name)")
+            ] where fm.fileExists(atPath: candidate.path) {
+                return candidate
+            }
         }
         return nil
+    }
+
+    /// Loads a guest helper binary either from a standalone file in `searchRoots` or directly
+    /// out of `<board.arch>.itpack` (`bin/<name>`), matching `WebProxySetup.bundledGuestTool`.
+    public static func resolveGuestToolData(
+        named name: String,
+        board: Board,
+        build: String = "",
+        searchRoots: [URL]
+    ) -> Data? {
+        if let direct = resolveGuestTool(named: name, searchRoots: searchRoots),
+            let data = try? Data(contentsOf: direct)
+        {
+            return data
+        }
+        if let packURL = resolveGuestTool(named: "\(board.arch).itpack", searchRoots: searchRoots),
+            let packs = try? GuestPack.read(packURL)
+        {
+            if !build.isEmpty,
+                let matched = (try? GuestPack.packages(packs, board: board.rawValue, build: build))?.first,
+                let payload = matched.payloads["bin/\(name)"]
+            {
+                return payload
+            }
+            for entry in packs where entry.name.hasSuffix("/bin/\(name)") || entry.name == "bin/\(name)" {
+                return entry.data
+            }
+        }
+        return nil
+    }
+
+    /// Composes a per-boot `guest-offer` directory from `<board.arch>.itpack` using
+    /// `LightTouchCore.GuestPackage.compose(...)`, returning the directory path to pass as
+    /// `PreparedDeviceBoot.configuration(..., guestPackage:)`.
+    public static func composeGuestOffer(
+        board: Board,
+        build: String,
+        baseDirectoryURL: URL,
+        workDirectoryURL: URL,
+        guestPackageSupported: Bool,
+        searchRoots: [URL]
+    ) -> String? {
+        let offerDir = workDirectoryURL.appendingPathComponent("guest-offer", isDirectory: true)
+        guard guestPackageSupported,
+            let packURL = resolveGuestTool(named: "\(board.arch).itpack", searchRoots: searchRoots)
+        else {
+            try? FileManager.default.removeItem(at: offerDir)
+            return nil
+        }
+        let parsedLock = (try? DeviceLock.read(base: baseDirectoryURL)) ?? nil
+        let resolvedBuild: String
+        if !build.isEmpty {
+            resolvedBuild = build
+        } else if let lockBuild = parsedLock?.build, !lockBuild.isEmpty {
+            resolvedBuild = lockBuild
+        } else {
+            // Infer build suffix from base directory name (e.g. "n72ap-7E18" -> "7E18")
+            let dirName = baseDirectoryURL.lastPathComponent
+            resolvedBuild = dirName.split(separator: "-").last.map(String.init) ?? ""
+        }
+        guard !resolvedBuild.isEmpty else { return nil }
+        let lockRecord = GuestPackage.lockRecord(parsedLock)
+        do {
+            try FileManager.default.createDirectory(at: workDirectoryURL, withIntermediateDirectories: true)
+            let offer = try GuestPackage.compose(
+                itpack: packURL,
+                board: board.rawValue,
+                build: resolvedBuild,
+                lock: lockRecord,
+                guest: nil,
+                into: offerDir
+            )
+            return offer == nil ? nil : offerDir.path
+        } catch {
+            return nil
+        }
     }
 
     /// Ensures the guest agent is awake and responsive. If the device is asleep (`agentStatus == 2`
@@ -114,13 +216,22 @@ public nonisolated enum GuestAppTools {
     /// Parses `com.apple.mobile.installation.plist` bytes and returns ONLY User-installed apps,
     /// matching the Mac app's Installed list (excluding Apple system apps).
     public static func parseInstalledUserApps(from plistData: Data) -> [GuestAppInfo] {
-        parseInstalledUserAppRecords(from: plistData).map { GuestAppInfo(bundleID: $0.bundleID, name: $0.name) }
+        parseInstalledUserAppRecords(from: plistData).map {
+            GuestAppInfo(
+                bundleID: $0.bundleID,
+                name: $0.name,
+                version: $0.version,
+                containerPath: $0.containerPath
+            )
+        }
     }
 
     private struct UserAppRecord {
         let bundleID: String
         let name: String
+        let version: String
         let appPath: String?
+        let containerPath: String?
         let iconCandidates: [String]
     }
 
@@ -138,6 +249,13 @@ public nonisolated enum GuestAppTools {
             guard let info = val as? [String: Any] else { continue }
             let bid = (info["CFBundleIdentifier"] as? String) ?? key
             let appPath = info["Path"] as? String
+            let container =
+                (info["Container"] as? String)
+                ?? appPath.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path }
+            let version =
+                (info["CFBundleShortVersionString"] as? String)
+                ?? (info["CFBundleVersion"] as? String)
+                ?? ""
             let name =
                 (info["CFBundleDisplayName"] as? String)
                 ?? (info["CFBundleName"] as? String)
@@ -155,7 +273,16 @@ public nonisolated enum GuestAppTools {
                 }
             }
             icons.append(contentsOf: ["Icon@2x.png", "Icon.png", "icon.png", "Icon-72.png"])
-            apps.append(UserAppRecord(bundleID: bid, name: name, appPath: appPath, iconCandidates: icons))
+            apps.append(
+                UserAppRecord(
+                    bundleID: bid,
+                    name: name,
+                    version: version,
+                    appPath: appPath,
+                    containerPath: container,
+                    iconCandidates: icons
+                )
+            )
         }
         return apps.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
@@ -173,7 +300,14 @@ public nonisolated enum GuestAppTools {
         }
         let records = parseInstalledUserAppRecords(from: plistData)
         guard let iconCacheDir else {
-            return records.map { GuestAppInfo(bundleID: $0.bundleID, name: $0.name) }
+            return records.map {
+                GuestAppInfo(
+                    bundleID: $0.bundleID,
+                    name: $0.name,
+                    version: $0.version,
+                    containerPath: $0.containerPath
+                )
+            }
         }
         let fm = FileManager.default
         try? fm.createDirectory(at: iconCacheDir, withIntermediateDirectories: true)
@@ -184,10 +318,18 @@ public nonisolated enum GuestAppTools {
             let safeID = rec.bundleID.replacingOccurrences(of: "/", with: "_")
             let cachedURL = iconCacheDir.appendingPathComponent("\(safeID).png")
             if fm.fileExists(atPath: cachedURL.path) {
-                result.append(GuestAppInfo(bundleID: rec.bundleID, name: rec.name, iconPath: cachedURL.path))
+                result.append(
+                    GuestAppInfo(
+                        bundleID: rec.bundleID,
+                        name: rec.name,
+                        version: rec.version,
+                        containerPath: rec.containerPath,
+                        iconPath: cachedURL.path
+                    )
+                )
                 continue
             }
-            var iconPath: String? = nil
+            var iconPath: String?
             if let appPath = rec.appPath {
                 for cand in rec.iconCandidates {
                     let remote = "\(appPath)/\(cand)"
@@ -200,7 +342,15 @@ public nonisolated enum GuestAppTools {
                     }
                 }
             }
-            result.append(GuestAppInfo(bundleID: rec.bundleID, name: rec.name, iconPath: iconPath))
+            result.append(
+                GuestAppInfo(
+                    bundleID: rec.bundleID,
+                    name: rec.name,
+                    version: rec.version,
+                    containerPath: rec.containerPath,
+                    iconPath: iconPath
+                )
+            )
         }
         return result
     }
@@ -312,82 +462,174 @@ public nonisolated enum GuestAppTools {
         return out
     }
 
-    /// Imports a local photo, video, or media file into the guest's Photos/Media directory.
-    public static func importMediaFile(agent: GuestAgent, localURL: URL) async throws -> String {
-        let data = try Data(contentsOf: localURL)
-        let ext = localURL.pathExtension.lowercased()
-        let isPhoto = ["png", "jpg", "jpeg", "gif", "bmp", "heic"].contains(ext)
-        let dir = isPhoto ? "/var/mobile/Media/DCIM/100APPLE" : "/var/mobile/Media/Downloads"
-        let fileName =
-            isPhoto
-            ? String(format: "IMG_%04d.%@", Int.random(in: 1000...9999), ext.isEmpty ? "jpg" : ext)
-            : localURL.lastPathComponent
-        let remotePath = "\(dir)/\(fileName)"
-        _ = try? await agent.spawn(["/bin/mkdir", "-p", dir])
-        try await agent.put(remotePath, mode: 0o644, data)
-        try? await agent.chown(501, 501, remotePath)
-        return remotePath
+    // MARK: - Tweaks, Hidden Apps & Accessibility (Delegating to LightTouchCore)
+
+    /// Applies full `TweakSettings` to the running guest via `LightTouchCore.TweakApplier.apply(...)`
+    /// (writing exact integer/boolean defaults, respringing SpringBoard when needed, and invoking
+    /// `statusbar` & `cadebug` live ops). Returns updated `TweakSettings` with `written` keys recorded.
+    public static func applyTweakSettings(
+        _ settings: TweakSettings,
+        version: String,
+        agent: GuestAgent,
+        packaged: Bool = true,
+        again: Bool = true
+    ) async throws -> (settings: TweakSettings, resprung: Bool, missing: [Tweak]) {
+        let guest = GuestServices(agent: agent, packaged: packaged)
+        let applied = try await TweakApplier.apply(settings, version: version, guest: guest, again: again)
+        var updated = settings
+        updated.written = applied.written
+        return (updated, applied.resprung, applied.missing)
     }
 
-    /// Applies a stock iOS `Tweak` to a running guest using the same preference domains as Mac.
-    public static func applyTweak(agent: GuestAgent, tweak: Tweak, enabled: Bool, iosVersion: String) async throws {
-        let targetDomain: String
-        let key: String
-        let value: String
-        switch tweak {
-        case .signalNumbers:
-            targetDomain = "com.apple.springboard"
-            key = "SBShowRSSI"
-            value = enabled ? "YES" : "NO"
-        case .keynoteClock:
-            targetDomain = "com.apple.springboard"
-            key = "SBFakeTime"
-            value = enabled ? "YES" : "NO"
-        case .cleanStatusBar:
-            targetDomain = "com.apple.springboard"
-            key = "SBFakeCarrier"
-            value = enabled ? "Carrier" : ""
-        case .slowAnimations:
-            targetDomain = "com.apple.UIKit"
-            key = "UIAnimationDragCoefficient"
-            value = enabled ? "5.0" : "1.0"
-        case .coreAnimationColors:
-            targetDomain = "com.apple.UIKit"
-            key = "CA_COLOR_OPAQUE"
-            value = enabled ? "YES" : "NO"
-        case .emojiEverywhere:
-            targetDomain = "com.apple.Preferences"
-            key = "KeyboardEmojiEverywhere"
-            value = enabled ? "YES" : "NO"
-        case .safariDebug:
-            targetDomain = "com.apple.mobilesafari"
-            key = "ConsoleEnabled"
-            value = enabled ? "YES" : "NO"
-        case .developerSettings, .timeMachine:
-            return
+    /// Discovers hidden Apple apps (`Field Test`, `Demo`, `Diagnostics`, etc.) present on the guest.
+    public static func listHiddenApps(agent: GuestAgent, packaged: Bool = true) async throws -> [HiddenApp] {
+        try await HiddenApp.present(on: GuestServices(agent: agent, packaged: packaged))
+    }
+
+    /// Launches a hidden or user app via `GuestServices.launch(...)`.
+    public static func openHiddenApp(
+        bundleID: String,
+        link: DeviceLink,
+        agent: GuestAgent,
+        packaged: Bool = true
+    ) async throws {
+        guard await ensureAwake(link: link, agent: agent, seconds: 12) else {
+            throw GuestAppToolsError.agentUnavailable
         }
-        let plistPath = "/var/mobile/Library/Preferences/\(targetDomain).plist"
+        try await GuestServices(agent: agent, packaged: packaged).launch(bundleID)
+    }
+
+    /// Reads currently active Accessibility features from the guest (`LightTouchCore.AccessibilityFeature`).
+    public static func readAccessibility(agent: GuestAgent) async throws -> Set<AccessibilityFeature> {
+        try await GuestServices(agent: agent, packaged: true).accessibility()
+    }
+
+    /// Toggles one of the 5 `AccessibilityFeature` switches (`voiceOver`, `zoom`, `invertColors`,
+    /// `monoAudio`, `speakAutoText`) in mobile's `com.apple.Accessibility.plist` and reloads SpringBoard
+    /// when needed so the guest reflects it immediately.
+    public static func setAccessibility(
+        _ feature: AccessibilityFeature,
+        enabled: Bool,
+        agent: GuestAgent,
+        packaged: Bool = true
+    ) async throws {
+        let key: String =
+            switch feature {
+            case .voiceOver: "VoiceOverTouchEnabled"
+            case .zoom: "ZoomTouchEnabled"
+            case .invertColors: "InvertColorsEnabled"
+            case .monoAudio: "MonoAudioEnabled"
+            case .speakAutoText: "SpeakCorrectionsEnabled"
+            }
+        let path = "/var/mobile/Library/Preferences/com.apple.Accessibility.plist"
         var dict: [String: Any] = [:]
-        if let existing = try? await agent.get(plistPath, limit: 1024 * 1024),
-            let parsed = try? PropertyListSerialization.propertyList(from: existing, format: nil) as? [String: Any]
+        if let raw = try? await agent.get(path, limit: 1 << 20),
+            let parsed = try? PropertyListSerialization.propertyList(from: raw, format: nil) as? [String: Any]
         {
             dict = parsed
         }
-        if enabled {
-            if value == "YES" {
-                dict[key] = true
-            } else if let dbl = Double(value) {
-                dict[key] = dbl
-            } else {
-                dict[key] = value
-            }
-        } else {
-            dict.removeValue(forKey: key)
+        dict[key] = enabled
+        let encoded = try PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0)
+        try await agent.put(path, mode: 0o600, encoded)
+        try? await agent.chown(501, 501, path)
+        if feature != .speakAutoText {
+            try? await GuestServices(agent: agent, packaged: packaged).respring()
         }
-        let outData = try PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0)
-        try await agent.put(plistPath, mode: 0o600, outData)
-        try? await agent.chown(501, 501, plistPath)
     }
+
+    // MARK: - Full Guest File Browser (Media, Root, App Containers, Free Space, Mkdir/Rename/Delete)
+
+    /// Returns the selectable file-browser root containers matching the Mac app's Files source picker:
+    /// `Media` (`/var/mobile/Media`), `File System` (`/`), and each installed User App's sandbox container.
+    public static func listFileContainers(agent: GuestAgent) async -> [GuestFileContainer] {
+        var containers: [GuestFileContainer] = [
+            GuestFileContainer(title: "Media", rootPath: "/var/mobile/Media"),
+            GuestFileContainer(title: "File System", rootPath: "/")
+        ]
+        if let apps = try? await listUserApps(agent: agent, iconCacheDir: nil) {
+            for app in apps {
+                if let cp = app.containerPath, !cp.isEmpty {
+                    containers.append(GuestFileContainer(title: app.name, rootPath: cp))
+                }
+            }
+        }
+        return containers
+    }
+
+    /// Lists entries in `path` on the guest, stripping symlink `" -> target"` suffixes, hiding
+    /// `.`/`..`, respecting `showHidden`, and sorting directories first.
+    public static func listFiles(
+        agent: GuestAgent,
+        path: String,
+        showHidden: Bool = false
+    ) async throws -> [GuestFileInfo] {
+        let out = try await agent.spawn(["/bin/ls", "-la", path])
+        let text = String(decoding: out, as: UTF8.self)
+        var entries: [GuestFileInfo] = []
+        for line in text.split(separator: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty || trimmed.hasPrefix("total ") { continue }
+            let tokens = trimmed.split(whereSeparator: \.isWhitespace)
+            guard tokens.count >= 9, let firstChar = tokens[0].first else { continue }
+            let isDir = firstChar == "d"
+            let isSymlink = firstChar == "l"
+            let size = Int64(tokens[4]) ?? 0
+            // Rejoin name tokens from column 8 onward; strip symlink target ("name -> target")
+            var rawName = tokens[8...].joined(separator: " ")
+            if isSymlink, let arrow = rawName.range(of: " -> ") {
+                rawName = String(rawName[..<arrow.lowerBound])
+            }
+            if rawName == "." || rawName == ".." || rawName.isEmpty { continue }
+            if !showHidden && rawName.hasPrefix(".") { continue }
+            let full = path == "/" ? "/\(rawName)" : "\(path)/\(rawName)"
+            // Treat symlinks to directories (e.g. /var -> private/var) as navigable if size < 128 and common root link
+            let treatAsDir = isDir || (isSymlink && ["var", "etc", "tmp", "User", "Applications"].contains(rawName))
+            entries.append(GuestFileInfo(name: rawName, path: full, isDir: treatAsDir, size: size))
+        }
+        return entries.sorted { a, b in
+            if a.isDir != b.isDir { return a.isDir && !b.isDir }
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
+    }
+
+    /// Returns free disk space in bytes on the volume holding `path` (`df -k`).
+    public static func freeSpaceBytes(agent: GuestAgent, path: String = "/var/mobile") async -> Int64? {
+        guard let out = try? await agent.spawn(["/bin/df", "-k", path]) else { return nil }
+        let lines = String(decoding: out, as: UTF8.self).split(separator: "\n")
+        guard lines.count >= 2 else { return nil }
+        let cols = lines.last?.split(whereSeparator: \.isWhitespace) ?? []
+        guard cols.count >= 4, let availKB = Int64(cols[3]) else { return nil }
+        return availKB * 1024
+    }
+
+    public static func makeFolder(agent: GuestAgent, path: String) async throws {
+        _ = try await agent.spawn(["/bin/mkdir", "-p", path])
+        if path.hasPrefix("/var/mobile") {
+            try? await agent.chown(501, 501, path)
+        }
+    }
+
+    public static func renameFile(agent: GuestAgent, from oldPath: String, to newPath: String) async throws {
+        _ = try await agent.spawn(["/bin/mv", "-f", oldPath, newPath])
+    }
+
+    public static func deleteFile(agent: GuestAgent, path: String) async throws {
+        let normalized = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty, normalized != "/", normalized != "/var", normalized != "/var/mobile" else {
+            throw NSError(
+                domain: "LightTouch.Files",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "Refusing to delete a protected root directory."]
+            )
+        }
+        _ = try await agent.spawn(["/bin/rm", "-rf", normalized])
+    }
+
+    public static func fileExists(agent: GuestAgent, path: String) async -> Bool {
+        (try? await agent.spawn(["/bin/ls", "-d", path])) != nil
+    }
+
+    // MARK: - IPA Inspection, Install & Uninstall
 
     /// Inspects an `.ipa` archive's `Payload/*.app/Info.plist` for its bundle ID and display name.
     public static func inspectIPA(at ipaURL: URL, fallbackName: String = "") throws -> IPAInspectResult {
@@ -509,10 +751,11 @@ public nonisolated enum GuestAppTools {
         guard await ensureAwake(link: link, agent: agent, seconds: 12) else {
             throw GuestAppToolsError.agentUnavailable
         }
-        try await agent.launch(bundleID)
+        try await GuestServices(agent: agent, packaged: true).launch(bundleID)
     }
 
-    /// Lists saved snapshot files inside a device's overlay directory.
+    // MARK: - Snapshots & Erase
+
     public static func listSnapshots(in overlayDir: URL) -> [String] {
         let snapDir = overlayDir.appendingPathComponent("snapshots", isDirectory: true)
         guard let items = try? FileManager.default.contentsOfDirectory(atPath: snapDir.path) else {
@@ -525,7 +768,6 @@ public nonisolated enum GuestAppTools {
             .sorted()
     }
 
-    /// Deletes a named snapshot from a device's overlay directory.
     public static func deleteSnapshot(named name: String, in overlayDir: URL) throws {
         let fm = FileManager.default
         let snapDir = overlayDir.appendingPathComponent("snapshots", isDirectory: true)
@@ -537,7 +779,6 @@ public nonisolated enum GuestAppTools {
         }
     }
 
-    /// Erases a stopped device's user data (overlay disk, writable NOR, snapshots) while keeping its base firmware.
     public static func eraseUserData(in overlayDir: URL) throws {
         let fm = FileManager.default
         guard fm.fileExists(atPath: overlayDir.path) else { return }
@@ -547,23 +788,78 @@ public nonisolated enum GuestAppTools {
         }
     }
 
-    /// Formats a scrubbed bug-report info block matching the Mac app's Copy Bug Report Info.
+    // MARK: - Scrubbed Bug Report Info (Delegating to LightTouchCore.BugReportInfo)
+
+    /// Collects sensitive per-device hardware identifiers (`udid`, `serial`, `imei`, `iccid`, `ecid`,
+    /// `die_id`, `seed`, `wifi_mac`, `bt_mac`, `uid`) from `identity.json` so `DiagnosticsExport.scrub`
+    /// redacts them from clipboard bug reports and diagnostic archives.
+    public static func collectSecrets(baseDirectoryURL: URL?) -> [String] {
+        guard let base = baseDirectoryURL,
+            let data = try? Data(contentsOf: base.appendingPathComponent("identity.json")),
+            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else {
+            return []
+        }
+        var secrets: [String] = []
+        for (_, val) in obj {
+            if let s = val as? String, s.count >= 6 {
+                secrets.append(s)
+            } else if let n = val as? NSNumber {
+                let s = n.stringValue
+                if s.count >= 6 { secrets.append(s) }
+            }
+        }
+        return secrets
+    }
+
+    /// Formats a scrubbed bug-report info block using `LightTouchCore.BugReportInfo.text(...)`.
     public static func bugReportText(
         deviceName: String? = nil,
         board: String? = nil,
         iosVersion: String? = nil,
-        build: String? = nil
+        build: String? = nil,
+        entryID: String? = nil,
+        state: String = "Running",
+        internet: Bool? = nil,
+        localNetwork: Bool = false,
+        webProxyMode: String? = nil,
+        activeTweaks: [String] = [],
+        activeAccessibility: [String] = [],
+        carrier: CarrierSettings? = nil,
+        baseDirectoryURL: URL? = nil,
+        appLogURL: URL? = nil
     ) -> String {
-        var lines = [DiagnosticsExport.systemSummary()]
+        var devices: [BugReportInfo.Device] = []
         if let deviceName, !deviceName.isEmpty {
-            var dev = "Device: \(deviceName)"
-            if let board, !board.isEmpty { dev += " (\(board))" }
-            if let iosVersion, !iosVersion.isEmpty {
-                dev += " — iOS \(iosVersion)"
-                if let build, !build.isEmpty { dev += " (\(build))" }
+            let b = board ?? "unknown"
+            let v = iosVersion ?? ""
+            let bld = build ?? ""
+            var dev = BugReportInfo.Device(
+                marketingName: deviceName,
+                board: b,
+                iosVersion: v,
+                iosBuild: bld,
+                entryID: entryID ?? "\(b)-\(bld)",
+                state: state,
+                localNetwork: localNetwork
+            )
+            dev.internet = internet
+            dev.webProxy = webProxyMode
+            dev.tweaks = activeTweaks
+            dev.accessibility = activeAccessibility
+            dev.carrier = carrier
+            if let base = baseDirectoryURL, let lock = (try? DeviceLock.read(base: base)) ?? nil {
+                dev.readPreparation(lock)
             }
-            lines.append(dev)
+            devices.append(dev)
         }
-        return DiagnosticsExport.scrub(lines.joined(separator: "\n"))
+        let errors = appLogURL.map { BugReportInfo.recentErrors(log: $0) } ?? []
+        let secrets = collectSecrets(baseDirectoryURL: baseDirectoryURL)
+        return BugReportInfo.text(
+            system: DiagnosticsExport.systemSummary(),
+            devices: devices,
+            recentErrors: errors,
+            secrets: secrets
+        )
     }
 }

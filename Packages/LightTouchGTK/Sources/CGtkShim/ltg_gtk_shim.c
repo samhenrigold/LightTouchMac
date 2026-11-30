@@ -1,4 +1,5 @@
 #include "ltg_gtk_shim.h"
+#ifdef __linux__
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -325,6 +326,50 @@ void ltg_clipboard_set_text(GtkWidget *widget, const char *text) {
         gdk_clipboard_set_text(cb, text);
 }
 
+void ltg_clipboard_set_bgra(GtkWidget *widget, const uint8_t *bgra, int width, int height) {
+    if (!widget || !bgra || width <= 0 || height <= 0)
+        return;
+    GdkDisplay *display = gtk_widget_get_display(widget);
+    if (!display)
+        return;
+    GdkClipboard *cb = gdk_display_get_clipboard(display);
+    if (!cb)
+        return;
+    GdkTexture *tex = texture_from_bgra_rotated(bgra, width, height, 0);
+    gdk_clipboard_set_texture(cb, tex);
+    g_object_unref(tex);
+}
+
+typedef struct {
+    ltg_str_cb cb;
+    void *user_data;
+} ClipboardReadClosure;
+
+static void on_clipboard_read_finish(GObject *src, GAsyncResult *res, gpointer data) {
+    ClipboardReadClosure *c = (ClipboardReadClosure *)data;
+    char *text = gdk_clipboard_read_text_finish(GDK_CLIPBOARD(src), res, NULL);
+    if (text) {
+        c->cb(text, c->user_data);
+        g_free(text);
+    }
+    free(c);
+}
+
+void ltg_clipboard_read_text(GtkWidget *widget, ltg_str_cb cb, void *user_data) {
+    if (!widget || !cb)
+        return;
+    GdkDisplay *display = gtk_widget_get_display(widget);
+    if (!display)
+        return;
+    GdkClipboard *clip = gdk_display_get_clipboard(display);
+    if (!clip)
+        return;
+    ClipboardReadClosure *c = (ClipboardReadClosure *)malloc(sizeof(ClipboardReadClosure));
+    c->cb = cb;
+    c->user_data = user_data;
+    gdk_clipboard_read_text_async(clip, NULL, on_clipboard_read_finish, c);
+}
+
 int ltg_save_widget_png(GtkWidget *widget, const char *path) {
     GtkRoot *root = gtk_widget_get_root(widget);
     if (root && GTK_IS_WIDGET(root)) {
@@ -485,6 +530,70 @@ void ltg_pick_file_open(GtkWidget *anchor, const char *title, ltg_file_cb cb, vo
     g_object_unref(dlg);
 }
 
+static void on_file_save_finish(GObject *src, GAsyncResult *res, gpointer data) {
+    FilePickClosure *c = (FilePickClosure *)data;
+    GFile *file = gtk_file_dialog_save_finish(GTK_FILE_DIALOG(src), res, NULL);
+    if (file) {
+        char *path = g_file_get_path(file);
+        if (path) {
+            c->cb(path, c->user_data);
+            g_free(path);
+        }
+        g_object_unref(file);
+    }
+    free(c);
+}
+
+void ltg_pick_file_save(GtkWidget *anchor, const char *title, const char *initial_name, ltg_file_cb cb,
+                        void *user_data) {
+    GtkFileDialog *dlg = gtk_file_dialog_new();
+    if (title)
+        gtk_file_dialog_set_title(dlg, title);
+    if (initial_name && initial_name[0])
+        gtk_file_dialog_set_initial_name(dlg, initial_name);
+    GtkWindow *win = NULL;
+    if (anchor) {
+        GtkRoot *root = gtk_widget_get_root(anchor);
+        if (root && GTK_IS_WINDOW(root))
+            win = GTK_WINDOW(root);
+    }
+    FilePickClosure *c = (FilePickClosure *)malloc(sizeof(FilePickClosure));
+    c->cb = cb;
+    c->user_data = user_data;
+    gtk_file_dialog_save(dlg, win, NULL, on_file_save_finish, c);
+    g_object_unref(dlg);
+}
+
+static gboolean on_window_close_req(GtkWindow *win, gpointer data) {
+    (void)win;
+    ClickedClosure *c = (ClickedClosure *)data;
+    c->cb(c->user_data);
+    return FALSE;
+}
+
+static void on_widget_realize_connect_close(GtkWidget *widget, gpointer data) {
+    GtkRoot *root = gtk_widget_get_root(widget);
+    if (root && GTK_IS_WINDOW(root)) {
+        g_signal_connect_data(root, "close-request", G_CALLBACK(on_window_close_req), data, (GClosureNotify)free, 0);
+    } else {
+        free(data);
+    }
+}
+
+void ltg_connect_root_close(GtkWidget *widget, ltg_clicked_cb cb, void *user_data) {
+    if (!widget || !cb)
+        return;
+    ClickedClosure *c = (ClickedClosure *)malloc(sizeof(ClickedClosure));
+    c->cb = cb;
+    c->user_data = user_data;
+    GtkRoot *root = gtk_widget_get_root(widget);
+    if (root && GTK_IS_WINDOW(root)) {
+        g_signal_connect_data(root, "close-request", G_CALLBACK(on_window_close_req), c, (GClosureNotify)free, 0);
+    } else {
+        g_signal_connect(widget, "realize", G_CALLBACK(on_widget_realize_connect_close), c);
+    }
+}
+
 /* GTK4 GtkDropTarget for drag-and-drop .ipa / photos / media */
 static gboolean on_file_drop(GtkDropTarget *target, const GValue *value, double x, double y, gpointer data) {
     (void)target;
@@ -524,21 +633,27 @@ typedef struct {
     int frame_h;
     int rot_steps;
     int sleeping;
+    int show_bezel;
+    int zoom_mode; /* 0 = Fit, 1 = 1:1, 2 = 2x */
+    int show_finger_dots;
     int bezel_w;
     int bezel_h;
     int cut_x;
     int cut_y;
     int cut_w;
     int cut_h;
-    double screen_x;
-    double screen_y;
-    double screen_w;
-    double screen_h;
+    double last_w;
+    double last_h;
+    double last_scale;
     ltg_stage_touch_cb touch_cb;
     void *touch_ud;
     double drag_start_x;
     double drag_start_y;
     int drag_alt;
+    int touch_active;
+    int home_drag;
+    double touch_nx;
+    double touch_ny;
 } DeviceStageState;
 
 static cairo_surface_t *load_image_surface(const char *path) {
@@ -589,6 +704,78 @@ static void free_stage_state(gpointer data) {
     free(st);
 }
 
+static void draw_finger_dot_at(cairo_t *cr, double cx, double cy, double radius) {
+    cairo_save(cr);
+    cairo_arc(cr, cx, cy, radius, 0, 2.0 * 3.14159265358979323846);
+    cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.50);
+    cairo_fill_preserve(cr);
+    cairo_set_line_width(cr, fmax(1.5, radius * 0.12));
+    cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.85);
+    cairo_stroke(cr);
+    cairo_restore(cr);
+}
+
+static void stage_geometry(const DeviceStageState *st, int use_bezel, double *out_bw, double *out_bh, double *out_sx,
+                           double *out_sy, double *out_sw, double *out_sh) {
+    if (use_bezel && st->bezel_surf && st->bezel_w > 0 && st->bezel_h > 0) {
+        *out_bw = (double)st->bezel_w;
+        *out_bh = (double)st->bezel_h;
+        *out_sx = (double)st->cut_x;
+        *out_sy = (double)st->cut_y;
+        *out_sw = (double)st->cut_w;
+        *out_sh = (double)st->cut_h;
+    } else {
+        double fw = (st->frame_w > 0) ? (double)st->frame_w : ((st->cut_w > 0) ? (double)st->cut_w : 320.0);
+        double fh = (st->frame_h > 0) ? (double)st->frame_h : ((st->cut_h > 0) ? (double)st->cut_h : 480.0);
+        *out_bw = fw;
+        *out_bh = fh;
+        *out_sx = 0.0;
+        *out_sy = 0.0;
+        *out_sw = fw;
+        *out_sh = fh;
+    }
+}
+
+static void draw_device_unit(cairo_t *cr, const DeviceStageState *st, int use_bezel, int for_capture) {
+    double bw, bh, sx, sy, sw, sh;
+    stage_geometry(st, use_bezel, &bw, &bh, &sx, &sy, &sw, &sh);
+
+    if (use_bezel && st->bezel_surf) {
+        cairo_set_source_surface(cr, st->bezel_surf, 0, 0);
+        cairo_paint_with_alpha(cr, (!for_capture && st->sleeping) ? 0.55 : 1.0);
+    } else if (use_bezel) {
+        cairo_set_source_rgb(cr, 0.05, 0.05, 0.07);
+        cairo_rectangle(cr, 0, 0, bw, bh);
+        cairo_fill(cr);
+    }
+
+    cairo_save(cr);
+    cairo_rectangle(cr, sx, sy, sw, sh);
+    cairo_clip(cr);
+    cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
+    cairo_paint(cr);
+    if (st->frame_surf && st->frame_w > 0 && st->frame_h > 0) {
+        cairo_save(cr);
+        cairo_translate(cr, sx, sy);
+        cairo_scale(cr, sw / st->frame_w, sh / st->frame_h);
+        cairo_set_source_surface(cr, st->frame_surf, 0, 0);
+        cairo_paint_with_alpha(cr, (!for_capture && st->sleeping) ? 0.45 : 1.0);
+        cairo_restore(cr);
+    }
+    if (st->show_finger_dots && st->touch_active) {
+        double r = fmax(10.0, fmin(sw, sh) * 0.045);
+        double fx = sx + st->touch_nx * sw;
+        double fy = sy + st->touch_ny * sh;
+        draw_finger_dot_at(cr, fx, fy, r);
+        if (st->drag_alt) {
+            double fx2 = sx + (1.0 - st->touch_nx) * sw;
+            double fy2 = sy + (1.0 - st->touch_ny) * sh;
+            draw_finger_dot_at(cr, fx2, fy2, r);
+        }
+    }
+    cairo_restore(cr);
+}
+
 static void on_stage_draw(GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data) {
     (void)area;
     DeviceStageState *st = (DeviceStageState *)data;
@@ -616,15 +803,31 @@ static void on_stage_draw(GtkDrawingArea *area, cairo_t *cr, int width, int heig
     }
 
     int rot = ((st->rot_steps % 4) + 4) % 4;
-    double pad = 24.0;
+    int use_bezel = st->show_bezel ? 1 : 0;
+    double bw, bh, sx, sy, sw, sh;
+    stage_geometry(st, use_bezel, &bw, &bh, &sx, &sy, &sw, &sh);
+
+    double pad = use_bezel ? 24.0 : 12.0;
     double avail_w = fmax(32.0, width - pad * 2.0);
     double avail_h = fmax(32.0, height - pad * 2.0);
 
-    double bw = st->bezel_surf ? (double)st->bezel_w : 380.0;
-    double bh = st->bezel_surf ? (double)st->bezel_h : 600.0;
     double eff_bw = (rot % 2 == 1) ? bh : bw;
     double eff_bh = (rot % 2 == 1) ? bw : bh;
-    double scale = fmin(avail_w / eff_bw, avail_h / eff_bh);
+    double fit_scale = fmin(avail_w / eff_bw, avail_h / eff_bh);
+    double scale = fit_scale;
+    if (st->zoom_mode == 1) {
+        double fw = (st->frame_w > 0) ? (double)st->frame_w : sw;
+        double native_scale = (sw > 0.0) ? (fw / sw) : 1.0;
+        scale = fmin(fit_scale * 1.5, native_scale);
+    } else if (st->zoom_mode == 2) {
+        double fw = (st->frame_w > 0) ? (double)st->frame_w : sw;
+        double native_scale = (sw > 0.0) ? (2.0 * fw / sw) : 2.0;
+        scale = fmin(fit_scale * 2.25, native_scale);
+    }
+
+    st->last_w = (double)width;
+    st->last_h = (double)height;
+    st->last_scale = scale;
 
     cairo_save(cr);
     cairo_translate(cr, width * 0.5, height * 0.5);
@@ -632,44 +835,8 @@ static void on_stage_draw(GtkDrawingArea *area, cairo_t *cr, int width, int heig
         cairo_rotate(cr, rot * (3.14159265358979323846 * 0.5));
     cairo_scale(cr, scale, scale);
     cairo_translate(cr, -bw * 0.5, -bh * 0.5);
-
-    double sx = st->bezel_surf ? (double)st->cut_x : 30.0;
-    double sy = st->bezel_surf ? (double)st->cut_y : 60.0;
-    double sw = st->bezel_surf ? (double)st->cut_w : 320.0;
-    double sh = st->bezel_surf ? (double)st->cut_h : 480.0;
-
-    /* 2. Device bezel PNG */
-    if (st->bezel_surf) {
-        cairo_set_source_surface(cr, st->bezel_surf, 0, 0);
-        cairo_paint_with_alpha(cr, st->sleeping ? 0.55 : 1.0);
-    } else {
-        cairo_set_source_rgb(cr, 0.05, 0.05, 0.07);
-        cairo_rectangle(cr, 0, 0, bw, bh);
-        cairo_fill(cr);
-    }
-
-    /* 3. Live QEMU framebuffer inside screen cutout */
-    cairo_save(cr);
-    cairo_rectangle(cr, sx, sy, sw, sh);
-    cairo_clip(cr);
-    cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
-    cairo_paint(cr);
-    if (st->frame_surf && st->frame_w > 0 && st->frame_h > 0) {
-        cairo_translate(cr, sx, sy);
-        cairo_scale(cr, sw / st->frame_w, sh / st->frame_h);
-        cairo_set_source_surface(cr, st->frame_surf, 0, 0);
-        cairo_paint_with_alpha(cr, st->sleeping ? 0.45 : 1.0);
-    }
+    draw_device_unit(cr, st, use_bezel, 0);
     cairo_restore(cr);
-    cairo_restore(cr);
-
-    /* Store screen rect in widget coordinates for accurate touch mapping */
-    double dw = (rot % 2 == 1) ? sh * scale : sw * scale;
-    double dh = (rot % 2 == 1) ? sw * scale : sh * scale;
-    st->screen_w = dw;
-    st->screen_h = dh;
-    st->screen_x = (width - dw) * 0.5;
-    st->screen_y = (height - dh) * 0.5;
 
     /* 4. Sleep overlay ("Z z z") */
     if (st->sleeping) {
@@ -683,11 +850,57 @@ static void on_stage_draw(GtkDrawingArea *area, cairo_t *cr, int width, int heig
     }
 }
 
-static void stage_emit_touch(DeviceStageState *st, int phase, double wx, double wy) {
-    if (!st || !st->touch_cb || st->screen_w <= 1.0 || st->screen_h <= 1.0)
+static void stage_emit_touch(GtkWidget *widget, DeviceStageState *st, int phase, double wx, double wy) {
+    if (!st || !st->touch_cb || st->last_scale <= 0.0001 || st->last_w <= 1.0 || st->last_h <= 1.0)
         return;
-    double nx = (wx - st->screen_x) / st->screen_w;
-    double ny = (wy - st->screen_y) / st->screen_h;
+
+    int rot = ((st->rot_steps % 4) + 4) % 4;
+    int use_bezel = st->show_bezel ? 1 : 0;
+    double bw, bh, sx, sy, sw, sh;
+    stage_geometry(st, use_bezel, &bw, &bh, &sx, &sy, &sw, &sh);
+    if (sw <= 1.0 || sh <= 1.0)
+        return;
+
+    double dx = wx - st->last_w * 0.5;
+    double dy = wy - st->last_h * 0.5;
+    double ux = dx, uy = dy;
+    if (rot == 1) {
+        ux = dy;
+        uy = -dx;
+    } else if (rot == 2) {
+        ux = -dx;
+        uy = -dy;
+    } else if (rot == 3) {
+        ux = -dy;
+        uy = dx;
+    }
+    double bx = ux / st->last_scale + bw * 0.5;
+    double by = uy / st->last_scale + bh * 0.5;
+
+    if (phase == 0) {
+        st->home_drag = 0;
+        st->touch_active = 0;
+        if (use_bezel && by > sy + sh && by <= bh && fabs(bx - bw * 0.5) <= sw * 0.22) {
+            st->home_drag = 1;
+            st->touch_cb(99, 0, 0.5, 0.5, st->touch_ud);
+            return;
+        }
+        if (bx < sx || bx > sx + sw || by < sy || by > sy + sh) {
+            return;
+        }
+        st->touch_active = 1;
+    } else {
+        if (st->home_drag || !st->touch_active) {
+            if (phase == 2) {
+                st->home_drag = 0;
+                st->touch_active = 0;
+            }
+            return;
+        }
+    }
+
+    double nx = (bx - sx) / sw;
+    double ny = (by - sy) / sh;
     if (nx < 0.0)
         nx = 0.0;
     if (nx > 1.0)
@@ -696,29 +909,56 @@ static void stage_emit_touch(DeviceStageState *st, int phase, double wx, double 
         ny = 0.0;
     if (ny > 1.0)
         ny = 1.0;
+    st->touch_nx = nx;
+    st->touch_ny = ny;
+    if (phase == 2)
+        st->touch_active = 0;
+    if (st->show_finger_dots && widget)
+        gtk_widget_queue_draw(widget);
     st->touch_cb(phase, st->drag_alt, nx, ny, st->touch_ud);
 }
 
 static void on_stage_drag_begin(GtkGestureDrag *g, gdouble x, gdouble y, gpointer data) {
     DeviceStageState *st = (DeviceStageState *)data;
+    GtkWidget *w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(g));
+    if (w)
+        gtk_widget_grab_focus(w);
     st->drag_start_x = x;
     st->drag_start_y = y;
     GdkModifierType mods = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(g));
     st->drag_alt = (mods & GDK_ALT_MASK) ? 1 : 0;
-    stage_emit_touch(st, 0, x, y);
+    stage_emit_touch(w, st, 0, x, y);
 }
 
 static void on_stage_drag_update(GtkGestureDrag *g, gdouble ox, gdouble oy, gpointer data) {
-    (void)g;
     DeviceStageState *st = (DeviceStageState *)data;
-    stage_emit_touch(st, 1, st->drag_start_x + ox, st->drag_start_y + oy);
+    GtkWidget *w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(g));
+    stage_emit_touch(w, st, 1, st->drag_start_x + ox, st->drag_start_y + oy);
 }
 
 static void on_stage_drag_end(GtkGestureDrag *g, gdouble ox, gdouble oy, gpointer data) {
-    (void)g;
     DeviceStageState *st = (DeviceStageState *)data;
-    stage_emit_touch(st, 2, st->drag_start_x + ox, st->drag_start_y + oy);
+    GtkWidget *w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(g));
+    stage_emit_touch(w, st, 2, st->drag_start_x + ox, st->drag_start_y + oy);
     st->drag_alt = 0;
+}
+
+void ltg_detach_from_parent(GtkWidget *widget) {
+    if (!widget)
+        return;
+    GtkWidget *parent = gtk_widget_get_parent(widget);
+    if (!parent)
+        return;
+    if (GTK_IS_BOX(parent)) {
+        gtk_box_remove(GTK_BOX(parent), widget);
+    } else if (GTK_IS_OVERLAY(parent)) {
+        if (gtk_overlay_get_child(GTK_OVERLAY(parent)) == widget)
+            gtk_overlay_set_child(GTK_OVERLAY(parent), NULL);
+        else
+            gtk_overlay_remove_overlay(GTK_OVERLAY(parent), widget);
+    } else {
+        gtk_widget_unparent(widget);
+    }
 }
 
 GtkWidget *ltg_make_device_stage(void) {
@@ -727,6 +967,9 @@ GtkWidget *ltg_make_device_stage(void) {
     gtk_widget_set_vexpand(da, TRUE);
     gtk_widget_set_focusable(da, TRUE);
     DeviceStageState *st = (DeviceStageState *)calloc(1, sizeof(DeviceStageState));
+    st->show_bezel = 1;
+    st->zoom_mode = 0;
+    st->show_finger_dots = 0;
     g_object_set_data_full(G_OBJECT(da), "ltg-stage", st, free_stage_state);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(da), on_stage_draw, st, NULL);
 
@@ -765,6 +1008,16 @@ void ltg_stage_set_bezel(GtkWidget *stage, const char *path, int img_w, int img_
     gtk_widget_queue_draw(stage);
 }
 
+void ltg_stage_set_options(GtkWidget *stage, int show_bezel, int zoom_mode, int show_finger_dots) {
+    DeviceStageState *st = (DeviceStageState *)g_object_get_data(G_OBJECT(stage), "ltg-stage");
+    if (!st)
+        return;
+    st->show_bezel = show_bezel ? 1 : 0;
+    st->zoom_mode = zoom_mode;
+    st->show_finger_dots = show_finger_dots ? 1 : 0;
+    gtk_widget_queue_draw(stage);
+}
+
 void ltg_stage_set_frame(GtkWidget *stage, const uint8_t *bgra, int width, int height, int rot_steps, int sleeping) {
     DeviceStageState *st = (DeviceStageState *)g_object_get_data(G_OBJECT(stage), "ltg-stage");
     if (!st)
@@ -772,22 +1025,82 @@ void ltg_stage_set_frame(GtkWidget *stage, const uint8_t *bgra, int width, int h
     st->rot_steps = rot_steps;
     st->sleeping = sleeping;
     if (bgra && width > 0 && height > 0) {
-        size_t bytes = (size_t)width * (size_t)height * 4;
-        if (!st->frame_buf || st->frame_w != width || st->frame_h != height) {
-            if (st->frame_surf)
-                cairo_surface_destroy(st->frame_surf);
-            free(st->frame_buf);
-            st->frame_buf = (uint8_t *)malloc(bytes);
-            st->frame_w = width;
-            st->frame_h = height;
-            st->frame_surf =
-                cairo_image_surface_create_for_data(st->frame_buf, CAIRO_FORMAT_RGB24, width, height, width * 4);
+        if (st->frame_surf) {
+            cairo_surface_destroy(st->frame_surf);
+            st->frame_surf = NULL;
         }
-        memcpy(st->frame_buf, bgra, bytes);
-        cairo_surface_mark_dirty(st->frame_surf);
+        st->frame_w = width;
+        st->frame_h = height;
+        cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_RGB24, width, height);
+        cairo_surface_flush(surf);
+        unsigned char *dst = cairo_image_surface_get_data(surf);
+        int dst_stride = cairo_image_surface_get_stride(surf);
+        size_t row_bytes = (size_t)width * 4;
+        if (dst) {
+            for (int y = 0; y < height; ++y) {
+                memcpy(dst + (size_t)y * (size_t)dst_stride, bgra + (size_t)y * row_bytes, row_bytes);
+            }
+        }
+        cairo_surface_mark_dirty(surf);
+        st->frame_surf = surf;
     }
     gtk_widget_queue_draw(stage);
 }
+
+int ltg_stage_capture_bgra(GtkWidget *stage, int include_bezel, uint8_t **out_bgra, int *out_w, int *out_h) {
+    if (!stage || !out_bgra || !out_w || !out_h)
+        return 0;
+    DeviceStageState *st = (DeviceStageState *)g_object_get_data(G_OBJECT(stage), "ltg-stage");
+    if (!st || !st->frame_surf || st->frame_w <= 0 || st->frame_h <= 0)
+        return 0;
+
+    int rot = ((st->rot_steps % 4) + 4) % 4;
+    int use_bezel = (include_bezel && st->show_bezel && st->bezel_surf) ? 1 : 0;
+    double bw, bh, sx, sy, sw, sh;
+    stage_geometry(st, use_bezel, &bw, &bh, &sx, &sy, &sw, &sh);
+
+    int cw = (int)((rot % 2 == 1) ? bh : bw);
+    int ch = (int)((rot % 2 == 1) ? bw : bh);
+    if (cw <= 0 || ch <= 0)
+        return 0;
+
+    /* Ensure even dimensions for H.264 / MP4 compatibility when recording */
+    int aw = (cw + 1) & ~1;
+    int ah = (ch + 1) & ~1;
+
+    cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, aw, ah);
+    cairo_t *cr = cairo_create(surf);
+    cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, use_bezel ? 0.0 : 1.0);
+    cairo_paint(cr);
+
+    cairo_translate(cr, aw * 0.5, ah * 0.5);
+    if (rot != 0)
+        cairo_rotate(cr, rot * (3.14159265358979323846 * 0.5));
+    cairo_translate(cr, -bw * 0.5, -bh * 0.5);
+    draw_device_unit(cr, st, use_bezel, 1);
+    cairo_destroy(cr);
+    cairo_surface_flush(surf);
+
+    size_t out_stride = (size_t)aw * 4;
+    size_t total = out_stride * (size_t)ah;
+    uint8_t *buf = (uint8_t *)malloc(total);
+    if (!buf) {
+        cairo_surface_destroy(surf);
+        return 0;
+    }
+    int src_stride = cairo_image_surface_get_stride(surf);
+    const unsigned char *src = cairo_image_surface_get_data(surf);
+    for (int y = 0; y < ah; ++y) {
+        memcpy(buf + (size_t)y * out_stride, src + (size_t)y * src_stride, out_stride);
+    }
+    cairo_surface_destroy(surf);
+    *out_bgra = buf;
+    *out_w = aw;
+    *out_h = ah;
+    return 1;
+}
+
+void ltg_free_buffer(void *ptr) { free(ptr); }
 
 void ltg_stage_attach_touch(GtkWidget *stage, ltg_stage_touch_cb cb, void *user_data) {
     DeviceStageState *st = (DeviceStageState *)g_object_get_data(G_OBJECT(stage), "ltg-stage");
@@ -807,3 +1120,4 @@ void ltg_set_app_icon_theme_dir(const char *dir, const char *icon_name) {
     if (icon_name && icon_name[0])
         gtk_window_set_default_icon_name(icon_name);
 }
+#endif

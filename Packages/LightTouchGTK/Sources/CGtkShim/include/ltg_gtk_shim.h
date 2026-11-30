@@ -1,6 +1,7 @@
 #ifndef LTG_GTK_SHIM_H
 #define LTG_GTK_SHIM_H
 
+#ifdef __linux__
 #include <adwaita.h>
 #include <gtk/gtk.h>
 #include <stdint.h>
@@ -39,6 +40,8 @@ void ltg_remove_css_class(GtkWidget *widget, const char *cls);
 void ltg_load_css(const char *css);
 void ltg_window_set_content(GtkWidget *win, GtkWidget *content);
 void ltg_clipboard_set_text(GtkWidget *widget, const char *text);
+void ltg_clipboard_set_bgra(GtkWidget *widget, const uint8_t *bgra, int width, int height);
+void ltg_clipboard_read_text(GtkWidget *widget, ltg_str_cb cb, void *user_data);
 int ltg_save_widget_png(GtkWidget *widget, const char *path);
 void ltg_clear_box(GtkWidget *box);
 void ltg_label_set_text(GtkWidget *label, const char *text);
@@ -62,16 +65,24 @@ void ltg_center_device_picture(GtkWidget *pic);
 /* Native GTK4 file picker & file drop */
 typedef void (*ltg_file_cb)(const char *path, void *user_data);
 void ltg_pick_file_open(GtkWidget *anchor, const char *title, ltg_file_cb cb, void *user_data);
+void ltg_pick_file_save(GtkWidget *anchor, const char *title, const char *initial_name, ltg_file_cb cb,
+                        void *user_data);
 void ltg_attach_file_drop(GtkWidget *widget, ltg_file_cb cb, void *user_data);
+void ltg_connect_root_close(GtkWidget *widget, ltg_clicked_cb cb, void *user_data);
 
 /* Photorealistic Cairo device stage: gradient.jpeg + per-board bezel PNG + live rotated QEMU screen */
 typedef void (*ltg_stage_touch_cb)(int phase, int alt_pinch, double nx, double ny, void *user_data);
 GtkWidget *ltg_make_device_stage(void);
+void ltg_detach_from_parent(GtkWidget *widget);
 void ltg_stage_set_gradient(GtkWidget *stage, const char *path);
 void ltg_stage_set_bezel(GtkWidget *stage, const char *path, int img_w, int img_h, int cut_x, int cut_y, int cut_w,
                          int cut_h);
+void ltg_stage_set_options(GtkWidget *stage, int show_bezel, int zoom_mode, int show_finger_dots);
 void ltg_stage_set_frame(GtkWidget *stage, const uint8_t *bgra, int width, int height, int rot_steps, int sleeping);
+int ltg_stage_capture_bgra(GtkWidget *stage, int include_bezel, uint8_t **out_bgra, int *out_w, int *out_h);
+void ltg_free_buffer(void *ptr);
 void ltg_stage_attach_touch(GtkWidget *stage, ltg_stage_touch_cb cb, void *user_data);
 void ltg_set_app_icon_theme_dir(const char *dir, const char *icon_name);
+#endif
 
 #endif

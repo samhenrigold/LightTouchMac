@@ -159,6 +159,13 @@ public nonisolated final class CrossPlatformScreenRecorder: @unchecked Sendable 
         return url
     }
 
+    /// Cancels an active recording and deletes its partial output file (`Escape` / `Discard Recording`).
+    public func discard() {
+        if let url = stop() {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
     private static func findExecutable(_ name: String) -> URL? {
         #if os(Windows)
             return nil

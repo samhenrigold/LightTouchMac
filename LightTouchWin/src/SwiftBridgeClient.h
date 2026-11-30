@@ -29,6 +29,7 @@ struct CatalogEntryRecord {
     bool isExperimental = false;
     bool isAdded = false;
     std::string statusText;
+    std::string featuresSummary;
 };
 
 struct CatalogGroupRecord {
@@ -40,6 +41,7 @@ struct CatalogGroupRecord {
 
 struct StoreAppRecord {
     int ipaID = 0;
+    std::string bundleID;
     std::string name;
     std::string developer;
     std::string version;
@@ -91,6 +93,11 @@ struct GuestAppEntryRecord {
     std::string iconPath;
 };
 
+struct GuestFileContainerRecord {
+    std::string title;
+    std::string rootPath;
+};
+
 struct GuestStateRecord {
     bool agentAlive = false;
     int agentStatus = 0;
@@ -99,9 +106,23 @@ struct GuestStateRecord {
     std::string filesPath = "/var/mobile/Media";
     std::string filesStatus;
     std::vector<GuestFileEntryRecord> files;
+    std::vector<GuestFileContainerRecord> fileContainers;
+    int64_t freeSpaceBytes = 0;
+    bool showHiddenFiles = false;
     std::string appsStatus;
     std::vector<GuestAppEntryRecord> apps;
     std::string transferStatus;
+};
+
+struct HelpTopicRecord {
+    std::string title;
+    std::string body;
+};
+
+struct LicenseEntryRecord {
+    std::string name;
+    std::string directory;
+    std::string text;
 };
 
 class SwiftBridgeClient {
@@ -205,6 +226,12 @@ class SwiftBridgeClient {
         m_forceStop = reinterpret_cast<SaveSnapshotFn>(GetProcAddress(m_mod, "lt_bridge_force_stop"));
         m_setWayback = reinterpret_cast<InstallIpaFn>(GetProcAddress(m_mod, "lt_bridge_set_wayback"));
         m_importMedia = reinterpret_cast<InstallIpaFn>(GetProcAddress(m_mod, "lt_bridge_import_media"));
+        m_helpTopicsJson = reinterpret_cast<HelpTopicsFn>(GetProcAddress(m_mod, "lt_bridge_help_topics_json"));
+        m_licensesJson = reinterpret_cast<AboutTextFn>(GetProcAddress(m_mod, "lt_bridge_licenses_json"));
+        m_hiddenAppsJson = reinterpret_cast<GetLogsFn>(GetProcAddress(m_mod, "lt_bridge_hidden_apps_json"));
+        m_guestFileOp = reinterpret_cast<ApplyTweakFn>(GetProcAddress(m_mod, "lt_bridge_guest_file_op"));
+        m_consoleLog = reinterpret_cast<ConsoleLogFn>(GetProcAddress(m_mod, "lt_bridge_console_log"));
+        m_toggleGpsWalk = reinterpret_cast<ToggleWalkFn>(GetProcAddress(m_mod, "lt_bridge_toggle_gps_walk"));
 
         if (!m_create || !m_getDevices)
             return false;
@@ -295,6 +322,7 @@ class SwiftBridgeClient {
                 e.isExperimental = eo.GetNamedBoolean(L"isExperimental", false);
                 e.isAdded = eo.GetNamedBoolean(L"isAdded", false);
                 e.statusText = WideToUtf8(eo.GetNamedString(L"statusText", L""));
+                e.featuresSummary = WideToUtf8(eo.GetNamedString(L"featuresSummary", L""));
                 g.entries.push_back(std::move(e));
             }
             out.push_back(std::move(g));
@@ -434,6 +462,7 @@ class SwiftBridgeClient {
                 auto a = arr.GetObjectAt(i);
                 StoreAppRecord r;
                 r.ipaID = static_cast<int>(a.GetNamedNumber(L"ipaID", 0));
+                r.bundleID = WideToUtf8(a.GetNamedString(L"bundleID", L""));
                 r.name = WideToUtf8(a.GetNamedString(L"name", L""));
                 r.developer = WideToUtf8(a.GetNamedString(L"developer", L""));
                 r.version = WideToUtf8(a.GetNamedString(L"version", L""));
@@ -586,8 +615,20 @@ class SwiftBridgeClient {
         out.frontmost = WideToUtf8(obj.GetNamedString(L"frontmost", L""));
         out.filesPath = WideToUtf8(obj.GetNamedString(L"filesPath", L"/var/mobile/Media"));
         out.filesStatus = WideToUtf8(obj.GetNamedString(L"filesStatus", L""));
+        out.freeSpaceBytes = static_cast<int64_t>(obj.GetNamedNumber(L"freeSpaceBytes", 0));
+        out.showHiddenFiles = obj.GetNamedBoolean(L"showHiddenFiles", false);
         out.appsStatus = WideToUtf8(obj.GetNamedString(L"appsStatus", L""));
         out.transferStatus = WideToUtf8(obj.GetNamedString(L"transferStatus", L""));
+        if (obj.HasKey(L"fileContainers")) {
+            auto carr = obj.GetNamedArray(L"fileContainers");
+            for (uint32_t i = 0; i < carr.Size(); ++i) {
+                auto c = carr.GetObjectAt(i);
+                GuestFileContainerRecord fc;
+                fc.title = WideToUtf8(c.GetNamedString(L"title", L""));
+                fc.rootPath = WideToUtf8(c.GetNamedString(L"rootPath", L""));
+                out.fileContainers.push_back(std::move(fc));
+            }
+        }
         if (obj.HasKey(L"files")) {
             auto arr = obj.GetNamedArray(L"files");
             for (uint32_t i = 0; i < arr.Size(); ++i) {
@@ -790,6 +831,101 @@ class SwiftBridgeClient {
             m_importMedia(m_handle, deviceID.c_str(), localPath.c_str());
     }
 
+    std::vector<HelpTopicRecord> GetHelpTopics(std::string const &deviceName, std::string const &query) const {
+        std::vector<HelpTopicRecord> out;
+        if (!m_helpTopicsJson)
+            return out;
+        char *raw = m_helpTopicsJson(deviceName.c_str(), query.c_str());
+        if (!raw)
+            return out;
+        std::wstring wjson = Utf8ToWide(raw);
+        if (m_freeStr)
+            m_freeStr(raw);
+        winrt::Windows::Data::Json::JsonArray arr{nullptr};
+        if (!winrt::Windows::Data::Json::JsonArray::TryParse(wjson, arr))
+            return out;
+        for (uint32_t i = 0; i < arr.Size(); ++i) {
+            auto o = arr.GetObjectAt(i);
+            HelpTopicRecord r;
+            r.title = WideToUtf8(o.GetNamedString(L"title", L""));
+            r.body = WideToUtf8(o.GetNamedString(L"body", L""));
+            out.push_back(std::move(r));
+        }
+        return out;
+    }
+
+    std::vector<LicenseEntryRecord> GetLicenses() const {
+        std::vector<LicenseEntryRecord> out;
+        if (!m_licensesJson)
+            return out;
+        char *raw = m_licensesJson();
+        if (!raw)
+            return out;
+        std::wstring wjson = Utf8ToWide(raw);
+        if (m_freeStr)
+            m_freeStr(raw);
+        winrt::Windows::Data::Json::JsonArray arr{nullptr};
+        if (!winrt::Windows::Data::Json::JsonArray::TryParse(wjson, arr))
+            return out;
+        for (uint32_t i = 0; i < arr.Size(); ++i) {
+            auto o = arr.GetObjectAt(i);
+            LicenseEntryRecord r;
+            r.name = WideToUtf8(o.GetNamedString(L"name", L""));
+            r.directory = WideToUtf8(o.GetNamedString(L"directory", L""));
+            r.text = WideToUtf8(o.GetNamedString(L"text", L""));
+            out.push_back(std::move(r));
+        }
+        return out;
+    }
+
+    std::vector<GuestAppEntryRecord> GetHiddenApps(std::string const &deviceID) const {
+        std::vector<GuestAppEntryRecord> out;
+        if (!m_handle || !m_hiddenAppsJson)
+            return out;
+        char *raw = m_hiddenAppsJson(m_handle, deviceID.c_str());
+        if (!raw)
+            return out;
+        std::wstring wjson = Utf8ToWide(raw);
+        if (m_freeStr)
+            m_freeStr(raw);
+        winrt::Windows::Data::Json::JsonArray arr{nullptr};
+        if (!winrt::Windows::Data::Json::JsonArray::TryParse(wjson, arr))
+            return out;
+        for (uint32_t i = 0; i < arr.Size(); ++i) {
+            auto o = arr.GetObjectAt(i);
+            GuestAppEntryRecord r;
+            r.name = WideToUtf8(o.GetNamedString(L"name", L""));
+            r.bundleID = WideToUtf8(o.GetNamedString(L"bundleID", L""));
+            out.push_back(std::move(r));
+        }
+        return out;
+    }
+
+    void GuestFileOp(std::string const &deviceID, std::string const &op, std::string const &a1 = "",
+                     std::string const &a2 = "") {
+        if (m_handle && m_guestFileOp)
+            m_guestFileOp(m_handle, deviceID.c_str(), op.c_str(), a1.c_str(), a2.c_str());
+    }
+
+    std::string GetConsoleLog(std::string const &deviceID, int32_t sourceIdx, std::string const &filter = "",
+                              bool clearFirst = false) const {
+        if (!m_handle || !m_consoleLog)
+            return "";
+        char *raw = m_consoleLog(m_handle, deviceID.c_str(), sourceIdx, filter.c_str(), clearFirst ? 1 : 0);
+        if (!raw)
+            return "";
+        std::string s(raw);
+        if (m_freeStr)
+            m_freeStr(raw);
+        return s;
+    }
+
+    bool ToggleGpsWalk(std::string const &deviceID, double lat, double lon) {
+        if (!m_handle || !m_toggleGpsWalk)
+            return false;
+        return m_toggleGpsWalk(m_handle, deviceID.c_str(), lat, lon) != 0;
+    }
+
   private:
     using CreateFn = void *(*)(const char *, const char *, StateCallback, void *);
     using DestroyFn = void (*)(void *);
@@ -842,6 +978,9 @@ class SwiftBridgeClient {
     using SetAccessibilityFn = void (*)(void *, const char *, const char *, int32_t);
     using ApplyTweakFn = void (*)(void *, const char *, const char *, const char *, const char *);
     using AboutTextFn = char *(*)();
+    using HelpTopicsFn = char *(*)(const char *, const char *);
+    using ConsoleLogFn = char *(*)(void *, const char *, int32_t, const char *, int32_t);
+    using ToggleWalkFn = int32_t (*)(void *, const char *, double, double);
 
     HMODULE m_mod = nullptr;
     void *m_handle = nullptr;
@@ -910,4 +1049,10 @@ class SwiftBridgeClient {
     SaveSnapshotFn m_forceStop = nullptr;
     InstallIpaFn m_setWayback = nullptr;
     InstallIpaFn m_importMedia = nullptr;
+    HelpTopicsFn m_helpTopicsJson = nullptr;
+    AboutTextFn m_licensesJson = nullptr;
+    GetLogsFn m_hiddenAppsJson = nullptr;
+    ApplyTweakFn m_guestFileOp = nullptr;
+    ConsoleLogFn m_consoleLog = nullptr;
+    ToggleWalkFn m_toggleGpsWalk = nullptr;
 };

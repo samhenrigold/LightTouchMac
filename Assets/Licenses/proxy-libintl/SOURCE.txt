@@ -1,0 +1,3 @@
+proxy-libintl 0.5: https://github.com/frida/proxy-libintl/archive/refs/tags/0.5.tar.gz
+SHA256: f7a1cbd7579baaf575c66f9d99fb6295e9b0684a28b095967cfda17857595303
+Patches: none

@@ -71,11 +71,29 @@ if (Test-Path $deviceIcons) {
     Copy-Item -Force "$deviceIcons\*.png" "$outDir\assets\icons\"
 }
 
-# Stage guest tools (itinstall, itinstall-armv7) for native in-guest MobileInstallation
+# Stage guest tools (.itpack, itinstall, itphoto, itmedia, itproxy, ittrust), Help, Licenses, and OpenSSL DLLs
 $guestTools = "$root\..\Assets\GuestTools"
 if (Test-Path $guestTools) {
     New-Item -ItemType Directory -Force -Path "$outDir\assets\guest" | Out-Null
     Copy-Item -Force "$guestTools\*" "$outDir\assets\guest\"
+}
+$helpTxt = "$root\..\Assets\Help.txt"
+if (Test-Path $helpTxt) {
+    Copy-Item -Force $helpTxt "$outDir\assets\Help.txt"
+}
+$buildInputs = "$root\..\Assets\build-inputs.json"
+if (Test-Path $buildInputs) {
+    Copy-Item -Force $buildInputs "$outDir\assets\build-inputs.json"
+}
+$licensesDir = "$root\..\Assets\Licenses"
+if (Test-Path $licensesDir) {
+    Copy-Item -Recurse -Force $licensesDir "$outDir\assets\Licenses"
+}
+foreach ($sslDll in @("libcrypto-3-x64.dll", "libssl-3-x64.dll")) {
+    $srcSsl = "C:\msys64\ucrt64\bin\$sslDll"
+    if ((Test-Path $srcSsl) -and -not (Test-Path "$outDir\$sslDll")) {
+        Copy-Item -Force $srcSsl "$outDir\$sslDll"
+    }
 }
 $gradImg = "$root\..\Assets\gradient.jpeg"
 if (Test-Path $gradImg) {
@@ -101,14 +119,13 @@ foreach ($c in $catalogCandidates) {
 
 # Stage latest Swift bridge DLL, LightTouchDevice.exe, and firmwarekit.exe if built
 $swiftDllCandidates = @(
+    "$root\SwiftBridge\.build\out\Products\Release-windows-x86_64\LightTouchSwiftBridge.dll",
+    "$root\SwiftBridge\.build\release\LightTouchSwiftBridge.dll",
     "$root\SwiftBridge\.build\out\Products\Debug-windows-x86_64\LightTouchSwiftBridge.dll",
     "$root\SwiftBridge\.build\debug\LightTouchSwiftBridge.dll"
-)
-foreach ($d in $swiftDllCandidates) {
-    if (Test-Path $d) {
-        Copy-Item -Force $d "$outDir\LightTouchSwiftBridge.dll"
-        break
-    }
+) | Where-Object { Test-Path $_ } | ForEach-Object { Get-Item $_ } | Sort-Object LastWriteTime -Descending
+if ($swiftDllCandidates.Count -gt 0) {
+    Copy-Item -Force $swiftDllCandidates[0].FullName "$outDir\LightTouchSwiftBridge.dll"
 }
 
 $helperCandidates = @(

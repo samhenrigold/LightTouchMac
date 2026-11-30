@@ -1,4 +1,6 @@
+import FirmwareSchema
 import Foundation
+import HostRuntime
 import LightTouchPresentation
 import Testing
 import ZipArchive
@@ -112,7 +114,9 @@ import ZipArchive
         let port = proxy.start()
         defer { proxy.stop() }
         #expect(port > 0)
-        #expect(proxy.guestForward == "tcp:10.0.2.100:3128-tcp:127.0.0.1:\(port)")
+        #expect(proxy.guestForward == ",guestfwd=tcp:10.0.2.100:3128-tcp:127.0.0.1:\(port)")
+        let netdev = BootRecipe.wifiNetdev(guestForward: proxy.guestForward, restricted: false)
+        #expect(netdev == "user,id=wifi0,guestfwd=tcp:10.0.2.100:3128-tcp:127.0.0.1:\(port),lan=off")
         let wb = CrossPlatformWebProxy.waybackURL(for: "http://example.com/", date: "2009-06-15")
         #expect(wb?.absoluteString == "https://web.archive.org/web/20090615id_/http://example.com/")
         let html = CrossPlatformWebProxy.rewriteArchivedHTML(
@@ -162,5 +166,75 @@ import ZipArchive
         #expect(standard.range(of: Data("IHDR".utf8)) != nil)
         #expect(standard.range(of: Data("IDAT".utf8)) != nil)
         #expect(standard.range(of: Data("IEND".utf8)) != nil)
+    }
+
+    @Test func guestOfferAndHelpAndMediaAndCaptureTransformsWork() throws {
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let fm = FileManager.default
+        let tempWork = fm.temporaryDirectory.appendingPathComponent("lt-offer-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: tempWork) }
+
+        if fm.fileExists(atPath: repoRoot.appendingPathComponent("Assets/GuestTools/armv6.itpack").path) {
+            let offerPath = GuestAppTools.composeGuestOffer(
+                board: .n72,
+                build: "7E18",
+                baseDirectoryURL: tempWork,
+                workDirectoryURL: tempWork,
+                guestPackageSupported: true,
+                searchRoots: [repoRoot]
+            )
+            #expect(offerPath != nil)
+            if let offerPath {
+                #expect(fm.fileExists(atPath: "\(offerPath)/offer"))
+            }
+            let ittrustData = GuestAppTools.resolveGuestToolData(
+                named: "ittrust",
+                board: .n72,
+                build: "7E18",
+                searchRoots: [repoRoot]
+            )
+            #expect((ittrustData?.count ?? 0) > 1000)
+        }
+
+        if fm.fileExists(atPath: repoRoot.appendingPathComponent("Assets/Help.txt").path) {
+            let topics = CrossPlatformHelp.topics(deviceName: "iPad", searchRoots: [repoRoot])
+            #expect(!topics.isEmpty)
+            #expect(topics.allSatisfy { !$0.title.contains("[Device]") })
+            let filtered = CrossPlatformHelp.topics(deviceName: "iPad", query: "screenshot", searchRoots: [repoRoot])
+            #expect(!filtered.isEmpty)
+            let credits = CrossPlatformHelp.aboutCreditsText(searchRoots: [repoRoot])
+            #expect(credits.contains("QEMU"))
+            let licenses = CrossPlatformHelp.licenses(searchRoots: [repoRoot])
+            #expect(!licenses.isEmpty)
+        }
+
+        // CaptureTransform: unrotateTouch, rotateBGRA, drawFingerDotsBGRA, encodeBGRAPNG -> prepareBaselineJPEG
+        let unrot = CaptureTransform.unrotateTouch(vx: 0.8, vy: 0.2, clockwiseQuarterTurns: 1)
+        #expect(abs(unrot.x - 0.2) < 1e-6)
+        #expect(abs(unrot.y - 0.2) < 1e-6)
+
+        var bgra = Data(repeating: 200, count: 16 * 8 * 4)
+        CaptureTransform.drawFingerDotsBGRA(&bgra, width: 16, height: 8, dots: [NormalizedTouchDot(x: 0.5, y: 0.5)])
+        let rotated = CaptureTransform.rotateBGRA(bgra, width: 16, height: 8, clockwiseQuarterTurns: 1)
+        #expect(rotated.width == 8 && rotated.height == 16)
+        let png = try #require(
+            CaptureTransform.encodeBGRAPNG(rotated.data, width: rotated.width, height: rotated.height))
+        let jpg = try CrossPlatformMedia.prepareBaselineJPEG(from: png, ext: "png")
+        #expect(jpg.count > 64)
+        #expect(jpg[0] == 0xFF && jpg[1] == 0xD8 && jpg[jpg.count - 2] == 0xFF && jpg[jpg.count - 1] == 0xD9)
+
+        // Console clear & filter
+        try fm.createDirectory(at: tempWork, withIntermediateDirectories: true)
+        let logFile = tempWork.appendingPathComponent("serial.log")
+        try Data("boot line 1\nkernel ready\n".utf8).write(to: logFile)
+        let console = CrossPlatformConsole()
+        #expect(console.read(url: logFile, filter: "KERNEL") == "kernel ready")
+        console.clear(url: logFile)
+        #expect(console.read(url: logFile).isEmpty)
     }
 }

@@ -344,6 +344,12 @@ class AddDeviceWindow {
         m_sizeInfo.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
         form.Children().Append(m_sizeInfo);
 
+        m_featuresInfo = wuxc::TextBlock();
+        ApplyTextStyle(m_featuresInfo, L"CaptionTextBlockStyle");
+        m_featuresInfo.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
+        m_featuresInfo.TextWrapping(wux::TextWrapping::Wrap);
+        form.Children().Append(m_featuresInfo);
+
         m_ipswBar = muxc::InfoBar();
         m_ipswBar.Severity(muxc::InfoBarSeverity::Informational);
         m_ipswBar.Title(L"Local firmware");
@@ -516,6 +522,12 @@ class AddDeviceWindow {
         }
         if (m_sizeInfo)
             m_sizeInfo.Text(info);
+        if (m_featuresInfo) {
+            m_featuresInfo.Text(
+                entry.featuresSummary.empty() ? L"" : (L"Capabilities: " + Utf8ToWide(entry.featuresSummary)));
+            m_featuresInfo.Visibility(entry.featuresSummary.empty() ? wux::Visibility::Collapsed
+                                                                    : wux::Visibility::Visible);
+        }
         if (m_createBtn)
             m_createBtn.IsEnabled(!entry.isAdded || !m_droppedIpswPath.empty());
     }
@@ -558,6 +570,7 @@ class AddDeviceWindow {
     wuxc::ComboBox m_verCombo{nullptr};
     wuxc::TextBox m_nameBox{nullptr};
     wuxc::TextBlock m_sizeInfo{nullptr};
+    wuxc::TextBlock m_featuresInfo{nullptr};
     muxc::InfoBar m_ipswBar{nullptr};
     wuxc::Button m_createBtn{nullptr};
 

@@ -72,6 +72,7 @@
         let jobs: FirmwareJobs
         let libraryModel: DeviceLibraryModel
         let recorder = CrossPlatformScreenRecorder()
+        let console = CrossPlatformConsole()
 
         var settings: CrossPlatformSettings
         var themeMode: Int32 = 0
@@ -81,15 +82,42 @@
         var isSleeping: Bool = false
         var isRecording: Bool = false
 
+        // Viewport & input options
+        var showBezel: Bool = true
+        var zoomMode: Int = 0  // 0 = Fit, 1 = 1:1, 2 = 2x
+        var showFingerDots: Bool = false
+        var hardwareKeyboard: Bool = true
+        var audioMuted: Bool = false
+
         // Guest & inspector state
         var installedApps: [GuestAppInfo] = []
+        var appsStatus: String = "Waiting for guest agent"
+        var hiddenApps: [HiddenApp] = []
+        var activeAccessibility: Set<AccessibilityFeature> = []
+        var tweakSettings = TweakSettings()
+        var modemStatus: ModemStatus?
+        var sentSMS: [CrossPlatformSentSMS] = []
+        var isWalkingGPS: Bool = false
+
+        var fileContainers: [GuestFileContainer] = [
+            GuestFileContainer(title: "Media", rootPath: "/var/mobile/Media"),
+            GuestFileContainer(title: "File System", rootPath: "/")
+        ]
+        var selectedContainerIndex: Int = 0
+        var showHiddenFiles: Bool = false
+        var guestFreeSpaceBytes: Int64?
         var guestFilesPath: String = "/var/mobile/Media"
         var guestFiles: [GuestFileInfo] = []
         var guestFilesStatus: String = "Waiting for guest agent"
+
         var storeApps: [CatalogApp] = []
         var storeStatus: String = "Search Legacy Store"
         var snapshots: [String] = []
         var sessionLog: [String] = []
+
+        // Console state
+        var consoleSource: ConsoleLogSource = .deviceConsole
+        var consoleFilter: String = ""
 
         // Controls state
         var batteryPercent: Int = 100
@@ -100,13 +128,18 @@
         var lanIsolated: Bool = false
         var gpsLat: Double = 37.3318
         var gpsLon: Double = -122.0312
+        var verboseBoot: Bool = false
+        var debugPortText: String = ""
 
-        // Toast + UI refresh hooks
+        // Toast + UI refresh + navigation hooks
         var onToast: ((String) -> Void)?
         var onChange: (() -> Void)?
+        var onOpenHelp: (() -> Void)?
 
         private var sessions: [String: CrossPlatformSession] = [:]
+        private var heldKeys = HeldKeys()
         private var lastGuestClipboardSerial: UInt64 = 0
+        private var lastVibrationSerial: UInt64 = 0
         private var lastAgentAlive: Bool = false
         private var lastTransferStatus: String = ""
         private var frameCounter: Int = 0
@@ -114,6 +147,7 @@
         // Live GTK viewport widgets
         private var stageWidget: UnsafeMutablePointer<GtkWidget>?
         private var timerStarted: Bool = false
+        private var closeHooked: Bool = false
 
         private init() {
             let envRoot = ProcessInfo.processInfo.environment["LIGHTTOUCH_STATE_ROOT"]
@@ -123,8 +157,8 @@
             } else {
                 let xdg = ProcessInfo.processInfo.environment["XDG_DATA_HOME"]
                 let base =
-                    (xdg != nil && !xdg!.isEmpty)
-                    ? URL(fileURLWithPath: xdg!, isDirectory: true)
+                    (xdg != nil && !(xdg?.isEmpty ?? true))
+                    ? URL(fileURLWithPath: xdg ?? "", isDirectory: true)
                     : FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/share")
                 root = base.appendingPathComponent("LightTouch", isDirectory: true)
             }
@@ -133,10 +167,21 @@
             let loadedCatalog = Self.loadCatalog()
             self.catalog = loadedCatalog
             self.host = DeviceSessionHost(catalog: loadedCatalog)
-            self.jobs = FirmwareJobs(catalog: loadedCatalog, presentError: { _ in })
+            var jobsHolder: FirmwareJobs?
+            let createdJobs = FirmwareJobs(
+                catalog: loadedCatalog,
+                presentError: { err in
+                    _ = jobsHolder
+                    scheduleOnMain {
+                        LinuxAppModel.shared.showToast(err.localizedDescription)
+                    }
+                }
+            )
+            jobsHolder = createdJobs
+            self.jobs = createdJobs
             self.libraryModel = DeviceLibraryModel(
                 host: host,
-                jobs: jobs,
+                jobs: createdJobs,
                 schedule: { work in scheduleOnMain { work() } }
             )
             self.settings = CrossPlatformSettings.load(from: root)
@@ -144,14 +189,22 @@
             ltg_apply_color_scheme(themeMode)
             bootstrapDefaultDevicesIfNeeded()
 
-            if let bootable = libraryModel.entries.first(where: {
-                FileManager.default.fileExists(atPath: baseDirectory(for: $0).path)
-            }) {
+            if let bootable = libraryModel.entries.first(where: { isBasePrepared(for: $0) }) {
                 selectedDeviceID = bootable.id
             } else if let first = libraryModel.entries.first {
                 selectedDeviceID = first.id
             }
             refreshSnapshots()
+
+            _ = NotificationCenter.default.addObserver(
+                forName: FirmwareJobs.didChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.notifyChanged()
+                }
+            }
         }
 
         // MARK: - Discovery & Bootstrap
@@ -177,8 +230,28 @@
             selectedSession?.webProxy.port ?? 0
         }
 
+        var recordingElapsedText: String {
+            let secs = max(0, Int(recorder.elapsedSeconds.rounded(.down)))
+            return String(format: "%d:%02d", secs / 60, secs % 60)
+        }
+
         func displayName(for entry: FirmwareCatalog.Entry) -> String {
             libraryModel.displayName(for: entry)
+        }
+
+        func isBasePrepared(for entry: FirmwareCatalog.Entry) -> Bool {
+            FileManager.default.fileExists(atPath: baseDirectory(for: entry).path)
+        }
+
+        func activeJobDescription(for entry: FirmwareCatalog.Entry) -> String? {
+            guard let job = jobs.jobs[entry.id] else { return nil }
+            return "\(job)"
+        }
+
+        func hasActiveJob(for entry: FirmwareCatalog.Entry) -> Bool {
+            guard let job = jobs.jobs[entry.id] else { return false }
+            if case .failed = job { return false }
+            return true
         }
 
         private static func loadCatalog() -> FirmwareCatalog {
@@ -201,7 +274,13 @@
                     return cat
                 }
             }
-            return try! JSONDecoder().decode(FirmwareCatalog.self, from: Data("{\"entries\":[]}".utf8))
+            if let empty = try? JSONDecoder().decode(
+                FirmwareCatalog.self,
+                from: Data("{\"format\":1,\"entries\":[]}".utf8)
+            ) {
+                return empty
+            }
+            fatalError("Unable to decode empty FirmwareCatalog")
         }
 
         private func bootstrapDefaultDevicesIfNeeded() {
@@ -219,7 +298,12 @@
             }
         }
 
-        private func baseDirectory(for entry: FirmwareCatalog.Entry) -> URL {
+        func baseDirectory(for entry: FirmwareCatalog.Entry) -> URL {
+            if let inst = host.instance(for: entry),
+                FileManager.default.fileExists(atPath: inst.paths.base.path)
+            {
+                return inst.paths.base
+            }
             let home = FileManager.default.homeDirectoryForCurrentUser.path
             let direct = URL(fileURLWithPath: "\(home)/\(entry.board)-\(entry.build)")
             if FileManager.default.fileExists(atPath: direct.path) {
@@ -228,7 +312,11 @@
             return stateRootURL.appendingPathComponent("Bases/\(entry.board)-\(entry.build)", isDirectory: true)
         }
 
-        private func overlayDirectory(for entry: FirmwareCatalog.Entry) -> URL {
+        func overlayDirectory(for entry: FirmwareCatalog.Entry) -> URL {
+            if let inst = host.instance(for: entry) {
+                try? FileManager.default.createDirectory(at: inst.paths.overlay, withIntermediateDirectories: true)
+                return inst.paths.overlay
+            }
             let dir = stateRootURL.appendingPathComponent("Devices/\(entry.id)", isDirectory: true)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             return dir
@@ -254,16 +342,27 @@
             return nil
         }
 
-        private func toolSearchRoots() -> [URL] {
+        func assetSearchRoots() -> [URL] {
             let fm = FileManager.default
             let cwd = fm.currentDirectoryPath
             let exeDir = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().path
             let home = fm.homeDirectoryForCurrentUser.path
             return [
                 URL(fileURLWithPath: "\(cwd)/Assets/GuestTools"),
+                URL(fileURLWithPath: "\(cwd)/Assets"),
+                URL(fileURLWithPath: cwd),
                 URL(fileURLWithPath: "\(cwd)/../../Assets/GuestTools"),
+                URL(fileURLWithPath: "\(cwd)/../../Assets"),
+                URL(fileURLWithPath: "\(cwd)/../.."),
                 URL(fileURLWithPath: "\(exeDir)/Assets/GuestTools"),
-                URL(fileURLWithPath: "\(home)/LightTouchCross/Assets/GuestTools")
+                URL(fileURLWithPath: "\(exeDir)/Assets"),
+                URL(fileURLWithPath: exeDir),
+                URL(fileURLWithPath: "\(exeDir)/../../../../Assets/GuestTools"),
+                URL(fileURLWithPath: "\(exeDir)/../../../../Assets"),
+                URL(fileURLWithPath: "\(home)/LightTouchCross/Assets/GuestTools"),
+                URL(fileURLWithPath: "\(home)/LightTouchCross/Assets"),
+                URL(fileURLWithPath: "\(home)/LightTouchCross"),
+                URL(fileURLWithPath: "\(home)/LightTouchLinux/Assets")
             ]
         }
 
@@ -309,9 +408,22 @@
         func appendLog(_ line: String) {
             let df = DateFormatter()
             df.dateFormat = "HH:mm:ss"
-            sessionLog.append("[\(df.string(from: Date()))] \(line)")
+            let formatted = "[\(df.string(from: Date()))] \(line)"
+            sessionLog.append(formatted)
             if sessionLog.count > 200 {
                 sessionLog.removeFirst(sessionLog.count - 200)
+            }
+            let appLogURL = stateRootURL.appendingPathComponent("app.log")
+            if let data = (formatted + "\n").data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: appLogURL.path),
+                    let fh = try? FileHandle(forWritingTo: appLogURL)
+                {
+                    _ = try? fh.seekToEnd()
+                    try? fh.write(contentsOf: data)
+                    try? fh.close()
+                } else {
+                    try? data.write(to: appLogURL)
+                }
             }
             notifyChanged()
         }
@@ -326,24 +438,52 @@
             onChange?()
         }
 
-        // MARK: - Device Lifecycle
+        // MARK: - Device Lifecycle & Library Management
 
-        func selectDevice(_ id: String) {
+        func selectDevice(_ id: String, autoBoot: Bool = false) {
             guard id != selectedDeviceID else { return }
             if isRecording { toggleRecording() }
+            releaseHeldKeys()
             selectedDeviceID = id
             rotationSteps = 0
             isPaused = false
-            isSleeping = false
-            lastAgentAlive = false
-            installedApps = []
-            guestFiles = []
-            refreshSnapshots()
+            isSleeping = selectedSession?.displaySleeping ?? false
+            lastAgentAlive = selectedSession?.snapshot.agentAlive ?? false
+            syncSessionSnapshot()
             applyBezelForSelectedDevice()
-            if let entry = selectedEntry, !isRunning {
+            if autoBoot, let entry = selectedEntry, !isRunning, isBasePrepared(for: entry) {
                 bootDevice(entry)
             }
             notifyChanged()
+        }
+
+        func renameSelectedDevice(to name: String) {
+            guard let entry = selectedEntry else { return }
+            libraryModel.rename(entry, to: name)
+            showToast("Renamed device")
+        }
+
+        func removeSelectedDevice() {
+            guard let entry = selectedEntry else { return }
+            if sessions[entry.id]?.isRunning == true {
+                stopSelectedDevice()
+            }
+            if jobs.jobs[entry.id] != nil {
+                jobs.cancel(entry)
+            }
+            let overlayDir = overlayDirectory(for: entry)
+            try? FileManager.default.removeItem(at: overlayDir)
+            if let inst = host.instance(for: entry) {
+                try? host.library.remove(id: inst.id)
+            }
+            libraryModel.removeFromList(entry)
+            if let first = libraryModel.entries.first {
+                selectedDeviceID = first.id
+            } else {
+                selectedDeviceID = ""
+            }
+            applyBezelForSelectedDevice()
+            showToast("Removed \(displayName(for: entry))")
         }
 
         private func bezelSpec(for board: String) -> (
@@ -367,6 +507,17 @@
             if let path = findAsset(named: spec.file) {
                 ltg_stage_set_bezel(stage, path, spec.w, spec.h, spec.cx, spec.cy, spec.cw, spec.ch)
             }
+            syncStageOptions()
+        }
+
+        func syncStageOptions() {
+            guard let stage = stageWidget else { return }
+            ltg_stage_set_options(
+                stage,
+                showBezel ? 1 : 0,
+                Int32(zoomMode),
+                showFingerDots ? 1 : 0
+            )
         }
 
         func bootSelectedDevice() {
@@ -378,34 +529,46 @@
             if let existing = sessions[entry.id], existing.isRunning {
                 return
             }
+            guard isBasePrepared(for: entry) else {
+                showToast("Prepare or import firmware before starting")
+                return
+            }
             guard let board = Board(rawValue: entry.board) else {
                 showToast("Unsupported board: \(entry.board)")
                 return
             }
             let baseDir = baseDirectory(for: entry)
             let overlayDir = overlayDirectory(for: entry)
+            let roots = assetSearchRoots()
             let session = CrossPlatformSession(
                 deviceID: entry.id,
                 board: board,
                 overlayDirectoryURL: overlayDir,
-                toolSearchRoots: toolSearchRoots(),
+                toolSearchRoots: roots,
                 onStateChanged: { [weak self] in
                     scheduleOnMain {
                         self?.syncSessionSnapshot()
                     }
                 }
             )
+            session.setMuted(audioMuted)
             sessions[entry.id] = session
+            let dbgPort = Int(debugPortText.trimmingCharacters(in: .whitespacesAndNewlines))
             let opts = CrossPlatformBootOptions(
                 helperURL: findHelperBinary(),
                 qemuLibraryURL: findQemuDylib(),
                 baseDirectoryURL: baseDir,
                 overlayDirectoryURL: overlayDir,
                 board: board,
+                iosVersion: entry.version,
+                build: entry.build,
+                verboseBoot: verboseBoot,
+                debugPort: dbgPort,
                 netRestricted: networkMode == 2,
                 localNetwork: !lanIsolated,
                 angle: false,
-                toolSearchRoots: toolSearchRoots()
+                tweakSettings: tweakSettings,
+                toolSearchRoots: roots
             )
             appendLog("Booting \(displayName(for: entry)) (\(entry.board)-\(entry.build))…")
             Task.detached { [weak self] in
@@ -413,6 +576,9 @@
                     try await session.start(options: opts)
                     scheduleOnMain {
                         self?.appendLog("Live QEMU active for \(entry.board)-\(entry.build)")
+                        if let self, !self.hardwareKeyboard {
+                            session.setHardwareKeyboard(false)
+                        }
                         self?.notifyChanged()
                     }
                 } catch {
@@ -425,10 +591,30 @@
         }
 
         private func syncSessionSnapshot() {
-            guard let session = selectedSession else { return }
+            guard let session = selectedSession else {
+                installedApps = []
+                appsStatus = "Device shut down"
+                hiddenApps = []
+                snapshots = []
+                modemStatus = nil
+                sentSMS = []
+                isWalkingGPS = false
+                return
+            }
             let snap = session.snapshot
             installedApps = snap.apps
+            appsStatus = snap.appsStatus
+            hiddenApps = snap.hiddenApps
+            activeAccessibility = snap.activeAccessibility
+            tweakSettings = snap.tweakSettings
+            modemStatus = snap.modemStatus
+            sentSMS = snap.sentSMS
+            isWalkingGPS = snap.isWalkingGPS
+            audioMuted = snap.isMuted
             snapshots = snap.snapshots
+            if snap.vibrationSerial != 0 && snap.vibrationSerial != lastVibrationSerial {
+                lastVibrationSerial = snap.vibrationSerial
+            }
             if !snap.transferStatus.isEmpty && snap.transferStatus != lastTransferStatus {
                 lastTransferStatus = snap.transferStatus
                 showToast(snap.transferStatus)
@@ -439,12 +625,14 @@
         func stopSelectedDevice() {
             guard let id = selectedEntry?.id else { return }
             if isRecording { toggleRecording() }
+            releaseHeldKeys()
             sessions[id]?.stop()
             sessions.removeValue(forKey: id)
             isPaused = false
             isSleeping = false
             lastAgentAlive = false
             installedApps = []
+            hiddenApps = []
             guestFiles = []
             showToast("Device shut down")
         }
@@ -473,18 +661,44 @@
             showToast("Device erased")
         }
 
-        // MARK: - Hardware Controls & Sensors
+        // MARK: - Hardware Controls, Keyboard, Audio, Sensors, Carrier & Accessibility
 
         func pressHome() { selectedSession?.tapButton(0) }
         func pressLock() { selectedSession?.tapButton(1) }
         func pressVolUp() { selectedSession?.tapButton(2) }
         func pressVolDown() { selectedSession?.tapButton(3) }
-        func toggleMute() { selectedSession?.tapButton(4) }
+        func toggleRingerSwitch() { selectedSession?.tapButton(4) }
         func shakeDevice() { selectedSession?.shake() }
+
+        func setAudioMuted(_ muted: Bool) {
+            audioMuted = muted
+            selectedSession?.setMuted(muted)
+            notifyChanged()
+        }
+
+        func setHardwareKeyboardConnected(_ connected: Bool) {
+            hardwareKeyboard = connected
+            if !connected { releaseHeldKeys() }
+            selectedSession?.setHardwareKeyboard(connected)
+            notifyChanged()
+        }
+
+        private func releaseHeldKeys() {
+            guard let session = selectedSession else {
+                _ = heldKeys.releaseAll()
+                return
+            }
+            for code in heldKeys.releaseAll() {
+                session.sendKey(macKeyCode: Int(code), down: false)
+            }
+        }
 
         func rotate(delta: Int) {
             rotationSteps = ((rotationSteps + delta) % 4 + 4) % 4
             selectedSession?.setOrientation(rotationSteps)
+            if let stage = stageWidget {
+                ltg_stage_set_frame(stage, nil, 0, 0, Int32(rotationSteps), isSleeping ? 1 : 0)
+            }
             notifyChanged()
         }
 
@@ -500,11 +714,7 @@
         func setGPS(lat: Double, lon: Double) {
             gpsLat = lat
             gpsLon = lon
-            if let session = selectedSession {
-                Task.detached {
-                    _ = await session.modemSet(property: "gps", value: String(format: "%.6f,%.6f", lat, lon))
-                }
-            }
+            selectedSession?.setGPSLocation(latitude: lat, longitude: lon)
             showToast(String(format: "Location set to %.4f, %.4f", lat, lon))
         }
 
@@ -512,17 +722,37 @@
             setGPS(lat: gpsLat + dLat, lon: gpsLon + dLon)
         }
 
+        func toggleGPSWalk() {
+            guard let session = selectedSession, session.isRunning else {
+                showToast("Boot the device first")
+                return
+            }
+            session.toggleGPSWalk(latitude: gpsLat, longitude: gpsLon)
+            isWalkingGPS = session.snapshot.isWalkingGPS
+            showToast(isWalkingGPS ? "Walking GPS circle" : "Stopped GPS walk")
+        }
+
         func sendSMS(sender: String, body: String) {
             guard !body.isEmpty, let session = selectedSession else { return }
-            let from = sender.isEmpty ? "+1 (555) 014-2009" : sender
-            Task.detached {
-                _ = await session.modemSet(property: "sms", value: "\(from)|\(body)")
-            }
+            let from = sender.isEmpty ? "+15555550100" : sender
+            session.sendIncomingSMS(sender: from, text: body)
             showToast("SMS delivered")
         }
 
-        func setCarrier(name: String, signal: Int, dataType: String) {
-            selectedSession?.setCarrier(name: name, signal: signal, dataType: dataType)
+        func applyCarrierNetwork(
+            name: String,
+            mccMNC: String,
+            signal: Int,
+            registered: Bool,
+            simPresent: Bool
+        ) {
+            selectedSession?.applyCarrierNetwork(
+                carrier: name,
+                mccMNC: mccMNC,
+                registered: registered,
+                simPresent: simPresent,
+                bars: signal
+            )
             showToast("Carrier updated")
         }
 
@@ -531,18 +761,117 @@
             showToast(action == "incoming" ? "Incoming call simulated" : "Call \(action)")
         }
 
-        func applyTweak(_ tweak: Tweak, enabled: Bool) {
+        // MARK: - Tweaks, Time Machine, Hidden Apps & Accessibility
+
+        func setTweak(_ tweak: Tweak, enabled: Bool) {
             let ver = selectedEntry?.version ?? "3.1.3"
-            selectedSession?.applyTweak(tweak, enabled: enabled, iosVersion: ver)
+            if let session = selectedSession {
+                session.applyTweak(tweak, enabled: enabled, iosVersion: ver)
+            } else {
+                if enabled { tweakSettings.on.insert(tweak) } else { tweakSettings.on.remove(tweak) }
+                notifyChanged()
+            }
         }
+
+        func setCoreAnimationColor(_ color: CoreAnimationColor?) {
+            let ver = selectedEntry?.version ?? "3.1.3"
+            if let session = selectedSession {
+                session.updateTweakSettings(
+                    { s in
+                        if let color {
+                            s.on.insert(.coreAnimationColors)
+                            s.coreAnimationColor = color
+                        } else {
+                            s.on.remove(.coreAnimationColors)
+                        }
+                    },
+                    iosVersion: ver,
+                    statusLabel: color.map { "Core Animation: \($0.title)" } ?? "Core Animation Colors off"
+                )
+            } else {
+                if let color {
+                    tweakSettings.on.insert(.coreAnimationColors)
+                    tweakSettings.coreAnimationColor = color
+                } else {
+                    tweakSettings.on.remove(.coreAnimationColors)
+                }
+                notifyChanged()
+            }
+        }
+
+        func setTimeMachineMacworld(_ enabled: Bool) {
+            if enabled {
+                tweakSettings.on.insert(.timeMachine)
+                tweakSettings.clock = TweakSettings.macworld2007
+            } else {
+                tweakSettings.on.remove(.timeMachine)
+            }
+            if let session = selectedSession {
+                session.updateTweakSettings(
+                    { s in
+                        if enabled {
+                            s.on.insert(.timeMachine)
+                            s.clock = TweakSettings.macworld2007
+                        } else {
+                            s.on.remove(.timeMachine)
+                        }
+                    },
+                    iosVersion: selectedEntry?.version,
+                    statusLabel: enabled ? "Time Machine set for next boot" : "Time Machine disabled"
+                )
+            } else {
+                showToast(enabled ? "Time Machine (Jan 9, 2007) set for next boot" : "Time Machine off")
+            }
+        }
+
+        func refreshHiddenApps() {
+            selectedSession?.refreshHiddenApps()
+        }
+
+        func openHiddenApp(_ app: HiddenApp) {
+            selectedSession?.openHiddenApp(app)
+        }
+
+        func setAccessibility(_ feature: AccessibilityFeature, enabled: Bool) {
+            let ver = selectedEntry?.version ?? "3.1.3"
+            selectedSession?.setAccessibility(feature, enabled: enabled, iosVersion: ver)
+        }
+
+        // MARK: - Drag-and-Drop, IPSW Import & Firmware Preparation
 
         func handleDroppedOrPickedFile(_ path: String) {
             let lower = path.lowercased()
             if lower.hasSuffix(".ipa") {
                 installLocalIPA(path: path)
+            } else if lower.hasSuffix(".ipsw") {
+                jobs.importIPSW(URL(fileURLWithPath: path), for: selectedEntry)
+                showToast("Importing \(URL(fileURLWithPath: path).lastPathComponent)…")
             } else {
                 selectedSession?.importMedia(at: URL(fileURLWithPath: path))
             }
+        }
+
+        func pickAndImportIPSW(for entry: FirmwareCatalog.Entry? = nil) {
+            let target = entry ?? selectedEntry
+            let box = Unmanaged.passRetained(
+                FilePickBox { [weak self] path in
+                    guard let self else { return }
+                    if let target {
+                        self.libraryModel.add([target.id])
+                        self.selectDevice(target.id)
+                    }
+                    self.jobs.importIPSW(URL(fileURLWithPath: path), for: target)
+                    self.showToast("Importing \(URL(fileURLWithPath: path).lastPathComponent)…")
+                }
+            ).toOpaque()
+            ltg_pick_file_open(
+                stageWidget,
+                "Import Apple Firmware (.ipsw)",
+                { cstr, ud in
+                    guard let ud else { return }
+                    let b = Unmanaged<FilePickBox>.fromOpaque(ud).takeRetainedValue()
+                    if let cstr { b.fn(String(cString: cstr)) }
+                }, box)
         }
 
         func pickAndInstallIPA() {
@@ -569,7 +898,7 @@
             ).toOpaque()
             ltg_pick_file_open(
                 stageWidget,
-                "Import Photo or Media",
+                "Import Photo, Song, or Video",
                 { cstr, ud in
                     guard let ud else { return }
                     let b = Unmanaged<FilePickBox>.fromOpaque(ud).takeRetainedValue()
@@ -616,7 +945,7 @@
             }
         }
 
-        // MARK: - Apps, Store, Files, Snapshots, Diagnostics
+        // MARK: - Apps & Store
 
         func refreshGuestApps() {
             selectedSession?.refreshInstalledApps()
@@ -630,6 +959,15 @@
         func uninstallGuestApp(_ bundleID: String) {
             selectedSession?.uninstallApp(bundleID: bundleID)
             showToast("Removing \(bundleID)…")
+        }
+
+        func isAppInstalled(bundleID: String?, name: String) -> GuestAppInfo? {
+            if let bid = bundleID, !bid.isEmpty,
+                let exact = installedApps.first(where: { $0.bundleID.caseInsensitiveCompare(bid) == .orderedSame })
+            {
+                return exact
+            }
+            return installedApps.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame })
         }
 
         func installLocalIPA(path: String) {
@@ -671,12 +1009,14 @@
                 return
             }
             let url = app.downloadURL
+            let cacheDir = stateRootURL.appendingPathComponent("Apps", isDirectory: true)
+            try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
             showToast("Downloading \(app.name)…")
             Task.detached { [weak self] in
                 do {
                     let (tmpURL, _) = try await URLSession.shared.download(from: url)
-                    let dst = FileManager.default.temporaryDirectory
-                        .appendingPathComponent("lt-\(UUID().uuidString).ipa")
+                    let safeName = app.name.replacingOccurrences(of: "/", with: "_")
+                    let dst = cacheDir.appendingPathComponent("\(safeName)-\(app.version ?? "1.0").ipa")
                     try? FileManager.default.removeItem(at: dst)
                     try FileManager.default.moveItem(at: tmpURL, to: dst)
                     scheduleOnMain {
@@ -690,22 +1030,54 @@
             }
         }
 
+        // MARK: - Full Guest File Browser (Containers, Free Space, Upload, Save As, Mkdir, Rename, Delete)
+
+        func selectFileContainer(_ index: Int) {
+            guard index >= 0, index < fileContainers.count else { return }
+            selectedContainerIndex = index
+            listGuestFiles(path: fileContainers[index].rootPath)
+        }
+
+        func setShowHiddenFiles(_ show: Bool) {
+            showHiddenFiles = show
+            listGuestFiles(path: guestFilesPath)
+        }
+
         func listGuestFiles(path: String? = nil) {
-            guard let session = selectedSession, let link = session.link, session.isRunning else { return }
+            guard let session = selectedSession, let link = session.link, session.isRunning else {
+                guestFilesStatus = "Boot the device to browse files"
+                notifyChanged()
+                return
+            }
             let target = path ?? guestFilesPath
             guestFilesPath = target
             guestFilesStatus = "Loading…"
             notifyChanged()
             let cache = session.agentCache
+            let showHidden = showHiddenFiles
             Task.detached { [weak self] in
                 do {
                     let agent = GuestAgent(link: link, cache: cache)
-                    let out = try await agent.spawn(["/bin/ls", "-la", target])
-                    let entries = Self.parseLsOutput(String(decoding: out, as: UTF8.self), dir: target)
+                    let containers = await GuestAppTools.listFileContainers(agent: agent)
+                    let entries = try await GuestAppTools.listFiles(
+                        agent: agent,
+                        path: target,
+                        showHidden: showHidden
+                    )
+                    let freeBytes = await GuestAppTools.freeSpaceBytes(agent: agent, path: target)
                     scheduleOnMain {
-                        self?.guestFiles = entries
-                        self?.guestFilesStatus = entries.isEmpty ? "Empty folder" : "\(entries.count) items"
-                        self?.notifyChanged()
+                        guard let self else { return }
+                        self.fileContainers = containers
+                        if self.selectedContainerIndex >= containers.count {
+                            self.selectedContainerIndex = 0
+                        }
+                        self.guestFiles = entries
+                        self.guestFreeSpaceBytes = freeBytes
+                        let freeText =
+                            freeBytes.map { " · \(CrossPlatformStorageActions.formatBytes($0)) free" } ?? ""
+                        self.guestFilesStatus =
+                            (entries.isEmpty ? "Empty folder" : "\(entries.count) items") + freeText
+                        self.notifyChanged()
                     }
                 } catch {
                     scheduleOnMain {
@@ -716,59 +1088,184 @@
             }
         }
 
-        private nonisolated static func parseLsOutput(_ text: String, dir: String) -> [GuestFileInfo] {
-            var out: [GuestFileInfo] = []
-            let prefix = dir.hasSuffix("/") ? dir : (dir + "/")
-            for line in text.split(separator: "\n") {
-                let parts = line.split(
-                    maxSplits: 8, omittingEmptySubsequences: true, whereSeparator: { $0 == " " || $0 == "\t" })
-                guard parts.count >= 9 else { continue }
-                let perm = String(parts[0])
-                let name = String(parts[8])
-                if name == "." || name == ".." { continue }
-                let isDir = perm.hasPrefix("d")
-                let size = Int64(parts[4]) ?? 0
-                out.append(GuestFileInfo(name: name, path: prefix + name, isDir: isDir, size: size))
+        func navigateFilesUp() {
+            let root =
+                (selectedContainerIndex < fileContainers.count)
+                ? fileContainers[selectedContainerIndex].rootPath : "/"
+            if guestFilesPath == root || guestFilesPath == "/" {
+                listGuestFiles(path: root)
+                return
             }
-            return out.sorted { ($0.isDir ? 0 : 1, $0.name.lowercased()) < ($1.isDir ? 0 : 1, $1.name.lowercased()) }
+            let parent = URL(fileURLWithPath: guestFilesPath).deletingLastPathComponent().path
+            let clamped = parent.count < root.count ? root : parent
+            listGuestFiles(path: clamped.isEmpty ? "/" : clamped)
         }
 
-        func navigateFilesUp() {
-            let parent = URL(fileURLWithPath: guestFilesPath).deletingLastPathComponent().path
-            listGuestFiles(path: parent.isEmpty ? "/" : parent)
+        func uploadFileToCurrentGuestFolder() {
+            guard let session = selectedSession, let link = session.link, session.isRunning else {
+                showToast("Boot the device first")
+                return
+            }
+            let targetDir = guestFilesPath
+            let cache = session.agentCache
+            let box = Unmanaged.passRetained(
+                FilePickBox { [weak self] localPath in
+                    let srcURL = URL(fileURLWithPath: localPath)
+                    guard let data = try? Data(contentsOf: srcURL) else {
+                        self?.showToast("Couldn’t read \(srcURL.lastPathComponent)")
+                        return
+                    }
+                    let dstPath =
+                        targetDir == "/"
+                        ? "/\(srcURL.lastPathComponent)"
+                        : "\(targetDir)/\(srcURL.lastPathComponent)"
+                    self?.showToast("Uploading \(srcURL.lastPathComponent)…")
+                    Task.detached { [weak self] in
+                        do {
+                            let agent = GuestAgent(link: link, cache: cache)
+                            try await agent.put(dstPath, mode: 0o644, data)
+                            if dstPath.hasPrefix("/var/mobile") {
+                                try? await agent.chown(501, 501, dstPath)
+                            }
+                            scheduleOnMain {
+                                self?.showToast("Uploaded \(srcURL.lastPathComponent)")
+                                self?.listGuestFiles(path: targetDir)
+                            }
+                        } catch {
+                            scheduleOnMain {
+                                self?.showToast("Upload failed: \(error.localizedDescription)")
+                            }
+                        }
+                    }
+                }
+            ).toOpaque()
+            ltg_pick_file_open(
+                stageWidget,
+                "Upload File to Device",
+                { cstr, ud in
+                    guard let ud else { return }
+                    let b = Unmanaged<FilePickBox>.fromOpaque(ud).takeRetainedValue()
+                    if let cstr { b.fn(String(cString: cstr)) }
+                }, box)
         }
 
         func pullGuestFile(_ entry: GuestFileInfo) {
             guard let session = selectedSession, let link = session.link else { return }
-            let outDir = URL(fileURLWithPath: resolvedScreenshotFolder)
-            try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
-            let dst = outDir.appendingPathComponent(entry.name)
-            showToast("Saving \(entry.name)…")
+            let cache = session.agentCache
+            let box = Unmanaged.passRetained(
+                FilePickBox { [weak self] dstPath in
+                    let dst = URL(fileURLWithPath: dstPath)
+                    self?.showToast("Saving \(entry.name)…")
+                    Task.detached { [weak self] in
+                        do {
+                            let agent = GuestAgent(link: link, cache: cache)
+                            if let data = try await agent.get(entry.path, limit: 128 * 1024 * 1024) {
+                                try data.write(to: dst)
+                                scheduleOnMain {
+                                    self?.showToast("Saved \(dst.lastPathComponent)")
+                                }
+                            } else {
+                                scheduleOnMain {
+                                    self?.showToast("File not found: \(entry.name)")
+                                }
+                            }
+                        } catch {
+                            scheduleOnMain {
+                                self?.showToast("Save failed: \(error.localizedDescription)")
+                            }
+                        }
+                    }
+                }
+            ).toOpaque()
+            ltg_pick_file_save(
+                stageWidget,
+                "Save File From Device",
+                entry.name,
+                { cstr, ud in
+                    guard let ud else { return }
+                    let b = Unmanaged<FilePickBox>.fromOpaque(ud).takeRetainedValue()
+                    if let cstr { b.fn(String(cString: cstr)) }
+                }, box)
+        }
+
+        func makeGuestFolder(named name: String) {
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, let session = selectedSession, let link = session.link else { return }
+            let dir = guestFilesPath
+            let full = dir == "/" ? "/\(trimmed)" : "\(dir)/\(trimmed)"
             let cache = session.agentCache
             Task.detached { [weak self] in
                 do {
                     let agent = GuestAgent(link: link, cache: cache)
-                    if let data = try await agent.get(entry.path, limit: 64 * 1024 * 1024) {
-                        try data.write(to: dst)
-                        scheduleOnMain {
-                            self?.showToast("Saved \(entry.name) to \(outDir.lastPathComponent)")
-                        }
-                    } else {
-                        scheduleOnMain {
-                            self?.showToast("File not found: \(entry.name)")
-                        }
+                    try await GuestAppTools.makeFolder(agent: agent, path: full)
+                    scheduleOnMain {
+                        self?.showToast("Created folder \(trimmed)")
+                        self?.listGuestFiles(path: dir)
                     }
                 } catch {
                     scheduleOnMain {
-                        self?.showToast("Save failed: \(error.localizedDescription)")
+                        self?.showToast("New folder failed: \(error.localizedDescription)")
                     }
                 }
             }
         }
 
+        func renameGuestFile(_ entry: GuestFileInfo, to newName: String) {
+            let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, let session = selectedSession, let link = session.link else { return }
+            let parent = URL(fileURLWithPath: entry.path).deletingLastPathComponent().path
+            let dst = parent == "/" ? "/\(trimmed)" : "\(parent)/\(trimmed)"
+            let dir = guestFilesPath
+            let cache = session.agentCache
+            Task.detached { [weak self] in
+                do {
+                    let agent = GuestAgent(link: link, cache: cache)
+                    try await GuestAppTools.renameFile(agent: agent, from: entry.path, to: dst)
+                    scheduleOnMain {
+                        self?.showToast("Renamed to \(trimmed)")
+                        self?.listGuestFiles(path: dir)
+                    }
+                } catch {
+                    scheduleOnMain {
+                        self?.showToast("Rename failed: \(error.localizedDescription)")
+                    }
+                }
+            }
+        }
+
+        func deleteGuestFile(_ entry: GuestFileInfo) {
+            guard let session = selectedSession, let link = session.link else { return }
+            let dir = guestFilesPath
+            let cache = session.agentCache
+            Task.detached { [weak self] in
+                do {
+                    let agent = GuestAgent(link: link, cache: cache)
+                    try await GuestAppTools.deleteFile(agent: agent, path: entry.path)
+                    scheduleOnMain {
+                        self?.showToast("Deleted \(entry.name)")
+                        self?.listGuestFiles(path: dir)
+                    }
+                } catch {
+                    scheduleOnMain {
+                        self?.showToast("Delete failed: \(error.localizedDescription)")
+                    }
+                }
+            }
+        }
+
+        // MARK: - Snapshots, Console, Bug Report & Diagnostics
+
         func refreshSnapshots() {
             if let session = selectedSession {
                 snapshots = session.snapshot.snapshots
+            } else if let entry = selectedEntry {
+                let snapDir = overlayDirectory(for: entry).appendingPathComponent("snapshots", isDirectory: true)
+                let names =
+                    (try? FileManager.default.contentsOfDirectory(atPath: snapDir.path))?
+                    .filter { $0.hasSuffix(".snap") }
+                    .map { String($0.dropLast(5)) }
+                    .sorted() ?? []
+                snapshots = names
             } else {
                 snapshots = []
             }
@@ -793,59 +1290,209 @@
             showToast("Restored latest snapshot")
         }
 
+        func currentConsoleText() -> String {
+            let entry = selectedEntry
+            let overlay = entry.map { overlayDirectory(for: $0) }
+            let instLogs = entry.flatMap { host.instance(for: $0)?.paths.logs }
+            let url = console.logURL(
+                source: consoleSource,
+                overlayDir: overlay,
+                instanceLogsDir: instLogs,
+                stateRoot: stateRootURL
+            )
+            let text = console.read(url: url, filter: consoleFilter)
+            if !text.isEmpty { return text }
+            if consoleSource == .lightTouch && consoleFilter.isEmpty && !sessionLog.isEmpty {
+                return sessionLog.suffix(40).joined(separator: "\n")
+            }
+            return "No log entries."
+        }
+
+        func clearCurrentConsole() {
+            let entry = selectedEntry
+            let overlay = entry.map { overlayDirectory(for: $0) }
+            let instLogs = entry.flatMap { host.instance(for: $0)?.paths.logs }
+            let url = console.logURL(
+                source: consoleSource,
+                overlayDir: overlay,
+                instanceLogsDir: instLogs,
+                stateRoot: stateRootURL
+            )
+            console.clear(url: url)
+            if consoleSource == .lightTouch {
+                sessionLog.removeAll()
+            }
+            notifyChanged()
+        }
+
+        func copyBugReportInfo() {
+            guard let entry = selectedEntry else { return }
+            let tweaks = Tweak.allCases.filter { tweakSettings.isOn($0) }.map(\.title)
+            let ax = AccessibilityFeature.allCases
+                .filter { activeAccessibility.contains($0) }
+                .map { $0.title(version: entry.version) }
+            let proxyDesc: String? =
+                switch networkMode {
+                case 1: "archive (\(waybackDate))"
+                case 2: "off"
+                default: nil
+                }
+            let text = GuestAppTools.bugReportText(
+                deviceName: displayName(for: entry),
+                board: entry.board,
+                iosVersion: entry.version,
+                build: entry.build,
+                state: isRunning ? "Running" : "Stopped",
+                webProxyMode: proxyDesc,
+                activeTweaks: tweaks,
+                activeAccessibility: ax,
+                baseDirectoryURL: baseDirectory(for: entry),
+                appLogURL: stateRootURL.appendingPathComponent("app.log")
+            )
+            if let stage = stageWidget {
+                ltg_clipboard_set_text(stage, text)
+            }
+            showToast("Copied bug report info")
+        }
+
         func exportDiagnostics() {
-            let outDir = URL(fileURLWithPath: resolvedScreenshotFolder)
-            try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
-            let zipURL = outDir.appendingPathComponent(
-                "LightTouch-diagnostics-\(Int(Date().timeIntervalSince1970)).zip")
             guard let session = selectedSession, let entry = selectedEntry else {
                 showToast("Boot a device to export diagnostics")
                 return
             }
+            let defaultName = "LightTouch-diagnostics-\(Int(Date().timeIntervalSince1970)).zip"
             let name = displayName(for: entry)
             let ver = entry.version
             let build = entry.build
-            Task.detached { [weak self] in
-                do {
-                    try await session.exportDiagnostics(
-                        to: zipURL,
-                        deviceName: name,
-                        iosVersion: ver,
-                        build: build
-                    )
-                    scheduleOnMain {
-                        self?.showToast("Exported \(zipURL.lastPathComponent)")
-                    }
-                } catch {
-                    scheduleOnMain {
-                        self?.showToast("Diagnostics export failed: \(error.localizedDescription)")
+            let appLog = stateRootURL.appendingPathComponent("app.log")
+            let appLogs = FileManager.default.fileExists(atPath: appLog.path) ? [appLog] : []
+            let box = Unmanaged.passRetained(
+                FilePickBox { [weak self] dstPath in
+                    let zipURL = URL(fileURLWithPath: dstPath)
+                    Task.detached { [weak self] in
+                        do {
+                            try await session.exportDiagnostics(
+                                to: zipURL,
+                                appLogs: appLogs,
+                                deviceName: name,
+                                iosVersion: ver,
+                                build: build
+                            )
+                            scheduleOnMain {
+                                self?.showToast("Exported \(zipURL.lastPathComponent)")
+                            }
+                        } catch {
+                            scheduleOnMain {
+                                self?.showToast("Diagnostics export failed: \(error.localizedDescription)")
+                            }
+                        }
                     }
                 }
-            }
+            ).toOpaque()
+            ltg_pick_file_save(
+                stageWidget,
+                "Export Diagnostics Archive",
+                defaultName,
+                { cstr, ud in
+                    guard let ud else { return }
+                    let b = Unmanaged<FilePickBox>.fromOpaque(ud).takeRetainedValue()
+                    if let cstr { b.fn(String(cString: cstr)) }
+                }, box)
         }
 
-        // MARK: - Capture (Screenshot & Screen Recording)
+        // MARK: - Capture (Screenshot, Save As, Copy to Clipboard & Screen Recording)
+
+        private func captureCurrentBGRA(includeBezel: Bool) -> (data: Data, width: Int, height: Int)? {
+            if let stage = stageWidget {
+                var rawPtr: UnsafeMutablePointer<UInt8>?
+                var w: Int32 = 0
+                var h: Int32 = 0
+                if ltg_stage_capture_bgra(stage, includeBezel ? 1 : 0, &rawPtr, &w, &h) != 0,
+                    let ptr = rawPtr, w > 0, h > 0
+                {
+                    let data = Data(bytes: ptr, count: Int(w) * Int(h) * 4)
+                    ltg_free_buffer(ptr)
+                    return (data, Int(w), Int(h))
+                }
+            }
+            if let session = selectedSession, let frame = session.copyLatestFrame(), !frame.data.isEmpty {
+                let rotated = CaptureTransform.rotateBGRA(
+                    frame.data,
+                    width: frame.width,
+                    height: frame.height,
+                    clockwiseQuarterTurns: rotationSteps
+                )
+                return (rotated.data, rotated.width, rotated.height)
+            }
+            return nil
+        }
+
+        private func defaultCaptureBaseName() -> String {
+            let df = DateFormatter()
+            df.dateFormat = "yyyyMMdd-HHmmss"
+            let safe = (selectedEntry.map { displayName(for: $0) } ?? "Light Touch")
+                .replacingOccurrences(of: "/", with: "_")
+            return "\(safe)-\(df.string(from: Date()))"
+        }
 
         func takeScreenshot() {
-            guard let session = selectedSession,
-                let frame = session.copyLatestFrame(),
-                !frame.data.isEmpty
-            else {
+            guard let cap = captureCurrentBGRA(includeBezel: settings.includeBezelInCapture) else {
                 showToast("No active display frame")
                 return
             }
             let outDir = URL(fileURLWithPath: resolvedScreenshotFolder)
             try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
-            let df = DateFormatter()
-            df.dateFormat = "yyyyMMdd-HHmmss"
-            let safe = (selectedEntry.map { displayName(for: $0) } ?? "LightTouch").replacingOccurrences(
-                of: "/", with: "_")
-            let dst = outDir.appendingPathComponent("\(safe)-\(df.string(from: Date())).png")
-            let ok = frame.data.withUnsafeBytes { ptr -> Int32 in
+            let dst = outDir.appendingPathComponent("\(defaultCaptureBaseName()).png")
+            let ok = cap.data.withUnsafeBytes { ptr -> Int32 in
                 guard let base = ptr.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return 0 }
-                return ltg_save_bgra_png(base, Int32(frame.width), Int32(frame.height), Int32(rotationSteps), dst.path)
+                return ltg_save_bgra_png(base, Int32(cap.width), Int32(cap.height), 0, dst.path)
             }
             showToast(ok != 0 ? "Saved \(dst.lastPathComponent)" : "Screenshot failed")
+        }
+
+        func saveScreenshotAs() {
+            guard let cap = captureCurrentBGRA(includeBezel: settings.includeBezelInCapture) else {
+                showToast("No active display frame")
+                return
+            }
+            let initial = "\(defaultCaptureBaseName()).png"
+            let box = Unmanaged.passRetained(
+                FilePickBox { [weak self] path in
+                    let ok = cap.data.withUnsafeBytes { ptr -> Int32 in
+                        guard let base = ptr.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return 0 }
+                        return ltg_save_bgra_png(base, Int32(cap.width), Int32(cap.height), 0, path)
+                    }
+                    self?.showToast(
+                        ok != 0
+                            ? "Saved \(URL(fileURLWithPath: path).lastPathComponent)"
+                            : "Screenshot failed"
+                    )
+                }
+            ).toOpaque()
+            ltg_pick_file_save(
+                stageWidget,
+                "Save Screenshot As",
+                initial,
+                { cstr, ud in
+                    guard let ud else { return }
+                    let b = Unmanaged<FilePickBox>.fromOpaque(ud).takeRetainedValue()
+                    if let cstr { b.fn(String(cString: cstr)) }
+                }, box)
+        }
+
+        func copyScreenshot() {
+            guard let stage = stageWidget,
+                let cap = captureCurrentBGRA(includeBezel: settings.includeBezelInCapture)
+            else {
+                showToast("No active display frame")
+                return
+            }
+            cap.data.withUnsafeBytes { ptr in
+                if let base = ptr.baseAddress?.assumingMemoryBound(to: UInt8.self) {
+                    ltg_clipboard_set_bgra(stage, base, Int32(cap.width), Int32(cap.height))
+                }
+            }
+            showToast("Copied screenshot to clipboard")
         }
 
         func toggleRecording() {
@@ -859,26 +1506,29 @@
                 }
                 return
             }
-            guard let session = selectedSession,
-                let frame = session.copyLatestFrame(),
-                frame.width > 0, frame.height > 0
+            guard let cap = captureCurrentBGRA(includeBezel: settings.includeBezelInCapture),
+                cap.width > 0, cap.height > 0
             else {
                 showToast("Boot the device before recording")
                 return
             }
             let outDir = URL(fileURLWithPath: resolvedScreenshotFolder)
             try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
-            let df = DateFormatter()
-            df.dateFormat = "yyyyMMdd-HHmmss"
-            let safe = (selectedEntry.map { displayName(for: $0) } ?? "LightTouch").replacingOccurrences(
-                of: "/", with: "_")
-            let dst = outDir.appendingPathComponent("\(safe)-\(df.string(from: Date())).mp4")
-            if recorder.start(to: dst, width: frame.width, height: frame.height, fps: 30) != nil {
+            let dst = outDir.appendingPathComponent("\(defaultCaptureBaseName()).mp4")
+            if recorder.start(to: dst, width: cap.width, height: cap.height, fps: 30) != nil {
                 isRecording = true
+                recorder.writeFrameBGRA(cap.data, srcWidth: cap.width, srcHeight: cap.height)
                 showToast("Recording started")
             } else {
                 showToast("Failed to start screen recorder")
             }
+        }
+
+        func discardRecording() {
+            guard isRecording else { return }
+            recorder.discard()
+            isRecording = false
+            showToast("Recording discarded")
         }
 
         var resolvedScreenshotFolder: String {
@@ -889,7 +1539,7 @@
                 .appendingPathComponent("Pictures/LightTouch", isDirectory: true).path
         }
 
-        // MARK: - Settings & Storage
+        // MARK: - Settings, Storage, Help & Licenses
 
         func saveSettings() {
             settings.save(to: stateRootURL)
@@ -912,13 +1562,186 @@
             showToast("Cleared \(CrossPlatformStorageActions.formatBytes(freed)) of cache")
         }
 
+        func clearCachedApps() {
+            let report = storageReport()
+            var freed: Int64 = 0
+            for item in report.items where item.category == "app" {
+                if CrossPlatformStorageActions.deleteItem(at: item.path, within: stateRootURL) {
+                    freed += item.bytes
+                }
+            }
+            showToast("Removed \(CrossPlatformStorageActions.formatBytes(freed)) of cached apps")
+        }
+
+        func deleteStorageItem(_ item: CrossPlatformStorageItem) {
+            if CrossPlatformStorageActions.deleteItem(at: item.path, within: stateRootURL) {
+                showToast("Removed \(item.name)")
+            }
+        }
+
+        func helpTopics(query: String) -> [CrossPlatformHelpItem] {
+            let devName = selectedEntry.map { displayName(for: $0) } ?? "device"
+            return CrossPlatformHelp.topics(
+                deviceName: devName,
+                query: query,
+                searchRoots: assetSearchRoots()
+            )
+        }
+
+        func aboutCreditsText() -> String {
+            let rich = CrossPlatformHelp.aboutCreditsText(searchRoots: assetSearchRoots())
+            return rich.isEmpty ? CrossPlatformHelp.aboutText : rich
+        }
+
+        func licenses() -> [CrossPlatformLicenseItem] {
+            CrossPlatformHelp.licenses(searchRoots: assetSearchRoots())
+        }
+
+        // MARK: - Keyboard Event Handling (Shortcuts + Apple HID Key Mapping + Clipboard Paste)
+
+        private func handleStageKey(keyval: UInt32, state: UInt32, down: Bool) -> Bool {
+            let ctrl = (state & (1 << 2)) != 0
+            let shift = (state & (1 << 0)) != 0
+
+            if down {
+                if keyval == 0xffbe {  // F1 -> Help
+                    onOpenHelp?()
+                    return true
+                }
+                if keyval == 0xff1b && isRecording {  // Escape -> Discard recording
+                    discardRecording()
+                    return true
+                }
+                if ctrl {
+                    switch keyval {
+                    case 0x76, 0x56:  // Ctrl+V -> Paste host clipboard into guest
+                        pasteHostClipboardToGuest()
+                        return true
+                    case 0x73, 0x53:  // Ctrl+S -> Screenshot (Shift -> Save As)
+                        if shift { saveScreenshotAs() } else { takeScreenshot() }
+                        return true
+                    case 0x63, 0x43:  // Ctrl+Shift+C -> Copy screenshot
+                        if shift {
+                            copyScreenshot()
+                            return true
+                        }
+                    case 0x72, 0x52:  // Ctrl+R -> Record
+                        toggleRecording()
+                        return true
+                    case 0x68, 0x48:  // Ctrl+H -> Home
+                        pressHome()
+                        return true
+                    case 0x6c, 0x4c:  // Ctrl+L -> Lock
+                        pressLock()
+                        return true
+                    case 0xff51:  // Ctrl+Left -> Rotate Left
+                        rotate(delta: -1)
+                        return true
+                    case 0xff53:  // Ctrl+Right -> Rotate Right
+                        rotate(delta: 1)
+                        return true
+                    default:
+                        break
+                    }
+                }
+            }
+
+            guard hardwareKeyboard, let session = selectedSession, session.isRunning else { return false }
+
+            if down && isSleeping && keyval == 0x20 {
+                pressLock()
+                return true
+            }
+
+            if let special = Self.macHIDCodeForSpecialKeyval(keyval) {
+                if down {
+                    heldKeys.press(special)
+                    session.sendKey(macKeyCode: Int(special), down: true)
+                } else if heldKeys.release(special) {
+                    session.sendKey(macKeyCode: Int(special), down: false)
+                }
+                return true
+            }
+
+            if keyval >= 0x20, keyval <= 0x7e, let scalar = UnicodeScalar(keyval) {
+                let ch = Character(scalar)
+                if let mapped = GuestKeyboard.key(for: ch) {
+                    if down {
+                        if mapped.shift {
+                            heldKeys.press(56)
+                            session.sendKey(macKeyCode: 56, down: true)
+                        }
+                        heldKeys.press(mapped.code)
+                        session.sendKey(macKeyCode: Int(mapped.code), down: true)
+                    } else {
+                        if heldKeys.release(mapped.code) {
+                            session.sendKey(macKeyCode: Int(mapped.code), down: false)
+                        }
+                        if heldKeys.release(56) {
+                            session.sendKey(macKeyCode: 56, down: false)
+                        }
+                    }
+                    return true
+                }
+                if down {
+                    session.pasteText(String(ch))
+                    return true
+                }
+            }
+            return false
+        }
+
+        private static func macHIDCodeForSpecialKeyval(_ keyval: UInt32) -> UInt16? {
+            switch keyval {
+            case 0xff08: 51  // BackSpace
+            case 0xff09, 0xfe20: 48  // Tab
+            case 0xff0d, 0xff8d: 36  // Return / KP_Enter
+            case 0xff1b: 53  // Escape
+            case 0xff51: 123  // Left
+            case 0xff53: 124  // Right
+            case 0xff54: 125  // Down
+            case 0xff52: 126  // Up
+            case 0xffff: 117  // Forward Delete
+            case 0xff50: 115  // Home
+            case 0xff57: 119  // End
+            case 0xff55: 116  // Page Up
+            case 0xff56: 121  // Page Down
+            case 0xffe1, 0xffe2: 56  // Shift
+            default: nil
+            }
+        }
+
+        func pasteHostClipboardToGuest() {
+            guard settings.clipboardSyncMode != "off",
+                let stage = stageWidget,
+                let session = selectedSession,
+                session.isRunning
+            else { return }
+            let box = Unmanaged.passRetained(
+                FilePickBox { text in
+                    if !text.isEmpty {
+                        session.pasteText(text)
+                    }
+                }
+            ).toOpaque()
+            ltg_clipboard_read_text(
+                stage,
+                { cstr, ud in
+                    guard let ud else { return }
+                    let b = Unmanaged<FilePickBox>.fromOpaque(ud).takeRetainedValue()
+                    if let cstr { b.fn(String(cString: cstr)) }
+                }, box)
+        }
+
         // MARK: - Live GTK Viewport (gradient.jpeg + per-board bezel PNG + live QEMU screen + touch/pinch/drop)
 
         func ensureViewportWidget() -> UnsafeMutablePointer<GtkWidget> {
             if let existing = stageWidget {
+                ltg_detach_from_parent(existing)
                 return existing
             }
             let stage = ltg_make_device_stage()!
+            _ = g_object_ref_sink(stage)
             self.stageWidget = stage
 
             if let iconDir = findAsset(named: "AppIcon") {
@@ -929,10 +1752,37 @@
             }
             applyBezelForSelectedDevice()
 
-            // Touch + Alt-drag multi-touch pinch
+            if !closeHooked {
+                closeHooked = true
+                let closeRaw = Unmanaged.passRetained(
+                    VoidBox { [weak self] in
+                        guard let self else { return }
+                        if self.isRecording {
+                            _ = self.recorder.stop()
+                            self.isRecording = false
+                        }
+                        for (_, sess) in self.sessions where sess.isRunning {
+                            sess.stop()
+                        }
+                    }
+                ).toOpaque()
+                ltg_connect_root_close(
+                    stage,
+                    { ud in
+                        guard let ud else { return }
+                        Unmanaged<VoidBox>.fromOpaque(ud).takeUnretainedValue().fn()
+                    }, closeRaw)
+            }
+
+            // Touch + Alt-drag multi-touch pinch + Bezel Home button click (phase == 99)
             let touchRaw = Unmanaged.passRetained(
                 StageTouchBox { [weak self] phase, altPinch, nx, ny in
-                    guard let self, let session = self.selectedSession else { return }
+                    guard let self else { return }
+                    if phase == 99 {
+                        self.pressHome()
+                        return
+                    }
+                    guard let session = self.selectedSession else { return }
                     session.sendTouch(phase: Int(phase), x: nx, y: ny)
                     if altPinch != 0 {
                         session.sendTouch2(phase: Int(phase), x: 1.0 - nx, y: 1.0 - ny)
@@ -946,15 +1796,11 @@
                     Unmanaged<StageTouchBox>.fromOpaque(ud).takeUnretainedValue().fn(phase, altPinch, nx, ny)
                 }, touchRaw)
 
-            // Hardware keyboard forwarding
+            // Hardware keyboard forwarding + shortcuts
             let keyRaw = Unmanaged.passRetained(
-                KeyBox { [weak self] keyval, _, _, down in
-                    guard let self, let session = self.selectedSession, session.isRunning else { return false }
-                    if down, keyval >= 0x20, keyval <= 0x7e, let scalar = UnicodeScalar(keyval) {
-                        session.pasteText(String(scalar))
-                        return true
-                    }
-                    return false
+                KeyBox { [weak self] keyval, _, state, down in
+                    guard let self else { return false }
+                    return self.handleStageKey(keyval: keyval, state: state, down: down)
                 }
             ).toOpaque()
             ltg_attach_key(
@@ -964,7 +1810,7 @@
                     return Unmanaged<KeyBox>.fromOpaque(ud).takeUnretainedValue().fn(kv, kc, st, down != 0) ? 1 : 0
                 }, keyRaw)
 
-            // Drag-and-drop .ipa / photos / media onto the device viewport
+            // Drag-and-drop .ipa / .ipsw / photos / songs / videos onto the device viewport
             let dropRaw = Unmanaged.passRetained(
                 FilePickBox { [weak self] path in
                     self?.handleDroppedOrPickedFile(path)
@@ -977,8 +1823,9 @@
                     Unmanaged<FilePickBox>.fromOpaque(ud).takeUnretainedValue().fn(String(cString: cstr))
                 }, dropRaw)
 
-            // Auto-boot first available device and start 30fps live timer
-            if let entry = selectedEntry {
+            let env = ProcessInfo.processInfo.environment
+            let autoBoot = env["LTG_AUTO_BOOT"] == "1" || env["LTG_AUTO_SCREENSHOT"] != nil
+            if autoBoot, let entry = selectedEntry, isBasePrepared(for: entry) {
                 bootDevice(entry)
             }
             startFrameTimerIfNeeded()
@@ -1015,8 +1862,15 @@
                         }
                     }
                     if isRecording {
-                        recorder.writeFrameBGRA(frame.data, srcWidth: frame.width, srcHeight: frame.height)
+                        if let cap = captureCurrentBGRA(includeBezel: settings.includeBezelInCapture) {
+                            recorder.writeFrameBGRA(cap.data, srcWidth: cap.width, srcHeight: cap.height)
+                        } else {
+                            recorder.writeFrameBGRA(frame.data, srcWidth: frame.width, srcHeight: frame.height)
+                        }
                     }
+                }
+                if isRecording && frameCounter % 15 == 0 {
+                    notifyChanged()
                 }
                 if frameCounter % 15 == 0 {
                     let sleeping = session.displaySleeping
@@ -1031,6 +1885,7 @@
                     if snap.agentAlive && !lastAgentAlive {
                         lastAgentAlive = true
                         refreshGuestApps()
+                        refreshHiddenApps()
                         listGuestFiles()
                     } else if !snap.agentAlive && lastAgentAlive {
                         lastAgentAlive = false
@@ -1049,7 +1904,9 @@
                 }
             }
             // Optional headless screenshot hook for automated verification
-            if frameCounter == 90,
+            let targetFrame =
+                ProcessInfo.processInfo.environment["LTG_SCREENSHOT_FRAMES"].flatMap(Int.init) ?? 90
+            if frameCounter == targetFrame,
                 let shotPath = ProcessInfo.processInfo.environment["LTG_AUTO_SCREENSHOT"],
                 !shotPath.isEmpty,
                 let root = stageWidget
