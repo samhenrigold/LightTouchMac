@@ -59,4 +59,18 @@ void ltg_widget_set_visible(GtkWidget *w, int visible);
 void ltg_widget_set_opacity(GtkWidget *w, double opacity);
 void ltg_center_device_picture(GtkWidget *pic);
 
+/* Native GTK4 file picker & file drop */
+typedef void (*ltg_file_cb)(const char *path, void *user_data);
+void ltg_pick_file_open(GtkWidget *anchor, const char *title, ltg_file_cb cb, void *user_data);
+void ltg_attach_file_drop(GtkWidget *widget, ltg_file_cb cb, void *user_data);
+
+/* Photorealistic Cairo device stage: gradient.jpeg + per-board bezel PNG + live rotated QEMU screen */
+typedef void (*ltg_stage_touch_cb)(int phase, int alt_pinch, double nx, double ny, void *user_data);
+GtkWidget *ltg_make_device_stage(void);
+void ltg_stage_set_gradient(GtkWidget *stage, const char *path);
+void ltg_stage_set_bezel(GtkWidget *stage, const char *path, int img_w, int img_h, int cut_x, int cut_y, int cut_w,
+                         int cut_h);
+void ltg_stage_set_frame(GtkWidget *stage, const uint8_t *bgra, int width, int height, int rot_steps, int sleeping);
+void ltg_stage_attach_touch(GtkWidget *stage, ltg_stage_touch_cb cb, void *user_data);
+
 #endif

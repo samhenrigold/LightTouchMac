@@ -12,10 +12,12 @@ public nonisolated struct GuestAppInfo: Sendable, Codable, Equatable, Identifiab
     public var id: String { bundleID }
     public var bundleID: String
     public var name: String
+    public var iconPath: String?
 
-    public init(bundleID: String, name: String) {
+    public init(bundleID: String, name: String, iconPath: String? = nil) {
         self.bundleID = bundleID
         self.name = name
+        self.iconPath = iconPath
     }
 }
 
@@ -112,6 +114,17 @@ public nonisolated enum GuestAppTools {
     /// Parses `com.apple.mobile.installation.plist` bytes and returns ONLY User-installed apps,
     /// matching the Mac app's Installed list (excluding Apple system apps).
     public static func parseInstalledUserApps(from plistData: Data) -> [GuestAppInfo] {
+        parseInstalledUserAppRecords(from: plistData).map { GuestAppInfo(bundleID: $0.bundleID, name: $0.name) }
+    }
+
+    private struct UserAppRecord {
+        let bundleID: String
+        let name: String
+        let appPath: String?
+        let iconCandidates: [String]
+    }
+
+    private static func parseInstalledUserAppRecords(from plistData: Data) -> [UserAppRecord] {
         guard
             let root = try? PropertyListSerialization.propertyList(from: plistData, format: nil)
                 as? [String: Any],
@@ -119,25 +132,37 @@ public nonisolated enum GuestAppTools {
         else {
             return []
         }
-        var apps: [GuestAppInfo] = []
+        var apps: [UserAppRecord] = []
         apps.reserveCapacity(userDict.count)
         for (key, val) in userDict {
             guard let info = val as? [String: Any] else { continue }
             let bid = (info["CFBundleIdentifier"] as? String) ?? key
+            let appPath = info["Path"] as? String
             let name =
                 (info["CFBundleDisplayName"] as? String)
                 ?? (info["CFBundleName"] as? String)
-                ?? (info["Path"] as? String).map {
+                ?? appPath.map {
                     URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent
                 }
                 ?? bid
-            apps.append(GuestAppInfo(bundleID: bid, name: name))
+            var icons: [String] = []
+            if let f = info["CFBundleIconFile"] as? String, !f.isEmpty {
+                icons.append(f.hasSuffix(".png") ? f : "\(f).png")
+            }
+            if let arr = info["CFBundleIconFiles"] as? [String] {
+                for f in arr where !f.isEmpty {
+                    icons.append(f.hasSuffix(".png") ? f : "\(f).png")
+                }
+            }
+            icons.append(contentsOf: ["Icon@2x.png", "Icon.png", "icon.png", "Icon-72.png"])
+            apps.append(UserAppRecord(bundleID: bid, name: name, appPath: appPath, iconCandidates: icons))
         }
         return apps.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    /// Lists User-installed apps from the running iOS guest.
-    public static func listUserApps(agent: GuestAgent) async throws -> [GuestAppInfo] {
+    /// Lists User-installed apps from the running iOS guest, optionally fetching and caching
+    /// normalized standard PNG icons (decoding Apple CgBI PNGs) into `iconCacheDir`.
+    public static func listUserApps(agent: GuestAgent, iconCacheDir: URL? = nil) async throws -> [GuestAppInfo] {
         guard
             let plistData = try await agent.get(
                 "/var/mobile/Library/Caches/com.apple.mobile.installation.plist",
@@ -146,7 +171,222 @@ public nonisolated enum GuestAppTools {
         else {
             return []
         }
-        return parseInstalledUserApps(from: plistData)
+        let records = parseInstalledUserAppRecords(from: plistData)
+        guard let iconCacheDir else {
+            return records.map { GuestAppInfo(bundleID: $0.bundleID, name: $0.name) }
+        }
+        let fm = FileManager.default
+        try? fm.createDirectory(at: iconCacheDir, withIntermediateDirectories: true)
+
+        var result: [GuestAppInfo] = []
+        result.reserveCapacity(records.count)
+        for rec in records {
+            let safeID = rec.bundleID.replacingOccurrences(of: "/", with: "_")
+            let cachedURL = iconCacheDir.appendingPathComponent("\(safeID).png")
+            if fm.fileExists(atPath: cachedURL.path) {
+                result.append(GuestAppInfo(bundleID: rec.bundleID, name: rec.name, iconPath: cachedURL.path))
+                continue
+            }
+            var iconPath: String? = nil
+            if let appPath = rec.appPath {
+                for cand in rec.iconCandidates {
+                    let remote = "\(appPath)/\(cand)"
+                    if let raw = try? await agent.get(remote, limit: 2 * 1024 * 1024), raw.count > 24 {
+                        let normalized = normalizeApplePNG(raw)
+                        if (try? normalized.write(to: cachedURL, options: .atomic)) != nil {
+                            iconPath = cachedURL.path
+                            break
+                        }
+                    }
+                }
+            }
+            result.append(GuestAppInfo(bundleID: rec.bundleID, name: rec.name, iconPath: iconPath))
+        }
+        return result
+    }
+
+    /// Converts an Apple `CgBI`-crushed PNG (raw deflate + premultiplied BGRA) into a standard
+    /// RGBA PNG readable by WinUI/WIC and GTK/GdkPixbuf. Standard PNGs pass through unchanged.
+    public static func normalizeApplePNG(_ data: Data) -> Data {
+        let pngSig: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+        guard data.count > 33, Array(data.prefix(8)) == pngSig else { return data }
+
+        func readU32BE(_ offset: Int) -> UInt32 {
+            (UInt32(data[offset]) << 24) | (UInt32(data[offset + 1]) << 16)
+                | (UInt32(data[offset + 2]) << 8) | UInt32(data[offset + 3])
+        }
+        func writeU32BE(_ v: UInt32, into out: inout Data) {
+            out.append(contentsOf: [
+                UInt8((v >> 24) & 0xFF), UInt8((v >> 16) & 0xFF),
+                UInt8((v >> 8) & 0xFF), UInt8(v & 0xFF)
+            ])
+        }
+        func appendChunk(type: [UInt8], payload: Data, into out: inout Data) {
+            writeU32BE(UInt32(payload.count), into: &out)
+            var typeAndPayload = Data(type)
+            typeAndPayload.append(payload)
+            out.append(typeAndPayload)
+            writeU32BE(typeAndPayload.crc32(), into: &out)
+        }
+
+        var isCgBI = false
+        var width = 0
+        var height = 0
+        var colorType: UInt8 = 6
+        var idatRaw = Data()
+        var otherChunks: [(type: [UInt8], payload: Data)] = []
+
+        var pos = 8
+        while pos + 12 <= data.count {
+            let len = Int(readU32BE(pos))
+            guard len >= 0, pos + 12 + len <= data.count else { return data }
+            let typeBytes = Array(data[(pos + 4)..<(pos + 8)])
+            let payload = data[(pos + 8)..<(pos + 8 + len)]
+            let typeStr = String(bytes: typeBytes, encoding: .ascii) ?? ""
+            pos += 12 + len
+
+            if typeStr == "CgBI" {
+                isCgBI = true
+                continue
+            }
+            if typeStr == "IHDR", payload.count >= 13 {
+                let b = Array(payload)
+                width = Int((UInt32(b[0]) << 24) | (UInt32(b[1]) << 16) | (UInt32(b[2]) << 8) | UInt32(b[3]))
+                height = Int((UInt32(b[4]) << 24) | (UInt32(b[5]) << 16) | (UInt32(b[6]) << 8) | UInt32(b[7]))
+                colorType = b[9]
+                otherChunks.append((typeBytes, Data(payload)))
+            } else if typeStr == "IDAT" {
+                idatRaw.append(payload)
+            } else {
+                otherChunks.append((typeBytes, Data(payload)))
+                if typeStr == "IEND" { break }
+            }
+        }
+
+        guard isCgBI, width > 0, height > 0, colorType == 6 || colorType == 2,
+            let inflated = try? idatRaw.rawInflated()
+        else {
+            return data
+        }
+
+        let bpp = (colorType == 6) ? 4 : 3
+        let stride = width * bpp
+        guard inflated.count >= height * (1 + stride) else { return data }
+
+        var pixels = Array(inflated)
+        for y in 0..<height {
+            let rowStart = y * (1 + stride) + 1
+            for x in 0..<width {
+                let i = rowStart + x * bpp
+                let b = pixels[i]
+                let g = pixels[i + 1]
+                let r = pixels[i + 2]
+                if bpp == 4 {
+                    let a = pixels[i + 3]
+                    if a > 0 && a < 255 {
+                        pixels[i] = UInt8(min(255, (Int(r) * 255) / Int(a)))
+                        pixels[i + 1] = UInt8(min(255, (Int(g) * 255) / Int(a)))
+                        pixels[i + 2] = UInt8(min(255, (Int(b) * 255) / Int(a)))
+                    } else {
+                        pixels[i] = r
+                        pixels[i + 1] = g
+                        pixels[i + 2] = b
+                    }
+                } else {
+                    pixels[i] = r
+                    pixels[i + 1] = g
+                    pixels[i + 2] = b
+                }
+            }
+        }
+
+        guard let recompressed = try? Data(pixels).zlibDeflated() else { return data }
+        var out = Data(pngSig)
+        for ch in otherChunks {
+            let t = String(bytes: ch.type, encoding: .ascii) ?? ""
+            if t == "IEND" {
+                appendChunk(type: Array("IDAT".utf8), payload: recompressed, into: &out)
+            }
+            appendChunk(type: ch.type, payload: ch.payload, into: &out)
+        }
+        return out
+    }
+
+    /// Imports a local photo, video, or media file into the guest's Photos/Media directory.
+    public static func importMediaFile(agent: GuestAgent, localURL: URL) async throws -> String {
+        let data = try Data(contentsOf: localURL)
+        let ext = localURL.pathExtension.lowercased()
+        let isPhoto = ["png", "jpg", "jpeg", "gif", "bmp", "heic"].contains(ext)
+        let dir = isPhoto ? "/var/mobile/Media/DCIM/100APPLE" : "/var/mobile/Media/Downloads"
+        let fileName =
+            isPhoto
+            ? String(format: "IMG_%04d.%@", Int.random(in: 1000...9999), ext.isEmpty ? "jpg" : ext)
+            : localURL.lastPathComponent
+        let remotePath = "\(dir)/\(fileName)"
+        _ = try? await agent.spawn(["/bin/mkdir", "-p", dir])
+        try await agent.put(remotePath, mode: 0o644, data)
+        try? await agent.chown(501, 501, remotePath)
+        return remotePath
+    }
+
+    /// Applies a stock iOS `Tweak` to a running guest using the same preference domains as Mac.
+    public static func applyTweak(agent: GuestAgent, tweak: Tweak, enabled: Bool, iosVersion: String) async throws {
+        let targetDomain: String
+        let key: String
+        let value: String
+        switch tweak {
+        case .signalNumbers:
+            targetDomain = "com.apple.springboard"
+            key = "SBShowRSSI"
+            value = enabled ? "YES" : "NO"
+        case .keynoteClock:
+            targetDomain = "com.apple.springboard"
+            key = "SBFakeTime"
+            value = enabled ? "YES" : "NO"
+        case .cleanStatusBar:
+            targetDomain = "com.apple.springboard"
+            key = "SBFakeCarrier"
+            value = enabled ? "Carrier" : ""
+        case .slowAnimations:
+            targetDomain = "com.apple.UIKit"
+            key = "UIAnimationDragCoefficient"
+            value = enabled ? "5.0" : "1.0"
+        case .coreAnimationColors:
+            targetDomain = "com.apple.UIKit"
+            key = "CA_COLOR_OPAQUE"
+            value = enabled ? "YES" : "NO"
+        case .emojiEverywhere:
+            targetDomain = "com.apple.Preferences"
+            key = "KeyboardEmojiEverywhere"
+            value = enabled ? "YES" : "NO"
+        case .safariDebug:
+            targetDomain = "com.apple.mobilesafari"
+            key = "ConsoleEnabled"
+            value = enabled ? "YES" : "NO"
+        case .developerSettings, .timeMachine:
+            return
+        }
+        let plistPath = "/var/mobile/Library/Preferences/\(targetDomain).plist"
+        var dict: [String: Any] = [:]
+        if let existing = try? await agent.get(plistPath, limit: 1024 * 1024),
+            let parsed = try? PropertyListSerialization.propertyList(from: existing, format: nil) as? [String: Any]
+        {
+            dict = parsed
+        }
+        if enabled {
+            if value == "YES" {
+                dict[key] = true
+            } else if let dbl = Double(value) {
+                dict[key] = dbl
+            } else {
+                dict[key] = value
+            }
+        } else {
+            dict.removeValue(forKey: key)
+        }
+        let outData = try PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0)
+        try await agent.put(plistPath, mode: 0o600, outData)
+        try? await agent.chown(501, 501, plistPath)
     }
 
     /// Inspects an `.ipa` archive's `Payload/*.app/Info.plist` for its bundle ID and display name.

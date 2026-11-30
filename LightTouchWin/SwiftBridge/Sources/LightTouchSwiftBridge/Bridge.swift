@@ -98,6 +98,7 @@ private struct GuestFileEntryDTO: Codable {
 private struct GuestAppEntryDTO: Codable {
     let bundleID: String
     let name: String
+    let iconPath: String?
 }
 
 private struct GuestStateDTO: Codable {
@@ -1159,8 +1160,11 @@ private final class BridgeContext {
                 return
             }
             do {
-                let userApps = try await GuestAppTools.listUserApps(agent: agent).map {
-                    GuestAppEntryDTO(bundleID: $0.bundleID, name: $0.name)
+                let iconCacheDir = self.stateRootURL
+                    .appendingPathComponent("AppIcons", isDirectory: true)
+                    .appendingPathComponent(deviceID, isDirectory: true)
+                let userApps = try await GuestAppTools.listUserApps(agent: agent, iconCacheDir: iconCacheDir).map {
+                    GuestAppEntryDTO(bundleID: $0.bundleID, name: $0.name, iconPath: $0.iconPath)
                 }
                 lock.withLock {
                     session.apps = userApps
@@ -2313,6 +2317,43 @@ public func ltBridgeSetWayback(
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
         if let s = ctx.stateLock.withLock({ ctx.sessions[did] }) {
             s.webProxy.mode = date.isEmpty ? .direct : .archive(date: date)
+        }
+    }
+}
+
+@_cdecl("lt_bridge_import_media")
+public func ltBridgeImportMedia(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ localPath: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID, let localPath else { return }
+    let did = String(cString: deviceID)
+    let path = String(cString: localPath)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        guard let session = ctx.stateLock.withLock({ ctx.sessions[did] }) else { return }
+        let lock = ctx.stateLock
+        let cb = ctx.callback
+        let ud = ctx.userData
+        let url = URL(fileURLWithPath: path)
+        let name = url.lastPathComponent
+        lock.withLock { session.transferStatus = "Importing \(name)…" }
+        cb?(ud)
+        Task.detached {
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            guard await GuestAppTools.ensureAwake(link: session.link, agent: agent) else {
+                lock.withLock { session.transferStatus = "Import failed: Guest agent unavailable" }
+                cb?(ud)
+                return
+            }
+            do {
+                let remote = try await GuestAppTools.importMediaFile(agent: agent, localURL: url)
+                lock.withLock { session.transferStatus = "Uploaded \(name) to \(remote)" }
+            } catch {
+                lock.withLock { session.transferStatus = "Import failed: \(error.localizedDescription)" }
+            }
+            cb?(ud)
         }
     }
 }

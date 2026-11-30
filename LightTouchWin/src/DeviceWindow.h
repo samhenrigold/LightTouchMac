@@ -1577,6 +1577,18 @@ class DeviceWindow {
         }
         populateInstalled();
 
+        wuxc::CheckBox compatChk;
+        compatChk.Content(winrt::box_value(L"Compatible apps only"));
+        compatChk.IsChecked(m_storeCompatibleOnly);
+        auto onCompatToggle = [this, compatChk](auto const &, auto const &) {
+            m_storeCompatibleOnly = compatChk.IsChecked().GetBoolean();
+            m_lastStoreSignature.clear();
+            RefreshStoreResults();
+        };
+        compatChk.Checked(onCompatToggle);
+        compatChk.Unchecked(onCompatToggle);
+        storeSp.Children().Append(compatChk);
+
         m_storeStatusText = wuxc::TextBlock();
         m_storeStatusText.FontSize(12);
         m_storeStatusText.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
@@ -1647,17 +1659,20 @@ class DeviceWindow {
         auto st = m_app->Bridge().GetStoreResults(m_device.id);
         m_storeStatusText.Text(Utf8ToWide(st.statusText));
 
-        std::string sig = m_device.id + "|" + st.query + "|" + st.statusText + "|" + std::to_string(st.apps.size());
+        std::string sig = m_device.id + "|" + st.query + "|" + st.statusText + "|" +
+                          (m_storeCompatibleOnly ? "1" : "0") + "|" + std::to_string(st.apps.size());
         if (!st.apps.empty()) {
             sig += "|" + st.apps.front().name + "|" + st.apps.back().name;
         }
-        if (sig == m_lastStoreSignature && m_storeListPanel.Children().Size() == st.apps.size()) {
+        if (sig == m_lastStoreSignature) {
             return;
         }
         m_lastStoreSignature = sig;
         m_storeListPanel.Children().Clear();
 
         for (auto const &app : st.apps) {
+            if (m_storeCompatibleOnly && !app.compatible)
+                continue;
             wuxc::Border card;
             card.Background(ThemeBrush(L"CardBackgroundFillColorDefaultBrush"));
             card.BorderBrush(ThemeBrush(L"CardStrokeColorDefaultBrush"));
@@ -1728,10 +1743,20 @@ class DeviceWindow {
             std::wstring wname = Utf8ToWide(app.name);
             bool alreadyInstalled =
                 std::find(m_installedApps.begin(), m_installedApps.end(), wname) != m_installedApps.end();
+            wuxc::StackPanel actSp;
+            actSp.Orientation(wuxc::Orientation::Horizontal);
+            actSp.Spacing(6);
+            actSp.VerticalAlignment(wux::VerticalAlignment::Center);
+
+            wuxc::Button infoBtn;
+            infoBtn.Content(MakeGlyph(L"\uE946", 13));
+            wuxc::ToolTipService::SetToolTip(infoBtn, winrt::box_value(L"App details"));
+            infoBtn.Click([this, app](auto const &, auto const &) { ShowStoreAppDetailsDialog(app); });
+            actSp.Children().Append(infoBtn);
+
             wuxc::Button instBtn;
             instBtn.Content(winrt::box_value(alreadyInstalled ? L"Installed" : L"Get"));
             instBtn.IsEnabled(!alreadyInstalled && app.compatible);
-            instBtn.VerticalAlignment(wux::VerticalAlignment::Center);
             instBtn.Click(
                 [this, instBtn, wname, appName = app.name, url = app.downloadURL](auto const &, auto const &) {
                     instBtn.Content(winrt::box_value(L"Downloading…"));
@@ -1739,8 +1764,10 @@ class DeviceWindow {
                     m_app->Bridge().DownloadStoreIpa(m_device.id, appName, url);
                     AppendLog(L"Downloading " + wname);
                 });
-            wuxc::Grid::SetColumn(instBtn, 2);
-            row.Children().Append(instBtn);
+            actSp.Children().Append(instBtn);
+
+            wuxc::Grid::SetColumn(actSp, 2);
+            row.Children().Append(actSp);
 
             card.Child(row);
             m_storeListPanel.Children().Append(card);
@@ -1813,17 +1840,36 @@ class DeviceWindow {
             row.ColumnDefinitions().Append(cText);
             row.ColumnDefinitions().Append(cAct);
 
-            // Mac AppRowCells parity: 32x32 rounded icon well
+            // Mac AppRowCells parity: 32x32 rounded icon well (real decoded iOS icon when cached)
             wuxc::Border iconWell;
             iconWell.Width(32);
             iconWell.Height(32);
             iconWell.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(6));
             iconWell.Background(ThemeBrush(L"ControlFillColorSecondaryBrush"));
             iconWell.Margin(wux::ThicknessHelper::FromLengths(0, 0, 10, 0));
-            auto glyph = MakeGlyph(L"\uE71D", 15);
-            glyph.HorizontalAlignment(wux::HorizontalAlignment::Center);
-            glyph.VerticalAlignment(wux::VerticalAlignment::Center);
-            iconWell.Child(glyph);
+            bool loadedIcon = false;
+            if (!app.iconPath.empty()) {
+                try {
+                    std::wstring uri = L"file:///" + Utf8ToWide(app.iconPath);
+                    for (auto &ch : uri)
+                        if (ch == L'\\')
+                            ch = L'/';
+                    wuxc::Image img;
+                    img.Width(32);
+                    img.Height(32);
+                    img.Stretch(wuxm::Stretch::UniformToFill);
+                    img.Source(wuxm::Imaging::BitmapImage(wf::Uri(uri)));
+                    iconWell.Child(img);
+                    loadedIcon = true;
+                } catch (...) {
+                }
+            }
+            if (!loadedIcon) {
+                auto glyph = MakeGlyph(L"\uE71D", 15);
+                glyph.HorizontalAlignment(wux::HorizontalAlignment::Center);
+                glyph.VerticalAlignment(wux::VerticalAlignment::Center);
+                iconWell.Child(glyph);
+            }
             wuxc::Grid::SetColumn(iconWell, 0);
             row.Children().Append(iconWell);
 
@@ -2126,6 +2172,53 @@ class DeviceWindow {
                     m_app->Bridge().ModemSet(m_device.id, "carrier", m_carrierDraft);
             });
             car.Children().Append(carrierBox);
+
+            wuxc::Slider sigSlider;
+            sigSlider.Header(winrt::box_value(L"Signal bars (0–5)"));
+            sigSlider.Minimum(0);
+            sigSlider.Maximum(5);
+            sigSlider.StepFrequency(1);
+            sigSlider.Value(5);
+            sigSlider.ValueChanged([this](auto const &, auto const &e) {
+                int bars = static_cast<int>(e.NewValue());
+                m_app->Bridge().ModemSet(m_device.id, "signal", std::to_string(bars));
+            });
+            car.Children().Append(sigSlider);
+
+            wuxc::ComboBox dataCombo;
+            dataCombo.Header(winrt::box_value(L"Data network"));
+            dataCombo.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+            dataCombo.Items().Append(winrt::box_value(L"3G"));
+            dataCombo.Items().Append(winrt::box_value(L"EDGE"));
+            dataCombo.Items().Append(winrt::box_value(L"GPRS"));
+            dataCombo.SelectedIndex(0);
+            dataCombo.SelectionChanged([this, dataCombo](auto const &, auto const &) {
+                static const char *modes[] = {"3G", "EDGE", "GPRS"};
+                int idx = dataCombo.SelectedIndex();
+                if (idx >= 0 && idx < 3)
+                    m_app->Bridge().ModemSet(m_device.id, "data", modes[idx]);
+            });
+            car.Children().Append(dataCombo);
+
+            wuxc::StackPanel callRow;
+            callRow.Orientation(wuxc::Orientation::Horizontal);
+            callRow.Spacing(6);
+            wuxc::Button bRing, bAns, bHang;
+            bRing.Content(winrt::box_value(L"Incoming call"));
+            bRing.Click([this](auto const &, auto const &) {
+                std::string num = m_smsNumberDraft.empty() ? "+1 (555) 014-2009" : m_smsNumberDraft;
+                m_app->Bridge().ModemSet(m_device.id, "call", num);
+                ShowBanner(muxc::InfoBarSeverity::Informational, L"Incoming call simulated", Utf8ToWide(num));
+            });
+            bAns.Content(winrt::box_value(L"Answer"));
+            bAns.Click([this](auto const &, auto const &) { m_app->Bridge().ModemSet(m_device.id, "call", "answer"); });
+            bHang.Content(winrt::box_value(L"Hang up"));
+            bHang.Click(
+                [this](auto const &, auto const &) { m_app->Bridge().ModemSet(m_device.id, "call", "hangup"); });
+            callRow.Children().Append(bRing);
+            callRow.Children().Append(bAns);
+            callRow.Children().Append(bHang);
+            car.Children().Append(callRow);
 
             wuxc::TextBox numBox;
             numBox.Header(winrt::box_value(L"From"));
@@ -2493,6 +2586,41 @@ class DeviceWindow {
         btnRows.Children().Append(eraseBtn);
         sp.Children().Append(btnRows);
 
+        // Stock iOS Tweaks (Mac TweaksPanel parity)
+        wuxc::TextBlock tweaksHdr;
+        tweaksHdr.Text(L"Tweaks");
+        tweaksHdr.FontWeight(wui::Text::FontWeights::SemiBold());
+        sp.Children().Append(tweaksHdr);
+
+        struct TweakItem {
+            char const *domain;
+            char const *key;
+            char const *onVal;
+            char const *offVal;
+            wchar_t const *label;
+        };
+        static const TweakItem kTweaks[] = {
+            {"com.apple.springboard", "SBShowRSSI", "true", "false", L"Signal as Numbers"},
+            {"com.apple.springboard", "SBFakeTime", "true", "false", L"Keynote Clock"},
+            {"com.apple.springboard", "SBFakeCarrier", "Carrier", "", L"Marketing Status Bar"},
+            {"com.apple.UIKit", "UIAnimationDragCoefficient", "5.0", "1.0", L"Slow Animations"},
+            {"com.apple.UIKit", "CA_COLOR_OPAQUE", "true", "false", L"Core Animation Colors"},
+            {"com.apple.Preferences", "KeyboardEmojiEverywhere", "true", "false", L"Emoji Keyboard Everywhere"},
+            {"com.apple.mobilesafari", "ConsoleEnabled", "true", "false", L"Safari Debugging"},
+        };
+        for (auto const &tw : kTweaks) {
+            wuxc::ToggleSwitch ts;
+            ts.Header(winrt::box_value(tw.label));
+            ts.OnContent(winrt::box_value(L"On"));
+            ts.OffContent(winrt::box_value(L"Off"));
+            ts.Toggled([this, dom = std::string(tw.domain), key = std::string(tw.key), onV = std::string(tw.onVal),
+                        offV = std::string(tw.offVal), label = std::wstring(tw.label), ts](auto const &, auto const &) {
+                m_app->Bridge().ApplyTweak(m_device.id, dom, key, ts.IsOn() ? onV : offV);
+                ShowBanner(muxc::InfoBarSeverity::Informational, label, ts.IsOn() ? L"Enabled" : L"Disabled");
+            });
+            sp.Children().Append(ts);
+        }
+
         wuxc::TextBlock logHeader;
         logHeader.Text(L"Session log");
         logHeader.FontWeight(wui::Text::FontWeights::SemiBold());
@@ -2510,6 +2638,38 @@ class DeviceWindow {
     }
 
     // MARK: - Actions (Screenshot, Recording, Full Screen, Drag & Drop, F6 Focus)
+
+    void ShowStoreAppDetailsDialog(StoreAppRecord const &app) {
+        if (m_dialogOpen || !m_rootGrid || !m_rootGrid.XamlRoot())
+            return;
+        m_dialogOpen = true;
+        wuxc::ContentDialog dlg;
+        dlg.XamlRoot(m_rootGrid.XamlRoot());
+        dlg.Title(winrt::box_value(Utf8ToWide(app.name)));
+        dlg.CloseButtonText(L"Close");
+        wuxc::StackPanel sp;
+        sp.Spacing(8);
+        std::string info = "Developer: " + (app.developer.empty() ? "Unknown" : app.developer) +
+                           "\nVersion: " + (app.version.empty() ? "Unknown" : app.version) + "\nCompatibility: " +
+                           (app.compatible ? "Compatible" : (app.reason.empty() ? "Incompatible" : app.reason));
+        if (app.size > 0) {
+            char buf[64];
+            snprintf(buf, sizeof(buf), "\nSize: %.1f MB", static_cast<double>(app.size) / (1024.0 * 1024.0));
+            info += buf;
+        }
+        wuxc::TextBlock tb;
+        tb.Text(Utf8ToWide(info));
+        tb.TextWrapping(wux::TextWrapping::Wrap);
+        tb.IsTextSelectionEnabled(true);
+        sp.Children().Append(tb);
+        dlg.Content(sp);
+        try {
+            auto op = dlg.ShowAsync();
+            op.Completed([this](auto const &, auto const &) { m_dialogOpen = false; });
+        } catch (...) {
+            m_dialogOpen = false;
+        }
+    }
 
     void ShowAboutDialog() {
         if (m_dialogOpen || !m_rootGrid || !m_rootGrid.XamlRoot())
@@ -2691,14 +2851,25 @@ class DeviceWindow {
     }
 
     void HandleDroppedFiles(std::vector<std::wstring> const &files) {
+        auto endsWithCI = [](std::wstring const &s, wchar_t const *ext) {
+            size_t n = wcslen(ext);
+            return s.size() >= n && _wcsicmp(s.c_str() + s.size() - n, ext) == 0;
+        };
         for (auto const &f : files) {
             auto fname = std::filesystem::path(f).filename().wstring();
-            if (f.size() >= 4 && _wcsicmp(f.c_str() + f.size() - 4, L".ipa") == 0) {
+            if (endsWithCI(f, L".ipa")) {
                 m_app->Bridge().InstallIPA(m_device.id, WideToUtf8(f));
                 ShowBanner(muxc::InfoBarSeverity::Informational, L"Installing " + fname, L"");
                 AppendLog(L"Installing IPA: " + f);
+            } else if (endsWithCI(f, L".png") || endsWithCI(f, L".jpg") || endsWithCI(f, L".jpeg") ||
+                       endsWithCI(f, L".gif") || endsWithCI(f, L".bmp") || endsWithCI(f, L".mp3") ||
+                       endsWithCI(f, L".m4a") || endsWithCI(f, L".mp4") || endsWithCI(f, L".mov")) {
+                m_app->Bridge().ImportMedia(m_device.id, WideToUtf8(f));
+                ShowBanner(muxc::InfoBarSeverity::Informational, L"Importing " + fname, L"");
+                AppendLog(L"Importing media: " + f);
             } else {
-                ShowBanner(muxc::InfoBarSeverity::Warning, L"Unsupported file", L"Only .ipa files can be installed.");
+                ShowBanner(muxc::InfoBarSeverity::Warning, L"Unsupported file",
+                           L"Drop .ipa packages or photos/media (.png, .jpg, .mp3, .mp4).");
             }
         }
     }
@@ -3800,4 +3971,5 @@ class DeviceWindow {
     WinScreenRecorder m_recorder;
     wuxc::AppBarButton m_recordBtn{nullptr};
     bool m_dialogOpen = false;
+    bool m_storeCompatibleOnly = false;
 };

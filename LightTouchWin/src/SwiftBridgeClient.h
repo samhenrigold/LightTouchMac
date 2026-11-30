@@ -88,6 +88,7 @@ struct GuestFileEntryRecord {
 struct GuestAppEntryRecord {
     std::string bundleID;
     std::string name;
+    std::string iconPath;
 };
 
 struct GuestStateRecord {
@@ -203,6 +204,7 @@ class SwiftBridgeClient {
         m_aboutText = reinterpret_cast<AboutTextFn>(GetProcAddress(m_mod, "lt_bridge_about_text"));
         m_forceStop = reinterpret_cast<SaveSnapshotFn>(GetProcAddress(m_mod, "lt_bridge_force_stop"));
         m_setWayback = reinterpret_cast<InstallIpaFn>(GetProcAddress(m_mod, "lt_bridge_set_wayback"));
+        m_importMedia = reinterpret_cast<InstallIpaFn>(GetProcAddress(m_mod, "lt_bridge_import_media"));
 
         if (!m_create || !m_getDevices)
             return false;
@@ -605,6 +607,10 @@ class SwiftBridgeClient {
                 GuestAppEntryRecord r;
                 r.bundleID = WideToUtf8(a.GetNamedString(L"bundleID", L""));
                 r.name = WideToUtf8(a.GetNamedString(L"name", L""));
+                if (a.HasKey(L"iconPath") &&
+                    a.GetNamedValue(L"iconPath").ValueType() == winrt::Windows::Data::Json::JsonValueType::String) {
+                    r.iconPath = WideToUtf8(a.GetNamedString(L"iconPath", L""));
+                }
                 out.apps.push_back(std::move(r));
             }
         }
@@ -779,6 +785,11 @@ class SwiftBridgeClient {
             m_setWayback(m_handle, deviceID.c_str(), dateStr.c_str());
     }
 
+    void ImportMedia(std::string const &deviceID, std::string const &localPath) {
+        if (m_handle && m_importMedia)
+            m_importMedia(m_handle, deviceID.c_str(), localPath.c_str());
+    }
+
   private:
     using CreateFn = void *(*)(const char *, const char *, StateCallback, void *);
     using DestroyFn = void (*)(void *);
@@ -898,4 +909,5 @@ class SwiftBridgeClient {
     AboutTextFn m_aboutText = nullptr;
     SaveSnapshotFn m_forceStop = nullptr;
     InstallIpaFn m_setWayback = nullptr;
+    InstallIpaFn m_importMedia = nullptr;
 };

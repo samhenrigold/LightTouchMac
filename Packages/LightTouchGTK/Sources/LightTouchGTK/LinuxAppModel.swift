@@ -26,9 +26,14 @@
         init(_ fn: @escaping () -> Bool) { self.fn = fn }
     }
 
-    private final class TouchBox {
-        let fn: (Int32, Double, Double, Double, Double) -> Void
-        init(_ fn: @escaping (Int32, Double, Double, Double, Double) -> Void) { self.fn = fn }
+    private final class StageTouchBox {
+        let fn: (Int32, Int32, Double, Double) -> Void
+        init(_ fn: @escaping (Int32, Int32, Double, Double) -> Void) { self.fn = fn }
+    }
+
+    private final class FilePickBox {
+        let fn: (String) -> Void
+        init(_ fn: @escaping (String) -> Void) { self.fn = fn }
     }
 
     private final class KeyBox {
@@ -107,8 +112,7 @@
         private var frameCounter: Int = 0
 
         // Live GTK viewport widgets
-        private var viewportOverlay: UnsafeMutablePointer<GtkWidget>?
-        private var screenPicture: UnsafeMutablePointer<GtkWidget>?
+        private var stageWidget: UnsafeMutablePointer<GtkWidget>?
         private var timerStarted: Bool = false
 
         private init() {
@@ -335,10 +339,34 @@
             installedApps = []
             guestFiles = []
             refreshSnapshots()
+            applyBezelForSelectedDevice()
             if let entry = selectedEntry, !isRunning {
                 bootDevice(entry)
             }
             notifyChanged()
+        }
+
+        private func bezelSpec(for board: String) -> (
+            file: String, w: Int32, h: Int32, cx: Int32, cy: Int32, cw: Int32, ch: Int32
+        ) {
+            switch board {
+            case "n45ap": return ("Bezels/shell-1g.png", 734, 1311, 70, 211, 594, 891)
+            case "m68ap", "n88ap": return ("Bezels/shell-iphone2g.png", 383, 729, 33, 130, 320, 480)
+            case "k48ap": return ("Bezels/ipad-frame.png", 852, 1108, 42, 42, 768, 1024)
+            case "n81ap": return ("Bezels/shell-4g.png", 696, 1310, 54, 213, 590, 886)
+            case "n90ap": return ("Bezels/shell-iphone4.png", 730, 1426, 48, 236, 640, 960)
+            case "n42ap": return ("Bezels/shell-iphone5.png", 762, 1599, 65, 236, 640, 1136)
+            default: return ("Bezels/shell.png", 737, 1318, 74, 213, 594, 891)
+            }
+        }
+
+        private func applyBezelForSelectedDevice() {
+            guard let stage = stageWidget else { return }
+            let board = selectedEntry?.board ?? "n72ap"
+            let spec = bezelSpec(for: board)
+            if let path = findAsset(named: spec.file) {
+                ltg_stage_set_bezel(stage, path, spec.w, spec.h, spec.cx, spec.cy, spec.cw, spec.ch)
+            }
         }
 
         func bootSelectedDevice() {
@@ -491,6 +519,74 @@
                 _ = await session.modemSet(property: "sms", value: "\(from)|\(body)")
             }
             showToast("SMS delivered")
+        }
+
+        func setCarrier(name: String, signal: Int, dataType: String) {
+            selectedSession?.setCarrier(name: name, signal: signal, dataType: dataType)
+            showToast("Carrier updated")
+        }
+
+        func simulateCall(action: String, number: String = "") {
+            selectedSession?.simulateCall(action: action, number: number)
+            showToast(action == "incoming" ? "Incoming call simulated" : "Call \(action)")
+        }
+
+        func applyTweak(_ tweak: Tweak, enabled: Bool) {
+            let ver = selectedEntry?.version ?? "3.1.3"
+            selectedSession?.applyTweak(tweak, enabled: enabled, iosVersion: ver)
+        }
+
+        func handleDroppedOrPickedFile(_ path: String) {
+            let lower = path.lowercased()
+            if lower.hasSuffix(".ipa") {
+                installLocalIPA(path: path)
+            } else {
+                selectedSession?.importMedia(at: URL(fileURLWithPath: path))
+            }
+        }
+
+        func pickAndInstallIPA() {
+            let box = Unmanaged.passRetained(
+                FilePickBox { [weak self] path in
+                    self?.installLocalIPA(path: path)
+                }
+            ).toOpaque()
+            ltg_pick_file_open(
+                stageWidget,
+                "Choose .ipa Package",
+                { cstr, ud in
+                    guard let ud else { return }
+                    let b = Unmanaged<FilePickBox>.fromOpaque(ud).takeRetainedValue()
+                    if let cstr { b.fn(String(cString: cstr)) }
+                }, box)
+        }
+
+        func pickAndImportMedia() {
+            let box = Unmanaged.passRetained(
+                FilePickBox { [weak self] path in
+                    self?.selectedSession?.importMedia(at: URL(fileURLWithPath: path))
+                }
+            ).toOpaque()
+            ltg_pick_file_open(
+                stageWidget,
+                "Import Photo or Media",
+                { cstr, ud in
+                    guard let ud else { return }
+                    let b = Unmanaged<FilePickBox>.fromOpaque(ud).takeRetainedValue()
+                    if let cstr { b.fn(String(cString: cstr)) }
+                }, box)
+        }
+
+        func prepareFirmware(_ entry: FirmwareCatalog.Entry) {
+            libraryModel.add([entry.id])
+            selectDevice(entry.id)
+            jobs.downloadAndPrepare(entry)
+            showToast("Preparing \(displayName(for: entry))…")
+        }
+
+        func cancelPreparation(_ entry: FirmwareCatalog.Entry) {
+            jobs.cancel(entry)
+            showToast("Cancelled firmware preparation")
         }
 
         func applyNetworkMode(mode: Int, date: String, lanIsolated: Bool) {
@@ -816,58 +912,38 @@
             showToast("Cleared \(CrossPlatformStorageActions.formatBytes(freed)) of cache")
         }
 
-        // MARK: - Live GTK Viewport (gradient.jpeg + device screen + touch/key + sleep overlay)
+        // MARK: - Live GTK Viewport (gradient.jpeg + per-board bezel PNG + live QEMU screen + touch/pinch/drop)
 
         func ensureViewportWidget() -> UnsafeMutablePointer<GtkWidget> {
-            if let existing = viewportOverlay {
+            if let existing = stageWidget {
                 return existing
             }
-            ltg_load_css(
-                """
-                .lt-device-frame {
-                    background: #0c0d10;
-                    border-radius: 28px;
-                    padding: 18px 14px;
-                    box-shadow: 0 20px 56px rgba(0,0,0,0.65);
-                    border: 1px solid rgba(255,255,255,0.14);
-                }
-                """
-            )
+            let stage = ltg_make_device_stage()!
+            self.stageWidget = stage
 
-            let overlay = ltg_make_viewport_overlay()!
-            self.viewportOverlay = overlay
-
-            // 1. Exact same gradient.jpeg backdrop as Mac and Windows!
             if let gradPath = findAsset(named: "gradient.jpeg") {
-                let bg = ltg_picture_from_file(gradPath, 1)!
-                ltg_overlay_set_child(overlay, bg)
+                ltg_stage_set_gradient(stage, gradPath)
             }
+            applyBezelForSelectedDevice()
 
-            // 2. Centered device bezel + live QEMU framebuffer picture
-            let placeholder = [UInt8](repeating: 16, count: 320 * 480 * 4)
-            let pic = placeholder.withUnsafeBufferPointer { buf in
-                ltg_make_picture_from_bgra(buf.baseAddress, 320, 480)!
-            }
-            self.screenPicture = pic
-            ltg_add_css_class(pic, "lt-device-frame")
-            ltg_center_device_picture(pic)
-
-            // Attach touch drag & hardware keyboard forwarding
+            // Touch + Alt-drag multi-touch pinch
             let touchRaw = Unmanaged.passRetained(
-                TouchBox { [weak self] phase, x, y, w, h in
-                    guard let self, let session = self.selectedSession, w > 1, h > 1 else { return }
-                    let nx = max(0.0, min(1.0, x / w))
-                    let ny = max(0.0, min(1.0, y / h))
+                StageTouchBox { [weak self] phase, altPinch, nx, ny in
+                    guard let self, let session = self.selectedSession else { return }
                     session.sendTouch(phase: Int(phase), x: nx, y: ny)
+                    if altPinch != 0 {
+                        session.sendTouch2(phase: Int(phase), x: 1.0 - nx, y: 1.0 - ny)
+                    }
                 }
             ).toOpaque()
-            ltg_attach_touch(
-                pic,
-                { phase, x, y, w, h, ud in
+            ltg_stage_attach_touch(
+                stage,
+                { phase, altPinch, nx, ny, ud in
                     guard let ud else { return }
-                    Unmanaged<TouchBox>.fromOpaque(ud).takeUnretainedValue().fn(phase, x, y, w, h)
+                    Unmanaged<StageTouchBox>.fromOpaque(ud).takeUnretainedValue().fn(phase, altPinch, nx, ny)
                 }, touchRaw)
 
+            // Hardware keyboard forwarding
             let keyRaw = Unmanaged.passRetained(
                 KeyBox { [weak self] keyval, _, _, down in
                     guard let self, let session = self.selectedSession, session.isRunning else { return false }
@@ -879,20 +955,31 @@
                 }
             ).toOpaque()
             ltg_attach_key(
-                pic,
+                stage,
                 { kv, kc, st, down, ud in
                     guard let ud else { return 0 }
                     return Unmanaged<KeyBox>.fromOpaque(ud).takeUnretainedValue().fn(kv, kc, st, down != 0) ? 1 : 0
                 }, keyRaw)
 
-            ltg_overlay_add_overlay(overlay, pic)
+            // Drag-and-drop .ipa / photos / media onto the device viewport
+            let dropRaw = Unmanaged.passRetained(
+                FilePickBox { [weak self] path in
+                    self?.handleDroppedOrPickedFile(path)
+                }
+            ).toOpaque()
+            ltg_attach_file_drop(
+                stage,
+                { cstr, ud in
+                    guard let ud, let cstr else { return }
+                    Unmanaged<FilePickBox>.fromOpaque(ud).takeUnretainedValue().fn(String(cString: cstr))
+                }, dropRaw)
 
-            // 3. Auto-boot first available device and start 30fps live timer
+            // Auto-boot first available device and start 30fps live timer
             if let entry = selectedEntry {
                 bootDevice(entry)
             }
             startFrameTimerIfNeeded()
-            return overlay
+            return stage
         }
 
         private func startFrameTimerIfNeeded() {
@@ -915,11 +1002,12 @@
         private func onFrameTick() {
             frameCounter += 1
             if let session = selectedSession, session.isRunning {
-                if let frame = session.copyLatestFrame(), !frame.data.isEmpty, let pic = screenPicture {
+                if let frame = session.copyLatestFrame(), !frame.data.isEmpty, let stage = stageWidget {
                     frame.data.withUnsafeBytes { ptr in
                         if let base = ptr.baseAddress?.assumingMemoryBound(to: UInt8.self) {
-                            ltg_picture_set_bgra_rotated(
-                                pic, base, Int32(frame.width), Int32(frame.height), Int32(rotationSteps)
+                            ltg_stage_set_frame(
+                                stage, base, Int32(frame.width), Int32(frame.height), Int32(rotationSteps),
+                                isSleeping ? 1 : 0
                             )
                         }
                     }
@@ -931,8 +1019,8 @@
                     let sleeping = session.displaySleeping
                     if sleeping != isSleeping {
                         isSleeping = sleeping
-                        if let pic = screenPicture {
-                            ltg_widget_set_opacity(pic, sleeping ? 0.48 : 1.0)
+                        if let stage = stageWidget {
+                            ltg_stage_set_frame(stage, nil, 0, 0, Int32(rotationSteps), sleeping ? 1 : 0)
                         }
                         notifyChanged()
                     }
@@ -950,10 +1038,10 @@
                         snap.guestClipboardSerial != 0,
                         snap.guestClipboardSerial != lastGuestClipboardSerial,
                         !text.isEmpty,
-                        let pic = screenPicture
+                        let stage = stageWidget
                     {
                         lastGuestClipboardSerial = snap.guestClipboardSerial
-                        ltg_clipboard_set_text(pic, text)
+                        ltg_clipboard_set_text(stage, text)
                     }
                 }
             }
@@ -961,7 +1049,7 @@
             if frameCounter == 90,
                 let shotPath = ProcessInfo.processInfo.environment["LTG_AUTO_SCREENSHOT"],
                 !shotPath.isEmpty,
-                let root = viewportOverlay
+                let root = stageWidget
             {
                 _ = ltg_save_widget_png(root, shotPath)
             }

@@ -468,7 +468,8 @@ public nonisolated final class CrossPlatformSession: @unchecked Sendable {
                 return
             }
             do {
-                let apps = try await GuestAppTools.listUserApps(agent: agent)
+                let iconCacheDir = self.overlayDirectoryURL.appendingPathComponent("AppIcons", isDirectory: true)
+                let apps = try await GuestAppTools.listUserApps(agent: agent, iconCacheDir: iconCacheDir)
                 self.lock.withLock {
                     self._apps = apps
                     self._appsStatus =
@@ -549,6 +550,72 @@ public nonisolated final class CrossPlatformSession: @unchecked Sendable {
                 self.lock.withLock { self._transferStatus = "Launch failed: \(error.localizedDescription)" }
             }
             self.notify()
+        }
+    }
+
+    public func importMedia(at localURL: URL) {
+        guard let link else { return }
+        let name = localURL.lastPathComponent
+        lock.withLock { _transferStatus = "Importing \(name)…" }
+        notify()
+        Task.detached { [weak self] in
+            guard let self else { return }
+            let agent = GuestAgent(link: link, cache: self.agentCache)
+            guard await GuestAppTools.ensureAwake(link: link, agent: agent) else {
+                self.lock.withLock { self._transferStatus = "Import failed: Guest agent unavailable" }
+                self.notify()
+                return
+            }
+            do {
+                let remote = try await GuestAppTools.importMediaFile(agent: agent, localURL: localURL)
+                self.lock.withLock { self._transferStatus = "Uploaded \(name) to \(remote)" }
+            } catch {
+                self.lock.withLock { self._transferStatus = "Import failed: \(error.localizedDescription)" }
+            }
+            self.notify()
+        }
+    }
+
+    public func applyTweak(_ tweak: Tweak, enabled: Bool, iosVersion: String) {
+        guard let link else { return }
+        Task.detached { [weak self] in
+            guard let self else { return }
+            let agent = GuestAgent(link: link, cache: self.agentCache)
+            guard await GuestAppTools.ensureAwake(link: link, agent: agent) else { return }
+            do {
+                try await GuestAppTools.applyTweak(agent: agent, tweak: tweak, enabled: enabled, iosVersion: iosVersion)
+                self.lock.withLock {
+                    self._transferStatus = "\(tweak.title) \(enabled ? "enabled" : "disabled")"
+                }
+            } catch {
+                self.lock.withLock {
+                    self._transferStatus = "Tweak failed: \(error.localizedDescription)"
+                }
+            }
+            self.notify()
+        }
+    }
+
+    public func setCarrier(name: String, signal: Int, dataType: String) {
+        Task.detached { [weak self] in
+            guard let self else { return }
+            if !name.isEmpty { _ = await self.modemSet(property: "carrier", value: name) }
+            _ = await self.modemSet(property: "signal", value: "\(max(0, min(5, signal)))")
+            if !dataType.isEmpty { _ = await self.modemSet(property: "data", value: dataType) }
+        }
+    }
+
+    public func simulateCall(action: String, number: String = "") {
+        Task.detached { [weak self] in
+            guard let self else { return }
+            switch action {
+            case "incoming":
+                _ = await self.modemSet(property: "call", value: number.isEmpty ? "+1 (555) 019-2009" : number)
+            case "answer":
+                _ = await self.modemSet(property: "call", value: "answer")
+            default:
+                _ = await self.modemSet(property: "call", value: "hangup")
+            }
         }
     }
 

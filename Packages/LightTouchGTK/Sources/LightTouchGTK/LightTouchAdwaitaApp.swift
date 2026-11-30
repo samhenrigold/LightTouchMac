@@ -102,6 +102,16 @@
         @State private var ipaPath = ""
         @State private var smsSender = "+1 (555) 014-2009"
         @State private var smsBody = ""
+        @State private var carrierName = "Carrier"
+        @State private var carrierSignal = 5
+        @State private var storeCompatibleOnly = false
+        @State private var tweakSignalNumbers = false
+        @State private var tweakKeynoteClock = false
+        @State private var tweakCleanStatusBar = false
+        @State private var tweakSlowAnimations = false
+        @State private var tweakCoreAnimColors = false
+        @State private var tweakEmojiEverywhere = false
+        @State private var tweakSafariDebug = false
         @State private var snapshotName = ""
         @State private var latText = "37.3318"
         @State private var lonText = "-122.0312"
@@ -378,13 +388,12 @@
                 }
 
                 if appsSubtabIsInstalled {
-                    FormSection("Install local .ipa") {
+                    FormSection("Install package") {
                         Form {
-                            EntryRow("Path to .ipa", text: $ipaPath)
-                                .onSubmit { model.installLocalIPA(path: ipaPath) }
-                            ActionRow("Install package")
+                            ActionRow("Install local .ipa")
+                                .subtitle("Or drag and drop .ipa onto the device")
                                 .suffix {
-                                    Button("Install") { model.installLocalIPA(path: ipaPath) }
+                                    Button("Choose .ipa…") { model.pickAndInstallIPA() }
                                         .style("suggested-action")
                                         .valign(.center)
                                 }
@@ -417,6 +426,7 @@
                         Form {
                             EntryRow("Search apps", text: $storeQuery)
                                 .onSubmit { model.searchStore(query: storeQuery) }
+                            SwitchRow("Compatible apps only", isOn: $storeCompatibleOnly)
                             ActionRow(model.storeStatus)
                                 .suffix {
                                     Button("Search") { model.searchStore(query: storeQuery) }
@@ -428,7 +438,11 @@
 
                     FormSection("Results") {
                         Form {
-                            ForEach(model.storeApps.map { StoreAppRowItem(app: $0) }) { item in
+                            ForEach(
+                                model.storeApps
+                                    .filter { !storeCompatibleOnly || ($0.compat?.compatible ?? true) }
+                                    .map { StoreAppRowItem(app: $0) }
+                            ) { item in
                                 ActionRow(item.app.name)
                                     .subtitle("\(item.app.developer ?? "") · v\(item.app.version ?? "")")
                                     .suffix {
@@ -450,9 +464,11 @@
                 HStack(spacing: 6) {
                     Button("Up") { model.navigateFilesUp() }
                     Button("Refresh") { model.listGuestFiles() }
-                    Text(model.guestFilesPath)
-                        .ellipsize()
+                    Button("Import Media…") { model.pickAndImportMedia() }
+                        .style("suggested-action")
                 }
+                Text(model.guestFilesPath)
+                    .ellipsize()
                 FormSection(model.guestFilesStatus) {
                     Form {
                         ForEach(model.guestFiles) { entry in
@@ -557,6 +573,38 @@
                                         lonText = "-122.0312"
                                         model.setGPS(lat: 37.3318, lon: -122.0312)
                                     }
+                                }
+                                .valign(.center)
+                            }
+                    }
+                }
+
+                FormSection("Carrier and Phone") {
+                    Form {
+                        EntryRow("Carrier name", text: $carrierName)
+                        ActionRow("Signal: \(carrierSignal)/5 · 3G")
+                            .suffix {
+                                HStack(spacing: 4) {
+                                    Button("−") {
+                                        carrierSignal = max(0, carrierSignal - 1)
+                                        model.setCarrier(name: carrierName, signal: carrierSignal, dataType: "3G")
+                                    }
+                                    Button("+") {
+                                        carrierSignal = min(5, carrierSignal + 1)
+                                        model.setCarrier(name: carrierName, signal: carrierSignal, dataType: "3G")
+                                    }
+                                    Button("Apply") {
+                                        model.setCarrier(name: carrierName, signal: carrierSignal, dataType: "3G")
+                                    }
+                                }
+                                .valign(.center)
+                            }
+                        ActionRow("Simulate call")
+                            .suffix {
+                                HStack(spacing: 4) {
+                                    Button("Ring") { model.simulateCall(action: "incoming", number: smsSender) }
+                                    Button("Answer") { model.simulateCall(action: "answer") }
+                                    Button("Hang up") { model.simulateCall(action: "hangup") }
                                 }
                                 .valign(.center)
                             }
@@ -670,6 +718,32 @@
                     }
                 }
 
+                FormSection("Tweaks") {
+                    Form {
+                        SwitchRow("Signal as Numbers", isOn: $tweakSignalNumbers)
+                        SwitchRow("Keynote Clock", isOn: $tweakKeynoteClock)
+                        SwitchRow("Marketing Status Bar", isOn: $tweakCleanStatusBar)
+                        SwitchRow("Slow Animations", isOn: $tweakSlowAnimations)
+                        SwitchRow("Core Animation Colors", isOn: $tweakCoreAnimColors)
+                        SwitchRow("Emoji Keyboard Everywhere", isOn: $tweakEmojiEverywhere)
+                        SwitchRow("Safari Debugging", isOn: $tweakSafariDebug)
+                        ActionRow("Apply tweaks to guest")
+                            .suffix {
+                                Button("Apply") {
+                                    model.applyTweak(.signalNumbers, enabled: tweakSignalNumbers)
+                                    model.applyTweak(.keynoteClock, enabled: tweakKeynoteClock)
+                                    model.applyTweak(.cleanStatusBar, enabled: tweakCleanStatusBar)
+                                    model.applyTweak(.slowAnimations, enabled: tweakSlowAnimations)
+                                    model.applyTweak(.coreAnimationColors, enabled: tweakCoreAnimColors)
+                                    model.applyTweak(.emojiEverywhere, enabled: tweakEmojiEverywhere)
+                                    model.applyTweak(.safariDebug, enabled: tweakSafariDebug)
+                                }
+                                .style("suggested-action")
+                                .valign(.center)
+                            }
+                    }
+                }
+
                 FormSection("Session Log") {
                     Form {
                         ActionRow(model.sessionLog.suffix(8).joined(separator: "\n"))
@@ -769,12 +843,10 @@
                                         ActionRow("\(model.displayName(for: item.entry)) — iOS \(item.entry.version)")
                                             .subtitle("\(item.entry.board) · \(item.entry.build)")
                                             .suffix {
-                                                Button("Add") {
+                                                Button("Add and Prepare") {
                                                     selectedFirmwareID = item.id
-                                                    model.libraryModel.add([item.entry.id])
-                                                    model.selectDevice(item.entry.id)
+                                                    model.prepareFirmware(item.entry)
                                                     activePage = .device
-                                                    model.showToast("Added \(model.displayName(for: item.entry))")
                                                 }
                                                 .style("suggested-action")
                                                 .valign(.center)

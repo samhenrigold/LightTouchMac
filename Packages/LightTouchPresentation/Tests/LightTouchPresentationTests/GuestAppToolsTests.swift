@@ -1,6 +1,7 @@
 import Foundation
 import LightTouchPresentation
 import Testing
+import ZipArchive
 
 @Suite struct GuestAppToolsTests {
     @Test func parseInstalledUserAppsExcludesSystemApps() throws {
@@ -131,5 +132,35 @@ import Testing
             #expect(fm.fileExists(atPath: saved.path))
             try? fm.removeItem(at: saved)
         }
+    }
+
+    @Test func normalizeApplePNGConvertsSyntheticCgBI() throws {
+        func u32be(_ v: UInt32) -> [UInt8] {
+            [UInt8((v >> 24) & 0xFF), UInt8((v >> 16) & 0xFF), UInt8((v >> 8) & 0xFF), UInt8(v & 0xFF)]
+        }
+        func chunk(_ type: String, _ payload: Data) -> Data {
+            var out = Data(u32be(UInt32(payload.count)))
+            var tp = Data(type.utf8)
+            tp.append(payload)
+            out.append(tp)
+            out.append(contentsOf: u32be(tp.crc32()))
+            return out
+        }
+        var cgbi = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        cgbi.append(chunk("CgBI", Data([0x30, 0x00, 0x20, 0x02])))
+        var ihdr = Data(u32be(1))
+        ihdr.append(contentsOf: u32be(1))
+        ihdr.append(contentsOf: [8, 6, 0, 0, 0])
+        cgbi.append(chunk("IHDR", ihdr))
+        let rawPixels = Data([0, 0x10, 0x20, 0x40, 0xFF])
+        cgbi.append(chunk("IDAT", try rawPixels.rawDeflated()))
+        cgbi.append(chunk("IEND", Data()))
+
+        let standard = GuestAppTools.normalizeApplePNG(cgbi)
+        #expect(standard != cgbi)
+        #expect(standard.range(of: Data("CgBI".utf8)) == nil)
+        #expect(standard.range(of: Data("IHDR".utf8)) != nil)
+        #expect(standard.range(of: Data("IDAT".utf8)) != nil)
+        #expect(standard.range(of: Data("IEND".utf8)) != nil)
     }
 }
