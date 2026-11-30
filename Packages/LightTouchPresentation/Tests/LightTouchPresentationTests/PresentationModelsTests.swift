@@ -4,6 +4,7 @@ import HostRuntime
 import LegacyStore
 import LightTouchCore
 import LightTouchPresentation
+import Observation
 import Testing
 
 private func loadShippedCatalog() throws -> FirmwareCatalog {
