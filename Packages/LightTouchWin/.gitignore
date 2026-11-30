@@ -1,6 +1,0 @@
-# Generated SwiftWinRT bindings (regenerate via swiftwinrt.exe from Microsoft.WindowsAppSDK .winmd files)
-Sources/CWinRT/
-Sources/WindowsFoundation/
-Sources/UWP/
-Sources/WinAppSDK/
-Sources/WinUI/
