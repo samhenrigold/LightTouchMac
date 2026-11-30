@@ -247,6 +247,24 @@
         ? FileHandle(fileDescriptor: linkOutFD, closeOnDealloc: true)
         : FileHandle.standardOutput
 
+    // Preload QEMU on the permanent main thread so its DLL/RCU constructor registers this thread
+    // (never a transient libdispatch worker thread whose TLS destruction crashes util/rcu.c wait_for_readers).
+    let preloadedQemuPath = resolveQemuPath()
+    let preloadedQemuError: String?
+    if !state.testEcho {
+        do {
+            state.qemu = try QemuLibrary(path: preloadedQemuPath)
+            preloadedQemuError = nil
+        } catch {
+            preloadedQemuError = error.localizedDescription
+        }
+    } else {
+        preloadedQemuError = nil
+    }
+
+    let bootLock = NSLock()
+    nonisolated(unsafe) var pendingBootConfig: BootConfig? = nil
+
     let channel = LinkChannel<AppMessage, HelperMessage>(
         readHandle: FileHandle.standardInput,
         writeHandle: linkOutHandle,
@@ -274,16 +292,13 @@
                         state.channel?.send(.reply(id: id, .hello(info)))
                         return
                     }
-                    let path = resolveQemuPath()
-                    do {
-                        let lib = try QemuLibrary(path: path)
-                        state.qemu = lib
-                        let attrs = try? FileManager.default.attributesOfItem(atPath: path)
+                    if let lib = state.qemu {
+                        let attrs = try? FileManager.default.attributesOfItem(atPath: preloadedQemuPath)
                         let mtime = (attrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
                         let info = HelperInfo(
                             protocolVersion: DeviceLinkWire.protocolVersion,
                             pid: ltm_current_pid(),
-                            dylibPath: path,
+                            dylibPath: preloadedQemuPath,
                             dylibModified: mtime,
                             buildID: nil,
                             deviceInfo: lib.hardwareInfo(for: board ?? parsed.board),
@@ -291,8 +306,9 @@
                         )
                         state.status.bumpHeartbeat()
                         state.channel?.send(.reply(id: id, .hello(info)))
-                    } catch {
-                        state.channel?.send(.reply(id: id, .failure("\(error.localizedDescription)")))
+                    } else {
+                        state.channel?.send(
+                            .reply(id: id, .failure(preloadedQemuError ?? "QEMU library failed to load")))
                     }
 
                 case .boot(let config):
@@ -315,27 +331,13 @@
                         state.channel?.send(.reply(id: id, .ok(true)))
                         return
                     }
-                    guard let lib = state.qemu else {
+                    guard state.qemu != nil else {
                         state.channel?.send(.reply(id: id, .failure("QEMU library not loaded")))
                         return
                     }
-                    for (k, v) in config.environment {
-                        ltm_set_env(k, v)
-                    }
-                    state.status[.qemuState] = QemuState.running.rawValue
-                    let opaque = Unmanaged.passUnretained(state).toOpaque()
-                    lib.uiAttach(helperFrameReady, opaque)
-                    let argv = config.argv
-                    Thread.detachNewThread {
-                        var cStrings: [UnsafeMutablePointer<CChar>?] = argv.map { strdup($0) }
-                        cStrings.append(nil)
-                        let rc = cStrings.withUnsafeMutableBufferPointer { buf in
-                            lib.main(Int32(argv.count), buf.baseAddress!)
-                        }
-                        for p in cStrings { free(p) }
-                        queue.async { state.finishAndExit(rc) }
-                    }
+                    bootLock.withLock { pendingBootConfig = config }
                     state.channel?.send(.reply(id: id, .ok(true)))
+                    done.signal()
 
                 default:
                     state.channel?.send(.reply(id: id, .ok(false)))
@@ -384,10 +386,29 @@
             }
         },
         onClose: { _ in
+            if state.booted, let q = state.qemu?.uiQuit {
+                q()
+            }
             done.signal()
         }
     )
     state.channel = channel
     done.wait()
+    if let config = bootLock.withLock({ pendingBootConfig }), let lib = state.qemu {
+        for (k, v) in config.environment {
+            ltm_set_env(k, v)
+        }
+        state.status[.qemuState] = QemuState.running.rawValue
+        let opaque = Unmanaged.passUnretained(state).toOpaque()
+        lib.uiAttach(helperFrameReady, opaque)
+        let argv = config.argv
+        var cStrings: [UnsafeMutablePointer<CChar>?] = argv.map { strdup($0) }
+        cStrings.append(nil)
+        let rc = cStrings.withUnsafeMutableBufferPointer { buf in
+            lib.main(Int32(argv.count), buf.baseAddress!)
+        }
+        for p in cStrings { free(p) }
+        state.finishAndExit(rc)
+    }
     exit(0)
 #endif

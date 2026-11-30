@@ -454,7 +454,6 @@ class DeviceWindow {
             railStack.Children().Append(tb);
         };
         addRailBtn(L"\uE71D", L"Apps", ToolKind::Apps);
-        addRailBtn(L"\uE8B7", L"Files", ToolKind::Files);
         addRailBtn(L"\uE7F4", L"Controls", ToolKind::Controls);
         addRailBtn(L"\uE774", L"Network", ToolKind::Network);
         addRailBtn(L"\uE9D9", L"Advanced", ToolKind::Advanced);
@@ -652,10 +651,7 @@ class DeviceWindow {
         wuxc::MenuBarItem mHelp;
         mHelp.Title(L"Help");
         SetAccessKey(mHelp, L"H");
-        mHelp.Items().Append(makeItem(L"Keyboard shortcuts", [this]() {
-            ShowBanner(muxc::InfoBarSeverity::Informational, L"Shortcuts",
-                       L"F6: Focus  •  F11: Full screen  •  Ctrl+V: Paste  •  Ctrl+Shift+S: Screenshot");
-        }));
+        mHelp.Items().Append(makeItem(L"Keyboard shortcuts", [this]() { ShowShortcutsDialog(); }));
         mHelp.Items().Append(makeItem(L"About Light Touch", [this]() { m_app->ShowDevicesWindow(true); }));
         m_menuBar.Items().Append(mHelp);
 
@@ -789,7 +785,6 @@ class DeviceWindow {
             tf.Items().Append(mi);
         };
         addToolItem(L"Apps", L"\uE71D", ToolKind::Apps);
-        addToolItem(L"Files", L"\uE8B7", ToolKind::Files);
         addToolItem(L"Controls", L"\uE7F4", ToolKind::Controls);
         addToolItem(L"Network", L"\uE774", ToolKind::Network);
         tf.Items().Append(wuxc::MenuFlyoutSeparator());
@@ -1760,14 +1755,6 @@ class DeviceWindow {
                 }
             });
         wbPanel.Children().Append(picker);
-
-        wuxc::Button liveBtn;
-        liveBtn.Content(winrt::box_value(L"Return to live web"));
-        liveBtn.Click([this, modes](auto const &, auto const &) {
-            m_networkMode = 0;
-            modes.SelectedIndex(0);
-        });
-        wbPanel.Children().Append(liveBtn);
         sp.Children().Append(wbPanel);
 
         modes.SelectionChanged([this, modes, wbPanel](auto const &, auto const &) {
@@ -1798,9 +1785,12 @@ class DeviceWindow {
         m_advancedMetaText.Text(metaTxt);
         sp.Children().Append(m_advancedMetaText);
 
-        wuxc::StackPanel btns;
-        btns.Orientation(wuxc::Orientation::Horizontal);
-        btns.Spacing(8);
+        wuxc::StackPanel btnRows;
+        btnRows.Spacing(8);
+
+        wuxc::StackPanel row1;
+        row1.Orientation(wuxc::Orientation::Horizontal);
+        row1.Spacing(8);
         wuxc::Button copyBtn;
         copyBtn.Content(winrt::box_value(L"Copy details"));
         copyBtn.Click([this](auto const &, auto const &) {
@@ -1809,14 +1799,7 @@ class DeviceWindow {
                 ShowBanner(muxc::InfoBarSeverity::Success, L"Copied", L"");
             }
         });
-        btns.Children().Append(copyBtn);
-
-        wuxc::Button logBtn;
-        logBtn.Content(winrt::box_value(L"Open state folder"));
-        logBtn.Click([this](auto const &, auto const &) {
-            NativeDialogs::OpenFolderInExplorer(Utf8ToWide(m_app->StateRoot()));
-        });
-        btns.Children().Append(logBtn);
+        row1.Children().Append(copyBtn);
 
         wuxc::Button refreshLogBtn;
         refreshLogBtn.Content(winrt::box_value(L"Refresh serial"));
@@ -1828,8 +1811,16 @@ class DeviceWindow {
                     m_logTextBlock.Text(m_sessionLog);
             }
         });
-        btns.Children().Append(refreshLogBtn);
-        sp.Children().Append(btns);
+        row1.Children().Append(refreshLogBtn);
+        btnRows.Children().Append(row1);
+
+        wuxc::Button logBtn;
+        logBtn.Content(winrt::box_value(L"Open state folder"));
+        logBtn.Click([this](auto const &, auto const &) {
+            NativeDialogs::OpenFolderInExplorer(Utf8ToWide(m_app->StateRoot()));
+        });
+        btnRows.Children().Append(logBtn);
+        sp.Children().Append(btnRows);
 
         wuxc::TextBlock logHeader;
         logHeader.Text(L"Session log");
@@ -1954,6 +1945,71 @@ class DeviceWindow {
         int n = static_cast<int>(targets.size());
         m_focusRegion = (m_focusRegion + (reverse ? n - 1 : 1)) % n;
         targets[m_focusRegion].Focus(wux::FocusState::Keyboard);
+    }
+
+    void ShowShortcutsDialog() {
+        if (!m_rootPage || !m_rootPage.XamlRoot())
+            return;
+        wuxc::ContentDialog dlg;
+        dlg.XamlRoot(m_rootPage.XamlRoot());
+        dlg.RequestedTheme(ResolveElementTheme(m_app->Settings().themeMode));
+        dlg.Title(winrt::box_value(L"Keyboard shortcuts"));
+        dlg.CloseButtonText(L"Close");
+        dlg.DefaultButton(wuxc::ContentDialogButton::Close);
+
+        wuxc::StackPanel list;
+        list.Spacing(8);
+        list.MinWidth(320);
+
+        struct ShortcutRow {
+            wchar_t const *action;
+            wchar_t const *keys;
+        };
+        const ShortcutRow rows[] = {
+            {L"Home", L"Ctrl+H"},
+            {L"Lock / Wake", L"Ctrl+L"},
+            {L"Rotate right", L"Ctrl+R"},
+            {L"Rotate left", L"Ctrl+Shift+R"},
+            {L"Paste clipboard", L"Ctrl+V"},
+            {L"Screenshot", L"Ctrl+Shift+S"},
+            {L"Full screen", L"F11"},
+            {L"Cycle focus", L"F6"},
+            {L"Close window", L"Ctrl+W"},
+        };
+        for (auto const &r : rows) {
+            wuxc::Grid g;
+            wuxc::ColumnDefinition c1, c2;
+            c1.Width(wux::GridLengthHelper::FromValueAndType(1, wux::GridUnitType::Star));
+            c2.Width(wux::GridLengthHelper::Auto());
+            g.ColumnDefinitions().Append(c1);
+            g.ColumnDefinitions().Append(c2);
+
+            wuxc::TextBlock act;
+            act.Text(r.action);
+            act.VerticalAlignment(wux::VerticalAlignment::Center);
+            g.Children().Append(act);
+
+            wuxc::Border pill;
+            pill.Background(ThemeBrush(L"ControlFillColorSecondaryBrush"));
+            pill.BorderBrush(ThemeBrush(L"ControlStrokeColorDefaultBrush"));
+            pill.BorderThickness(wux::ThicknessHelper::FromUniformLength(1));
+            pill.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(4));
+            pill.Padding(wux::ThicknessHelper::FromLengths(8, 2, 8, 2));
+            wuxc::TextBlock keyTxt;
+            keyTxt.Text(r.keys);
+            keyTxt.FontFamily(wuxm::FontFamily(L"Cascadia Mono, Consolas"));
+            keyTxt.FontSize(12);
+            pill.Child(keyTxt);
+            wuxc::Grid::SetColumn(pill, 1);
+            g.Children().Append(pill);
+
+            list.Children().Append(g);
+        }
+        dlg.Content(list);
+        try {
+            dlg.ShowAsync();
+        } catch (...) {
+        }
     }
 
     void ShowBanner(muxc::InfoBarSeverity sev, std::wstring const &title, std::wstring const &msg,
