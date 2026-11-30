@@ -50,7 +50,13 @@
     private typealias UIPasteFn = @convention(c) (UnsafePointer<CChar>) -> Void
     private typealias UIBatteryFn = @convention(c) (Int32, Int32) -> Bool
     private typealias UIUsbFn = @convention(c) (Bool) -> Bool
+    private typealias UIBoolFn = @convention(c) () -> Bool
     private typealias UIIntFn = @convention(c) () -> Int32
+    private typealias UIAgentReqFn = @convention(c) (UnsafePointer<CChar>) -> Bool
+    private typealias UIAgentCancelFn = @convention(c) (UnsafePointer<CChar>) -> Void
+    private typealias UIAgentResultFn = @convention(c) () -> UnsafeMutablePointer<CChar>?
+    private typealias UIAgentFreeFn = @convention(c) (UnsafeMutablePointer<CChar>) -> Void
+    private typealias UIAgentReportFn = @convention(c) (UnsafeMutablePointer<UInt64>) -> UnsafeMutablePointer<CChar>?
     private typealias UIVoidFn = @convention(c) () -> Void
 
     private final class QemuLibrary: @unchecked Sendable {
@@ -72,7 +78,14 @@
         let uiUsbConnection: UIUsbFn?
         let uiSnapshotSave2: UIPasteFn?
         let uiSnapshotResume: UIVoidFn?
+        let uiDisplaySleeping: UIBoolFn?
         let uiBacklightLevel: UIIntFn?
+        let agentStatus: UIIntFn?
+        let agentRequest: UIAgentReqFn?
+        let agentCancel: UIAgentCancelFn?
+        let agentResult: UIAgentResultFn?
+        let agentFreeResult: UIAgentFreeFn?
+        let agentReport: UIAgentReportFn?
         let uiQuit: UIVoidFn?
         let uiPowerdown: UIVoidFn?
         let uiShutdown: UIVoidFn?
@@ -121,7 +134,14 @@
             self.uiUsbConnection = opt("qemu_ios_ui_usb_connection", as: UIUsbFn.self)
             self.uiSnapshotSave2 = opt("qemu_ios_snapshot_save2", as: UIPasteFn.self)
             self.uiSnapshotResume = opt("qemu_ios_snapshot_resume", as: UIVoidFn.self)
+            self.uiDisplaySleeping = opt("qemu_ios_ui_display_sleeping", as: UIBoolFn.self)
             self.uiBacklightLevel = opt("qemu_ios_ui_backlight_level", as: UIIntFn.self)
+            self.agentStatus = opt("qemu_ios_agent_status", as: UIIntFn.self)
+            self.agentRequest = opt("qemu_ios_agent_request", as: UIAgentReqFn.self)
+            self.agentCancel = opt("qemu_ios_agent_cancel", as: UIAgentCancelFn.self)
+            self.agentResult = opt("qemu_ios_agent_result", as: UIAgentResultFn.self)
+            self.agentFreeResult = opt("qemu_ios_agent_free_result", as: UIAgentFreeFn.self)
+            self.agentReport = opt("qemu_ios_agent_report", as: UIAgentReportFn.self)
             self.uiQuit = opt("qemu_ios_ui_quit", as: UIVoidFn.self)
             self.uiPowerdown = opt("qemu_ios_ui_powerdown", as: UIVoidFn.self)
             self.uiShutdown = opt("qemu_ios_ui_shutdown", as: UIVoidFn.self)
@@ -160,11 +180,94 @@
         }
     }
 
+    private final class HelperAgentDispatcher: @unchecked Sendable {
+        private let lock = NSLock()
+        private var pending: [String: (deadline: Date, reply: @Sendable (LinkReply) -> Void)] = [:]
+        private var polling = false
+
+        func submit(
+            _ wire: String,
+            deadline: Double,
+            state: HelperState,
+            reply: @escaping @Sendable (LinkReply) -> Void
+        ) {
+            guard state.booted, let qemu = state.qemu, let reqFn = qemu.agentRequest else {
+                reply(.failure("The device is not running."))
+                return
+            }
+            let id = String(wire.prefix { $0 != " " && $0 != "\n" })
+            if deadline <= 0 {
+                reply(.ok(wire.withCString { reqFn($0) }))
+                return
+            }
+            guard !id.isEmpty else {
+                reply(.failure("Bad agent request id."))
+                return
+            }
+            let accepted: Bool = lock.withLock {
+                if pending[id] != nil { return false }
+                guard wire.withCString({ reqFn($0) }) else { return false }
+                pending[id] = (Date().addingTimeInterval(deadline), reply)
+                if !polling {
+                    polling = true
+                    Thread.detachNewThread { self.pollLoop(state: state) }
+                }
+                return true
+            }
+            if !accepted {
+                reply(.failure("The device command queue is full or unavailable."))
+            }
+        }
+
+        func cancel(_ id: String, state: HelperState) {
+            if let cancelFn = state.qemu?.agentCancel {
+                id.withCString { cancelFn($0) }
+            }
+            let entry = lock.withLock { pending.removeValue(forKey: id) }
+            entry?.reply(.agent(nil))
+        }
+
+        private func pollLoop(state: HelperState) {
+            while true {
+                if let qemu = state.qemu, let resFn = qemu.agentResult, let freeFn = qemu.agentFreeResult {
+                    while let ptr = resFn() {
+                        let wire = String(cString: ptr)
+                        freeFn(ptr)
+                        let id = String(wire.prefix { $0 != " " && $0 != "\n" })
+                        let entry = lock.withLock { pending.removeValue(forKey: id) }
+                        entry?.reply(.agent(wire))
+                    }
+                }
+                let now = Date()
+                let running = state.booted
+                let expired: [(String, @Sendable (LinkReply) -> Void)] = lock.withLock {
+                    var out: [(String, @Sendable (LinkReply) -> Void)] = []
+                    for (id, entry) in pending where !running || entry.deadline < now {
+                        pending[id] = nil
+                        out.append((id, entry.reply))
+                    }
+                    if pending.isEmpty { polling = false }
+                    return out
+                }
+                for (id, reply) in expired {
+                    if running, let cancelFn = state.qemu?.agentCancel {
+                        id.withCString { cancelFn($0) }
+                    }
+                    reply(running ? .agent(nil) : .failure("The device stopped before its command completed."))
+                }
+                let keepGoing = lock.withLock { polling }
+                if !keepGoing { return }
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+        }
+    }
+
     private final class HelperState: @unchecked Sendable {
         let shmPath: String
         let status: StatusBlock
         let writer: SharedFrameRingWriter
         let testEcho: Bool
+        let agents = HelperAgentDispatcher()
         var qemu: QemuLibrary?
         var channel: LinkChannel<AppMessage, HelperMessage>?
         var lastSeq: UInt64 = 0
@@ -200,7 +303,9 @@
         state.lastSeq = seq
         _ = state.writer.publish(pixels: ptr, width: Int(w), height: Int(h), opaque: false)
         state.status[.uiReady] = 1
+        state.status[.displaySleeping] = (qemu.uiDisplaySleeping?() ?? false) ? 1 : 0
         state.status[.backlightLevel] = UInt64(bitPattern: Int64(qemu.uiBacklightLevel?() ?? -1))
+        state.status[.agentStatus] = UInt64(max(0, qemu.agentStatus?() ?? 0))
         state.status.bumpHeartbeat()
     }
 
@@ -367,6 +472,11 @@
                     state.channel?.send(.reply(id: id, .ok(true)))
                     done.signal()
 
+                case .agent(let wire, let deadline):
+                    state.agents.submit(wire, deadline: deadline, state: state) { reply in
+                        state.channel?.send(.reply(id: id, reply))
+                    }
+
                 case .battery(let percent, let charging):
                     let ok = state.qemu?.uiBattery?(Int32(percent), Int32(charging)) ?? false
                     state.channel?.send(.reply(id: id, .ok(ok)))
@@ -409,6 +519,8 @@
                     path.withCString { state.qemu?.uiSnapshotSave2?($0) }
                 case .snapshotResume:
                     state.qemu?.uiSnapshotResume?()
+                case .agentCancel(let id):
+                    state.agents.cancel(id, state: state)
                 case .machine(let op):
                     switch op {
                     case .quit:
@@ -451,10 +563,18 @@
         state.status[.qemuState] = QemuState.running.rawValue
         let opaque = Unmanaged.passUnretained(state).toOpaque()
         lib.uiAttach(helperFrameReady, opaque)
-        // Poll backlight level every 200ms so display sleep is detected even after LCD stops producing frames
+        // Poll displaySleeping, backlightLevel, agentStatus, and agentReport every 200ms
         Thread.detachNewThread {
+            var reportSerial: UInt64 = 0
             while state.booted {
+                state.status[.displaySleeping] = (lib.uiDisplaySleeping?() ?? false) ? 1 : 0
                 state.status[.backlightLevel] = UInt64(bitPattern: Int64(lib.uiBacklightLevel?() ?? -1))
+                state.status[.agentStatus] = UInt64(max(0, lib.agentStatus?() ?? 0))
+                if let ptr = lib.agentReport?(&reportSerial) {
+                    let text = String(cString: ptr)
+                    free(ptr)
+                    state.channel?.send(.event(.agentReport(text)))
+                }
                 state.status.bumpHeartbeat()
                 Thread.sleep(forTimeInterval: 0.2)
             }

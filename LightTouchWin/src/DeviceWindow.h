@@ -132,6 +132,7 @@ class DeviceWindow {
             m_device = *fresh;
             m_isPaused = false;
             m_isDeviceSleeping = false;
+            m_lastAgentAlive = false;
             UpdateSleepPresentation(false);
             if (m_miPauseResume)
                 m_miPauseResume.Text(L"Pause");
@@ -166,6 +167,7 @@ class DeviceWindow {
         if (m_activeTool != ToolKind::None) {
             RebuildToolPane();
         }
+        m_lastStoreSignature.clear();
         RefreshStoreResults();
         RefreshGuestViews();
         if (m_displayView) {
@@ -445,6 +447,15 @@ class DeviceWindow {
                         if (self->m_activeSection == MainSection::Device && self->m_device.isLiveQemuRunning) {
                             bool sleeping = self->m_app->Bridge().IsSleeping(self->m_device.id);
                             self->UpdateSleepPresentation(sleeping);
+                            auto gs = self->m_app->Bridge().GetGuestState(self->m_device.id);
+                            if (gs.agentAlive && !self->m_lastAgentAlive) {
+                                self->m_lastAgentAlive = true;
+                                self->m_app->Bridge().ListGuestApps(self->m_device.id);
+                                self->RefreshGuestViews();
+                            } else if (!gs.agentAlive && self->m_lastAgentAlive) {
+                                self->m_lastAgentAlive = false;
+                                self->RefreshGuestViews();
+                            }
                         } else if (self->m_isDeviceSleeping) {
                             self->UpdateSleepPresentation(false);
                         }
@@ -804,6 +815,13 @@ class DeviceWindow {
         m_contentHost.Children().Append(m_sectionPageHost);
         m_navView.Content(m_contentHost);
 
+        m_navView.Loaded([this](auto const &, auto const &) {
+            if (m_displayView) {
+                if (auto ctrl = m_displayView->RootElement().try_as<wuxc::Control>()) {
+                    ctrl.Focus(wux::FocusState::Programmatic);
+                }
+            }
+        });
         m_rootGrid.Children().Append(m_navView);
     }
 
@@ -1406,14 +1424,14 @@ class DeviceWindow {
         topNav.IsBackButtonVisible(muxc::NavigationViewBackButtonVisible::Collapsed);
         topNav.Margin(wux::ThicknessHelper::FromLengths(-12, -4, -12, 0));
 
-        muxc::NavigationViewItem navStore;
-        navStore.Content(winrt::box_value(L"Legacy Store"));
-        navStore.Tag(winrt::box_value(L"store"));
         muxc::NavigationViewItem navInstalled;
         navInstalled.Content(winrt::box_value(L"Installed"));
         navInstalled.Tag(winrt::box_value(L"installed"));
-        topNav.MenuItems().Append(navStore);
+        muxc::NavigationViewItem navStore;
+        navStore.Content(winrt::box_value(L"Legacy Store"));
+        navStore.Tag(winrt::box_value(L"store"));
         topNav.MenuItems().Append(navInstalled);
+        topNav.MenuItems().Append(navStore);
         topNav.SelectedItem(m_appsTabIsInstalled ? navInstalled : navStore);
 
         // Tab 1 content: Legacy Store
@@ -1474,12 +1492,14 @@ class DeviceWindow {
         if (initialStore.apps.empty() && !initialStore.isSearching && !initialStore.failed) {
             m_app->Bridge().SearchStore(m_device.id, m_appsSearchDraft);
         }
+        m_lastStoreSignature.clear();
         RefreshStoreResults();
 
         search.QuerySubmitted([this](wuxc::AutoSuggestBox const &s, auto const &) {
             std::wstring q(s.Text());
             m_appsSearchDraft = WideToUtf8(q);
             m_app->Bridge().SearchStore(m_device.id, m_appsSearchDraft);
+            m_lastStoreSignature.clear();
             RefreshStoreResults();
         });
         search.TextChanged([this](wuxc::AutoSuggestBox const &s, wuxc::AutoSuggestBoxTextChangedEventArgs const &args) {
@@ -1516,6 +1536,15 @@ class DeviceWindow {
             return;
         auto st = m_app->Bridge().GetStoreResults(m_device.id);
         m_storeStatusText.Text(Utf8ToWide(st.statusText));
+
+        std::string sig = m_device.id + "|" + st.query + "|" + st.statusText + "|" + std::to_string(st.apps.size());
+        if (!st.apps.empty()) {
+            sig += "|" + st.apps.front().name + "|" + st.apps.back().name;
+        }
+        if (sig == m_lastStoreSignature && m_storeListPanel.Children().Size() == st.apps.size()) {
+            return;
+        }
+        m_lastStoreSignature = sig;
         m_storeListPanel.Children().Clear();
 
         for (auto const &app : st.apps) {
@@ -1615,9 +1644,11 @@ class DeviceWindow {
             AppendLog(Utf8ToWide(gs.transferStatus));
             if (gs.transferStatus.find("failed") != std::string::npos) {
                 ShowBanner(muxc::InfoBarSeverity::Error, L"Transfer failed", Utf8ToWide(gs.transferStatus));
-            } else if (gs.transferStatus.find("Saved ") == 0 || gs.transferStatus.find("Uploaded ") == 0 ||
-                       gs.transferStatus.find("Downloaded ") == 0) {
+            } else if (gs.transferStatus.find("Installed ") == 0 || gs.transferStatus.find("Saved ") == 0 ||
+                       gs.transferStatus.find("Uploaded ") == 0) {
                 ShowBanner(muxc::InfoBarSeverity::Success, Utf8ToWide(gs.transferStatus), L"");
+            } else if (gs.transferStatus.find("Downloading ") == 0 || gs.transferStatus.find("Installing ") == 0) {
+                ShowBanner(muxc::InfoBarSeverity::Informational, Utf8ToWide(gs.transferStatus), L"");
             }
         }
         RefreshGuestAppsPanel();
@@ -2310,9 +2341,9 @@ class DeviceWindow {
         for (auto const &f : files) {
             auto fname = std::filesystem::path(f).filename().wstring();
             if (f.size() >= 4 && _wcsicmp(f.c_str() + f.size() - 4, L".ipa") == 0) {
-                m_app->Bridge().PushGuestFile(m_device.id, WideToUtf8(f), "/var/mobile/Media");
-                ShowBanner(muxc::InfoBarSeverity::Informational, L"Uploading " + fname, L"");
-                AppendLog(L"Dropped IPA: " + f);
+                m_app->Bridge().InstallIPA(m_device.id, WideToUtf8(f));
+                ShowBanner(muxc::InfoBarSeverity::Informational, L"Installing " + fname, L"");
+                AppendLog(L"Installing IPA: " + f);
             } else {
                 ShowBanner(muxc::InfoBarSeverity::Warning, L"Unsupported file", L"Only .ipa files can be installed.");
             }
@@ -2613,10 +2644,6 @@ class DeviceWindow {
         m_lastSidebarSignature = sig;
 
         m_navView.MenuItems().Clear();
-
-        muxc::NavigationViewItemHeader hdr;
-        hdr.Content(winrt::box_value(L"Devices"));
-        m_navView.MenuItems().Append(hdr);
 
         for (auto const &d : devs) {
             muxc::NavigationViewItem item;
@@ -3355,7 +3382,9 @@ class DeviceWindow {
 
     // Persistent per-device tool drafts (survive snapping / narrow mode!)
     std::string m_appsSearchDraft;
-    bool m_appsTabIsInstalled = false;
+    std::string m_lastStoreSignature;
+    bool m_appsTabIsInstalled = true;
+    bool m_lastAgentAlive = false;
     std::vector<std::wstring> m_installedApps;
     std::string m_carrierDraft = "Carrier";
     std::string m_smsNumberDraft = "+1 (555) 014-2009";

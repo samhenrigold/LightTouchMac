@@ -431,7 +431,7 @@ class D3D11DeviceView {
     void BuildPanel() {
         m_focusHost = wuxc::ContentControl();
         m_focusHost.IsTabStop(true);
-        m_focusHost.UseSystemFocusVisuals(true);
+        m_focusHost.UseSystemFocusVisuals(false);
         m_focusHost.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
         m_focusHost.VerticalContentAlignment(wux::VerticalAlignment::Stretch);
         wuxa::AutomationProperties::SetName(m_focusHost, Utf8ToWide(m_device.displayName));

@@ -7,6 +7,7 @@ import LegacyStore
 import LightTouchCore
 import LightTouchPresentation
 import WinSDK
+import ZipArchive
 
 // MARK: - JSON Snapshot DTOs
 
@@ -1110,7 +1111,7 @@ private final class BridgeContext {
         }
     }
 
-    func listGuestApps(deviceID: String) {
+    nonisolated func listGuestApps(deviceID: String) {
         guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
         let lock = self.stateLock
         let cb = self.callback
@@ -1128,20 +1129,108 @@ private final class BridgeContext {
                 return
             }
             do {
-                let script =
-                    "for d in /var/mobile/Applications/*/*.app /Applications/*.app; do "
-                    + "[ -d \"$d\" ] || continue; "
-                    + "n=$(basename \"$d\" .app); "
-                    + "echo \"$n\"; done"
-                let out = try await agent.spawn(["/bin/sh", "-c", script])
-                let lines = String(decoding: out, as: UTF8.self)
-                    .split(separator: "\n")
-                    .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .filter { !$0.isEmpty }
-                let unique = Array(Set(lines)).sorted {
-                    $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+                var userApps: [GuestAppEntryDTO] = []
+                var sysApps: [GuestAppEntryDTO] = []
+                let hiddenIDs: Set<String> = [
+                    "com.apple.AdSheet", "com.apple.TrustMe", "com.apple.WebSheet",
+                    "com.apple.iosdiagnostics", "com.apple.webapp", "com.apple.fieldtest",
+                    "com.apple.DemoApp", "com.apple.nike"
+                ]
+                let friendlySystemNames: [String: String] = [
+                    "com.apple.mobilesafari": "Safari",
+                    "com.apple.mobilecal": "Calendar",
+                    "com.apple.MobileAddressBook": "Contacts",
+                    "com.apple.mobilemail": "Mail",
+                    "com.apple.mobileipod": "Music",
+                    "com.apple.mobilenotes": "Notes",
+                    "com.apple.mobileslideshow": "Photos",
+                    "com.apple.Preferences": "Settings",
+                    "com.apple.AppStore": "App Store",
+                    "com.apple.MobileStore": "iTunes",
+                    "com.apple.youtube": "YouTube",
+                    "com.apple.stocks": "Stocks",
+                    "com.apple.weather": "Weather",
+                    "com.apple.mobiletimer": "Clock",
+                    "com.apple.VoiceMemos": "Voice Memos",
+                    "com.apple.calculator": "Calculator",
+                    "com.apple.Maps": "Maps",
+                    "com.apple.MobileSMS": "Messages",
+                    "com.apple.mobilephone": "Phone",
+                    "com.apple.camera": "Camera",
+                    "com.apple.compass": "Compass"
+                ]
+                if let plistData = try? await agent.get(
+                    "/var/mobile/Library/Caches/com.apple.mobile.installation.plist",
+                    limit: 8 * 1024 * 1024
+                ),
+                    let root = try? PropertyListSerialization.propertyList(from: plistData, format: nil)
+                        as? [String: Any]
+                {
+                    let collect: ([String: Any]?, Bool) -> [GuestAppEntryDTO] = { dict, isUser in
+                        guard let dict else { return [] }
+                        var out: [GuestAppEntryDTO] = []
+                        for (key, val) in dict {
+                            guard let info = val as? [String: Any] else { continue }
+                            let bid = (info["CFBundleIdentifier"] as? String) ?? key
+                            if !isUser {
+                                if hiddenIDs.contains(bid) { continue }
+                                if let tags = info["SBAppTags"] as? [String], tags.contains("hidden") { continue }
+                            }
+                            let name =
+                                friendlySystemNames[bid]
+                                ?? (info["CFBundleDisplayName"] as? String)
+                                ?? (info["CFBundleName"] as? String)
+                                ?? (info["Path"] as? String).map {
+                                    URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent
+                                }
+                                ?? bid
+                            out.append(GuestAppEntryDTO(bundleID: bid, name: name))
+                        }
+                        return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                    }
+                    userApps = collect(root["User"] as? [String: Any], true)
+                    sysApps = collect(root["System"] as? [String: Any], false)
                 }
-                let dtos = unique.map { GuestAppEntryDTO(bundleID: $0, name: $0) }
+
+                var dtos = userApps + sysApps
+                if dtos.isEmpty {
+                    let script =
+                        "for d in /var/mobile/Applications/*/*.app /Applications/*.app; do "
+                        + "[ -d \"$d\" ] || continue; echo \"$d\"; done"
+                    let out = try await agent.spawn(["/bin/sh", "-c", script])
+                    let paths = String(decoding: out, as: UTF8.self)
+                        .split(separator: "\n")
+                        .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .filter { !$0.isEmpty }
+                    var seen = Set<String>()
+                    for appPath in paths {
+                        let isUser = appPath.hasPrefix("/var/mobile/Applications/")
+                        let fallbackName = URL(fileURLWithPath: appPath).deletingPathExtension().lastPathComponent
+                        var bid = fallbackName
+                        var name = fallbackName
+                        if let pData = try? await agent.get("\(appPath)/Info.plist", limit: 256 * 1024),
+                            let info = try? PropertyListSerialization.propertyList(from: pData, format: nil)
+                                as? [String: Any]
+                        {
+                            if let b = info["CFBundleIdentifier"] as? String, !b.isEmpty { bid = b }
+                            if !isUser {
+                                if hiddenIDs.contains(bid) { continue }
+                                if let tags = info["SBAppTags"] as? [String], tags.contains("hidden") { continue }
+                            }
+                            name =
+                                friendlySystemNames[bid]
+                                ?? (info["CFBundleDisplayName"] as? String)
+                                ?? (info["CFBundleName"] as? String)
+                                ?? fallbackName
+                        }
+                        guard seen.insert(bid).inserted else { continue }
+                        let dto = GuestAppEntryDTO(bundleID: bid, name: name)
+                        if isUser { userApps.append(dto) } else { sysApps.append(dto) }
+                    }
+                    userApps.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                    sysApps.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                    dtos = userApps + sysApps
+                }
                 lock.withLock {
                     session.apps = dtos
                     session.appsStatus = dtos.isEmpty ? "No apps found" : "\(dtos.count) apps"
@@ -1173,6 +1262,141 @@ private final class BridgeContext {
         }
     }
 
+    nonisolated func installIPA(deviceID: String, ipaPath: String, appName: String) {
+        let ipaURL = URL(fileURLWithPath: ipaPath)
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        let lock = self.stateLock
+        let cb = self.callback
+        let ud = self.userData
+        let displayLabel = appName.isEmpty ? ipaURL.deletingPathExtension().lastPathComponent : appName
+
+        Task.detached { [weak self] in
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            guard await agent.waitAlive(seconds: 10) else {
+                lock.withLock { session.transferStatus = "Install failed: guest agent is not ready" }
+                cb?(ud)
+                return
+            }
+            lock.withLock { session.transferStatus = "Inspecting \(displayLabel)…" }
+            cb?(ud)
+
+            do {
+                let archive = try Archive(url: ipaURL, accessMode: .read)
+                var appPrefix = ""
+                var infoPlistData: Data?
+                for entry in archive {
+                    let p = entry.path
+                    if p.hasPrefix("Payload/"), p.hasSuffix(".app/Info.plist") {
+                        let comps = p.split(separator: "/")
+                        if comps.count == 3 {
+                            appPrefix = "\(comps[0])/\(comps[1])/"
+                            var buf = Data()
+                            _ = try archive.extract(entry) { buf.append($0) }
+                            infoPlistData = buf
+                            break
+                        }
+                    }
+                }
+                guard !appPrefix.isEmpty, let infoData = infoPlistData,
+                    let info = try? PropertyListSerialization.propertyList(from: infoData, format: nil)
+                        as? [String: Any],
+                    let bundleID = info["CFBundleIdentifier"] as? String
+                else {
+                    lock.withLock { session.transferStatus = "Install failed: invalid IPA archive" }
+                    cb?(ud)
+                    return
+                }
+
+                let appDirName = String(appPrefix.dropFirst("Payload/".count).dropLast(1))
+                let execName = (info["CFBundleExecutable"] as? String) ?? ""
+                let friendlyName =
+                    (info["CFBundleDisplayName"] as? String)
+                    ?? (info["CFBundleName"] as? String)
+                    ?? displayLabel
+
+                _ = try? await agent.placeholder("add", id: bundleID, bundleID: bundleID)
+                defer {
+                    Task.detached { _ = try? await agent.placeholder("remove", id: bundleID, bundleID: nil) }
+                }
+
+                lock.withLock { session.transferStatus = "Installing \(friendlyName)…" }
+                cb?(ud)
+
+                let containerUUID = UUID().uuidString.uppercased()
+                let containerRoot = "/var/mobile/Applications/\(containerUUID)"
+                let appRoot = "\(containerRoot)/\(appDirName)"
+
+                // Collect files & directories inside Payload/<Name>.app/
+                var dirs = Set<String>([
+                    containerRoot,
+                    "\(containerRoot)/Documents",
+                    "\(containerRoot)/Library",
+                    "\(containerRoot)/Library/Caches",
+                    "\(containerRoot)/Library/Preferences",
+                    "\(containerRoot)/tmp",
+                    appRoot
+                ])
+                var files: [(relPath: String, data: Data, isExec: Bool)] = []
+                for entry in archive {
+                    guard entry.path.hasPrefix(appPrefix) else { continue }
+                    let rel = String(entry.path.dropFirst(appPrefix.count))
+                    if rel.isEmpty { continue }
+                    if entry.type == .directory || rel.hasSuffix("/") {
+                        let cleanDir = rel.hasSuffix("/") ? String(rel.dropLast()) : rel
+                        if !cleanDir.isEmpty { dirs.insert("\(appRoot)/\(cleanDir)") }
+                        continue
+                    }
+                    if entry.type == .file {
+                        let parent = (rel as NSString).deletingLastPathComponent
+                        if !parent.isEmpty && parent != "." {
+                            dirs.insert("\(appRoot)/\(parent)")
+                        }
+                        var buf = Data()
+                        _ = try archive.extract(entry) { buf.append($0) }
+                        let isExec = (!execName.isEmpty && rel == execName)
+                        files.append((relPath: rel, data: buf, isExec: isExec))
+                    }
+                }
+
+                // Create directory tree in one shell command
+                let mkdirCmd = dirs.sorted().map { GuestAgent.quote($0) }.joined(separator: " ")
+                _ = try await agent.spawn(["/bin/sh", "-c", "mkdir -p \(mkdirCmd)"])
+
+                // Upload files via GuestAgent.put
+                for (idx, f) in files.enumerated() {
+                    if idx % 10 == 0 || idx + 1 == files.count {
+                        let pct = Int((Double(idx + 1) / Double(max(1, files.count)) * 100.0).rounded())
+                        lock.withLock { session.transferStatus = "Installing \(friendlyName)… \(pct)%" }
+                        cb?(ud)
+                    }
+                    let remotePath = "\(appRoot)/\(f.relPath)"
+                    try await agent.put(remotePath, mode: f.isExec ? 0o755 : 0o644, f.data)
+                }
+
+                // Fix ownership, clear MobileInstallation cache, and ask SpringBoard to reload icons
+                let finalizeScript =
+                    "chown -R 501:501 \(GuestAgent.quote(containerRoot)); "
+                    + "rm -f /var/mobile/Library/Caches/com.apple.mobile.installation.plist; "
+                    + "sync; "
+                    + "killall SpringBoard 2>/dev/null || true"
+                _ = try? await agent.spawn(["/bin/sh", "-c", finalizeScript])
+                _ = try? await agent.placeholder("remove", id: bundleID, bundleID: nil)
+
+                Self.bridgeLog("installIPA(\(deviceID)): installed \(friendlyName) (\(bundleID)) -> \(appRoot)")
+                lock.withLock { session.transferStatus = "Installed \(friendlyName)" }
+                cb?(ud)
+
+                // Wait briefly for SpringBoard/installd to rebuild cache, then refresh Installed tab
+                try? await Task.sleep(for: .seconds(3))
+                self?.listGuestApps(deviceID: deviceID)
+            } catch {
+                Self.bridgeLog("installIPA(\(deviceID)) failed: \(error.localizedDescription)")
+                lock.withLock { session.transferStatus = "Install failed: \(error.localizedDescription)" }
+                cb?(ud)
+            }
+        }
+    }
+
     func downloadStoreApp(deviceID: String, appName: String, urlString: String) {
         let lock = self.stateLock
         let cb = self.callback
@@ -1185,23 +1409,18 @@ private final class BridgeContext {
         let session = lock.withLock { sessions[deviceID] }
         lock.withLock { session?.transferStatus = "Downloading \(appName)…" }
         cb?(ud)
-        Thread.detachNewThread {
-            do {
-                let (exitCode, _) = Self.runHiddenProcess(
-                    executable: #"C:\Windows\System32\curl.exe"#,
-                    arguments: ["-fsSL", "-L", "--max-time", "120", "-o", destURL.path, urlString]
-                )
-                guard exitCode == 0 else {
-                    lock.withLock { session?.transferStatus = "Download failed (curl \(exitCode))" }
-                    cb?(ud)
-                    return
-                }
-                Self.bridgeLog("downloadStoreApp(\(deviceID)): saved \(destURL.path)")
-                lock.withLock { session?.transferStatus = "Downloaded \(appName).ipa" }
-            } catch {
-                lock.withLock { session?.transferStatus = "Download failed: \(error.localizedDescription)" }
+        Thread.detachNewThread { [weak self] in
+            let (exitCode, _) = Self.runHiddenProcess(
+                executable: #"C:\Windows\System32\curl.exe"#,
+                arguments: ["-fsSL", "-L", "--max-time", "120", "-o", destURL.path, urlString]
+            )
+            guard exitCode == 0 else {
+                lock.withLock { session?.transferStatus = "Download failed (curl \(exitCode))" }
+                cb?(ud)
+                return
             }
-            cb?(ud)
+            Self.bridgeLog("downloadStoreApp(\(deviceID)): saved \(destURL.path), starting guest install")
+            self?.installIPA(deviceID: deviceID, ipaPath: destURL.path, appName: appName)
         }
     }
 }
@@ -1762,6 +1981,21 @@ public func ltBridgeGuestLaunchApp(
     MainActor.assumeIsolated {
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
         ctx.launchGuestApp(deviceID: did, bundleID: bid)
+    }
+}
+
+@_cdecl("lt_bridge_install_ipa")
+public func ltBridgeInstallIpa(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ ipaPath: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID, let ipaPath else { return }
+    let did = String(cString: deviceID)
+    let path = String(cString: ipaPath)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.installIPA(deviceID: did, ipaPath: path, appName: "")
     }
 }
 
