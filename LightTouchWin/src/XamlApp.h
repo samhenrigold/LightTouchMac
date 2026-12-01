@@ -156,6 +156,26 @@ inline wuxm::SolidColorBrush MakeBrush(uint8_t a, uint8_t r, uint8_t g, uint8_t 
 
 inline wuxm::Brush SemanticBrushForTheme(wchar_t const *key, AppThemeMode mode) {
     bool dark = IsThemeDark(mode);
+    if (key) {
+        if (wcscmp(key, L"TextFillColorPrimaryBrush") == 0)
+            return dark ? MakeBrush(0xFF, 0xFF, 0xFF, 0xFF) : MakeBrush(0xE4, 0x00, 0x00, 0x00);
+        if (wcscmp(key, L"TextFillColorSecondaryBrush") == 0)
+            return dark ? MakeBrush(0xC5, 0xFF, 0xFF, 0xFF) : MakeBrush(0x9E, 0x00, 0x00, 0x00);
+        if (wcscmp(key, L"TextFillColorTertiaryBrush") == 0)
+            return dark ? MakeBrush(0x87, 0xFF, 0xFF, 0xFF) : MakeBrush(0x72, 0x00, 0x00, 0x00);
+        if (wcscmp(key, L"TextFillColorDisabledBrush") == 0)
+            return dark ? MakeBrush(0x5D, 0xFF, 0xFF, 0xFF) : MakeBrush(0x5C, 0x00, 0x00, 0x00);
+        if (wcscmp(key, L"CardBackgroundFillColorDefaultBrush") == 0)
+            return dark ? MakeBrush(0xFF, 0x2B, 0x2B, 0x2B) : MakeBrush(0xFF, 0xFB, 0xFB, 0xFB);
+        if (wcscmp(key, L"CardBackgroundFillColorSecondaryBrush") == 0)
+            return dark ? MakeBrush(0xFF, 0x26, 0x26, 0x26) : MakeBrush(0xFF, 0xF6, 0xF6, 0xF6);
+        if (wcscmp(key, L"CardStrokeColorDefaultBrush") == 0 || wcscmp(key, L"DividerStrokeColorDefaultBrush") == 0)
+            return dark ? MakeBrush(0x22, 0xFF, 0xFF, 0xFF) : MakeBrush(0x16, 0x00, 0x00, 0x00);
+        if (wcscmp(key, L"LayerFillColorDefaultBrush") == 0)
+            return dark ? MakeBrush(0xFF, 0x27, 0x27, 0x27) : MakeBrush(0xFF, 0xFA, 0xFA, 0xFA);
+        if (wcscmp(key, L"SubtleFillColorSecondaryBrush") == 0)
+            return dark ? MakeBrush(0x12, 0xFF, 0xFF, 0xFF) : MakeBrush(0x0A, 0x00, 0x00, 0x00);
+    }
     auto themeKey = winrt::box_value(dark ? L"Dark" : L"Light");
     auto resKey = winrt::box_value(key);
 
@@ -229,6 +249,7 @@ inline wuxc::FontIcon MakeGlyph(wchar_t const *glyph, double size = 16.0) {
 }
 
 inline void ApplyMicaToPage(wuxc::Page const &page, AppThemeMode mode) {
-    // Resolve from the active ThemeDictionary so Light <-> Dark switches update immediately!
-    page.Background(SemanticBrushForTheme(L"SolidBackgroundFillColorBaseBrush", mode));
+    // Match DWMWA_CAPTION_COLOR (#F3F3F3 Light / #202020 Dark) exactly so the outer shell is 100% seamless!
+    bool dark = IsThemeDark(mode);
+    page.Background(dark ? MakeBrush(0xFF, 0x20, 0x20, 0x20) : MakeBrush(0xFF, 0xF3, 0xF3, 0xF3));
 }

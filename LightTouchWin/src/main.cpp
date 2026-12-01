@@ -252,6 +252,11 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
                                              : "Swift bridge not loaded (fallback mode)");
 
         std::wstring cmdLine = lpCmdLine ? lpCmdLine : L"";
+        if (cmdLine.find(L"--theme-light") != std::wstring::npos) {
+            controller.Settings().themeMode = AppThemeMode::Light;
+        } else if (cmdLine.find(L"--theme-dark") != std::wstring::npos) {
+            controller.Settings().themeMode = AppThemeMode::Dark;
+        }
         std::string targetId;
         for (auto const &d : controller.Devices()) {
             if (d.board == "n72ap") {
@@ -259,9 +264,12 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
                 break;
             }
         }
-        bool openTools = (cmdLine.find(L"--tools") != std::wstring::npos);
+        bool openTools = (cmdLine.find(L"--no-tools") == std::wstring::npos);
         bool bootLive = (cmdLine.find(L"--no-boot") == std::wstring::npos);
         controller.ShowMainWindow(targetId, bootLive, openTools);
+        if (cmdLine.find(L"--store-tab") != std::wstring::npos && controller.MainWindow()) {
+            controller.MainWindow()->SetAppsTabStore(true);
+        }
 
         MSG msg{};
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {

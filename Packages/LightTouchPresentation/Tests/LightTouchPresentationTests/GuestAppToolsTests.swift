@@ -25,7 +25,9 @@ import ZipArchive
                 ],
                 "com.facebook.Facebook": [
                     "CFBundleIdentifier": "com.facebook.Facebook",
-                    "CFBundleName": "Facebook"
+                    "CFBundleName": "Facebook",
+                    "CFBundleShortVersionString": "1.0",
+                    "StaticDiskUsage": 2_097_152
                 ]
             ]
         ]
@@ -33,6 +35,13 @@ import ZipArchive
         let apps = GuestAppTools.parseInstalledUserApps(from: data)
         #expect(apps.map(\.name) == ["Facebook", "ROBLOX_Mobile"])
         #expect(apps.map(\.bundleID) == ["com.facebook.Facebook", "com.roblox.robloxmobile"])
+        #expect(apps.first?.sizeBytes == 2_097_152)
+        #expect(apps.first?.subtitle == "1.0 (2 MB)")
+        #expect(GuestAppTools.formatAppSubtitle(version: "3.1.2", sizeBytes: 1_572_864) == "3.1.2 (1.5 MB)")
+        #expect(
+            GuestAppTools.formatAppSubtitle(
+                version: "1.0", sizeBytes: 2_097_152, incompatibility: "Requires iOS 4.0")
+                == "Requires iOS 4.0")
     }
 
     @Test func installerToolNameMatchesArchitecture() {

@@ -77,12 +77,23 @@ void ltg_detach_from_parent(GtkWidget *widget);
 void ltg_stage_set_gradient(GtkWidget *stage, const char *path);
 void ltg_stage_set_bezel(GtkWidget *stage, const char *path, int img_w, int img_h, int cut_x, int cut_y, int cut_w,
                          int cut_h);
-void ltg_stage_set_options(GtkWidget *stage, int show_bezel, int zoom_mode, int show_finger_dots);
+void ltg_stage_set_options(GtkWidget *stage, int show_bezel, int zoom_mode, int show_finger_dots, int show_gradient);
 void ltg_stage_set_frame(GtkWidget *stage, const uint8_t *bgra, int width, int height, int rot_steps, int sleeping);
 int ltg_stage_capture_bgra(GtkWidget *stage, int include_bezel, uint8_t **out_bgra, int *out_w, int *out_h);
 void ltg_free_buffer(void *ptr);
 void ltg_stage_attach_touch(GtkWidget *stage, ltg_stage_touch_cb cb, void *user_data);
 void ltg_set_app_icon_theme_dir(const char *dir, const char *icon_name);
+
+/* GNOME HIG single-line sidebar rows, borderless rounded-icon app rows, and native search entry */
+GtkWidget *ltg_make_vbox(int spacing, int pad_h, int pad_v);
+void ltg_box_append(GtkWidget *box, GtkWidget *child);
+GtkWidget *ltg_make_sidebar_row(const char *icon_path, const char *symbolic_name, const char *title,
+                                const char *tooltip, int selected, int running, ltg_clicked_cb cb, void *user_data);
+GtkWidget *ltg_make_app_row(const char *icon_path, const char *title, const char *subtitle, int selected, int dimmed,
+                            const char *action_label, int action_enabled, ltg_clicked_cb on_select, void *select_ud,
+                            ltg_clicked_cb on_activate, void *activate_ud, ltg_clicked_cb on_action, void *action_ud);
+GtkWidget *ltg_make_search_entry(const char *placeholder, const char *initial_text, ltg_str_cb on_changed,
+                                 void *changed_ud, ltg_str_cb on_activate, void *activate_ud);
 #endif
 
 #endif

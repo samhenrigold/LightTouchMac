@@ -7,27 +7,39 @@ import DeviceRuntime
 import FirmwareSchema
 import Foundation
 import HostRuntime
+import LegacyStore
 import LightTouchCore
 import ZipArchive
+
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 
 public nonisolated struct GuestAppInfo: Sendable, Codable, Equatable, Identifiable {
     public var id: String { bundleID }
     public var bundleID: String
     public var name: String
     public var version: String
+    public var sizeBytes: Int64
     public var containerPath: String?
     public var iconPath: String?
+
+    public var subtitle: String {
+        GuestAppTools.formatAppSubtitle(version: version, sizeBytes: sizeBytes)
+    }
 
     public init(
         bundleID: String,
         name: String,
         version: String = "",
+        sizeBytes: Int64 = 0,
         containerPath: String? = nil,
         iconPath: String? = nil
     ) {
         self.bundleID = bundleID
         self.name = name
         self.version = version
+        self.sizeBytes = sizeBytes
         self.containerPath = containerPath
         self.iconPath = iconPath
     }
@@ -213,6 +225,123 @@ public nonisolated enum GuestAppTools {
         return await agent.waitAlive(seconds: seconds)
     }
 
+    /// Formats compact app sizes for Installed and Legacy Store rows (`"2 MB"`, `"1.4 MB"`, `"512 KB"`).
+    public static func formatCompactAppSize(_ bytes: Int64) -> String {
+        guard bytes > 0 else { return "" }
+        let mb = Double(bytes) / (1024.0 * 1024.0)
+        if mb >= 0.95 {
+            if mb >= 10.0 || abs(mb - mb.rounded()) < 0.15 {
+                return "\(max(1, Int(mb.rounded()))) MB"
+            }
+            return String(format: "%.1f MB", mb)
+        }
+        let kb = max(1, Int((Double(bytes) / 1024.0).rounded()))
+        return "\(kb) KB"
+    }
+
+    /// Formats `<version> (<size>)` (e.g. `"1.0 (2 MB)"`) matching the Installed & Legacy Store row spec.
+    public static func formatAppSubtitle(
+        version: String?,
+        sizeBytes: Int64?,
+        incompatibility: String? = nil
+    ) -> String {
+        if let incompatibility, !incompatibility.isEmpty {
+            return incompatibility
+        }
+        let ver = (version ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let sz = (sizeBytes ?? 0) > 0 ? formatCompactAppSize(sizeBytes ?? 0) : ""
+        if !ver.isEmpty && !sz.isEmpty {
+            return "\(ver) (\(sz))"
+        }
+        if !ver.isEmpty {
+            return ver
+        }
+        return sz
+    }
+
+    /// Returns the path of an already-cached normalized PNG icon for a Legacy Store `ipaID`, if present.
+    public static func existingCachedStoreIconPath(ipaID: Int, cacheDir: URL) -> String? {
+        guard ipaID > 0 else { return nil }
+        let path = cacheDir.appendingPathComponent("store-\(ipaID).png").path
+        return FileManager.default.fileExists(atPath: path) ? path : nil
+    }
+
+    /// Queries the Legacy Store catalog endpoint without hopping onto `@MainActor`, so hosts driven by
+    /// non-dispatch main loops (such as GTK/GLib `g_application_run` on Linux) never deadlock awaiting
+    /// `dispatch_main_queue`.
+    public static func searchLegacyStore(
+        query: String,
+        device: String? = nil,
+        os: String = "3.1.3"
+    ) async throws -> [CatalogApp] {
+        guard var components = URLComponents(string: "https://legacystore.app/api/emulator/apps") else {
+            throw URLError(.badURL)
+        }
+        var items: [URLQueryItem] = [URLQueryItem(name: "limit", value: "50")]
+        if !query.isEmpty {
+            items.append(URLQueryItem(name: "q", value: query))
+            items.append(URLQueryItem(name: "incompatible", value: "include"))
+        }
+        if let device, !device.isEmpty {
+            items.append(URLQueryItem(name: "device", value: device))
+            items.append(URLQueryItem(name: "os", value: os))
+        }
+        components.queryItems = items
+        guard let url = components.url else { throw URLError(.badURL) }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 15
+        req.setValue("LightTouchMac/dev (+https://legacystore.app)", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await URLSession.shared.data(for: req)
+        if let code = (response as? HTTPURLResponse)?.statusCode, code != 200 {
+            throw CatalogError.status(code, body: data)
+        }
+        struct Envelope: Decodable { let apps: [CatalogApp] }
+        return try JSONDecoder().decode(Envelope.self, from: data).apps
+    }
+
+    /// Asynchronously downloads and normalizes (decoding Apple CgBI PNGs) uncached Legacy Store icons
+    /// into `cacheDir`, calling `onProgress` on completion so the UI refreshes with crisp icons.
+    public static func cacheStoreIcons(
+        for apps: [CatalogApp],
+        cacheDir: URL,
+        onProgress: @escaping @Sendable () -> Void
+    ) {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        let pending: [(ipaID: Int, url: URL)] = apps.compactMap { app in
+            guard app.ipaID > 0, let url = app.iconURL else { return nil }
+            let dest = cacheDir.appendingPathComponent("store-\(app.ipaID).png")
+            return fm.fileExists(atPath: dest.path) ? nil : (app.ipaID, url)
+        }
+        guard !pending.isEmpty else { return }
+        Task.detached {
+            var fetchedSinceNotify = 0
+            for item in pending.prefix(40) {
+                if Task.isCancelled { return }
+                var req = URLRequest(url: item.url)
+                req.timeoutInterval = 12
+                req.setValue("LightTouchMac/dev (+https://legacystore.app)", forHTTPHeaderField: "User-Agent")
+                if let (data, resp) = try? await URLSession.shared.data(for: req),
+                    (resp as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) ?? true,
+                    data.count > 24
+                {
+                    let normalized = normalizeApplePNG(data)
+                    let dest = cacheDir.appendingPathComponent("store-\(item.ipaID).png")
+                    if (try? normalized.write(to: dest, options: .atomic)) != nil {
+                        fetchedSinceNotify += 1
+                        if fetchedSinceNotify >= 4 {
+                            fetchedSinceNotify = 0
+                            onProgress()
+                        }
+                    }
+                }
+            }
+            if fetchedSinceNotify > 0 {
+                onProgress()
+            }
+        }
+    }
+
     /// Parses `com.apple.mobile.installation.plist` bytes and returns ONLY User-installed apps,
     /// matching the Mac app's Installed list (excluding Apple system apps).
     public static func parseInstalledUserApps(from plistData: Data) -> [GuestAppInfo] {
@@ -221,6 +350,7 @@ public nonisolated enum GuestAppTools {
                 bundleID: $0.bundleID,
                 name: $0.name,
                 version: $0.version,
+                sizeBytes: $0.sizeBytes,
                 containerPath: $0.containerPath
             )
         }
@@ -230,6 +360,7 @@ public nonisolated enum GuestAppTools {
         let bundleID: String
         let name: String
         let version: String
+        let sizeBytes: Int64
         let appPath: String?
         let containerPath: String?
         let iconCandidates: [String]
@@ -256,6 +387,9 @@ public nonisolated enum GuestAppTools {
                 (info["CFBundleShortVersionString"] as? String)
                 ?? (info["CFBundleVersion"] as? String)
                 ?? ""
+            let staticBytes = (info["StaticDiskUsage"] as? NSNumber)?.int64Value ?? 0
+            let dynamicBytes = (info["DynamicDiskUsage"] as? NSNumber)?.int64Value ?? 0
+            let sizeBytes = staticBytes + dynamicBytes
             let name =
                 (info["CFBundleDisplayName"] as? String)
                 ?? (info["CFBundleName"] as? String)
@@ -278,6 +412,7 @@ public nonisolated enum GuestAppTools {
                     bundleID: bid,
                     name: name,
                     version: version,
+                    sizeBytes: sizeBytes,
                     appPath: appPath,
                     containerPath: container,
                     iconCandidates: icons
@@ -287,8 +422,8 @@ public nonisolated enum GuestAppTools {
         return apps.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    /// Lists User-installed apps from the running iOS guest, optionally fetching and caching
-    /// normalized standard PNG icons (decoding Apple CgBI PNGs) into `iconCacheDir`.
+    /// Lists User-installed apps from the running iOS guest, computing disk usage (`du -sk`) when
+    /// `StaticDiskUsage` is absent on older iOS and caching normalized PNG icons into `iconCacheDir`.
     public static func listUserApps(agent: GuestAgent, iconCacheDir: URL? = nil) async throws -> [GuestAppInfo] {
         guard
             let plistData = try await agent.get(
@@ -299,12 +434,56 @@ public nonisolated enum GuestAppTools {
             return []
         }
         let records = parseInstalledUserAppRecords(from: plistData)
+
+        var measuredSizes: [String: Int64] = [:]
+        let unmeasuredPaths = records.compactMap { rec -> String? in
+            guard rec.sizeBytes <= 0 else { return nil }
+            return rec.containerPath ?? rec.appPath
+        }
+        if !unmeasuredPaths.isEmpty,
+            let duOut = try? await agent.spawn(["/usr/bin/du", "-sk"] + unmeasuredPaths)
+        {
+            for line in String(decoding: duOut, as: UTF8.self).split(separator: "\n") {
+                let parts = line.split(maxSplits: 1, whereSeparator: \.isWhitespace)
+                if parts.count == 2, let kb = Int64(parts[0]) {
+                    measuredSizes[String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines)] = kb * 1024
+                }
+            }
+        }
+        // Fallback for minimal iOS 1–3 guests where /usr/bin/du is absent: sum regular file sizes via /bin/ls -laR
+        if measuredSizes.isEmpty {
+            for rec in records where rec.sizeBytes <= 0 {
+                guard let dir = rec.containerPath ?? rec.appPath,
+                    let lsOut = try? await agent.spawn(["/bin/ls", "-laR", dir])
+                else { continue }
+                var sum: Int64 = 0
+                for line in String(decoding: lsOut, as: UTF8.self).split(separator: "\n") {
+                    let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard trimmed.first == "-" else { continue }
+                    let cols = trimmed.split(whereSeparator: \.isWhitespace)
+                    if cols.count >= 5, let bytes = Int64(cols[4]) {
+                        sum += bytes
+                    }
+                }
+                if sum > 0 {
+                    measuredSizes[dir] = sum
+                }
+            }
+        }
+        func resolvedSize(for rec: UserAppRecord) -> Int64 {
+            if rec.sizeBytes > 0 { return rec.sizeBytes }
+            if let cp = rec.containerPath, let s = measuredSizes[cp] { return s }
+            if let ap = rec.appPath, let s = measuredSizes[ap] { return s }
+            return 0
+        }
+
         guard let iconCacheDir else {
             return records.map {
                 GuestAppInfo(
                     bundleID: $0.bundleID,
                     name: $0.name,
                     version: $0.version,
+                    sizeBytes: resolvedSize(for: $0),
                     containerPath: $0.containerPath
                 )
             }
@@ -315,6 +494,7 @@ public nonisolated enum GuestAppTools {
         var result: [GuestAppInfo] = []
         result.reserveCapacity(records.count)
         for rec in records {
+            let sz = resolvedSize(for: rec)
             let safeID = rec.bundleID.replacingOccurrences(of: "/", with: "_")
             let cachedURL = iconCacheDir.appendingPathComponent("\(safeID).png")
             if fm.fileExists(atPath: cachedURL.path) {
@@ -323,6 +503,7 @@ public nonisolated enum GuestAppTools {
                         bundleID: rec.bundleID,
                         name: rec.name,
                         version: rec.version,
+                        sizeBytes: sz,
                         containerPath: rec.containerPath,
                         iconPath: cachedURL.path
                     )
@@ -347,6 +528,7 @@ public nonisolated enum GuestAppTools {
                     bundleID: rec.bundleID,
                     name: rec.name,
                     version: rec.version,
+                    sizeBytes: sz,
                     containerPath: rec.containerPath,
                     iconPath: iconPath
                 )

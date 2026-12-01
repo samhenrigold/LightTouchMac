@@ -136,7 +136,8 @@
         @State private var inspectorVisible = true
         @State private var activePage: MainPage = .device
         @State private var inspectorTab: InspectorTab = .apps
-        @State private var appsSubtabIsInstalled = true
+        @State private var appsSubtabIsInstalled = (ProcessInfo.processInfo.environment["LTG_STORE_TAB"] != "1")
+        @State private var settingsSubtabIsStorage = false
 
         @State private var storeQuery = ""
         @State private var storeCompatibleOnly = false
@@ -216,7 +217,7 @@
                 if liveSleeping != model.isSleeping { liveSleeping = model.isSleeping }
                 if liveAgentAlive != model.isAgentAlive { liveAgentAlive = model.isAgentAlive }
                 let summary =
-                    "\(model.selectedDeviceID)|\(model.isRunning)|\(model.isSleeping)|\(model.installedApps.count)|\(model.guestFiles.count)|\(model.isRecording ? model.recordingElapsedText : "")"
+                    "\(model.selectedDeviceID)|\(model.selectedInstalledBundleID)|\(model.isRunning)|\(model.isSleeping)|\(model.installedApps.count)|\(model.storeApps.count)|\(model.guestFiles.count)|\(model.isRecording ? model.recordingElapsedText : "")"
                 if liveStateSummary != summary {
                     liveStateSummary = summary
                 }
@@ -226,166 +227,191 @@
                 toastSignal.signal()
             }
             model.onOpenHelp = { [self] in
+                model.activeNavTarget = "help"
                 activePage = .help
+                model.refreshNativeListWidgets()
+            }
+            model.onSelectNavTarget = { [self] target in
+                switch target {
+                case "addDevice":
+                    activePage = .addDevice
+                case "settings":
+                    themeMode = Int(model.themeMode)
+                    clipboardPolicy =
+                        model.settings.clipboardSyncMode == "automatic"
+                        ? 2 : (model.settings.clipboardSyncMode == "onPaste" ? 1 : 0)
+                    includeBezel = model.settings.includeBezelInCapture
+                    screenshotFolderText = model.resolvedScreenshotFolder
+                    settingsSubtabIsStorage = false
+                    activePage = .settings
+                default:
+                    if let entry = model.selectedEntry {
+                        customDeviceName = model.libraryModel.customName(for: entry) ?? ""
+                    }
+                    activePage = .device
+                }
             }
         }
 
-        // MARK: - Left Sidebar (No "Devices" Header — Parity with Mac & Windows)
+        // MARK: - Left Sidebar (GNOME HIG Single-Line Navigation Rows + Pinned Footer)
 
         @ViewBuilder var sidebarView: Body {
             ToolbarView()
                 .topToolbar {
-                    HeaderBar.end {
-                        Button(icon: .default(icon: .listAdd)) {
-                            activePage = .addDevice
+                    HeaderBar.empty()
+                        .showEndTitleButtons(false)
+                        .headerBarTitle {
+                            WindowTitle(subtitle: "", title: "Light Touch")
                         }
-                        .tooltip("Add Device")
-                    }
-                    .headerBarTitle {
-                        WindowTitle(subtitle: "", title: "Light Touch")
-                    }
                 }
                 .content {
-                    VStack(spacing: 8) {
+                    VStack(spacing: 0) {
                         ScrollView {
-                            VStack(spacing: 12) {
-                                Form {
-                                    ForEach(model.libraryModel.entries) { entry in
-                                        ActionRow(model.displayName(for: entry))
-                                            .subtitle(sidebarSubtitle(for: entry))
-                                            .suffix {
-                                                Button(
-                                                    entry.id == model.selectedDeviceID && activePage == .device
-                                                        ? "Active" : "Select"
-                                                ) {
-                                                    model.selectDevice(entry.id, autoBoot: false)
-                                                    customDeviceName = model.libraryModel.customName(for: entry) ?? ""
-                                                    activePage = .device
-                                                }
-                                                .valign(.center)
-                                            }
-                                    }
-                                }
-                                FormSection("Library") {
-                                    Form {
-                                        ActionRow("Storage")
-                                            .subtitle("Disk usage, IPSWs and cached apps")
-                                            .suffix {
-                                                Button("Open") { activePage = .storage }
-                                                    .valign(.center)
-                                            }
-                                        ActionRow("Settings")
-                                            .subtitle("Appearance, capture and clipboard")
-                                            .suffix {
-                                                Button("Open") {
-                                                    themeMode = Int(model.themeMode)
-                                                    clipboardPolicy =
-                                                        model.settings.clipboardSyncMode == "automatic"
-                                                        ? 2 : (model.settings.clipboardSyncMode == "onPaste" ? 1 : 0)
-                                                    includeBezel = model.settings.includeBezelInCapture
-                                                    screenshotFolderText = model.resolvedScreenshotFolder
-                                                    activePage = .settings
-                                                }
-                                                .valign(.center)
-                                            }
-                                        ActionRow("Light Touch Help")
-                                            .subtitle("Guides, controls and shortcuts")
-                                            .suffix {
-                                                Button("Open") { activePage = .help }
-                                                    .valign(.center)
-                                            }
-                                        ActionRow("Open-Source Licenses")
-                                            .subtitle("Bundled software notices")
-                                            .suffix {
-                                                Button("Open") { activePage = .licenses }
-                                                    .valign(.center)
-                                            }
-                                    }
-                                }
-                            }
-                            .padding(12)
+                            SidebarDevicesWidget(controller: model)
                         }
                         .vexpand()
+                        Separator()
+                        SidebarFooterWidget(controller: model)
                     }
                 }
         }
 
-        private func sidebarSubtitle(for entry: FirmwareCatalog.Entry) -> String {
-            if model.hasActiveJob(for: entry) {
-                return "iOS \(entry.version) · Preparing…"
-            }
-            if entry.id == model.selectedDeviceID && model.isRunning {
-                return "iOS \(entry.version) · \(model.isSleeping ? "Asleep" : "Running")"
-            }
-            if !model.isBasePrepared(for: entry) {
-                return "iOS \(entry.version) · Needs firmware"
-            }
-            return "iOS \(entry.version) · Shut down"
-        }
-
-        // MARK: - Main Detail Area
+        // MARK: - Main Detail Area (Symbolic Icon-Only HeaderBar + Crisp Title)
 
         @ViewBuilder var detailAreaView: Body {
             ToolbarView()
                 .topToolbar {
                     HeaderBar {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 2) {
                             Button(icon: .default(icon: .sidebarShow)) {
                                 sidebarVisible.toggle()
                             }
+                            .style("flat")
                             .tooltip("Toggle Sidebar")
-                            if activePage == .device {
-                                Button(model.showBezel ? "Frame: On" : "Frame: Off") {
-                                    model.showBezel.toggle()
-                                    model.syncStageOptions()
-                                    revision += 1
+                            if activePage != .device {
+                                Button(icon: .custom(name: "go-previous-symbolic")) {
+                                    model.activeNavTarget = "device"
+                                    activePage = .device
+                                    model.refreshNativeListWidgets()
                                 }
                                 .style("flat")
-                                Button(zoomTitle) {
-                                    model.zoomMode = (model.zoomMode + 1) % 3
-                                    model.syncStageOptions()
-                                    revision += 1
-                                }
-                                .style("flat")
+                                .tooltip("Back to Device")
                             }
                         }
                     } end: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 2) {
                             if activePage == .device {
-                                Button("Home") { model.pressHome() }
-                                Button("Lock") { model.pressLock() }
-                                Button(icon: .default(icon: .objectRotateLeft)) { model.rotate(delta: -1) }
-                                    .tooltip("Rotate Left (Ctrl+Left)")
+                                Button(icon: .custom(name: "system-shutdown-symbolic")) {
+                                    if model.isRunning {
+                                        model.stopSelectedDevice()
+                                    } else if let e = model.selectedEntry, model.isBasePrepared(for: e) {
+                                        model.bootSelectedDevice()
+                                    } else if let e = model.selectedEntry {
+                                        model.prepareFirmware(e)
+                                    }
+                                }
+                                .style("flat")
+                                .tooltip(model.isRunning ? "Shut Down" : "Start Device")
+
+                                Button(icon: .custom(name: "changes-prevent-symbolic")) { model.pressLock() }
+                                    .style("flat")
+                                    .tooltip("Lock / Wake (Ctrl+L)")
+                                Button(icon: .custom(name: "go-home-symbolic")) { model.pressHome() }
+                                    .style("flat")
+                                    .tooltip("Home (Ctrl+H)")
                                 Button(icon: .default(icon: .objectRotateRight)) { model.rotate(delta: 1) }
-                                    .tooltip("Rotate Right (Ctrl+Right)")
+                                    .style("flat")
+                                    .tooltip("Rotate (Ctrl+Right)")
+
                                 Button(icon: .default(icon: .cameraPhoto)) { model.takeScreenshot() }
+                                    .style("flat")
                                     .tooltip("Save Screenshot (Ctrl+S)")
-                                Button("Copy") { model.copyScreenshot() }
-                                    .style("flat")
-                                    .tooltip("Copy Screenshot (Ctrl+Shift+C)")
-                                Button("Save As…") { model.saveScreenshotAs() }
-                                    .style("flat")
-                                Button(
-                                    model.isRecording
-                                        ? "Stop (\(model.recordingElapsedText))"
-                                        : "Record"
-                                ) {
+                                Button(icon: .custom(name: "media-record-symbolic")) {
                                     model.toggleRecording()
                                 }
                                 .style(model.isRecording ? "destructive-action" : "flat")
-                                if model.isRecording {
-                                    Button("Discard") { model.discardRecording() }
-                                        .style("flat")
+                                .tooltip(
+                                    model.isRecording
+                                        ? "Stop Recording (\(model.recordingElapsedText)) — Esc discards"
+                                        : "Record Screen (Ctrl+R)"
+                                )
+
+                                Menu(icon: .custom(name: "open-menu-symbolic")) {
+                                    MenuSection {
+                                        Submenu("Zoom") {
+                                            MenuButton("Fit to Window") {
+                                                model.zoomMode = 0
+                                                model.syncStageOptions()
+                                                revision += 1
+                                            }
+                                            MenuButton("Actual Size (1:1)") {
+                                                model.zoomMode = 1
+                                                model.syncStageOptions()
+                                                revision += 1
+                                            }
+                                            MenuButton("Zoom 2×") {
+                                                model.zoomMode = 2
+                                                model.syncStageOptions()
+                                                revision += 1
+                                            }
+                                        }
+                                        MenuButton(model.showBezel ? "Hide Device Frame" : "Show Device Frame") {
+                                            model.showBezel.toggle()
+                                            model.syncStageOptions()
+                                            revision += 1
+                                        }
+                                        MenuButton(model.showFingerDots ? "Hide Finger Dots" : "Show Finger Dots") {
+                                            model.showFingerDots.toggle()
+                                            model.syncStageOptions()
+                                            revision += 1
+                                        }
+                                        MenuButton(
+                                            model.showGradientBackdrop
+                                                ? "Studio Card Backdrop" : "Classic Gradient Backdrop"
+                                        ) {
+                                            model.showGradientBackdrop.toggle()
+                                            model.syncStageOptions()
+                                            revision += 1
+                                        }
+                                    }
+                                    MenuSection {
+                                        MenuButton("Install App (.ipa)…") { model.pickAndInstallIPA() }
+                                        MenuButton("Import Media…") { model.pickAndImportMedia() }
+                                        MenuButton("Copy Screenshot") { model.copyScreenshot() }
+                                        MenuButton("Save Screenshot As…") { model.saveScreenshotAs() }
+                                    }
+                                    MenuSection {
+                                        MenuButton("Browse Files") {
+                                            inspectorVisible = true
+                                            inspectorTab = .files
+                                            model.listGuestFiles()
+                                        }
+                                        MenuButton("Console & Tweaks") {
+                                            inspectorVisible = true
+                                            inspectorTab = .advanced
+                                            model.refreshSnapshots()
+                                            model.refreshHiddenApps()
+                                        }
+                                        MenuButton("Light Touch Help") {
+                                            model.activeNavTarget = "help"
+                                            activePage = .help
+                                            model.refreshNativeListWidgets()
+                                        }
+                                        MenuButton("Open-Source Licenses") {
+                                            model.activeNavTarget = "licenses"
+                                            activePage = .licenses
+                                            model.refreshNativeListWidgets()
+                                        }
+                                    }
                                 }
-                                Button("Help") { activePage = .help }
-                                    .style("flat")
+                                .style("flat")
+                                .tooltip("View & More Actions")
+
                                 Button(icon: .default(icon: .sidebarShowRight)) {
                                     inspectorVisible.toggle()
                                 }
+                                .style("flat")
                                 .tooltip("Toggle Inspector")
-                            } else {
-                                Button("Back to Device") { activePage = .device }
-                                    .style("suggested-action")
                             }
                         }
                     }
@@ -414,14 +440,6 @@
                 }
         }
 
-        private var zoomTitle: String {
-            switch model.zoomMode {
-            case 1: "1:1"
-            case 2: "2x"
-            default: "Fit"
-            }
-        }
-
         private var headerTitle: String {
             switch activePage {
             case .device: model.selectedEntry.map { model.displayName(for: $0) } ?? "Light Touch"
@@ -438,13 +456,19 @@
             case .device:
                 guard let e = model.selectedEntry else { return "No device selected" }
                 if model.hasActiveJob(for: e) {
-                    return "iOS \(e.version) · Preparing firmware…"
+                    return "Preparing firmware…"
                 }
-                return "iOS \(e.version) · \(model.isRunning ? (model.isSleeping ? "Asleep" : "Running") : "Shut down")"
+                if model.isRunning {
+                    if model.isRecording { return "Recording \(model.recordingElapsedText)" }
+                    if model.isPaused { return "Paused" }
+                    if model.isSleeping { return "Asleep" }
+                    return model.isAgentAlive ? "iOS \(e.version)" : "Starting iOS…"
+                }
+                return model.isBasePrepared(for: e) ? "Shut down" : "Needs firmware"
             case .storage:
                 return "Library disk usage"
             case .settings:
-                return "Preferences & About"
+                return "Preferences, Storage & About"
             case .addDevice:
                 return "Choose model & firmware"
             case .help:
@@ -454,7 +478,7 @@
             }
         }
 
-        // MARK: - Device Workspace (Gradient Stage + Status Strip + Trailing Inspector)
+        // MARK: - Device Workspace (Studio Stage + Clean Action Bar When Stopped + Trailing Inspector)
 
         @ViewBuilder var deviceWorkspaceView: Body {
             OverlaySplitView(visible: $inspectorVisible) {
@@ -465,32 +489,33 @@
                         .hexpand()
                         .vexpand()
                     if model.isSleeping {
-                        HStack(spacing: 12) {
-                            Text("Z z z — Device is asleep")
+                        HStack(spacing: 10) {
+                            Text("Asleep")
+                                .style("dim-label")
                             Button("Wake") { model.pressLock() }
-                                .style("suggested-action")
                         }
-                        .padding(10)
+                        .halign(.center)
+                        .padding(8)
                     } else if let entry = model.selectedEntry, model.hasActiveJob(for: entry) {
-                        HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                             Text("Preparing \(model.displayName(for: entry))…")
+                                .style("dim-label")
                             Button("Cancel") { model.cancelPreparation(entry) }
-                                .style("destructive-action")
                         }
-                        .padding(10)
+                        .halign(.center)
+                        .padding(8)
                     } else if let entry = model.selectedEntry, !model.isRunning {
                         HStack(spacing: 8) {
                             if model.isBasePrepared(for: entry) {
-                                Text("\(model.displayName(for: entry)) is shut down")
                                 Button("Start") { model.bootSelectedDevice() }
-                                    .style("suggested-action")
+                                    .style("pill")
                             } else {
-                                Text("Firmware needed for \(model.displayName(for: entry))")
                                 Button("Download and Prepare") { model.prepareFirmware(entry) }
                                     .style("suggested-action")
                                 Button("Import IPSW…") { model.pickAndImportIPSW(for: entry) }
                             }
                         }
+                        .halign(.center)
                         .padding(10)
                     }
                 }
@@ -498,166 +523,169 @@
             .trailingSidebar()
         }
 
-        // MARK: - Trailing Inspector (Apps, Files, Controls, Network, Advanced)
+        // MARK: - Trailing Inspector (Clean Segmented Tabs + 3-Icon Mode Strip)
 
         @ViewBuilder var inspectorView: Body {
-            VStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    ForEach(InspectorTab.allCases) { tab in
-                        Button(tab.rawValue) {
-                            inspectorTab = tab
-                            if tab == .apps { model.refreshGuestApps() }
-                            if tab == .files { model.listGuestFiles() }
-                            if tab == .advanced {
+            let isToolsGroup = (inspectorTab == .controls || inspectorTab == .files || inspectorTab == .advanced)
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    if inspectorTab == .apps {
+                        HStack(spacing: 2) {
+                            Button("Installed") {
+                                appsSubtabIsInstalled = true
+                                model.refreshGuestApps()
+                            }
+                            .style(appsSubtabIsInstalled ? "ltg-seg-active" : "ltg-seg-inactive")
+                            .style("flat")
+                            Button("Legacy Store") {
+                                appsSubtabIsInstalled = false
+                                if model.storeApps.isEmpty { model.searchStore(query: model.storeQueryText) }
+                            }
+                            .style(!appsSubtabIsInstalled ? "ltg-seg-active" : "ltg-seg-inactive")
+                            .style("flat")
+                        }
+                        .style("ltg-seg-box")
+                        .halign(.start)
+                        .hexpand()
+                    } else if inspectorTab == .network {
+                        Text("Network")
+                            .style("heading")
+                            .halign(.start)
+                            .hexpand()
+                    } else {
+                        HStack(spacing: 2) {
+                            Button("Controls") { inspectorTab = .controls }
+                                .style(inspectorTab == .controls ? "ltg-seg-active" : "ltg-seg-inactive")
+                                .style("flat")
+                            Button("Files") {
+                                inspectorTab = .files
+                                model.listGuestFiles()
+                            }
+                            .style(inspectorTab == .files ? "ltg-seg-active" : "ltg-seg-inactive")
+                            .style("flat")
+                            Button("System") {
+                                inspectorTab = .advanced
                                 model.refreshSnapshots()
                                 model.refreshHiddenApps()
                             }
+                            .style(inspectorTab == .advanced ? "ltg-seg-active" : "ltg-seg-inactive")
+                            .style("flat")
                         }
-                        .style(inspectorTab == tab ? "suggested-action" : "flat")
+                        .style("ltg-seg-box")
+                        .halign(.start)
+                        .hexpand()
+                    }
+
+                    HStack(spacing: 2) {
+                        Button(icon: .custom(name: "view-app-grid-symbolic")) {
+                            inspectorTab = .apps
+                            model.refreshGuestApps()
+                        }
+                        .style(inspectorTab == .apps ? "ltg-rail-active" : "flat")
+                        .tooltip("Apps")
+
+                        Button(icon: .custom(name: "web-browser-symbolic")) {
+                            inspectorTab = .network
+                        }
+                        .style(inspectorTab == .network ? "ltg-rail-active" : "flat")
+                        .tooltip("Network")
+
+                        Button(icon: .custom(name: "preferences-system-symbolic")) {
+                            if !isToolsGroup {
+                                inspectorTab = .controls
+                            }
+                        }
+                        .style(isToolsGroup ? "ltg-rail-active" : "flat")
+                        .tooltip("Controls, Files & System")
                     }
                 }
                 .padding(8)
 
-                ScrollView {
-                    VStack(spacing: 12) {
-                        switch inspectorTab {
-                        case .apps: appsInspectorView
-                        case .files: filesInspectorView
-                        case .controls: controlsInspectorView
-                        case .network: networkInspectorView
-                        case .advanced: advancedInspectorView
+                if inspectorTab == .apps {
+                    appsInspectorView
+                        .vexpand()
+                } else {
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            switch inspectorTab {
+                            case .apps: []
+                            case .files: filesInspectorView
+                            case .controls: controlsInspectorView
+                            case .network: networkInspectorView
+                            case .advanced: advancedInspectorView
+                            }
                         }
+                        .padding(12)
                     }
-                    .padding(12)
+                    .vexpand()
                 }
-                .vexpand()
             }
         }
 
-        // MARK: - Inspector: Apps (Installed First, Store Second — Mac AppRowCells Parity)
+        // MARK: - Inspector: Apps (Borderless Rounded-Icon Rows + Bottom [ + | − ] Bar)
 
         @ViewBuilder var appsInspectorView: Body {
-            VStack(spacing: 12) {
-                HStack(spacing: 6) {
-                    Button("Installed") {
-                        appsSubtabIsInstalled = true
-                        model.refreshGuestApps()
-                    }
-                    .style(appsSubtabIsInstalled ? "suggested-action" : "flat")
-                    Button("Store") {
-                        appsSubtabIsInstalled = false
-                        if model.storeApps.isEmpty { model.searchStore(query: storeQuery) }
-                    }
-                    .style(!appsSubtabIsInstalled ? "suggested-action" : "flat")
-                    Button("Refresh") {
-                        if appsSubtabIsInstalled {
-                            model.refreshGuestApps()
-                        } else {
-                            model.searchStore(query: storeQuery)
-                        }
-                    }
-                }
-
-                if appsSubtabIsInstalled {
-                    FormSection("Install or Import") {
-                        Form {
-                            ActionRow("Install local .ipa")
-                                .subtitle("Or drag .ipa / media onto the device")
-                                .suffix {
-                                    HStack(spacing: 4) {
-                                        Button("Choose .ipa…") { model.pickAndInstallIPA() }
-                                            .style("suggested-action")
-                                        Button("Import Media…") { model.pickAndImportMedia() }
-                                    }
-                                    .valign(.center)
-                                }
-                        }
-                    }
-
-                    FormSection(
-                        model.isAgentAlive
-                            ? "Installed Apps (\(model.installedApps.count))"
-                            : model.appsStatus
-                    ) {
-                        Form {
-                            ForEach(model.installedApps) { app in
-                                ActionRow(app.name)
-                                    .subtitle(
-                                        app.version.isEmpty
-                                            ? app.bundleID
-                                            : "\(app.bundleID) · v\(app.version)"
-                                    )
-                                    .suffix {
-                                        HStack(spacing: 6) {
-                                            Button("Open") { model.launchGuestApp(app.bundleID) }
-                                            if pendingUninstallBundleID == app.bundleID {
-                                                Button("Confirm") {
-                                                    pendingUninstallBundleID = ""
-                                                    model.uninstallGuestApp(app.bundleID)
-                                                }
-                                                .style("destructive-action")
-                                                Button("Cancel") {
-                                                    pendingUninstallBundleID = ""
-                                                }
-                                            } else {
-                                                Button(icon: .default(icon: .userTrash)) {
-                                                    pendingUninstallBundleID = app.bundleID
-                                                }
-                                                .tooltip("Uninstall \(app.name)")
-                                            }
-                                        }
-                                        .valign(.center)
-                                    }
-                            }
-                        }
-                    }
-                } else {
-                    FormSection("Legacy Store") {
-                        Form {
-                            EntryRow("Search apps", text: $storeQuery)
-                                .onSubmit { model.searchStore(query: storeQuery) }
-                            SwitchRow("Compatible apps only", isOn: $storeCompatibleOnly)
-                            ActionRow(model.storeStatus)
-                                .suffix {
-                                    Button("Search") { model.searchStore(query: storeQuery) }
-                                        .style("suggested-action")
-                                        .valign(.center)
-                                }
-                        }
-                    }
-
-                    FormSection("Results") {
-                        Form {
-                            ForEach(
-                                model.storeApps
-                                    .filter { !storeCompatibleOnly || ($0.compat?.compatible ?? true) }
-                                    .map { StoreAppRowItem(app: $0) }
-                            ) { item in
-                                let existing = model.isAppInstalled(
-                                    bundleID: item.app.bundleID,
-                                    name: item.app.name
+            if appsSubtabIsInstalled {
+                VStack(spacing: 0) {
+                    ScrollView {
+                        VStack(spacing: 4) {
+                            if model.installedApps.isEmpty {
+                                Text(
+                                    model.isAgentAlive
+                                        ? "No installed apps"
+                                        : (model.isRunning ? "Starting iOS…" : "Device is shut down")
                                 )
-                                let compatNote =
-                                    (item.app.compat?.compatible == false)
-                                    ? " · \(item.app.compat?.reasons.first ?? "Incompatible")"
-                                    : ""
-                                ActionRow(item.app.name)
-                                    .subtitle(
-                                        "\(item.app.developer ?? "Unknown") · v\(item.app.version ?? "1.0")\(compatNote)"
-                                    )
-                                    .suffix {
-                                        if let existing {
-                                            Button("Open") { model.launchGuestApp(existing.bundleID) }
-                                                .valign(.center)
-                                        } else {
-                                            Button("Get") { model.installStoreApp(item.app) }
-                                                .style("suggested-action")
-                                                .valign(.center)
-                                        }
-                                    }
+                                .style("dim-label")
+                                .halign(.start)
+                                .padding(8)
                             }
+                            InstalledAppsWidget(controller: model)
                         }
+                        .padding(8)
                     }
+                    .vexpand()
+
+                    HStack(spacing: 8) {
+                        HStack(spacing: 0) {
+                            Button(icon: .custom(name: "list-add-symbolic")) {
+                                model.pickAndInstallIPA()
+                            }
+                            .tooltip("Install App (.ipa)…")
+                            Button(icon: .custom(name: "list-remove-symbolic")) {
+                                if !model.selectedInstalledBundleID.isEmpty {
+                                    let bid = model.selectedInstalledBundleID
+                                    model.selectedInstalledBundleID = ""
+                                    model.uninstallGuestApp(bid)
+                                }
+                            }
+                            .insensitive(model.selectedInstalledBundleID.isEmpty)
+                            .tooltip("Uninstall Selected App")
+                        }
+                        .style("linked")
+                        .halign(.start)
+                    }
+                    .padding(10)
+                }
+            } else {
+                VStack(spacing: 4) {
+                    VStack(spacing: 0) {
+                        StoreSearchWidget(controller: model)
+                    }
+                    .padding(8, .horizontal)
+
+                    ScrollView {
+                        VStack(spacing: 4) {
+                            if model.storeApps.isEmpty {
+                                Text(model.storeStatus)
+                                    .style("dim-label")
+                                    .halign(.start)
+                                    .padding(8)
+                            }
+                            StoreAppsWidget(controller: model)
+                        }
+                        .padding(8)
+                    }
+                    .vexpand()
                 }
             }
         }
@@ -1324,60 +1352,79 @@
         // MARK: - Settings Page
 
         @ViewBuilder var settingsPageView: Body {
-            ScrollView {
-                Clamp()
-                    .child {
-                        VStack(spacing: 16) {
-                            FormSection("Appearance, Clipboard & Capture") {
-                                Form {
-                                    ComboRow("Theme", selection: $themeMode, values: ThemeOption.allCases)
-                                    ComboRow(
-                                        "Clipboard sync",
-                                        selection: $clipboardPolicy,
-                                        values: ClipboardOption.allCases
-                                    )
-                                    SwitchRow("Include device frame in captures", isOn: $includeBezel)
-                                    EntryRow("Capture folder", text: $screenshotFolderText)
-                                    ActionRow("Save preferences")
-                                        .subtitle(model.resolvedScreenshotFolder)
-                                        .suffix {
-                                            Button("Save") {
-                                                model.themeMode = Int32(themeMode)
-                                                model.settings.clipboardSyncMode =
-                                                    clipboardPolicy == 2
-                                                    ? "automatic" : (clipboardPolicy == 1 ? "onPaste" : "off")
-                                                model.settings.includeBezelInCapture = includeBezel
-                                                let folder = screenshotFolderText.trimmingCharacters(
-                                                    in: .whitespacesAndNewlines
-                                                )
-                                                if !folder.isEmpty {
-                                                    model.settings.screenshotFolder = folder
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    Button("General") { settingsSubtabIsStorage = false }
+                        .style(!settingsSubtabIsStorage ? "raised" : "flat")
+                    Button("Storage") { settingsSubtabIsStorage = true }
+                        .style(settingsSubtabIsStorage ? "raised" : "flat")
+                }
+                .style("linked")
+                .halign(.center)
+                .padding(12, .top)
+
+                if settingsSubtabIsStorage {
+                    storagePageView
+                        .vexpand()
+                } else {
+                    ScrollView {
+                        Clamp()
+                            .child {
+                                VStack(spacing: 16) {
+                                    FormSection("Appearance, Clipboard & Capture") {
+                                        Form {
+                                            ComboRow("Theme", selection: $themeMode, values: ThemeOption.allCases)
+                                            ComboRow(
+                                                "Clipboard sync",
+                                                selection: $clipboardPolicy,
+                                                values: ClipboardOption.allCases
+                                            )
+                                            SwitchRow("Include device frame in captures", isOn: $includeBezel)
+                                            EntryRow("Capture folder", text: $screenshotFolderText)
+                                            ActionRow("Save preferences")
+                                                .subtitle(model.resolvedScreenshotFolder)
+                                                .suffix {
+                                                    Button("Save") {
+                                                        model.themeMode = Int32(themeMode)
+                                                        model.settings.clipboardSyncMode =
+                                                            clipboardPolicy == 2
+                                                            ? "automatic"
+                                                            : (clipboardPolicy == 1 ? "onPaste" : "off")
+                                                        model.settings.includeBezelInCapture = includeBezel
+                                                        let folder = screenshotFolderText.trimmingCharacters(
+                                                            in: .whitespacesAndNewlines
+                                                        )
+                                                        if !folder.isEmpty {
+                                                            model.settings.screenshotFolder = folder
+                                                        }
+                                                        model.saveSettings()
+                                                        model.showToast("Settings saved")
+                                                    }
+                                                    .style("suggested-action")
+                                                    .valign(.center)
                                                 }
-                                                model.saveSettings()
-                                                model.showToast("Settings saved")
-                                            }
-                                            .style("suggested-action")
-                                            .valign(.center)
                                         }
-                                }
-                            }
-                            FormSection("About Light Touch") {
-                                Form {
-                                    ActionRow("Light Touch")
-                                        .subtitle(model.aboutCreditsText())
-                                    ActionRow("Documentation & Notices")
-                                        .suffix {
-                                            HStack(spacing: 6) {
-                                                Button("Help") { activePage = .help }
-                                                Button("Open-Source Licenses") { activePage = .licenses }
-                                            }
-                                            .valign(.center)
+                                    }
+                                    FormSection("About Light Touch") {
+                                        Form {
+                                            ActionRow("Light Touch")
+                                                .subtitle(model.aboutCreditsText())
+                                            ActionRow("Documentation & Notices")
+                                                .suffix {
+                                                    HStack(spacing: 6) {
+                                                        Button("Help") { activePage = .help }
+                                                        Button("Open-Source Licenses") { activePage = .licenses }
+                                                    }
+                                                    .valign(.center)
+                                                }
                                         }
+                                    }
                                 }
+                                .padding(24)
                             }
-                        }
-                        .padding(24)
                     }
+                    .vexpand()
+                }
             }
         }
 

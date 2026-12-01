@@ -47,10 +47,12 @@ struct StoreAppRecord {
     std::string version;
     std::string minOS;
     int64_t size = 0;
+    std::string subtitle;
     bool compatible = true;
     std::string reason;
     std::string downloadURL;
     std::string iconURL;
+    std::string iconPath;
 };
 
 struct StoreStateRecord {
@@ -90,6 +92,10 @@ struct GuestFileEntryRecord {
 struct GuestAppEntryRecord {
     std::string bundleID;
     std::string name;
+    std::string version;
+    int64_t sizeBytes = 0;
+    std::string subtitle;
+    std::string containerPath;
     std::string iconPath;
 };
 
@@ -468,10 +474,15 @@ class SwiftBridgeClient {
                 r.version = WideToUtf8(a.GetNamedString(L"version", L""));
                 r.minOS = WideToUtf8(a.GetNamedString(L"minOS", L""));
                 r.size = static_cast<int64_t>(a.GetNamedNumber(L"size", 0));
+                r.subtitle = WideToUtf8(a.GetNamedString(L"subtitle", L""));
                 r.compatible = a.GetNamedBoolean(L"compatible", true);
                 r.reason = WideToUtf8(a.GetNamedString(L"reason", L""));
                 r.downloadURL = WideToUtf8(a.GetNamedString(L"downloadURL", L""));
                 r.iconURL = WideToUtf8(a.GetNamedString(L"iconURL", L""));
+                if (a.HasKey(L"iconPath") &&
+                    a.GetNamedValue(L"iconPath").ValueType() == winrt::Windows::Data::Json::JsonValueType::String) {
+                    r.iconPath = WideToUtf8(a.GetNamedString(L"iconPath", L""));
+                }
                 out.apps.push_back(std::move(r));
             }
         }
@@ -648,6 +659,13 @@ class SwiftBridgeClient {
                 GuestAppEntryRecord r;
                 r.bundleID = WideToUtf8(a.GetNamedString(L"bundleID", L""));
                 r.name = WideToUtf8(a.GetNamedString(L"name", L""));
+                r.version = WideToUtf8(a.GetNamedString(L"version", L""));
+                r.sizeBytes = static_cast<int64_t>(a.GetNamedNumber(L"sizeBytes", 0));
+                r.subtitle = WideToUtf8(a.GetNamedString(L"subtitle", L""));
+                if (a.HasKey(L"containerPath") && a.GetNamedValue(L"containerPath").ValueType() ==
+                                                      winrt::Windows::Data::Json::JsonValueType::String) {
+                    r.containerPath = WideToUtf8(a.GetNamedString(L"containerPath", L""));
+                }
                 if (a.HasKey(L"iconPath") &&
                     a.GetNamedValue(L"iconPath").ValueType() == winrt::Windows::Data::Json::JsonValueType::String) {
                     r.iconPath = WideToUtf8(a.GetNamedString(L"iconPath", L""));

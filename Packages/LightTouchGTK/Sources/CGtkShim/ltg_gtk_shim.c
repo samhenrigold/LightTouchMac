@@ -371,9 +371,19 @@ void ltg_clipboard_read_text(GtkWidget *widget, ltg_str_cb cb, void *user_data) 
 }
 
 int ltg_save_widget_png(GtkWidget *widget, const char *path) {
-    GtkRoot *root = gtk_widget_get_root(widget);
+    GtkRoot *root = widget ? gtk_widget_get_root(widget) : NULL;
     if (root && GTK_IS_WIDGET(root)) {
         widget = GTK_WIDGET(root);
+    } else {
+        GListModel *tops = gtk_window_get_toplevels();
+        if (tops && g_list_model_get_n_items(tops) > 0) {
+            GObject *first = (GObject *)g_list_model_get_item(tops, 0);
+            if (first && GTK_IS_WIDGET(first)) {
+                widget = GTK_WIDGET(first);
+            }
+            if (first)
+                g_object_unref(first);
+        }
     }
     int w = gtk_widget_get_width(widget);
     int h = gtk_widget_get_height(widget);
@@ -386,6 +396,15 @@ int ltg_save_widget_png(GtkWidget *widget, const char *path) {
     gdk_paintable_snapshot(paintable, snapshot, (double)w, (double)h);
     GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
     g_object_unref(paintable);
+    if (!node && GTK_WIDGET_GET_CLASS(widget) && GTK_WIDGET_GET_CLASS(widget)->snapshot) {
+        GtkSnapshot *snap2 = gtk_snapshot_new();
+        gboolean dark = adw_style_manager_get_dark(adw_style_manager_get_default());
+        GdkRGBA bg = dark ? (GdkRGBA){0.141f, 0.141f, 0.141f, 1.0f} : (GdkRGBA){0.980f, 0.980f, 0.980f, 1.0f};
+        graphene_rect_t full = GRAPHENE_RECT_INIT(0.0f, 0.0f, (float)w, (float)h);
+        gtk_snapshot_append_color(snap2, &bg, &full);
+        GTK_WIDGET_GET_CLASS(widget)->snapshot(widget, snap2);
+        node = gtk_snapshot_free_to_node(snap2);
+    }
     if (!node) {
         fprintf(stderr, "ltg_save_widget_png: null render node\n");
         return 0;
@@ -636,6 +655,7 @@ typedef struct {
     int show_bezel;
     int zoom_mode; /* 0 = Fit, 1 = 1:1, 2 = 2x */
     int show_finger_dots;
+    int show_gradient;
     int bezel_w;
     int bezel_h;
     int cut_x;
@@ -776,14 +796,27 @@ static void draw_device_unit(cairo_t *cr, const DeviceStageState *st, int use_be
     cairo_restore(cr);
 }
 
+static void draw_rounded_rect_path(cairo_t *cr, double x, double y, double w, double h, double r) {
+    double pi = 3.14159265358979323846;
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, x + w - r, y + r, r, -0.5 * pi, 0.0);
+    cairo_arc(cr, x + w - r, y + h - r, r, 0.0, 0.5 * pi);
+    cairo_arc(cr, x + r, y + h - r, r, 0.5 * pi, pi);
+    cairo_arc(cr, x + r, y + r, r, pi, 1.5 * pi);
+    cairo_close_path(cr);
+}
+
 static void on_stage_draw(GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data) {
     (void)area;
     DeviceStageState *st = (DeviceStageState *)data;
     if (!st || width <= 0 || height <= 0)
         return;
 
-    /* 1. Gradient background (UniformToFill) */
-    if (st->grad_surf) {
+    AdwStyleManager *sm = adw_style_manager_get_default();
+    gboolean is_dark = sm ? adw_style_manager_get_dark(sm) : FALSE;
+
+    /* 1. Clean studio card background by default; optional Classic Gradient Backdrop */
+    if (st->show_gradient && st->grad_surf) {
         int gw = cairo_image_surface_get_width(st->grad_surf);
         int gh = cairo_image_surface_get_height(st->grad_surf);
         if (gw > 0 && gh > 0) {
@@ -797,8 +830,11 @@ static void on_stage_draw(GtkDrawingArea *area, cairo_t *cr, int width, int heig
             cairo_paint(cr);
             cairo_restore(cr);
         }
+    } else if (is_dark) {
+        cairo_set_source_rgb(cr, 0.141, 0.141, 0.145);
+        cairo_paint(cr);
     } else {
-        cairo_set_source_rgb(cr, 0.08, 0.09, 0.14);
+        cairo_set_source_rgb(cr, 0.980, 0.980, 0.982);
         cairo_paint(cr);
     }
 
@@ -807,7 +843,7 @@ static void on_stage_draw(GtkDrawingArea *area, cairo_t *cr, int width, int heig
     double bw, bh, sx, sy, sw, sh;
     stage_geometry(st, use_bezel, &bw, &bh, &sx, &sy, &sw, &sh);
 
-    double pad = use_bezel ? 24.0 : 12.0;
+    double pad = use_bezel ? 26.0 : 14.0;
     double avail_w = fmax(32.0, width - pad * 2.0);
     double avail_h = fmax(32.0, height - pad * 2.0);
 
@@ -835,6 +871,22 @@ static void on_stage_draw(GtkDrawingArea *area, cairo_t *cr, int width, int heig
         cairo_rotate(cr, rot * (3.14159265358979323846 * 0.5));
     cairo_scale(cr, scale, scale);
     cairo_translate(cr, -bw * 0.5, -bh * 0.5);
+
+    /* Soft layered drop shadow behind device frame */
+    if (!st->show_gradient) {
+        double r = use_bezel ? (bw * 0.14) : 8.0;
+        for (int i = 4; i >= 1; --i) {
+            double spread = (double)i * (3.0 / fmax(0.25, scale));
+            double oy = (double)i * (1.6 / fmax(0.25, scale));
+            double alpha = (is_dark ? 0.09 : 0.045) * (5 - i) / 4.0;
+            cairo_save(cr);
+            draw_rounded_rect_path(cr, -spread, -spread + oy, bw + spread * 2.0, bh + spread * 2.0, r + spread);
+            cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, alpha);
+            cairo_fill(cr);
+            cairo_restore(cr);
+        }
+    }
+
     draw_device_unit(cr, st, use_bezel, 0);
     cairo_restore(cr);
 
@@ -842,9 +894,9 @@ static void on_stage_draw(GtkDrawingArea *area, cairo_t *cr, int width, int heig
     if (st->sleeping) {
         cairo_save(cr);
         cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
-        cairo_set_font_size(cr, 28.0);
-        cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.9);
-        cairo_move_to(cr, width * 0.5 - 30.0, height * 0.5);
+        cairo_set_font_size(cr, 26.0);
+        cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.92);
+        cairo_move_to(cr, width * 0.5 - 28.0, height * 0.5);
         cairo_show_text(cr, "Z z z");
         cairo_restore(cr);
     }
@@ -951,6 +1003,12 @@ void ltg_detach_from_parent(GtkWidget *widget) {
         return;
     if (GTK_IS_BOX(parent)) {
         gtk_box_remove(GTK_BOX(parent), widget);
+    } else if (GTK_IS_VIEWPORT(parent)) {
+        if (gtk_viewport_get_child(GTK_VIEWPORT(parent)) == widget)
+            gtk_viewport_set_child(GTK_VIEWPORT(parent), NULL);
+    } else if (GTK_IS_SCROLLED_WINDOW(parent)) {
+        if (gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(parent)) == widget)
+            gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(parent), NULL);
     } else if (GTK_IS_OVERLAY(parent)) {
         if (gtk_overlay_get_child(GTK_OVERLAY(parent)) == widget)
             gtk_overlay_set_child(GTK_OVERLAY(parent), NULL);
@@ -1008,13 +1066,14 @@ void ltg_stage_set_bezel(GtkWidget *stage, const char *path, int img_w, int img_
     gtk_widget_queue_draw(stage);
 }
 
-void ltg_stage_set_options(GtkWidget *stage, int show_bezel, int zoom_mode, int show_finger_dots) {
+void ltg_stage_set_options(GtkWidget *stage, int show_bezel, int zoom_mode, int show_finger_dots, int show_gradient) {
     DeviceStageState *st = (DeviceStageState *)g_object_get_data(G_OBJECT(stage), "ltg-stage");
     if (!st)
         return;
     st->show_bezel = show_bezel ? 1 : 0;
     st->zoom_mode = zoom_mode;
     st->show_finger_dots = show_finger_dots ? 1 : 0;
+    st->show_gradient = show_gradient ? 1 : 0;
     gtk_widget_queue_draw(stage);
 }
 
@@ -1119,5 +1178,236 @@ void ltg_set_app_icon_theme_dir(const char *dir, const char *icon_name) {
     }
     if (icon_name && icon_name[0])
         gtk_window_set_default_icon_name(icon_name);
+}
+
+GtkWidget *ltg_make_vbox(int spacing, int pad_h, int pad_v) {
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, spacing);
+    gtk_widget_set_hexpand(box, TRUE);
+    if (pad_h > 0) {
+        gtk_widget_set_margin_start(box, pad_h);
+        gtk_widget_set_margin_end(box, pad_h);
+    }
+    if (pad_v > 0) {
+        gtk_widget_set_margin_top(box, pad_v);
+        gtk_widget_set_margin_bottom(box, pad_v);
+    }
+    return box;
+}
+
+void ltg_box_append(GtkWidget *box, GtkWidget *child) {
+    if (box && child)
+        gtk_box_append(GTK_BOX(box), child);
+}
+
+GtkWidget *ltg_make_sidebar_row(const char *icon_path, const char *symbolic_name, const char *title,
+                                const char *tooltip, int selected, int running, ltg_clicked_cb cb, void *user_data) {
+    GtkWidget *btn = gtk_button_new();
+    gtk_widget_add_css_class(btn, "flat");
+    gtk_widget_add_css_class(btn, "ltg-nav-row");
+    if (selected)
+        gtk_widget_add_css_class(btn, "ltg-nav-selected");
+    gtk_widget_set_size_request(btn, 244, 36);
+    gtk_widget_set_hexpand(btn, TRUE);
+    if (tooltip && tooltip[0])
+        gtk_widget_set_tooltip_text(btn, tooltip);
+
+    GtkWidget *hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_widget_set_margin_start(hbox, 6);
+    gtk_widget_set_margin_end(hbox, 6);
+
+    GtkWidget *img = NULL;
+    if (icon_path && icon_path[0]) {
+        GFile *gf = g_file_new_for_path(icon_path);
+        GdkTexture *tex = gdk_texture_new_from_file(gf, NULL);
+        g_object_unref(gf);
+        if (tex) {
+            img = gtk_image_new_from_paintable(GDK_PAINTABLE(tex));
+            g_object_unref(tex);
+        }
+    }
+    if (!img) {
+        img = gtk_image_new_from_icon_name((symbolic_name && symbolic_name[0]) ? symbolic_name : "phone-symbolic");
+    }
+    gtk_image_set_pixel_size(GTK_IMAGE(img), 18);
+    gtk_widget_set_valign(img, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(hbox), img);
+
+    GtkWidget *lbl = gtk_label_new(title ? title : "");
+    gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+    gtk_label_set_wrap(GTK_LABEL(lbl), FALSE);
+    gtk_label_set_ellipsize(GTK_LABEL(lbl), PANGO_ELLIPSIZE_END);
+    gtk_widget_set_hexpand(lbl, TRUE);
+    gtk_widget_set_valign(lbl, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(hbox), lbl);
+
+    if (running) {
+        GtkWidget *dot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+        gtk_widget_set_size_request(dot, 7, 7);
+        gtk_widget_set_valign(dot, GTK_ALIGN_CENTER);
+        gtk_widget_add_css_class(dot, "ltg-running-dot");
+        gtk_box_append(GTK_BOX(hbox), dot);
+    }
+
+    gtk_button_set_child(GTK_BUTTON(btn), hbox);
+    if (cb)
+        ltg_connect_clicked(btn, cb, user_data);
+    return btn;
+}
+
+typedef struct {
+    ltg_clicked_cb on_select;
+    void *select_ud;
+    ltg_clicked_cb on_activate;
+    void *activate_ud;
+} AppRowClickClosure;
+
+static void on_app_row_pressed(GtkGestureClick *gesture, gint n_press, gdouble x, gdouble y, gpointer data) {
+    (void)gesture;
+    (void)x;
+    (void)y;
+    AppRowClickClosure *c = (AppRowClickClosure *)data;
+    if (n_press == 1 && c->on_select) {
+        c->on_select(c->select_ud);
+    } else if (n_press == 2 && c->on_activate) {
+        c->on_activate(c->activate_ud);
+    }
+}
+
+GtkWidget *ltg_make_app_row(const char *icon_path, const char *title, const char *subtitle, int selected, int dimmed,
+                            const char *action_label, int action_enabled, ltg_clicked_cb on_select, void *select_ud,
+                            ltg_clicked_cb on_activate, void *activate_ud, ltg_clicked_cb on_action, void *action_ud) {
+    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_widget_add_css_class(row, "ltg-app-row");
+    if (selected)
+        gtk_widget_add_css_class(row, "ltg-app-selected");
+    gtk_widget_set_hexpand(row, TRUE);
+
+    /* 36x36 rounded-square app icon well */
+    GtkWidget *well = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(well, "ltg-app-icon-well");
+    gtk_widget_set_overflow(well, GTK_OVERFLOW_HIDDEN);
+    gtk_widget_set_size_request(well, 36, 36);
+    gtk_widget_set_hexpand(well, FALSE);
+    gtk_widget_set_halign(well, GTK_ALIGN_START);
+    gtk_widget_set_valign(well, GTK_ALIGN_CENTER);
+    if (dimmed)
+        gtk_widget_set_opacity(well, 0.55);
+
+    int loaded = 0;
+    if (icon_path && icon_path[0]) {
+        GdkPixbuf *pb = gdk_pixbuf_new_from_file_at_scale(icon_path, 36, 36, FALSE, NULL);
+        if (pb) {
+            int pw = gdk_pixbuf_get_width(pb);
+            int ph = gdk_pixbuf_get_height(pb);
+            int stride = gdk_pixbuf_get_rowstride(pb);
+            gboolean has_alpha = gdk_pixbuf_get_has_alpha(pb);
+            GBytes *bytes = g_bytes_new(gdk_pixbuf_get_pixels(pb), (gsize)stride * (gsize)ph);
+            GdkTexture *tex = gdk_memory_texture_new(pw, ph, has_alpha ? GDK_MEMORY_R8G8B8A8 : GDK_MEMORY_R8G8B8, bytes,
+                                                     (gsize)stride);
+            g_bytes_unref(bytes);
+            g_object_unref(pb);
+            if (tex) {
+                GtkWidget *img = gtk_image_new_from_paintable(GDK_PAINTABLE(tex));
+                g_object_unref(tex);
+                gtk_image_set_pixel_size(GTK_IMAGE(img), 36);
+                gtk_widget_set_size_request(img, 36, 36);
+                gtk_box_append(GTK_BOX(well), img);
+                loaded = 1;
+            }
+        }
+    }
+    if (!loaded) {
+        GtkWidget *fallback = gtk_image_new_from_icon_name("application-x-executable-symbolic");
+        gtk_image_set_pixel_size(GTK_IMAGE(fallback), 18);
+        gtk_widget_set_halign(fallback, GTK_ALIGN_CENTER);
+        gtk_widget_set_valign(fallback, GTK_ALIGN_CENTER);
+        gtk_widget_set_hexpand(fallback, TRUE);
+        gtk_widget_set_vexpand(fallback, TRUE);
+        gtk_widget_add_css_class(fallback, "dim-label");
+        gtk_box_append(GTK_BOX(well), fallback);
+    }
+    gtk_box_append(GTK_BOX(row), well);
+
+    /* 2-line title + version/size subtitle */
+    GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
+    gtk_widget_set_valign(vbox, GTK_ALIGN_CENTER);
+    gtk_widget_set_hexpand(vbox, TRUE);
+
+    GtkWidget *t_lbl = gtk_label_new(title ? title : "");
+    gtk_label_set_xalign(GTK_LABEL(t_lbl), 0.0f);
+    gtk_label_set_wrap(GTK_LABEL(t_lbl), FALSE);
+    gtk_label_set_ellipsize(GTK_LABEL(t_lbl), PANGO_ELLIPSIZE_END);
+    if (dimmed)
+        gtk_widget_add_css_class(t_lbl, "dim-label");
+    gtk_box_append(GTK_BOX(vbox), t_lbl);
+
+    if (subtitle && subtitle[0]) {
+        GtkWidget *s_lbl = gtk_label_new(subtitle);
+        gtk_label_set_xalign(GTK_LABEL(s_lbl), 0.0f);
+        gtk_label_set_wrap(GTK_LABEL(s_lbl), FALSE);
+        gtk_label_set_ellipsize(GTK_LABEL(s_lbl), PANGO_ELLIPSIZE_END);
+        gtk_widget_add_css_class(s_lbl, "dim-label");
+        gtk_widget_add_css_class(s_lbl, "caption");
+        gtk_box_append(GTK_BOX(vbox), s_lbl);
+    }
+    gtk_box_append(GTK_BOX(row), vbox);
+
+    if (action_label && action_label[0]) {
+        GtkWidget *act = gtk_button_new_with_label(action_label);
+        gtk_widget_add_css_class(act, "ltg-store-btn");
+        gtk_widget_set_valign(act, GTK_ALIGN_CENTER);
+        gtk_widget_set_sensitive(act, action_enabled ? TRUE : FALSE);
+        if (on_action)
+            ltg_connect_clicked(act, on_action, action_ud);
+        gtk_box_append(GTK_BOX(row), act);
+    }
+
+    if (on_select || on_activate) {
+        GtkGesture *click = gtk_gesture_click_new();
+        AppRowClickClosure *c = (AppRowClickClosure *)malloc(sizeof(AppRowClickClosure));
+        c->on_select = on_select;
+        c->select_ud = select_ud;
+        c->on_activate = on_activate;
+        c->activate_ud = activate_ud;
+        g_signal_connect_data(click, "pressed", G_CALLBACK(on_app_row_pressed), c, (GClosureNotify)free, 0);
+        gtk_widget_add_controller(row, GTK_EVENT_CONTROLLER(click));
+    }
+
+    return row;
+}
+
+static void on_search_changed(GtkSearchEntry *entry, gpointer data) {
+    StrClosure *c = (StrClosure *)data;
+    const char *txt = gtk_editable_get_text(GTK_EDITABLE(entry));
+    c->cb(txt ? txt : "", c->user_data);
+}
+
+static void on_search_activate(GtkSearchEntry *entry, gpointer data) {
+    StrClosure *c = (StrClosure *)data;
+    const char *txt = gtk_editable_get_text(GTK_EDITABLE(entry));
+    c->cb(txt ? txt : "", c->user_data);
+}
+
+GtkWidget *ltg_make_search_entry(const char *placeholder, const char *initial_text, ltg_str_cb on_changed,
+                                 void *changed_ud, ltg_str_cb on_activate, void *activate_ud) {
+    GtkWidget *se = gtk_search_entry_new();
+    gtk_widget_set_hexpand(se, TRUE);
+    if (placeholder && placeholder[0])
+        gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(se), placeholder);
+    if (initial_text && initial_text[0])
+        gtk_editable_set_text(GTK_EDITABLE(se), initial_text);
+    if (on_changed) {
+        StrClosure *c = (StrClosure *)malloc(sizeof(StrClosure));
+        c->cb = on_changed;
+        c->user_data = changed_ud;
+        g_signal_connect_data(se, "search-changed", G_CALLBACK(on_search_changed), c, (GClosureNotify)free, 0);
+    }
+    if (on_activate) {
+        StrClosure *c = (StrClosure *)malloc(sizeof(StrClosure));
+        c->cb = on_activate;
+        c->user_data = activate_ud;
+        g_signal_connect_data(se, "activate", G_CALLBACK(on_search_activate), c, (GClosureNotify)free, 0);
+    }
+    return se;
 }
 #endif

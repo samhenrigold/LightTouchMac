@@ -60,6 +60,46 @@
         }
     }
 
+    struct SidebarDevicesWidget: AdwaitaWidget {
+        let controller: LinuxAppModel
+
+        func initializeWidget() -> Any {
+            OpaquePointer(controller.ensureSidebarDevicesWidget()) as Any
+        }
+    }
+
+    struct SidebarFooterWidget: AdwaitaWidget {
+        let controller: LinuxAppModel
+
+        func initializeWidget() -> Any {
+            OpaquePointer(controller.ensureSidebarFooterWidget()) as Any
+        }
+    }
+
+    struct InstalledAppsWidget: AdwaitaWidget {
+        let controller: LinuxAppModel
+
+        func initializeWidget() -> Any {
+            OpaquePointer(controller.ensureInstalledAppsWidget()) as Any
+        }
+    }
+
+    struct StoreSearchWidget: AdwaitaWidget {
+        let controller: LinuxAppModel
+
+        func initializeWidget() -> Any {
+            OpaquePointer(controller.ensureStoreSearchWidget()) as Any
+        }
+    }
+
+    struct StoreAppsWidget: AdwaitaWidget {
+        let controller: LinuxAppModel
+
+        func initializeWidget() -> Any {
+            OpaquePointer(controller.ensureStoreAppsWidget()) as Any
+        }
+    }
+
     // MARK: - Linux App Controller (Full Mac/Windows Parity via Shared CrossPlatformSession)
 
     @MainActor
@@ -86,11 +126,13 @@
         var showBezel: Bool = true
         var zoomMode: Int = 0  // 0 = Fit, 1 = 1:1, 2 = 2x
         var showFingerDots: Bool = false
+        var showGradientBackdrop: Bool = false
         var hardwareKeyboard: Bool = true
         var audioMuted: Bool = false
 
         // Guest & inspector state
         var installedApps: [GuestAppInfo] = []
+        var selectedInstalledBundleID: String = ""
         var appsStatus: String = "Waiting for guest agent"
         var hiddenApps: [HiddenApp] = []
         var activeAccessibility: Set<AccessibilityFeature> = []
@@ -111,7 +153,10 @@
         var guestFilesStatus: String = "Waiting for guest agent"
 
         var storeApps: [CatalogApp] = []
+        var storeQueryText: String = ""
+        var storeCompatibleOnly: Bool = false
         var storeStatus: String = "Search Legacy Store"
+        var activeNavTarget: String = "device"
         var snapshots: [String] = []
         var sessionLog: [String] = []
 
@@ -135,6 +180,7 @@
         var onToast: ((String) -> Void)?
         var onChange: (() -> Void)?
         var onOpenHelp: (() -> Void)?
+        var onSelectNavTarget: ((String) -> Void)?
 
         private var sessions: [String: CrossPlatformSession] = [:]
         private var heldKeys = HeldKeys()
@@ -144,8 +190,17 @@
         private var lastTransferStatus: String = ""
         private var frameCounter: Int = 0
 
-        // Live GTK viewport widgets
+        // Live GTK viewport & custom GNOME HIG widgets
         private var stageWidget: UnsafeMutablePointer<GtkWidget>?
+        private var sidebarDevicesBox: UnsafeMutablePointer<GtkWidget>?
+        private var sidebarFooterBox: UnsafeMutablePointer<GtkWidget>?
+        private var installedAppsBox: UnsafeMutablePointer<GtkWidget>?
+        private var storeSearchEntry: UnsafeMutablePointer<GtkWidget>?
+        private var storeAppsBox: UnsafeMutablePointer<GtkWidget>?
+        private var lastSidebarSignature: String = ""
+        private var lastInstalledSignature: String = ""
+        private var lastStoreSignature: String = ""
+        private var cssLoaded: Bool = false
         private var timerStarted: Bool = false
         private var closeHooked: Bool = false
 
@@ -185,6 +240,9 @@
                 schedule: { work in scheduleOnMain { work() } }
             )
             self.settings = CrossPlatformSettings.load(from: root)
+            if let envTheme = ProcessInfo.processInfo.environment["LTG_THEME"]?.lowercased() {
+                if envTheme == "light" { themeMode = 1 } else if envTheme == "dark" { themeMode = 2 }
+            }
 
             ltg_apply_color_scheme(themeMode)
             bootstrapDefaultDevicesIfNeeded()
@@ -195,6 +253,11 @@
                 selectedDeviceID = first.id
             }
             refreshSnapshots()
+            if ProcessInfo.processInfo.environment["LTG_STORE_TAB"] == "1" {
+                scheduleOnMain { [weak self] in
+                    self?.searchStore(query: "")
+                }
+            }
 
             _ = NotificationCenter.default.addObserver(
                 forName: FirmwareJobs.didChangeNotification,
@@ -236,7 +299,12 @@
         }
 
         func displayName(for entry: FirmwareCatalog.Entry) -> String {
-            libraryModel.displayName(for: entry)
+            let raw = libraryModel.displayName(for: entry)
+            let suffix = " iOS \(entry.version)"
+            if raw.hasSuffix(suffix) {
+                return String(raw.dropLast(suffix.count))
+            }
+            return raw
         }
 
         func isBasePrepared(for entry: FirmwareCatalog.Entry) -> Bool {
@@ -435,6 +503,7 @@
         }
 
         func notifyChanged() {
+            refreshNativeListWidgets()
             onChange?()
         }
 
@@ -516,7 +585,8 @@
                 stage,
                 showBezel ? 1 : 0,
                 Int32(zoomMode),
-                showFingerDots ? 1 : 0
+                showFingerDots ? 1 : 0,
+                showGradientBackdrop ? 1 : 0
             )
         }
 
@@ -553,6 +623,9 @@
             )
             session.setMuted(audioMuted)
             sessions[entry.id] = session
+            if storeApps.isEmpty && storeStatus != "Searching…" {
+                searchStore(query: storeQueryText)
+            }
             let dbgPort = Int(debugPortText.trimmingCharacters(in: .whitespacesAndNewlines))
             let opts = CrossPlatformBootOptions(
                 helperURL: findHelperBinary(),
@@ -982,21 +1055,35 @@
 
         func searchStore(query: String) {
             guard let entry = selectedEntry else { return }
+            storeQueryText = query
             storeStatus = "Searching…"
+            lastStoreSignature = ""
             notifyChanged()
             let device = entry.productType
             let osVer = entry.version
+            let storeIconCacheDir =
+                stateRootURL
+                .appendingPathComponent("AppIcons", isDirectory: true)
+                .appendingPathComponent("Store", isDirectory: true)
             Task.detached { [weak self] in
                 do {
-                    let apps = try await CatalogClient.search(query, device: device, os: osVer)
+                    let apps = try await GuestAppTools.searchLegacyStore(query: query, device: device, os: osVer)
                     scheduleOnMain {
                         self?.storeApps = apps
                         self?.storeStatus = apps.isEmpty ? "No matching apps" : "\(apps.count) apps"
+                        self?.lastStoreSignature = ""
                         self?.notifyChanged()
+                    }
+                    GuestAppTools.cacheStoreIcons(for: apps, cacheDir: storeIconCacheDir) {
+                        scheduleOnMain {
+                            self?.lastStoreSignature = ""
+                            self?.notifyChanged()
+                        }
                     }
                 } catch {
                     scheduleOnMain {
                         self?.storeStatus = "Search failed: \(error.localizedDescription)"
+                        self?.lastStoreSignature = ""
                         self?.notifyChanged()
                     }
                 }
@@ -1736,6 +1823,7 @@
         // MARK: - Live GTK Viewport (gradient.jpeg + per-board bezel PNG + live QEMU screen + touch/pinch/drop)
 
         func ensureViewportWidget() -> UnsafeMutablePointer<GtkWidget> {
+            installCustomCSSIfNeeded()
             if let existing = stageWidget {
                 ltg_detach_from_parent(existing)
                 return existing
@@ -1887,6 +1975,12 @@
                         refreshGuestApps()
                         refreshHiddenApps()
                         listGuestFiles()
+                        if ProcessInfo.processInfo.environment["LTG_AUTO_INSTALL_FIRST"] == "1",
+                            installedApps.isEmpty,
+                            let first = storeApps.first(where: { $0.compat?.compatible ?? true })
+                        {
+                            installStoreApp(first)
+                        }
                     } else if !snap.agentAlive && lastAgentAlive {
                         lastAgentAlive = false
                         notifyChanged()
@@ -1906,12 +2000,430 @@
             // Optional headless screenshot hook for automated verification
             let targetFrame =
                 ProcessInfo.processInfo.environment["LTG_SCREENSHOT_FRAMES"].flatMap(Int.init) ?? 90
+            if frameCounter == targetFrame - 35,
+                ProcessInfo.processInfo.environment["LTG_AUTO_SCREENSHOT"] != nil,
+                isSleeping
+            {
+                pressLock()
+            }
             if frameCounter == targetFrame,
                 let shotPath = ProcessInfo.processInfo.environment["LTG_AUTO_SCREENSHOT"],
                 !shotPath.isEmpty,
                 let root = stageWidget
             {
                 _ = ltg_save_widget_png(root, shotPath)
+            }
+        }
+
+        // MARK: - Native GNOME HIG Sidebar & App Row Widgets
+
+        private var sidebarRowBoxes: [VoidBox] = []
+        private var footerRowBoxes: [VoidBox] = []
+        private var installedRowBoxes: [VoidBox] = []
+        private var storeRowBoxes: [VoidBox] = []
+        private var searchEntryBoxes: [FilePickBox] = []
+
+        func installCustomCSSIfNeeded() {
+            guard !cssLoaded else { return }
+            cssLoaded = true
+            let css = """
+                .ltg-nav-row {
+                    border-radius: 8px;
+                    padding: 2px 6px;
+                    min-height: 36px;
+                }
+                .ltg-nav-selected {
+                    background-color: alpha(currentColor, 0.10);
+                    font-weight: 600;
+                }
+                .ltg-running-dot {
+                    border-radius: 99px;
+                    background-color: #2ec27e;
+                    min-width: 7px;
+                    min-height: 7px;
+                }
+                .ltg-app-row {
+                    border-radius: 8px;
+                    padding: 6px 8px;
+                    min-height: 46px;
+                }
+                .ltg-app-row:hover {
+                    background-color: alpha(currentColor, 0.05);
+                }
+                .ltg-app-selected, .ltg-app-selected:hover {
+                    background-color: alpha(currentColor, 0.11);
+                }
+                .ltg-app-icon-well {
+                    border-radius: 8px;
+                    background-color: alpha(currentColor, 0.06);
+                    border: 1px solid alpha(currentColor, 0.08);
+                }
+                .ltg-store-btn {
+                    min-width: 60px;
+                    min-height: 26px;
+                    padding: 2px 10px;
+                    font-size: 0.92em;
+                }
+                .ltg-seg-box {
+                    background-color: alpha(currentColor, 0.08);
+                    border-radius: 8px;
+                    padding: 2px;
+                }
+                .ltg-seg-active {
+                    background-color: @card_bg_color;
+                    border-radius: 6px;
+                    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+                    font-weight: 600;
+                    min-height: 24px;
+                    padding: 1px 10px;
+                }
+                .ltg-seg-inactive {
+                    background: transparent;
+                    border-radius: 6px;
+                    min-height: 24px;
+                    padding: 1px 10px;
+                    opacity: 0.75;
+                }
+                .ltg-rail-active {
+                    background-color: alpha(currentColor, 0.13);
+                    color: inherit;
+                    border-radius: 6px;
+                }
+                """
+            ltg_load_css(css)
+        }
+
+        func ensureSidebarDevicesWidget() -> UnsafeMutablePointer<GtkWidget> {
+            installCustomCSSIfNeeded()
+            if let existing = sidebarDevicesBox {
+                ltg_detach_from_parent(existing)
+                rebuildSidebarDevicesBox()
+                return existing
+            }
+            let box = ltg_make_vbox(2, 8, 6)!
+            _ = g_object_ref_sink(box)
+            sidebarDevicesBox = box
+            lastSidebarSignature = ""
+            rebuildSidebarDevicesBox()
+            return box
+        }
+
+        func ensureSidebarFooterWidget() -> UnsafeMutablePointer<GtkWidget> {
+            installCustomCSSIfNeeded()
+            if let existing = sidebarFooterBox {
+                ltg_detach_from_parent(existing)
+                rebuildSidebarFooterBox()
+                return existing
+            }
+            let box = ltg_make_vbox(2, 8, 8)!
+            _ = g_object_ref_sink(box)
+            sidebarFooterBox = box
+            rebuildSidebarFooterBox()
+            return box
+        }
+
+        func ensureInstalledAppsWidget() -> UnsafeMutablePointer<GtkWidget> {
+            installCustomCSSIfNeeded()
+            if let existing = installedAppsBox {
+                ltg_detach_from_parent(existing)
+                lastInstalledSignature = ""
+                rebuildInstalledAppsBox()
+                return existing
+            }
+            let box = ltg_make_vbox(2, 0, 2)!
+            _ = g_object_ref_sink(box)
+            installedAppsBox = box
+            lastInstalledSignature = ""
+            rebuildInstalledAppsBox()
+            return box
+        }
+
+        func ensureStoreSearchWidget() -> UnsafeMutablePointer<GtkWidget> {
+            installCustomCSSIfNeeded()
+            if let existing = storeSearchEntry {
+                ltg_detach_from_parent(existing)
+                return existing
+            }
+            searchEntryBoxes.removeAll()
+            let changedBox = FilePickBox { [weak self] txt in
+                guard let self else { return }
+                let wasNonEmpty = !self.storeQueryText.isEmpty
+                self.storeQueryText = txt
+                if wasNonEmpty && txt.isEmpty {
+                    self.searchStore(query: "")
+                }
+            }
+            let activateBox = FilePickBox { [weak self] txt in
+                self?.searchStore(query: txt)
+            }
+            searchEntryBoxes.append(contentsOf: [changedBox, activateBox])
+            let entry = ltg_make_search_entry(
+                "Search",
+                storeQueryText,
+                { cstr, ud in
+                    guard let ud, let cstr else { return }
+                    Unmanaged<FilePickBox>.fromOpaque(ud).takeUnretainedValue().fn(String(cString: cstr))
+                },
+                Unmanaged.passUnretained(changedBox).toOpaque(),
+                { cstr, ud in
+                    guard let ud, let cstr else { return }
+                    Unmanaged<FilePickBox>.fromOpaque(ud).takeUnretainedValue().fn(String(cString: cstr))
+                },
+                Unmanaged.passUnretained(activateBox).toOpaque()
+            )!
+            _ = g_object_ref_sink(entry)
+            storeSearchEntry = entry
+            return entry
+        }
+
+        func ensureStoreAppsWidget() -> UnsafeMutablePointer<GtkWidget> {
+            installCustomCSSIfNeeded()
+            if storeApps.isEmpty && storeStatus != "Searching…" {
+                searchStore(query: storeQueryText)
+            }
+            if let existing = storeAppsBox {
+                ltg_detach_from_parent(existing)
+                lastStoreSignature = ""
+                rebuildStoreAppsBox()
+                return existing
+            }
+            let box = ltg_make_vbox(2, 0, 2)!
+            _ = g_object_ref_sink(box)
+            storeAppsBox = box
+            lastStoreSignature = ""
+            rebuildStoreAppsBox()
+            return box
+        }
+
+        func refreshNativeListWidgets() {
+            rebuildSidebarDevicesBox()
+            rebuildSidebarFooterBox()
+            rebuildInstalledAppsBox()
+            rebuildStoreAppsBox()
+        }
+
+        private func rebuildSidebarDevicesBox() {
+            guard let box = sidebarDevicesBox else { return }
+            let entries = libraryModel.entries
+            var sig = "\(activeNavTarget)|\(selectedDeviceID)|"
+            for e in entries {
+                let run = sessions[e.id]?.isRunning == true
+                sig += "\(e.id):\(displayName(for: e)):\(run ? "1" : "0");"
+            }
+            guard sig != lastSidebarSignature else { return }
+            lastSidebarSignature = sig
+
+            ltg_clear_box(box)
+            sidebarRowBoxes.removeAll()
+            for entry in entries {
+                let isSelected = (activeNavTarget == "device" && entry.id == selectedDeviceID)
+                let isDevRunning = (sessions[entry.id]?.isRunning == true)
+                let iconPath = findAsset(named: "DeviceIcons/\(entry.board).png") ?? ""
+                let sym = entry.board.hasPrefix("k48") ? "computer-symbolic" : "phone-symbolic"
+                let title = displayName(for: entry)
+                let tip = "\(title) — iOS \(entry.version)"
+                let cbBox = VoidBox { [weak self] in
+                    guard let self else { return }
+                    self.activeNavTarget = "device"
+                    self.lastSidebarSignature = ""
+                    self.selectDevice(entry.id, autoBoot: false)
+                    self.onSelectNavTarget?("device")
+                    self.refreshNativeListWidgets()
+                }
+                sidebarRowBoxes.append(cbBox)
+                let row = ltg_make_sidebar_row(
+                    iconPath,
+                    sym,
+                    title,
+                    tip,
+                    isSelected ? 1 : 0,
+                    isDevRunning ? 1 : 0,
+                    { ud in
+                        guard let ud else { return }
+                        Unmanaged<VoidBox>.fromOpaque(ud).takeUnretainedValue().fn()
+                    },
+                    Unmanaged.passUnretained(cbBox).toOpaque()
+                )!
+                ltg_box_append(box, row)
+            }
+        }
+
+        private func rebuildSidebarFooterBox() {
+            guard let box = sidebarFooterBox else { return }
+            ltg_clear_box(box)
+            footerRowBoxes.removeAll()
+
+            let addBox = VoidBox { [weak self] in
+                guard let self else { return }
+                self.activeNavTarget = "addDevice"
+                self.lastSidebarSignature = ""
+                self.onSelectNavTarget?("addDevice")
+                self.refreshNativeListWidgets()
+            }
+            let setBox = VoidBox { [weak self] in
+                guard let self else { return }
+                let next = (self.activeNavTarget == "settings") ? "device" : "settings"
+                self.activeNavTarget = next
+                self.lastSidebarSignature = ""
+                self.onSelectNavTarget?(next)
+                self.refreshNativeListWidgets()
+            }
+            footerRowBoxes.append(contentsOf: [addBox, setBox])
+
+            let addRow = ltg_make_sidebar_row(
+                "",
+                "list-add-symbolic",
+                "Add Device…",
+                "Add a new emulated iOS device",
+                activeNavTarget == "addDevice" ? 1 : 0,
+                0,
+                { ud in
+                    guard let ud else { return }
+                    Unmanaged<VoidBox>.fromOpaque(ud).takeUnretainedValue().fn()
+                },
+                Unmanaged.passUnretained(addBox).toOpaque()
+            )!
+            let setRow = ltg_make_sidebar_row(
+                "",
+                "emblem-system-symbolic",
+                "Settings",
+                "Preferences, Storage & About",
+                activeNavTarget == "settings" ? 1 : 0,
+                0,
+                { ud in
+                    guard let ud else { return }
+                    Unmanaged<VoidBox>.fromOpaque(ud).takeUnretainedValue().fn()
+                },
+                Unmanaged.passUnretained(setBox).toOpaque()
+            )!
+            ltg_box_append(box, addRow)
+            ltg_box_append(box, setRow)
+        }
+
+        private func rebuildInstalledAppsBox() {
+            guard let box = installedAppsBox else { return }
+            if !selectedInstalledBundleID.isEmpty,
+                !installedApps.contains(where: { $0.bundleID == selectedInstalledBundleID })
+            {
+                selectedInstalledBundleID = ""
+            }
+            var sig = "\(selectedDeviceID)|\(selectedInstalledBundleID)|\(installedApps.count)|\(storeApps.count)|"
+            for app in installedApps {
+                sig += "\(app.bundleID):\(app.subtitle):\(app.iconPath ?? "");"
+            }
+            guard sig != lastInstalledSignature else { return }
+            lastInstalledSignature = sig
+
+            ltg_clear_box(box)
+            installedRowBoxes.removeAll()
+            for app in installedApps {
+                let isSel = (app.bundleID == selectedInstalledBundleID)
+                var resolvedSub = app.subtitle
+                if app.sizeBytes <= 0,
+                    let catSize = storeApps.first(where: {
+                        ($0.bundleID != nil && $0.bundleID == app.bundleID)
+                            || $0.name.caseInsensitiveCompare(app.name) == .orderedSame
+                    })?.size, catSize > 0
+                {
+                    resolvedSub = GuestAppTools.formatAppSubtitle(version: app.version, sizeBytes: catSize)
+                }
+                let sub = resolvedSub.isEmpty ? (app.version.isEmpty ? app.bundleID : app.version) : resolvedSub
+                let selBox = VoidBox { [weak self] in
+                    guard let self else { return }
+                    self.selectedInstalledBundleID = app.bundleID
+                    self.lastInstalledSignature = ""
+                    self.rebuildInstalledAppsBox()
+                    self.onChange?()
+                }
+                let actBox = VoidBox { [weak self] in
+                    self?.launchGuestApp(app.bundleID)
+                }
+                installedRowBoxes.append(contentsOf: [selBox, actBox])
+                let row = ltg_make_app_row(
+                    app.iconPath ?? "",
+                    app.name,
+                    sub,
+                    isSel ? 1 : 0,
+                    0,
+                    "",
+                    0,
+                    { ud in
+                        guard let ud else { return }
+                        Unmanaged<VoidBox>.fromOpaque(ud).takeUnretainedValue().fn()
+                    },
+                    Unmanaged.passUnretained(selBox).toOpaque(),
+                    { ud in
+                        guard let ud else { return }
+                        Unmanaged<VoidBox>.fromOpaque(ud).takeUnretainedValue().fn()
+                    },
+                    Unmanaged.passUnretained(actBox).toOpaque(),
+                    nil,
+                    nil
+                )!
+                ltg_box_append(box, row)
+            }
+        }
+
+        private func rebuildStoreAppsBox() {
+            guard let box = storeAppsBox else { return }
+            let storeIconCacheDir =
+                stateRootURL
+                .appendingPathComponent("AppIcons", isDirectory: true)
+                .appendingPathComponent("Store", isDirectory: true)
+            let filtered = storeApps.filter { !storeCompatibleOnly || ($0.compat?.compatible ?? true) }
+            var cachedCount = 0
+            for app in filtered
+            where GuestAppTools.existingCachedStoreIconPath(ipaID: app.ipaID, cacheDir: storeIconCacheDir) != nil {
+                cachedCount += 1
+            }
+            let sig =
+                "\(selectedDeviceID)|\(storeCompatibleOnly)|\(installedApps.count)|\(filtered.count)|\(cachedCount)|\(filtered.first?.name ?? "")"
+            guard sig != lastStoreSignature else { return }
+            lastStoreSignature = sig
+
+            ltg_clear_box(box)
+            storeRowBoxes.removeAll()
+            for app in filtered {
+                let existing = isAppInstalled(bundleID: app.bundleID, name: app.name)
+                let isCompat = app.compat?.compatible ?? true
+                let reason = app.compat?.reasons.first ?? ""
+                let sub = GuestAppTools.formatAppSubtitle(
+                    version: app.version,
+                    sizeBytes: app.size,
+                    incompatibility: isCompat ? nil : (reason.isEmpty ? "Incompatible" : reason)
+                )
+                let iconPath =
+                    GuestAppTools.existingCachedStoreIconPath(ipaID: app.ipaID, cacheDir: storeIconCacheDir) ?? ""
+                let btnLabel = (existing != nil) ? "Open" : "Install"
+                let btnEnabled = (existing != nil) || isCompat
+                let actionBox = VoidBox { [weak self] in
+                    guard let self else { return }
+                    if let existing {
+                        self.launchGuestApp(existing.bundleID)
+                    } else {
+                        self.installStoreApp(app)
+                    }
+                }
+                storeRowBoxes.append(actionBox)
+                let row = ltg_make_app_row(
+                    iconPath,
+                    app.name,
+                    sub.isEmpty ? (app.developer ?? "") : sub,
+                    0,
+                    isCompat ? 0 : 1,
+                    btnLabel,
+                    btnEnabled ? 1 : 0,
+                    nil,
+                    nil,
+                    nil,
+                    nil,
+                    { ud in
+                        guard let ud else { return }
+                        Unmanaged<VoidBox>.fromOpaque(ud).takeUnretainedValue().fn()
+                    },
+                    Unmanaged.passUnretained(actionBox).toOpaque()
+                )!
+                ltg_box_append(box, row)
             }
         }
     }

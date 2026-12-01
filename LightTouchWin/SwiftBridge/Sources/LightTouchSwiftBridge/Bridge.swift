@@ -61,10 +61,12 @@ private struct StoreAppDTO: Codable {
     let version: String
     let minOS: String
     let size: Int64
+    let subtitle: String
     let compatible: Bool
     let reason: String
     let downloadURL: String
     let iconURL: String
+    let iconPath: String?
 }
 
 private struct StoreStateDTO: Codable {
@@ -104,6 +106,10 @@ private struct GuestFileEntryDTO: Codable {
 private struct GuestAppEntryDTO: Codable {
     let bundleID: String
     let name: String
+    let version: String
+    var sizeBytes: Int64
+    var subtitle: String
+    let containerPath: String?
     let iconPath: String?
 }
 
@@ -931,6 +937,9 @@ private final class BridgeContext {
 
         let productType = entry.productType
         let osVersion = entry.version
+        let storeIconCacheDir = self.stateRootURL
+            .appendingPathComponent("AppIcons", isDirectory: true)
+            .appendingPathComponent("Store", isDirectory: true)
         Self.bridgeLog("searchStore(\(deviceID)): query='\(query)' device=\(productType) os=\(osVersion)")
         let task = Task.detached {
             do {
@@ -945,8 +954,26 @@ private final class BridgeContext {
                         apps.isEmpty
                         ? "No matching apps found for iOS \(osVersion)."
                         : "\(apps.count) apps"
+                    if let sess = self.sessions[deviceID] {
+                        for idx in sess.apps.indices where sess.apps[idx].sizeBytes <= 0 {
+                            let item = sess.apps[idx]
+                            if let catSize = apps.first(where: {
+                                ($0.bundleID != nil && $0.bundleID == item.bundleID)
+                                    || $0.name.caseInsensitiveCompare(item.name) == .orderedSame
+                            })?.size, catSize > 0 {
+                                sess.apps[idx].sizeBytes = catSize
+                                sess.apps[idx].subtitle = GuestAppTools.formatAppSubtitle(
+                                    version: item.version,
+                                    sizeBytes: catSize
+                                )
+                            }
+                        }
+                    }
                 }
                 cb?(ud)
+                GuestAppTools.cacheStoreIcons(for: apps, cacheDir: storeIconCacheDir) {
+                    cb?(ud)
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 Self.bridgeLog("searchStore(\(deviceID)): error=\(error.localizedDescription)")
@@ -962,6 +989,10 @@ private final class BridgeContext {
     }
 
     func storeResultsJSON(deviceID: String) -> String {
+        let storeIconCacheDir =
+            stateRootURL
+            .appendingPathComponent("AppIcons", isDirectory: true)
+            .appendingPathComponent("Store", isDirectory: true)
         let dto = stateLock.withLock { () -> StoreStateDTO in
             let st = storeStates[deviceID] ?? StoreSessionState()
             return StoreStateDTO(
@@ -970,7 +1001,14 @@ private final class BridgeContext {
                 failed: st.failed,
                 statusText: st.statusText,
                 apps: st.apps.map { app in
-                    StoreAppDTO(
+                    let isCompat = app.compat?.compatible ?? true
+                    let reason = app.compat?.reasons.first ?? ""
+                    let sub = GuestAppTools.formatAppSubtitle(
+                        version: app.version,
+                        sizeBytes: app.size,
+                        incompatibility: isCompat ? nil : (reason.isEmpty ? "Incompatible" : reason)
+                    )
+                    return StoreAppDTO(
                         ipaID: app.ipaID,
                         bundleID: app.bundleID ?? "",
                         name: app.name,
@@ -978,10 +1016,13 @@ private final class BridgeContext {
                         version: app.version ?? "",
                         minOS: app.minOS ?? "",
                         size: app.size ?? 0,
-                        compatible: app.compat?.compatible ?? true,
-                        reason: app.compat?.reasons.first ?? "",
+                        subtitle: sub,
+                        compatible: isCompat,
+                        reason: reason,
                         downloadURL: app.downloadURL.absoluteString,
-                        iconURL: app.iconURL?.absoluteString ?? ""
+                        iconURL: app.iconURL?.absoluteString ?? "",
+                        iconPath: GuestAppTools.existingCachedStoreIconPath(
+                            ipaID: app.ipaID, cacheDir: storeIconCacheDir)
                     )
                 }
             )
@@ -1292,8 +1333,30 @@ private final class BridgeContext {
                 let iconCacheDir = self.stateRootURL
                     .appendingPathComponent("AppIcons", isDirectory: true)
                     .appendingPathComponent(deviceID, isDirectory: true)
+                let cachedStoreApps = lock.withLock { self.storeStates[deviceID]?.apps ?? [] }
                 let userApps = try await GuestAppTools.listUserApps(agent: agent, iconCacheDir: iconCacheDir).map {
-                    GuestAppEntryDTO(bundleID: $0.bundleID, name: $0.name, iconPath: $0.iconPath)
+                    var sz = $0.sizeBytes
+                    var sub = $0.subtitle
+                    if sz <= 0 {
+                        let bid = $0.bundleID
+                        let nm = $0.name
+                        if let catSize = cachedStoreApps.first(where: {
+                            ($0.bundleID != nil && $0.bundleID == bid)
+                                || $0.name.caseInsensitiveCompare(nm) == .orderedSame
+                        })?.size, catSize > 0 {
+                            sz = catSize
+                            sub = GuestAppTools.formatAppSubtitle(version: $0.version, sizeBytes: sz)
+                        }
+                    }
+                    return GuestAppEntryDTO(
+                        bundleID: $0.bundleID,
+                        name: $0.name,
+                        version: $0.version,
+                        sizeBytes: sz,
+                        subtitle: sub,
+                        containerPath: $0.containerPath,
+                        iconPath: $0.iconPath
+                    )
                 }
                 lock.withLock {
                     session.apps = userApps

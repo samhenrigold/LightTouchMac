@@ -235,6 +235,7 @@ class AppController {
     }
 
     bool IsDeviceRunning(std::string const &deviceID) const { return m_runningDevices.count(deviceID) > 0; }
+    DeviceWindow *MainWindow() const { return m_mainWindow; }
 
     // Window lifecycle & routing (defined in main.cpp after full window types are visible)
     void ShowMainWindow(std::string const &initialDeviceID = "", bool autoBootQemu = true, bool openTools = false);
