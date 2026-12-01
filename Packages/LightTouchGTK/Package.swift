@@ -5,7 +5,10 @@ let package = Package(
     name: "LightTouchGTK",
     platforms: [.macOS("14.4")],
     dependencies: [
-        .package(url: "https://codeberg.org/aparoksha/adwaita-swift", branch: "main"),
+        .package(
+            url: "https://codeberg.org/aparoksha/adwaita-swift",
+            revision: "af5598fbd6f2425841f426ad388d7a7edd6c90e6"
+        ),
         .package(path: "../DeviceRuntime"),
         .package(path: "../FirmwareKit"),
         .package(path: "../HostRuntime"),

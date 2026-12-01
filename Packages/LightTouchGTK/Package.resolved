@@ -6,7 +6,6 @@
       "kind" : "remoteSourceControl",
       "location" : "https://codeberg.org/aparoksha/adwaita-swift",
       "state" : {
-        "branch" : "main",
         "revision" : "af5598fbd6f2425841f426ad388d7a7edd6c90e6"
       }
     },
@@ -60,8 +59,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-asn1.git",
       "state" : {
-        "revision" : "97fd57437fc94cfa6b62f2b8f84c50f433534e17",
-        "version" : "1.7.5"
+        "revision" : "ae9e348573b8f383431729d8d3540219c6b17253",
+        "version" : "1.7.3"
       }
     },
     {
