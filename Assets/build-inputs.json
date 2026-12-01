@@ -1,0 +1,63 @@
+{
+  "components" : {
+    "ANGLE" : "3d5feae437",
+    "ffmpeg" : "9.0.1",
+    "glib" : "2.88.3",
+    "guest tools" : "1.1.45 (serial 47)",
+    "iBoot32Patcher" : "1ff9bd1464",
+    "libimobiledevice" : "1.4.0",
+    "libimobiledevice-glue" : "1.3.2",
+    "libplist" : "2.8.0",
+    "libtatsu" : "1.0.5",
+    "libusb" : "1.0.30",
+    "libusbmuxd" : "2.1.1",
+    "nettle" : "3.10.2",
+    "openssl" : "3.6.3",
+    "pcre2" : "10.48",
+    "pixman" : "0.46.4",
+    "proxy-libintl" : "0.5",
+    "qemu-ios" : "b745e049bc",
+    "slirp" : "4.9.4",
+    "Sparkle" : "2.10.0",
+    "swift-argument-parser" : "1.8.2",
+    "swift-asn1" : "1.7.3",
+    "swift-binary-parsing" : "0.0.4",
+    "swift-crypto" : "5.0.3",
+    "swift-subprocess" : "1.0.2",
+    "swift-syntax" : "603.0.2",
+    "swift-system" : "1.8.1",
+    "SwiftSDK" : "2.14.2",
+    "Unrar.swift" : "0.5.4",
+    "usbmuxd" : "5cb9089747",
+    "ZIPFoundation" : "0.9.20"
+  },
+  "firmware" : {
+    "bootroms_sha256" : {
+      "bootrom_240_4" : "55f4d8ea2791ba51dd89934168f38f0fb21ce8762ff614c1e742407c0d3ca054",
+      "bootrom_s5l8900" : "220027d6f8ea24603f8c5ad5e920ab553d85a9cd809d79c7e6f6f0eefdc2bc95"
+    }
+  },
+  "guest_manifest_sha256" : "1dc9cd767edfec57d7ce7ed3ac7bbfbbb403add88f0c765a9a230032bc715ede",
+  "host_architectures" : [
+    "arm64",
+    "x86_64"
+  ],
+  "macos_sdk" : "27.2",
+  "pins" : {
+    "qemu-ios" : {
+      "branch" : "main",
+      "commit" : "b745e049bcc728f4dcfbc4258999caa71ec33ade",
+      "repository" : "https://github.com/samhenrigold/qemu-ios"
+    },
+    "usbmuxd" : {
+      "branch" : "idle-poll",
+      "commit" : "5cb90897479b9021a69db9698fea071ef7b2eceb",
+      "repository" : "https://github.com/samhenrigold/usbmuxd"
+    }
+  },
+  "schema_version" : 2,
+  "swift_packages_unlinked" : [
+    "swift-syntax"
+  ],
+  "xcode" : "Xcode 27.2\nBuild version 27B48"
+}

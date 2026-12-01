@@ -7,6 +7,11 @@ import LegacyStore
 import LightTouchCore
 import LightTouchPresentation
 import WinSDK
+import ZipArchive
+
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 
 // MARK: - JSON Snapshot DTOs
 
@@ -38,6 +43,7 @@ private struct CatalogEntryDTO: Codable {
     let isExperimental: Bool
     let isAdded: Bool
     let statusText: String
+    let featuresSummary: String
 }
 
 private struct CatalogGroupDTO: Codable {
@@ -49,15 +55,18 @@ private struct CatalogGroupDTO: Codable {
 
 private struct StoreAppDTO: Codable {
     let ipaID: Int
+    let bundleID: String
     let name: String
     let developer: String
     let version: String
     let minOS: String
     let size: Int64
+    let subtitle: String
     let compatible: Bool
     let reason: String
     let downloadURL: String
     let iconURL: String
+    let iconPath: String?
 }
 
 private struct StoreStateDTO: Codable {
@@ -97,6 +106,11 @@ private struct GuestFileEntryDTO: Codable {
 private struct GuestAppEntryDTO: Codable {
     let bundleID: String
     let name: String
+    let version: String
+    var sizeBytes: Int64
+    var subtitle: String
+    let containerPath: String?
+    let iconPath: String?
 }
 
 private struct GuestStateDTO: Codable {
@@ -107,6 +121,9 @@ private struct GuestStateDTO: Codable {
     let filesPath: String
     let filesStatus: String
     let files: [GuestFileEntryDTO]
+    let fileContainers: [GuestFileContainer]
+    let freeSpaceBytes: Int64
+    let showHiddenFiles: Bool
     let appsStatus: String
     let apps: [GuestAppEntryDTO]
     let transferStatus: String
@@ -116,21 +133,65 @@ private struct GuestStateDTO: Codable {
 
 private final class ActiveSession: @unchecked Sendable {
     let deviceID: String
+    let board: Board
+    let iosVersion: String
+    let build: String
+    let baseDirectoryURL: URL
+    let overlayDirectoryURL: URL
     let link: DeviceLink
     let serialLogPath: String
     let agentCache = GuestAgentCache()
+    let webProxy: CrossPlatformWebProxy
+    var packaged = false
     var isBooted = false
+    var tweakSettings = TweakSettings()
     var filesPath = "/var/mobile/Media"
     var filesStatus = ""
     var files: [GuestFileEntryDTO] = []
+    var fileContainers: [GuestFileContainer] = [
+        GuestFileContainer(title: "Media", rootPath: "/var/mobile/Media"),
+        GuestFileContainer(title: "File System", rootPath: "/")
+    ]
+    var freeSpaceBytes: Int64 = 0
+    var showHiddenFiles = false
     var appsStatus = ""
     var apps: [GuestAppEntryDTO] = []
     var transferStatus = ""
+    var guestClipboard = ""
+    var guestClipboardSerial: UInt64 = 0
+    var walkTask: Task<Void, Never>?
+    var walkOrigin = GPSLocation(latitude: 37.33182, longitude: -122.03118)
+    var walkAngle = 0.0
+    var isWalkingGPS = false
+    var postBootTask: Task<Void, Never>?
 
-    init(deviceID: String, link: DeviceLink, serialLogPath: String) {
+    init(
+        deviceID: String,
+        board: Board,
+        iosVersion: String,
+        build: String,
+        baseDirectoryURL: URL,
+        overlayDirectoryURL: URL,
+        link: DeviceLink,
+        serialLogPath: String
+    ) {
         self.deviceID = deviceID
+        self.board = board
+        self.iosVersion = iosVersion
+        self.build = build
+        self.baseDirectoryURL = baseDirectoryURL
+        self.overlayDirectoryURL = overlayDirectoryURL
         self.link = link
         self.serialLogPath = serialLogPath
+        self.webProxy = CrossPlatformWebProxy(
+            caDirectory: overlayDirectoryURL.appendingPathComponent("web-proxy", isDirectory: true)
+        )
+    }
+
+    deinit {
+        walkTask?.cancel()
+        postBootTask?.cancel()
+        webProxy.stop()
     }
 }
 
@@ -160,9 +221,11 @@ private final class BridgeContext {
     let userData: UnsafeMutableRawPointer?
 
     nonisolated let stateLock = NSLock()
+    nonisolated let console = CrossPlatformConsole()
     nonisolated(unsafe) var sessions: [String: ActiveSession] = [:]
     nonisolated(unsafe) var storeStates: [String: StoreSessionState] = [:]
     nonisolated(unsafe) var lastError: String = ""
+    private var notificationObservers: [NSObjectProtocol] = []
 
     init(
         stateRootPath: String,
@@ -181,11 +244,20 @@ private final class BridgeContext {
         self.host = DeviceSessionHost(library: library, catalog: catalog)
 
         let preparerURL = Self.resolveFirmwareKit()
+        let store = IPSWStore(
+            downloads: stateURL.appendingPathComponent("Caches/IPSW", isDirectory: true),
+            imports: stateURL.appendingPathComponent("IPSW", isDirectory: true)
+        )
         var errorSink: ((String) -> Void)?
         self.jobs = FirmwareJobs(
             catalog: catalog,
+            store: store,
+            state: stateURL,
+            logs: stateURL.appendingPathComponent("Logs", isDirectory: true),
+            caches: stateURL.appendingPathComponent("Caches", isDirectory: true),
             preparer: preparerURL,
             library: library,
+            sweep: true,
             presentError: { err in errorSink?(err.localizedDescription) }
         )
         let cb = callback
@@ -213,6 +285,23 @@ private final class BridgeContext {
                 self?.lastError = msg
                 self?.callback?(self?.userData)
             }
+        }
+        notificationObservers = [
+            FirmwareJobs.didChangeNotification,
+            FirmwareJobs.didPublishNotification,
+            DeviceLibrary.didChangeNotification,
+            IPSWStore.didChangeNotification
+        ].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.model.adoptOwned()
+                    self.callback?(self.userData)
+                }
+            }
+        }
+        for _ in 0..<8 {
+            _ = RunLoop.main.run(mode: .default, before: Date())
         }
 
         // Seed default devices once on first run (never resurrect user-deleted devices)
@@ -258,7 +347,7 @@ private final class BridgeContext {
         }
     }
 
-    nonisolated private static func exeDirectory() -> URL {
+    nonisolated fileprivate static func exeDirectory() -> URL {
         var buf = [WCHAR](repeating: 0, count: 1024)
         let len = GetModuleFileNameW(nil, &buf, DWORD(buf.count))
         if len > 0 {
@@ -274,6 +363,14 @@ private final class BridgeContext {
         let exeDir = exeDirectory()
         let candidates: [URL] = [
             exeDir.appendingPathComponent("firmwarekit.exe"),
+            URL(
+                fileURLWithPath:
+                    #"C:\Users\shg\Developer\LightTouchCross\Packages\FirmwareKit\.build\out\Products\Debug-windows-x86_64\firmwarekit.exe"#
+            ),
+            URL(
+                fileURLWithPath:
+                    #"C:\Users\shg\Developer\LightTouchCross\Packages\FirmwareKit\.build\x86_64-unknown-windows-msvc\debug\firmwarekit.exe"#
+            ),
             URL(
                 fileURLWithPath:
                     #"C:\Users\shg\Developer\LightTouchCross\Packages\FirmwareKit\.build\debug\firmwarekit.exe"#)
@@ -319,7 +416,7 @@ private final class BridgeContext {
         return candidates.first { fm.fileExists(atPath: $0) }
     }
 
-    private func resolvePreparedBase(for entry: FirmwareCatalog.Entry) -> URL? {
+    func resolvePreparedBase(for entry: FirmwareCatalog.Entry) -> URL? {
         let fm = FileManager.default
         // 1. Check real prepared device in DeviceLibrary
         if let instance = library.instances(firmware: entry.id).first {
@@ -367,10 +464,26 @@ private final class BridgeContext {
             var prepPhase = ""
             if let job = jobs.jobs[entry.id] {
                 switch job {
-                case .downloading(let frac, _, _, _, _):
+                case .downloading(let frac, let remaining, _, _, let speed):
                     isPreparing = true
-                    prepProgress = frac / 2.0
-                    prepPhase = "Downloading firmware…"
+                    prepProgress = max(0.0, min(1.0, frac))
+                    if frac > 0.001 {
+                        var parts = [String(format: "Downloading firmware… %d%%", Int((frac * 100.0).rounded()))]
+                        if let spd = speed, spd > 0 {
+                            parts.append(String(format: "%.1f MB/s", spd / (1024.0 * 1024.0)))
+                        }
+                        if let rem = remaining, rem >= 1 {
+                            let secs = Int(rem.rounded())
+                            if secs >= 60 {
+                                parts.append("\(secs / 60)m \(secs % 60)s left")
+                            } else {
+                                parts.append("\(secs)s left")
+                            }
+                        }
+                        prepPhase = parts.joined(separator: " · ")
+                    } else {
+                        prepPhase = "Connecting to firmware server…"
+                    }
                 case .preparing(let p):
                     isPreparing = true
                     prepProgress = p.bar ?? 0.5
@@ -431,7 +544,24 @@ private final class BridgeContext {
                 name: g.name,
                 productType: g.productType,
                 entries: g.entries.map { e in
-                    CatalogEntryDTO(
+                    var caps: [String] = ["Wi-Fi", "Audio"]
+                    if let b = Board(rawValue: e.board) {
+                        if b.hasCellular { caps.append("Cellular & SMS") }
+                        if b.hasCompass { caps.append("Compass") }
+                        if b.isKBoot && e.version.compare("3.0", options: .numeric) != .orderedAscending {
+                            caps.append("Accessibility")
+                        }
+                        if e.board == "n90ap" || e.board == "n81ap" || e.board == "n42ap" {
+                            caps.append("Retina")
+                        }
+                        if e.version.compare("4.0", options: .numeric) != .orderedAscending && b.isKBoot {
+                            caps.append("Multitasking")
+                        }
+                        if e.version.compare("2.0", options: .numeric) != .orderedAscending {
+                            caps.append("Guest Tools")
+                        }
+                    }
+                    return CatalogEntryDTO(
                         id: e.id,
                         board: e.board,
                         build: e.build,
@@ -439,7 +569,8 @@ private final class BridgeContext {
                         downloadBytes: DeviceCreationModel.downloadBytes(e),
                         isExperimental: !DeviceCreationModel.isStable(e),
                         isAdded: addedSet.contains(e.id),
-                        statusText: DeviceCreationModel.statusText(e.status) ?? ""
+                        statusText: DeviceCreationModel.statusText(e.status) ?? "",
+                        featuresSummary: caps.joined(separator: " · ")
                     )
                 }
             )
@@ -452,6 +583,27 @@ private final class BridgeContext {
     }
 
     // MARK: - Out-of-Process Multi-Device Boot via DeviceRuntime.DeviceLink
+
+    func resolveOverlayDirectory(for entryID: String, board: String = "") -> URL {
+        let fm = FileManager.default
+        if let instance = library.instances(firmware: entryID).first {
+            let paths = instance.paths(state: stateRootURL, logs: stateRootURL)
+            if fm.fileExists(atPath: paths.base.path) {
+                return paths.overlay
+            }
+        }
+        let defaultOverlay =
+            stateRootURL
+            .appendingPathComponent("Overlays", isDirectory: true)
+            .appendingPathComponent(entryID, isDirectory: true)
+        let devOverlay = URL(
+            fileURLWithPath: #"C:\Users\shg\Developer\LightTouchCross\State"#,
+            isDirectory: true
+        )
+        .appendingPathComponent(board == "n72ap" ? "n72ap" : entryID, isDirectory: true)
+        .appendingPathComponent("overlay", isDirectory: true)
+        return fm.fileExists(atPath: devOverlay.appendingPathComponent("nand").path) ? devOverlay : defaultOverlay
+    }
 
     func bootDevice(deviceID: String) -> Bool {
         if sessions[deviceID] != nil {
@@ -479,20 +631,7 @@ private final class BridgeContext {
         }
 
         let fm = FileManager.default
-        let defaultOverlay =
-            stateRootURL
-            .appendingPathComponent("Overlays", isDirectory: true)
-            .appendingPathComponent(entry.id, isDirectory: true)
-        let devOverlay = URL(
-            fileURLWithPath: #"C:\Users\shg\Developer\LightTouchCross\State"#,
-            isDirectory: true
-        )
-        .appendingPathComponent(entry.board == "n72ap" ? "n72ap" : entry.id, isDirectory: true)
-        .appendingPathComponent("overlay", isDirectory: true)
-        let overlayDir: URL =
-            fm.fileExists(atPath: devOverlay.appendingPathComponent("nand").path)
-            ? devOverlay
-            : defaultOverlay
+        let overlayDir = resolveOverlayDirectory(for: entry.id, board: entry.board)
         try? fm.createDirectory(at: overlayDir, withIntermediateDirectories: true)
         let writableNOR = overlayDir.appendingPathComponent("nor.bin")
         let serialLogURL = overlayDir.appendingPathComponent("serial.log")
@@ -524,13 +663,36 @@ private final class BridgeContext {
 
         let linkQueue = DispatchQueue(label: "LightTouchWin.link.\(entry.id)")
         let link = DeviceLink(configuration: linkConfig, queue: linkQueue)
-        let session = ActiveSession(deviceID: deviceID, link: link, serialLogPath: serialLogURL.path)
+        let session = ActiveSession(
+            deviceID: deviceID,
+            board: board,
+            iosVersion: entry.version,
+            build: entry.build,
+            baseDirectoryURL: baseURL,
+            overlayDirectoryURL: overlayDir,
+            link: link,
+            serialLogPath: serialLogURL.path
+        )
         stateLock.withLock { sessions[deviceID] = session }
 
         let cb = self.callback
         let ud = self.userData
         let lock = self.stateLock
 
+        link.onEvent = { event in
+            switch event {
+            case .guestPasteboard(let text):
+                lock.withLock {
+                    session.guestClipboard = text
+                    session.guestClipboardSerial &+= 1
+                }
+                cb?(ud)
+            case .agentReport(let text):
+                if text.isEmpty { session.agentCache.reset() }
+            default:
+                break
+            }
+        }
         link.onTerminated = { [weak self] _ in
             guard let self else { return }
             let removed = lock.withLock { () -> Bool in
@@ -565,38 +727,64 @@ private final class BridgeContext {
                 Self.bridgeLog("link.start succeeded (\(deviceID)): pid=\(info.pid) dylib=\(info.dylibPath)")
                 let hw = info.deviceInfo
                 do {
+                    let bootClock = lock.withLock { session.tweakSettings.clock(clockPinned: false) }
                     let boot = try PreparedDeviceBoot.prepare(
                         board: board,
                         base: baseURL,
                         overlay: overlayDir,
                         writableNOR: writableNOR,
                         storageKey: nil,
-                        bootrom: bootrom
+                        bootrom: bootrom,
+                        clock: bootClock
                     )
+                    let workDir = overlayDir.appendingPathComponent("work", isDirectory: true)
+                    let guestOfferPath = GuestAppTools.composeGuestOffer(
+                        board: board,
+                        build: entry.build,
+                        baseDirectoryURL: baseURL,
+                        workDirectoryURL: workDir,
+                        guestPackageSupported: link.status?.guestPackageSupported ?? true,
+                        searchRoots: Self.toolSearchRoots()
+                    )
+                    lock.withLock { session.packaged = (guestOfferPath != nil) }
+
+                    let prefs = CrossPlatformSettings.load(from: self.stateRootURL)
+                    var bootArgs = "amfi_allow_any_signature=1 cs_enforcement_disable=1 serial=3"
+                    if prefs.verboseBoot { bootArgs += " -v" }
+                    _ = session.webProxy.start()
                     var config = try boot.configuration(
                         hardware: hw,
-                        bootArgs: "amfi_allow_any_signature=1 cs_enforcement_disable=1 serial=3",
+                        bootArgs: bootArgs,
                         usbAddress: nil,
                         wifi: true,
-                        guestPackage: nil,
+                        guestPackage: guestOfferPath,
                         serial: "file:\(serialLogURL.path)",
                         audio: ["-audio", "driver=sdl"],
-                        netdev: BootRecipe.wifiNetdev(guestForward: "", restricted: false, localNetwork: false),
-                        angle: true
+                        netdev: BootRecipe.wifiNetdev(
+                            guestForward: session.webProxy.guestForward,
+                            restricted: prefs.internetAccessPolicy == "never",
+                            localNetwork: false
+                        ),
+                        refreshHz: prefs.refresh120Hz ? 120 : 60,
+                        angle: prefs.useANGLE
                     )
-                    if let mIdx = config.argv.firstIndex(of: "-M"), mIdx + 1 < config.argv.count,
-                        !config.argv[mIdx + 1].contains("aes-uid=")
+                    var argv = config.argv
+                    if let mIdx = argv.firstIndex(of: "-M"), mIdx + 1 < argv.count,
+                        !argv[mIdx + 1].contains("aes-uid=")
                     {
-                        var argv = config.argv
                         argv[mIdx + 1] += ",aes-uid=hardware"
-                        config = BootConfig(argv: argv, environment: config.environment, machine: config.machine)
                     }
+                    if prefs.debugPortEnabled, prefs.debugPort > 0 {
+                        argv.append(contentsOf: ["-gdb", "tcp:127.0.0.1:\(prefs.debugPort)"])
+                    }
+                    config = BootConfig(argv: argv, environment: config.environment, machine: config.machine)
                     link.request(.boot(config), timeout: 30) { [weak self] reply in
                         guard let self else { return }
                         switch reply {
                         case .success(.ok(true)):
-                            Self.bridgeLog("boot ok (\(deviceID))")
+                            Self.bridgeLog("boot ok (\(deviceID)) guestOffer=\(guestOfferPath ?? "nil")")
                             session.isBooted = true
+                            self.scheduleSessionPostBoot(session)
                         case .success(.failure(let msg)):
                             Self.bridgeLog("boot reply failure (\(deviceID)): \(msg)")
                             lock.withLock { self.lastError = msg }
@@ -622,6 +810,55 @@ private final class BridgeContext {
         return true
     }
 
+    nonisolated private func scheduleSessionPostBoot(_ session: ActiveSession) {
+        let lock = self.stateLock
+        let cb = self.callback
+        let ud = self.userData
+        let task = Task.detached { [weak self] in
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            guard await agent.waitAlive(seconds: 60), !Task.isCancelled else { return }
+            let packaged = lock.withLock { session.packaged }
+            let guest = GuestServices(agent: agent, packaged: packaged)
+            if let caDER = session.webProxy.prepareRootCA() {
+                let roots = Self.toolSearchRoots()
+                let localLoader: (String) throws -> Data = { name in
+                    guard
+                        let d = GuestAppTools.resolveGuestToolData(
+                            named: name,
+                            board: session.board,
+                            build: session.build,
+                            searchRoots: roots
+                        )
+                    else {
+                        throw GuestAppToolsError.missingGuestTool(name)
+                    }
+                    return d
+                }
+                try? await guest.routeThroughProxy(localTool: localLoader)
+                try? await guest.trustCertificate(caDER, localTool: localLoader)
+            }
+            let tweaks = lock.withLock { session.tweakSettings }
+            _ = try? await guest.applyTimeZone(
+                TimeZone.current.identifier,
+                keepClock: tweaks.isOn(.timeMachine)
+            )
+            if !tweaks.on.isEmpty || !tweaks.written.isEmpty {
+                if let res = try? await GuestAppTools.applyTweakSettings(
+                    tweaks,
+                    version: session.iosVersion,
+                    agent: agent,
+                    packaged: packaged,
+                    again: false
+                ) {
+                    lock.withLock { session.tweakSettings = res.settings }
+                }
+            }
+            self?.listGuestApps(deviceID: session.deviceID)
+            cb?(ud)
+        }
+        lock.withLock { session.postBootTask = task }
+    }
+
     func stopDevice(deviceID: String) -> Bool {
         guard let session = sessions[deviceID] else { return false }
         session.link.send(.machine(.quit))
@@ -642,6 +879,80 @@ private final class BridgeContext {
 
     // MARK: - Legacy Store
 
+    nonisolated private static func runHiddenProcess(executable: String, arguments: [String]) -> (
+        exitCode: UInt32, stdout: Data
+    ) {
+        var sa = SECURITY_ATTRIBUTES()
+        sa.nLength = DWORD(MemoryLayout<SECURITY_ATTRIBUTES>.size)
+        sa.bInheritHandle = true
+        sa.lpSecurityDescriptor = nil
+
+        var readPipe: HANDLE?
+        var writePipe: HANDLE?
+        guard CreatePipe(&readPipe, &writePipe, &sa, 0), let rPipe = readPipe, let wPipe = writePipe else {
+            return (1, Data())
+        }
+        SetHandleInformation(rPipe, DWORD(HANDLE_FLAG_INHERIT), 0)
+
+        let quoteArg: (String) -> String = { arg in
+            if arg.isEmpty || arg.contains(where: { $0 == " " || $0 == "\t" || $0 == "\"" }) {
+                let escaped = arg.replacingOccurrences(of: "\"", with: "\\\"")
+                return "\"\(escaped)\""
+            }
+            return arg
+        }
+        let cmdLine = ([executable] + arguments).map(quoteArg).joined(separator: " ")
+        var cmdWide = Array(cmdLine.utf16) + [0]
+        var appWide = Array(executable.utf16) + [0]
+
+        var si = STARTUPINFOW()
+        si.cb = DWORD(MemoryLayout<STARTUPINFOW>.size)
+        si.dwFlags = DWORD(STARTF_USESTDHANDLES) | DWORD(STARTF_USESHOWWINDOW)
+        si.wShowWindow = WORD(SW_HIDE)
+        si.hStdOutput = wPipe
+        si.hStdError = wPipe
+        si.hStdInput = nil
+
+        var pi = PROCESS_INFORMATION()
+        let created = appWide.withUnsafeBufferPointer { appPtr in
+            cmdWide.withUnsafeMutableBufferPointer { cmdPtr in
+                CreateProcessW(
+                    appPtr.baseAddress,
+                    cmdPtr.baseAddress,
+                    nil,
+                    nil,
+                    true,
+                    DWORD(CREATE_NO_WINDOW),
+                    nil,
+                    nil,
+                    &si,
+                    &pi
+                )
+            }
+        }
+        CloseHandle(wPipe)
+
+        guard created else {
+            CloseHandle(rPipe)
+            return (1, Data())
+        }
+
+        var output = Data()
+        var buf = [UInt8](repeating: 0, count: 16384)
+        var bytesRead: DWORD = 0
+        while ReadFile(rPipe, &buf, DWORD(buf.count), &bytesRead, nil), bytesRead > 0 {
+            output.append(contentsOf: buf[0..<Int(bytesRead)])
+        }
+        CloseHandle(rPipe)
+
+        WaitForSingleObject(pi.hProcess, INFINITE)
+        var exitCode: DWORD = 1
+        GetExitCodeProcess(pi.hProcess, &exitCode)
+        CloseHandle(pi.hThread)
+        CloseHandle(pi.hProcess)
+        return (exitCode, output)
+    }
+
     func searchStore(deviceID: String, query: String) {
         guard let entry = model.entries.first(where: { $0.id == deviceID }) else { return }
         let st = stateLock.withLock { () -> StoreSessionState in
@@ -661,56 +972,45 @@ private final class BridgeContext {
 
         let productType = entry.productType
         let osVersion = entry.version
-        let baseURL = CatalogClient.baseURL
+        let storeIconCacheDir = self.stateRootURL
+            .appendingPathComponent("AppIcons", isDirectory: true)
+            .appendingPathComponent("Store", isDirectory: true)
         Self.bridgeLog("searchStore(\(deviceID)): query='\(query)' device=\(productType) os=\(osVersion)")
-        Thread.detachNewThread {
+        let task = Task.detached {
             do {
-                var components = URLComponents(
-                    url: baseURL.appendingPathComponent("api/emulator/apps"),
-                    resolvingAgainstBaseURL: false
-                )
-                var items: [URLQueryItem] = [
-                    URLQueryItem(name: "limit", value: "30"),
-                    URLQueryItem(name: "device", value: productType),
-                    URLQueryItem(name: "os", value: osVersion)
-                ]
-                if !query.isEmpty {
-                    items.append(URLQueryItem(name: "q", value: query))
-                    items.append(URLQueryItem(name: "incompatible", value: "include"))
-                }
-                components?.queryItems = items
-                guard let url = components?.url else { throw URLError(.badURL) }
-
-                let proc = Process()
-                proc.executableURL = URL(fileURLWithPath: #"C:\Windows\System32\curl.exe"#)
-                proc.arguments = ["-fsSL", "--max-time", "12", url.absoluteString]
-                let pipe = Pipe()
-                proc.standardOutput = pipe
-                proc.standardError = FileHandle.nullDevice
-                try proc.run()
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                proc.waitUntilExit()
-                guard proc.terminationStatus == 0, !data.isEmpty else {
-                    throw NSError(
-                        domain: "LegacyStore", code: Int(proc.terminationStatus),
-                        userInfo: [
-                            NSLocalizedDescriptionKey: "HTTP fetch failed (exit \(proc.terminationStatus))"
-                        ])
-                }
-                struct Envelope: Decodable { let apps: [CatalogApp] }
-                let decoded = try JSONDecoder().decode(Envelope.self, from: data)
-                Self.bridgeLog("searchStore(\(deviceID)): got \(decoded.apps.count) apps")
+                let apps = try await CatalogClient.search(query, device: productType, os: osVersion)
+                guard !Task.isCancelled else { return }
+                Self.bridgeLog("searchStore(\(deviceID)): got \(apps.count) apps")
                 lock.withLock {
-                    st.apps = decoded.apps
+                    st.apps = apps
                     st.isSearching = false
                     st.failed = false
                     st.statusText =
-                        decoded.apps.isEmpty
+                        apps.isEmpty
                         ? "No matching apps found for iOS \(osVersion)."
-                        : "\(decoded.apps.count) compatible apps"
+                        : "\(apps.count) apps"
+                    if let sess = self.sessions[deviceID] {
+                        for idx in sess.apps.indices where sess.apps[idx].sizeBytes <= 0 {
+                            let item = sess.apps[idx]
+                            if let catSize = apps.first(where: {
+                                ($0.bundleID != nil && $0.bundleID == item.bundleID)
+                                    || $0.name.caseInsensitiveCompare(item.name) == .orderedSame
+                            })?.size, catSize > 0 {
+                                sess.apps[idx].sizeBytes = catSize
+                                sess.apps[idx].subtitle = GuestAppTools.formatAppSubtitle(
+                                    version: item.version,
+                                    sizeBytes: catSize
+                                )
+                            }
+                        }
+                    }
                 }
                 cb?(ud)
+                GuestAppTools.cacheStoreIcons(for: apps, cacheDir: storeIconCacheDir) {
+                    cb?(ud)
+                }
             } catch {
+                guard !Task.isCancelled else { return }
                 Self.bridgeLog("searchStore(\(deviceID)): error=\(error.localizedDescription)")
                 lock.withLock {
                     st.isSearching = false
@@ -720,9 +1020,14 @@ private final class BridgeContext {
                 cb?(ud)
             }
         }
+        stateLock.withLock { st.task = task }
     }
 
     func storeResultsJSON(deviceID: String) -> String {
+        let storeIconCacheDir =
+            stateRootURL
+            .appendingPathComponent("AppIcons", isDirectory: true)
+            .appendingPathComponent("Store", isDirectory: true)
         let dto = stateLock.withLock { () -> StoreStateDTO in
             let st = storeStates[deviceID] ?? StoreSessionState()
             return StoreStateDTO(
@@ -731,17 +1036,28 @@ private final class BridgeContext {
                 failed: st.failed,
                 statusText: st.statusText,
                 apps: st.apps.map { app in
-                    StoreAppDTO(
+                    let isCompat = app.compat?.compatible ?? true
+                    let reason = app.compat?.reasons.first ?? ""
+                    let sub = GuestAppTools.formatAppSubtitle(
+                        version: app.version,
+                        sizeBytes: app.size,
+                        incompatibility: isCompat ? nil : (reason.isEmpty ? "Incompatible" : reason)
+                    )
+                    return StoreAppDTO(
                         ipaID: app.ipaID,
+                        bundleID: app.bundleID ?? "",
                         name: app.name,
                         developer: app.developer ?? "Unknown developer",
                         version: app.version ?? "",
                         minOS: app.minOS ?? "",
                         size: app.size ?? 0,
-                        compatible: app.compat?.compatible ?? true,
-                        reason: app.compat?.reasons.first ?? "",
+                        subtitle: sub,
+                        compatible: isCompat,
+                        reason: reason,
                         downloadURL: app.downloadURL.absoluteString,
-                        iconURL: app.iconURL?.absoluteString ?? ""
+                        iconURL: app.iconURL?.absoluteString ?? "",
+                        iconPath: GuestAppTools.existingCachedStoreIconPath(
+                            ipaID: app.ipaID, cacheDir: storeIconCacheDir)
                     )
                 }
             )
@@ -823,6 +1139,50 @@ private final class BridgeContext {
         session.link.send(.screenVisible(visible))
     }
 
+    func setBattery(deviceID: String, level: Int, charging: Bool) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        session.link.request(.battery(level: max(0, min(100, level)), charging: charging ? 1 : 0), timeout: 5) { _ in }
+    }
+
+    func setUSB(deviceID: String, connected: Bool) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        session.link.request(.usbConnection(connected), timeout: 5) { _ in }
+    }
+
+    func saveSnapshot(deviceID: String) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        let snapPath = URL(fileURLWithPath: session.serialLogPath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("snapshot.bin").path
+        let lock = self.stateLock
+        let cb = self.callback
+        let ud = self.userData
+        lock.withLock { session.transferStatus = "Saving snapshot…" }
+        cb?(ud)
+        session.link.send(.snapshotSave(path: snapPath))
+        Task.detached {
+            for _ in 0..<60 {
+                try? await Task.sleep(for: .milliseconds(250))
+                if let reply = try? await session.link.request(.snapshotStatus, timeout: 5),
+                    case .snapshot(let status, let err) = reply
+                {
+                    if status == 0 { continue }
+                    lock.withLock {
+                        if let err, !err.isEmpty {
+                            session.transferStatus = "Snapshot failed: \(err)"
+                        } else {
+                            session.transferStatus = "Saved snapshot"
+                        }
+                    }
+                    cb?(ud)
+                    return
+                }
+            }
+            lock.withLock { session.transferStatus = "Snapshot timed out" }
+            cb?(ud)
+        }
+    }
+
     func guestStateJSON(deviceID: String) -> String {
         let dto: GuestStateDTO = stateLock.withLock {
             guard let s = sessions[deviceID] else {
@@ -834,6 +1194,12 @@ private final class BridgeContext {
                     filesPath: "/var/mobile/Media",
                     filesStatus: "Device is not running",
                     files: [],
+                    fileContainers: [
+                        GuestFileContainer(title: "Media", rootPath: "/var/mobile/Media"),
+                        GuestFileContainer(title: "File System", rootPath: "/")
+                    ],
+                    freeSpaceBytes: 0,
+                    showHiddenFiles: false,
                     appsStatus: "Device is not running",
                     apps: [],
                     transferStatus: ""
@@ -849,6 +1215,9 @@ private final class BridgeContext {
                 filesPath: s.filesPath,
                 filesStatus: s.filesStatus,
                 files: s.files,
+                fileContainers: s.fileContainers,
+                freeSpaceBytes: s.freeSpaceBytes,
+                showHiddenFiles: s.showHiddenFiles,
                 appsStatus: s.appsStatus,
                 apps: s.apps,
                 transferStatus: s.transferStatus
@@ -861,41 +1230,16 @@ private final class BridgeContext {
         return "{}"
     }
 
-    private nonisolated static func parseLsOutput(_ text: String, dir: String) -> [GuestFileEntryDTO] {
-        let base = dir.hasSuffix("/") ? String(dir.dropLast()) : dir
-        var rows: [GuestFileEntryDTO] = []
-        for rawLine in text.split(separator: "\n") {
-            let line = String(rawLine).trimmingCharacters(in: .whitespacesAndNewlines)
-            if line.isEmpty || line.hasPrefix("total ") { continue }
-            let parts = line.split(
-                maxSplits: 8, omittingEmptySubsequences: true, whereSeparator: { $0 == " " || $0 == "\t" })
-            guard parts.count >= 9 else { continue }
-            let perms = String(parts[0])
-            let size = Int64(parts[4]) ?? 0
-            var name = String(parts[8])
-            if let arrow = name.range(of: " -> ") {
-                name = String(name[..<arrow.lowerBound])
-            }
-            if name == "." || name == ".." { continue }
-            let isDir = perms.hasPrefix("d")
-            let fullPath = base.isEmpty ? "/\(name)" : "\(base)/\(name)"
-            rows.append(GuestFileEntryDTO(name: name, path: fullPath, isDir: isDir, size: size))
-        }
-        return rows.sorted {
-            if $0.isDir != $1.isDir { return $0.isDir }
-            return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-        }
-    }
-
     func listGuestFiles(deviceID: String, path: String) {
         let cleanPath = path.isEmpty ? "/var/mobile/Media" : path
         guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
         let lock = self.stateLock
         let cb = self.callback
         let ud = self.userData
-        lock.withLock {
+        let showHidden = lock.withLock { () -> Bool in
             session.filesPath = cleanPath
             session.filesStatus = "Loading…"
+            return session.showHiddenFiles
         }
         cb?(ud)
         Task.detached {
@@ -909,12 +1253,21 @@ private final class BridgeContext {
                 return
             }
             do {
-                let out = try await agent.spawn(["/bin/ls", "-la", cleanPath])
-                let parsed = Self.parseLsOutput(String(decoding: out, as: UTF8.self), dir: cleanPath)
+                let items = try await GuestAppTools.listFiles(agent: agent, path: cleanPath, showHidden: showHidden)
+                let containers = await GuestAppTools.listFileContainers(agent: agent)
+                let freeB = await GuestAppTools.freeSpaceBytes(agent: agent, path: cleanPath) ?? 0
+                let parsed = items.map {
+                    GuestFileEntryDTO(name: $0.name, path: $0.path, isDir: $0.isDir, size: $0.size)
+                }
+                let freeStr =
+                    freeB > 0 ? " · \(CrossPlatformStorageActions.formatBytes(freeB)) free" : ""
                 lock.withLock {
                     session.filesPath = cleanPath
                     session.files = parsed
-                    session.filesStatus = parsed.isEmpty ? "Empty folder" : "\(parsed.count) items"
+                    session.fileContainers = containers
+                    session.freeSpaceBytes = freeB
+                    session.filesStatus =
+                        (parsed.isEmpty ? "Empty folder" : "\(parsed.count) items") + freeStr
                 }
             } catch {
                 lock.withLock {
@@ -965,14 +1318,20 @@ private final class BridgeContext {
             do {
                 let data = try Data(contentsOf: URL(fileURLWithPath: localPath))
                 try await agent.put(remotePath, mode: 0o644, data)
-                let out = try? await agent.spawn(["/bin/ls", "-la", remoteDir])
+                if remotePath.hasPrefix("/var/mobile") {
+                    try? await agent.chown(501, 501, remotePath)
+                }
+                let showHidden = lock.withLock { session.showHiddenFiles }
+                let items =
+                    (try? await GuestAppTools.listFiles(
+                        agent: agent, path: remoteDir, showHidden: showHidden)) ?? []
+                let parsed = items.map {
+                    GuestFileEntryDTO(name: $0.name, path: $0.path, isDir: $0.isDir, size: $0.size)
+                }
                 lock.withLock {
                     session.transferStatus = "Uploaded \(fileName)"
-                    if let out {
-                        let parsed = Self.parseLsOutput(String(decoding: out, as: UTF8.self), dir: remoteDir)
-                        session.files = parsed
-                        session.filesStatus = "\(parsed.count) items"
-                    }
+                    session.files = parsed
+                    session.filesStatus = "\(parsed.count) items"
                 }
             } catch {
                 lock.withLock { session.transferStatus = "Upload failed: \(error.localizedDescription)" }
@@ -981,7 +1340,7 @@ private final class BridgeContext {
         }
     }
 
-    func listGuestApps(deviceID: String) {
+    nonisolated func listGuestApps(deviceID: String) {
         guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
         let lock = self.stateLock
         let cb = self.callback
@@ -992,30 +1351,54 @@ private final class BridgeContext {
             let agent = GuestAgent(link: session.link, cache: session.agentCache)
             guard agent.isAlive else {
                 lock.withLock {
-                    session.apps = []
-                    session.appsStatus = "Waiting for guest agent"
+                    if agent.status == 2 {
+                        session.appsStatus =
+                            session.apps.isEmpty
+                            ? "Device asleep"
+                            : "\(session.apps.count) \(session.apps.count == 1 ? "app" : "apps")"
+                    } else {
+                        session.apps = []
+                        session.appsStatus = "Waiting for guest agent"
+                    }
                 }
                 cb?(ud)
                 return
             }
             do {
-                let script =
-                    "for d in /var/mobile/Applications/*/*.app /Applications/*.app; do "
-                    + "[ -d \"$d\" ] || continue; "
-                    + "n=$(basename \"$d\" .app); "
-                    + "echo \"$n\"; done"
-                let out = try await agent.spawn(["/bin/sh", "-c", script])
-                let lines = String(decoding: out, as: UTF8.self)
-                    .split(separator: "\n")
-                    .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .filter { !$0.isEmpty }
-                let unique = Array(Set(lines)).sorted {
-                    $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+                let iconCacheDir = self.stateRootURL
+                    .appendingPathComponent("AppIcons", isDirectory: true)
+                    .appendingPathComponent(deviceID, isDirectory: true)
+                let cachedStoreApps = lock.withLock { self.storeStates[deviceID]?.apps ?? [] }
+                let userApps = try await GuestAppTools.listUserApps(agent: agent, iconCacheDir: iconCacheDir).map {
+                    var sz = $0.sizeBytes
+                    var sub = $0.subtitle
+                    if sz <= 0 {
+                        let bid = $0.bundleID
+                        let nm = $0.name
+                        if let catSize = cachedStoreApps.first(where: {
+                            ($0.bundleID != nil && $0.bundleID == bid)
+                                || $0.name.caseInsensitiveCompare(nm) == .orderedSame
+                        })?.size, catSize > 0 {
+                            sz = catSize
+                            sub = GuestAppTools.formatAppSubtitle(version: $0.version, sizeBytes: sz)
+                        }
+                    }
+                    return GuestAppEntryDTO(
+                        bundleID: $0.bundleID,
+                        name: $0.name,
+                        version: $0.version,
+                        sizeBytes: sz,
+                        subtitle: sub,
+                        containerPath: $0.containerPath,
+                        iconPath: $0.iconPath
+                    )
                 }
-                let dtos = unique.map { GuestAppEntryDTO(bundleID: $0, name: $0) }
                 lock.withLock {
-                    session.apps = dtos
-                    session.appsStatus = dtos.isEmpty ? "No apps found" : "\(dtos.count) apps"
+                    session.apps = userApps
+                    session.appsStatus =
+                        userApps.isEmpty
+                        ? "No installed apps"
+                        : "\(userApps.count) \(userApps.count == 1 ? "app" : "apps")"
                 }
             } catch {
                 lock.withLock {
@@ -1035,12 +1418,83 @@ private final class BridgeContext {
         Task.detached {
             let agent = GuestAgent(link: session.link, cache: session.agentCache)
             do {
-                try await agent.launch(bundleID)
+                try await GuestAppTools.launchApp(bundleID: bundleID, link: session.link, agent: agent)
                 lock.withLock { session.transferStatus = "Launched \(bundleID)" }
             } catch {
                 lock.withLock { session.transferStatus = "Launch failed: \(error.localizedDescription)" }
             }
             cb?(ud)
+        }
+    }
+
+    nonisolated private static func toolSearchRoots() -> [URL] {
+        [
+            exeDirectory(),
+            URL(fileURLWithPath: #"C:\Users\shg\Developer\LightTouchCross"#)
+        ]
+    }
+
+    nonisolated func uninstallGuestApp(deviceID: String, bundleID: String) {
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        let lock = self.stateLock
+        let cb = self.callback
+        let ud = self.userData
+        Task.detached { [weak self] in
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            lock.withLock { session.transferStatus = "Removing \(bundleID)…" }
+            cb?(ud)
+            do {
+                let out = try await GuestAppTools.uninstallApp(
+                    bundleID: bundleID,
+                    boardRaw: deviceID,
+                    link: session.link,
+                    agent: agent,
+                    toolSearchRoots: Self.toolSearchRoots()
+                )
+                Self.bridgeLog("uninstall(\(deviceID)) \(bundleID): \(out)")
+                lock.withLock { session.transferStatus = "Removed \(bundleID)" }
+                cb?(ud)
+                self?.listGuestApps(deviceID: deviceID)
+            } catch {
+                Self.bridgeLog("uninstall(\(deviceID)) failed: \(String(describing: error))")
+                lock.withLock { session.transferStatus = "Uninstall failed: \(error.localizedDescription)" }
+                cb?(ud)
+            }
+        }
+    }
+
+    nonisolated func installIPA(deviceID: String, ipaPath: String, appName: String) {
+        let ipaURL = URL(fileURLWithPath: ipaPath)
+        guard let session = stateLock.withLock({ sessions[deviceID] }) else { return }
+        let lock = self.stateLock
+        let cb = self.callback
+        let ud = self.userData
+
+        Task.detached { [weak self] in
+            Self.bridgeLog("installIPA(\(deviceID)): start \(ipaPath)")
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            do {
+                let result = try await GuestAppTools.installIPA(
+                    at: ipaURL,
+                    appName: appName,
+                    boardRaw: deviceID,
+                    link: session.link,
+                    agent: agent,
+                    toolSearchRoots: Self.toolSearchRoots()
+                ) { status in
+                    lock.withLock { session.transferStatus = status }
+                    cb?(ud)
+                }
+                Self.bridgeLog(
+                    "installIPA(\(deviceID)): installed \(result.displayName) (\(result.bundleID)) -> \(result.output)")
+                lock.withLock { session.transferStatus = "Installed \(result.displayName)" }
+                cb?(ud)
+                self?.listGuestApps(deviceID: deviceID)
+            } catch {
+                Self.bridgeLog("installIPA(\(deviceID)) failed: \(String(describing: error))")
+                lock.withLock { session.transferStatus = "Install failed: \(error.localizedDescription)" }
+                cb?(ud)
+            }
         }
     }
 
@@ -1056,24 +1510,30 @@ private final class BridgeContext {
         let session = lock.withLock { sessions[deviceID] }
         lock.withLock { session?.transferStatus = "Downloading \(appName)…" }
         cb?(ud)
-        Thread.detachNewThread {
+        Task.detached { [weak self] in
+            guard let downloadURL = URL(string: urlString) else {
+                lock.withLock { session?.transferStatus = "Download failed: Invalid URL" }
+                cb?(ud)
+                return
+            }
             do {
-                let proc = Process()
-                proc.executableURL = URL(fileURLWithPath: #"C:\Windows\System32\curl.exe"#)
-                proc.arguments = ["-fsSL", "-L", "--max-time", "120", "-o", destURL.path, urlString]
-                try proc.run()
-                proc.waitUntilExit()
-                guard proc.terminationStatus == 0 else {
-                    lock.withLock { session?.transferStatus = "Download failed (curl \(proc.terminationStatus))" }
-                    cb?(ud)
-                    return
+                var req = URLRequest(url: downloadURL)
+                req.timeoutInterval = 120
+                let (data, resp) = try await URLSession.shared.data(for: req)
+                if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                    throw NSError(
+                        domain: "LegacyStore",
+                        code: http.statusCode,
+                        userInfo: [NSLocalizedDescriptionKey: "HTTP \(http.statusCode)"]
+                    )
                 }
-                Self.bridgeLog("downloadStoreApp(\(deviceID)): saved \(destURL.path)")
-                lock.withLock { session?.transferStatus = "Downloaded \(appName).ipa" }
+                try data.write(to: destURL, options: .atomic)
+                Self.bridgeLog("downloadStoreApp(\(deviceID)): saved \(destURL.path), starting guest install")
+                self?.installIPA(deviceID: deviceID, ipaPath: destURL.path, appName: appName)
             } catch {
                 lock.withLock { session?.transferStatus = "Download failed: \(error.localizedDescription)" }
+                cb?(ud)
             }
-            cb?(ud)
         }
     }
 }
@@ -1189,10 +1649,44 @@ public func ltBridgeRemoveDevice(
     return MainActor.assumeIsolated {
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
         _ = ctx.stopDevice(deviceID: did)
+        if let entry = ctx.catalog.entry(id: did) {
+            ctx.jobs.cancel(entry)
+        }
         guard let entry = ctx.model.entries.first(where: { $0.id == did }) else { return 0 }
+        let overlay = ctx.stateRootURL.appendingPathComponent("Overlays/\(did)", isDirectory: true)
+        try? FileManager.default.removeItem(at: overlay)
+        for inst in ctx.library.instances(firmware: did) {
+            let dir = inst.paths(state: ctx.stateRootURL, logs: ctx.stateRootURL).directory
+            try? FileManager.default.removeItem(at: dir)
+        }
+        ctx.library.reload()
         ctx.model.removeFromList(entry)
         ctx.callback?(ctx.userData)
         return 1
+    }
+}
+
+@_cdecl("lt_bridge_pump")
+public func ltBridgePump(_ raw: UnsafeMutableRawPointer?) {
+    guard raw != nil else { return }
+    let deadline = ProcessInfo.processInfo.systemUptime + 0.003
+    for _ in 0..<24 {
+        _ = RunLoop.main.run(mode: .default, before: Date())
+        if ProcessInfo.processInfo.systemUptime >= deadline { break }
+    }
+}
+
+@_cdecl("lt_bridge_is_sleeping")
+public func ltBridgeIsSleeping(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?
+) -> Int32 {
+    guard let raw, let deviceID else { return 0 }
+    let did = String(cString: deviceID)
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        guard let session = ctx.sessions[did], let st = session.link.status else { return 0 }
+        return st.displaySleeping ? 1 : 0
     }
 }
 
@@ -1614,6 +2108,36 @@ public func ltBridgeGuestLaunchApp(
     }
 }
 
+@_cdecl("lt_bridge_install_ipa")
+public func ltBridgeInstallIpa(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ ipaPath: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID, let ipaPath else { return }
+    let did = String(cString: deviceID)
+    let path = String(cString: ipaPath)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.installIPA(deviceID: did, ipaPath: path, appName: "")
+    }
+}
+
+@_cdecl("lt_bridge_guest_uninstall_app")
+public func ltBridgeGuestUninstallApp(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ bundleID: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID, let bundleID else { return }
+    let did = String(cString: deviceID)
+    let bid = String(cString: bundleID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.uninstallGuestApp(deviceID: did, bundleID: bid)
+    }
+}
+
 @_cdecl("lt_bridge_store_download_ipa")
 public func ltBridgeStoreDownloadIpa(
     _ raw: UnsafeMutableRawPointer?,
@@ -1628,5 +2152,778 @@ public func ltBridgeStoreDownloadIpa(
     MainActor.assumeIsolated {
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
         ctx.downloadStoreApp(deviceID: did, appName: name, urlString: u)
+    }
+}
+
+@_cdecl("lt_bridge_set_battery")
+public func ltBridgeSetBattery(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ level: Int32,
+    _ charging: Int32
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.setBattery(deviceID: did, level: Int(level), charging: charging != 0)
+    }
+}
+
+@_cdecl("lt_bridge_set_usb")
+public func ltBridgeSetUsb(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ connected: Int32
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.setUSB(deviceID: did, connected: connected != 0)
+    }
+}
+
+@_cdecl("lt_bridge_save_snapshot")
+public func ltBridgeSaveSnapshot(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.saveSnapshot(deviceID: did)
+    }
+}
+
+@_cdecl("lt_bridge_resume_snapshot")
+public func ltBridgeResumeSnapshot(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        if let s = ctx.stateLock.withLock({ ctx.sessions[did] }) {
+            s.link.send(.snapshotResume)
+            ctx.stateLock.withLock { s.transferStatus = "Resumed snapshot" }
+            ctx.callback?(ctx.userData)
+        }
+    }
+}
+
+@_cdecl("lt_bridge_set_attitude")
+public func ltBridgeSetAttitude(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ pitch: Double,
+    _ roll: Double,
+    _ pose: Int32
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.stateLock.withLock({ ctx.sessions[did] })?.link.send(.attitude(pitch: pitch, roll: roll, pose: Int(pose)))
+    }
+}
+
+@_cdecl("lt_bridge_set_compass")
+public func ltBridgeSetCompass(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ heading: Int32
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        if let link = ctx.stateLock.withLock({ ctx.sessions[did]?.link }) {
+            Task.detached { _ = try? await link.request(.compass(Int(heading)), timeout: 5) }
+        }
+    }
+}
+
+@_cdecl("lt_bridge_set_hardware_keyboard")
+public func ltBridgeSetHardwareKeyboard(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ connected: Int32
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        if let link = ctx.stateLock.withLock({ ctx.sessions[did]?.link }) {
+            Task.detached { _ = try? await link.request(.hardwareKeyboard(connected != 0), timeout: 5) }
+        }
+    }
+}
+
+@_cdecl("lt_bridge_set_local_network")
+public func ltBridgeSetLocalNetwork(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ allow: Int32
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        ctx.stateLock.withLock({ ctx.sessions[did] })?.link.send(.netLocalNetwork(allow != 0))
+    }
+}
+
+@_cdecl("lt_bridge_erase_device")
+public func ltBridgeEraseDevice(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?
+) -> Int32 {
+    guard let raw, let deviceID else { return 0 }
+    let did = String(cString: deviceID)
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        _ = ctx.stopDevice(deviceID: did)
+        let entry = ctx.model.entries.first { $0.id == did }
+        let overlay = ctx.resolveOverlayDirectory(for: did, board: entry?.board ?? "")
+        do {
+            try GuestAppTools.eraseUserData(in: overlay)
+            ctx.callback?(ctx.userData)
+            return 1
+        } catch {
+            ctx.lastError = error.localizedDescription
+            ctx.callback?(ctx.userData)
+            return 0
+        }
+    }
+}
+
+@_cdecl("lt_bridge_bug_report_info")
+public func ltBridgeBugReportInfo(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?
+) -> UnsafeMutablePointer<CChar>? {
+    guard let raw else { return dupCString(GuestAppTools.bugReportText()) }
+    let did = deviceID.map { String(cString: $0) } ?? ""
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        let entry = ctx.model.entries.first { $0.id == did }
+        let baseURL = entry.flatMap { ctx.resolvePreparedBase(for: $0) }
+        let session = ctx.stateLock.withLock { ctx.sessions[did] }
+        let tweaks = ctx.stateLock.withLock {
+            session.map { s in Tweak.allCases.filter { s.tweakSettings.isOn($0) }.map(\.title) } ?? []
+        }
+        let bridgeLogURL = BridgeContext.exeDirectory().appendingPathComponent("bridge.log")
+        let text = GuestAppTools.bugReportText(
+            deviceName: entry.map { ctx.model.displayName(for: $0) },
+            board: entry?.board,
+            iosVersion: entry?.version,
+            build: entry?.build,
+            entryID: entry?.id,
+            state: session != nil ? "Running" : "Stopped",
+            activeTweaks: tweaks,
+            baseDirectoryURL: baseURL,
+            appLogURL: bridgeLogURL
+        )
+        return dupCString(text)
+    }
+}
+
+@_cdecl("lt_bridge_export_diagnostics")
+public func ltBridgeExportDiagnostics(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ destPath: UnsafePointer<CChar>?
+) {
+    guard let raw, let destPath else { return }
+    let did = deviceID.map { String(cString: $0) } ?? ""
+    let dest = URL(fileURLWithPath: String(cString: destPath))
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        let entry = ctx.model.entries.first { $0.id == did }
+        let baseURL = entry.flatMap { ctx.resolvePreparedBase(for: $0) }
+        let session = ctx.stateLock.withLock { ctx.sessions[did] }
+        let bridgeLogURL = BridgeContext.exeDirectory().appendingPathComponent("bridge.log")
+        let info = GuestAppTools.bugReportText(
+            deviceName: entry.map { ctx.model.displayName(for: $0) },
+            board: entry?.board,
+            iosVersion: entry?.version,
+            build: entry?.build,
+            entryID: entry?.id,
+            state: session != nil ? "Running" : "Stopped",
+            baseDirectoryURL: baseURL,
+            appLogURL: bridgeLogURL
+        )
+        let secrets = GuestAppTools.collectSecrets(baseDirectoryURL: baseURL)
+        let deviceLogs: [URL] = session.map { [URL(fileURLWithPath: $0.serialLogPath)] } ?? []
+        let lock = ctx.stateLock
+        let cb = ctx.callback
+        let ud = ctx.userData
+        Task.detached {
+            do {
+                try await DiagnosticsExport.write(
+                    to: dest,
+                    logs: [bridgeLogURL],
+                    deviceLogs: deviceLogs,
+                    info: info,
+                    secrets: secrets
+                )
+                lock.withLock { session?.transferStatus = "Saved diagnostics to \(dest.lastPathComponent)" }
+            } catch {
+                lock.withLock { session?.transferStatus = "Diagnostics export failed: \(error.localizedDescription)" }
+            }
+            cb?(ud)
+        }
+    }
+}
+
+@_cdecl("lt_bridge_get_guest_clipboard")
+public func ltBridgeGetGuestClipboard(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ outSerial: UnsafeMutablePointer<UInt64>?
+) -> UnsafeMutablePointer<CChar>? {
+    guard let raw, let deviceID else { return dupCString("") }
+    let did = String(cString: deviceID)
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        let (text, serial) = ctx.stateLock.withLock { () -> (String, UInt64) in
+            guard let s = ctx.sessions[did] else { return ("", 0) }
+            return (s.guestClipboard, s.guestClipboardSerial)
+        }
+        outSerial?.pointee = serial
+        return dupCString(text)
+    }
+}
+
+@_cdecl("lt_bridge_set_accessibility")
+public func ltBridgeSetAccessibility(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ key: UnsafePointer<CChar>?,
+    _ enabled: Int32
+) {
+    guard let raw, let deviceID, let key else { return }
+    let did = String(cString: deviceID)
+    let k = String(cString: key)
+    let on = enabled != 0
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        guard let session = ctx.stateLock.withLock({ ctx.sessions[did] }) else { return }
+        let lock = ctx.stateLock
+        let cb = ctx.callback
+        let ud = ctx.userData
+        Task.detached {
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            guard await GuestAppTools.ensureAwake(link: session.link, agent: agent, seconds: 10) else { return }
+            let feature: AccessibilityFeature =
+                switch k {
+                case "VoiceOverTouchEnabled", "voiceOver": .voiceOver
+                case "ZoomTouchEnabled", "zoom": .zoom
+                case "InvertColorsEnabled", "invertColors": .invertColors
+                case "MonoAudioEnabled", "monoAudio": .monoAudio
+                default: .speakAutoText
+                }
+            let packaged = lock.withLock { session.packaged }
+            do {
+                try await GuestAppTools.setAccessibility(feature, enabled: on, agent: agent, packaged: packaged)
+                lock.withLock {
+                    session.transferStatus = "\(feature.title(version: session.iosVersion)): \(on ? "On" : "Off")"
+                }
+            } catch {
+                lock.withLock { session.transferStatus = "Accessibility failed: \(error.localizedDescription)" }
+            }
+            cb?(ud)
+        }
+    }
+}
+
+@_cdecl("lt_bridge_apply_tweak")
+public func ltBridgeApplyTweak(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ domain: UnsafePointer<CChar>?,
+    _ key: UnsafePointer<CChar>?,
+    _ value: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID, let domain, let key, let value else { return }
+    let did = String(cString: deviceID)
+    let dom = String(cString: domain)
+    let k = String(cString: key)
+    let v = String(cString: value)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        guard let session = ctx.stateLock.withLock({ ctx.sessions[did] }) else { return }
+        let lock = ctx.stateLock
+        let cb = ctx.callback
+        let ud = ctx.userData
+
+        // High-fidelity LightTouchCore TweakApplier path (`domain == "__tweak__"` / `"__ca_color__"` / `"__time_machine__"`)
+        if dom.hasPrefix("__") {
+            let nextSettings = lock.withLock { () -> TweakSettings in
+                if dom == "__tweak__", let tw = Tweak(rawValue: k) {
+                    if v == "true" || v == "1" {
+                        session.tweakSettings.on.insert(tw)
+                    } else {
+                        session.tweakSettings.on.remove(tw)
+                    }
+                } else if dom == "__ca_color__", let rawVal = UInt32(v),
+                    let col = CoreAnimationColor(rawValue: rawVal)
+                {
+                    session.tweakSettings.coreAnimationColor = col
+                } else if dom == "__time_machine__" {
+                    if v == "macworld" {
+                        session.tweakSettings.clock = TweakSettings.macworld2007
+                        session.tweakSettings.on.insert(.timeMachine)
+                    } else if let epoch = Double(v) {
+                        session.tweakSettings.clock = Date(timeIntervalSince1970: epoch)
+                    }
+                }
+                return session.tweakSettings
+            }
+            let packaged = lock.withLock { session.packaged }
+            Task.detached {
+                let agent = GuestAgent(link: session.link, cache: session.agentCache)
+                guard await GuestAppTools.ensureAwake(link: session.link, agent: agent, seconds: 12) else { return }
+                do {
+                    let res = try await GuestAppTools.applyTweakSettings(
+                        nextSettings,
+                        version: session.iosVersion,
+                        agent: agent,
+                        packaged: packaged,
+                        again: true
+                    )
+                    lock.withLock {
+                        session.tweakSettings = res.settings
+                        session.transferStatus =
+                            res.resprung ? "Applied tweak (SpringBoard restarted)" : "Applied tweak"
+                    }
+                } catch {
+                    lock.withLock { session.transferStatus = "Tweak failed: \(error.localizedDescription)" }
+                }
+                cb?(ud)
+            }
+            return
+        }
+
+        Task.detached {
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            guard await GuestAppTools.ensureAwake(link: session.link, agent: agent, seconds: 10) else { return }
+            let path = "/var/mobile/Library/Preferences/\(dom).plist"
+            var dict =
+                (try? await agent.get(path, limit: 256 * 1024))
+                .flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
+                ?? [:]
+            if v == "true" {
+                dict[k] = true
+            } else if v == "false" {
+                dict.removeValue(forKey: k)
+            } else if let n = Int(v) {
+                dict[k] = n
+            } else {
+                dict[k] = v
+            }
+            if let data = try? PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0) {
+                try? await agent.put(path, mode: 0o600, data)
+                try? await agent.chown(501, 501, path)
+                let packaged = lock.withLock { session.packaged }
+                if dom == "com.apple.springboard" || dom == "com.apple.UIKit" {
+                    try? await GuestServices(agent: agent, packaged: packaged).respring()
+                }
+                lock.withLock { session.transferStatus = "Applied tweak \(k)" }
+                cb?(ud)
+            }
+        }
+    }
+}
+
+@_cdecl("lt_bridge_storage_report_json")
+public func ltBridgeStorageReportJson(_ raw: UnsafeMutableRawPointer?) -> UnsafeMutablePointer<CChar>? {
+    guard let raw else { return dupCString("{}") }
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        let report = CrossPlatformStorageActions.scan(stateRoot: ctx.stateRootURL)
+        if let data = try? JSONEncoder().encode(report), let s = String(data: data, encoding: .utf8) {
+            return dupCString(s)
+        }
+        return dupCString("{}")
+    }
+}
+
+@_cdecl("lt_bridge_delete_storage_item")
+public func ltBridgeDeleteStorageItem(
+    _ raw: UnsafeMutableRawPointer?,
+    _ path: UnsafePointer<CChar>?
+) -> Int32 {
+    guard let raw, let path else { return 0 }
+    let p = String(cString: path)
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        let ok = CrossPlatformStorageActions.deleteItem(at: p, within: ctx.stateRootURL)
+        if ok { ctx.callback?(ctx.userData) }
+        return ok ? 1 : 0
+    }
+}
+
+@_cdecl("lt_bridge_remove_cached_apps")
+public func ltBridgeRemoveCachedApps(_ raw: UnsafeMutableRawPointer?) -> Int32 {
+    guard let raw else { return 0 }
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        let count = CrossPlatformStorageActions.removeCachedApps(in: ctx.stateRootURL)
+        ctx.callback?(ctx.userData)
+        return Int32(count)
+    }
+}
+
+@_cdecl("lt_bridge_get_settings_json")
+public func ltBridgeGetSettingsJson(_ raw: UnsafeMutableRawPointer?) -> UnsafeMutablePointer<CChar>? {
+    guard let raw else { return dupCString("{}") }
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        let s = CrossPlatformSettings.load(from: ctx.stateRootURL)
+        if let data = try? JSONEncoder().encode(s), let str = String(data: data, encoding: .utf8) {
+            return dupCString(str)
+        }
+        return dupCString("{}")
+    }
+}
+
+@_cdecl("lt_bridge_save_settings_json")
+public func ltBridgeSaveSettingsJson(
+    _ raw: UnsafeMutableRawPointer?,
+    _ json: UnsafePointer<CChar>?
+) -> Int32 {
+    guard let raw, let json else { return 0 }
+    let str = String(cString: json)
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        guard let data = str.data(using: .utf8),
+            let decoded = try? JSONDecoder().decode(CrossPlatformSettings.self, from: data)
+        else { return 0 }
+        decoded.save(to: ctx.stateRootURL)
+        return 1
+    }
+}
+
+@_cdecl("lt_bridge_about_text")
+public func ltBridgeAboutText() -> UnsafeMutablePointer<CChar>? {
+    MainActor.assumeIsolated {
+        let roots = [
+            BridgeContext.exeDirectory(),
+            URL(fileURLWithPath: #"C:\Users\shg\Developer\LightTouchCross"#)
+        ]
+        let full = CrossPlatformHelp.aboutCreditsText(searchRoots: roots)
+        return dupCString(full.isEmpty ? CrossPlatformHelp.aboutText : full)
+    }
+}
+
+@_cdecl("lt_bridge_force_stop")
+public func ltBridgeForceStop(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        if let s = ctx.stateLock.withLock({ ctx.sessions.removeValue(forKey: did) }) {
+            s.webProxy.stop()
+            s.link.kill()
+            ctx.callback?(ctx.userData)
+        }
+    }
+}
+
+@_cdecl("lt_bridge_set_wayback")
+public func ltBridgeSetWayback(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ dateStr: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID else { return }
+    let did = String(cString: deviceID)
+    let date = dateStr.map { String(cString: $0) } ?? ""
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        if let s = ctx.stateLock.withLock({ ctx.sessions[did] }) {
+            s.webProxy.mode = date.isEmpty ? .direct : .archive(date: date)
+        }
+    }
+}
+
+@_cdecl("lt_bridge_import_media")
+public func ltBridgeImportMedia(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ localPath: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID, let localPath else { return }
+    let did = String(cString: deviceID)
+    let path = String(cString: localPath)
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        guard let session = ctx.stateLock.withLock({ ctx.sessions[did] }) else { return }
+        let lock = ctx.stateLock
+        let cb = ctx.callback
+        let ud = ctx.userData
+        let url = URL(fileURLWithPath: path)
+        let name = url.lastPathComponent
+        lock.withLock { session.transferStatus = "Importing \(name)…" }
+        cb?(ud)
+        Task.detached {
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            let packaged = lock.withLock { session.packaged }
+            let roots = [
+                BridgeContext.exeDirectory(),
+                URL(fileURLWithPath: #"C:\Users\shg\Developer\LightTouchCross"#)
+            ]
+            do {
+                let result = try await CrossPlatformMedia.importMedia(
+                    at: url,
+                    board: session.board,
+                    build: session.build,
+                    link: session.link,
+                    agent: agent,
+                    packaged: packaged,
+                    toolSearchRoots: roots
+                ) { status in
+                    lock.withLock { session.transferStatus = status }
+                    cb?(ud)
+                }
+                let dest: String =
+                    switch result.kind {
+                    case .photo: "Photos"
+                    case .song: "Music"
+                    case .video: "Videos"
+                    }
+                lock.withLock {
+                    session.transferStatus =
+                        result.committedToLibrary
+                        ? "Imported \(result.title) into \(dest)"
+                        : "Uploaded \(result.title)"
+                }
+            } catch {
+                lock.withLock { session.transferStatus = "Import failed: \(error.localizedDescription)" }
+            }
+            cb?(ud)
+        }
+    }
+}
+
+@_cdecl("lt_bridge_help_topics_json")
+public func ltBridgeHelpTopicsJson(
+    _ deviceName: UnsafePointer<CChar>?,
+    _ query: UnsafePointer<CChar>?
+) -> UnsafeMutablePointer<CChar>? {
+    let dev = deviceName.map { String(cString: $0) } ?? "iPod touch"
+    let q = query.map { String(cString: $0) } ?? ""
+    return MainActor.assumeIsolated {
+        let roots = [
+            BridgeContext.exeDirectory(),
+            URL(fileURLWithPath: #"C:\Users\shg\Developer\LightTouchCross"#)
+        ]
+        let items = CrossPlatformHelp.topics(deviceName: dev, query: q, searchRoots: roots)
+        if let data = try? JSONEncoder().encode(items), let s = String(data: data, encoding: .utf8) {
+            return dupCString(s)
+        }
+        return dupCString("[]")
+    }
+}
+
+@_cdecl("lt_bridge_licenses_json")
+public func ltBridgeLicensesJson() -> UnsafeMutablePointer<CChar>? {
+    MainActor.assumeIsolated {
+        let roots = [
+            BridgeContext.exeDirectory(),
+            URL(fileURLWithPath: #"C:\Users\shg\Developer\LightTouchCross"#)
+        ]
+        let items = CrossPlatformHelp.licenses(searchRoots: roots)
+        if let data = try? JSONEncoder().encode(items), let s = String(data: data, encoding: .utf8) {
+            return dupCString(s)
+        }
+        return dupCString("[]")
+    }
+}
+
+@_cdecl("lt_bridge_hidden_apps_json")
+public func ltBridgeHiddenAppsJson(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?
+) -> UnsafeMutablePointer<CChar>? {
+    guard let raw, let deviceID else { return dupCString("[]") }
+    let did = String(cString: deviceID)
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        guard let session = ctx.stateLock.withLock({ ctx.sessions[did] }) else { return dupCString("[]") }
+        struct HiddenDTO: Codable {
+            let name: String
+            let bundleID: String
+        }
+        let sem = DispatchSemaphore(value: 0)
+        final class Box: @unchecked Sendable { var list: [HiddenDTO] = [] }
+        let box = Box()
+        let packaged = ctx.stateLock.withLock { session.packaged }
+        Task.detached {
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            if agent.isAlive, let apps = try? await GuestAppTools.listHiddenApps(agent: agent, packaged: packaged) {
+                box.list = apps.map { HiddenDTO(name: $0.name, bundleID: $0.bundleID) }
+            }
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 4)
+        if let data = try? JSONEncoder().encode(box.list), let s = String(data: data, encoding: .utf8) {
+            return dupCString(s)
+        }
+        return dupCString("[]")
+    }
+}
+
+@_cdecl("lt_bridge_guest_file_op")
+public func ltBridgeGuestFileOp(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ op: UnsafePointer<CChar>?,
+    _ arg1: UnsafePointer<CChar>?,
+    _ arg2: UnsafePointer<CChar>?
+) {
+    guard let raw, let deviceID, let op else { return }
+    let did = String(cString: deviceID)
+    let opStr = String(cString: op)
+    let a1 = arg1.map { String(cString: $0) } ?? ""
+    let a2 = arg2.map { String(cString: $0) } ?? ""
+    MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        guard let session = ctx.stateLock.withLock({ ctx.sessions[did] }) else { return }
+        if opStr == "show_hidden" {
+            let curPath = ctx.stateLock.withLock { () -> String in
+                session.showHiddenFiles = (a1 == "1" || a1 == "true")
+                return session.filesPath
+            }
+            ctx.listGuestFiles(deviceID: did, path: curPath)
+            return
+        }
+        let lock = ctx.stateLock
+        let cb = ctx.callback
+        let ud = ctx.userData
+        let curDir = lock.withLock { session.filesPath }
+        Task.detached { [weak ctx] in
+            let agent = GuestAgent(link: session.link, cache: session.agentCache)
+            guard await GuestAppTools.ensureAwake(link: session.link, agent: agent, seconds: 10) else { return }
+            do {
+                switch opStr {
+                case "mkdir":
+                    try await GuestAppTools.makeFolder(agent: agent, path: a1)
+                    lock.withLock { session.transferStatus = "Created folder" }
+                case "rename":
+                    try await GuestAppTools.renameFile(agent: agent, from: a1, to: a2)
+                    lock.withLock { session.transferStatus = "Renamed item" }
+                case "delete":
+                    try await GuestAppTools.deleteFile(agent: agent, path: a1)
+                    lock.withLock { session.transferStatus = "Deleted item" }
+                default:
+                    break
+                }
+                let currentDir = curDir
+                await MainActor.run {
+                    ctx?.listGuestFiles(deviceID: did, path: currentDir)
+                }
+            } catch {
+                lock.withLock { session.transferStatus = "File operation failed: \(error.localizedDescription)" }
+                cb?(ud)
+            }
+        }
+    }
+}
+
+@_cdecl("lt_bridge_console_log")
+public func ltBridgeConsoleLog(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ sourceIndex: Int32,
+    _ filter: UnsafePointer<CChar>?,
+    _ clearFirst: Int32
+) -> UnsafeMutablePointer<CChar>? {
+    guard let raw else { return dupCString("") }
+    let did = deviceID.map { String(cString: $0) } ?? ""
+    let f = filter.map { String(cString: $0) } ?? ""
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        let src = ConsoleLogSource(rawValue: Int(sourceIndex)) ?? .deviceConsole
+        let entry = ctx.model.entries.first { $0.id == did }
+        let overlay = did.isEmpty ? nil : ctx.resolveOverlayDirectory(for: did, board: entry?.board ?? "")
+        let url: URL?
+        if src == .lightTouch {
+            let bridgeLog = BridgeContext.exeDirectory().appendingPathComponent("bridge.log")
+            url =
+                FileManager.default.fileExists(atPath: bridgeLog.path)
+                ? bridgeLog
+                : ctx.console.logURL(source: src, overlayDir: overlay, stateRoot: ctx.stateRootURL)
+        } else {
+            url = ctx.console.logURL(source: src, overlayDir: overlay, stateRoot: ctx.stateRootURL)
+        }
+        if clearFirst != 0 {
+            ctx.console.clear(url: url)
+            return dupCString("")
+        }
+        return dupCString(ctx.console.read(url: url, filter: f))
+    }
+}
+
+@_cdecl("lt_bridge_toggle_gps_walk")
+public func ltBridgeToggleGpsWalk(
+    _ raw: UnsafeMutableRawPointer?,
+    _ deviceID: UnsafePointer<CChar>?,
+    _ lat: Double,
+    _ lon: Double
+) -> Int32 {
+    guard let raw, let deviceID else { return 0 }
+    let did = String(cString: deviceID)
+    return MainActor.assumeIsolated {
+        let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
+        guard let session = ctx.stateLock.withLock({ ctx.sessions[did] }) else { return 0 }
+        let lock = ctx.stateLock
+        let shouldWalk = lock.withLock { () -> Bool in
+            if session.isWalkingGPS {
+                session.walkTask?.cancel()
+                session.walkTask = nil
+                session.isWalkingGPS = false
+                return false
+            }
+            let loc = GPSLocation(latitude: lat, longitude: lon)
+            if loc.isValid { session.walkOrigin = loc }
+            session.walkAngle = 0
+            session.isWalkingGPS = true
+            return true
+        }
+        if !shouldWalk {
+            let origin = lock.withLock { session.walkOrigin }
+            session.link.request(.modemSet(property: "gps-fix", value: origin.fix()), timeout: 5) { _ in }
+            return 0
+        }
+        let walkSpeed = 1.4
+        let walkRadius = 50.0
+        let t = Task.detached {
+            while !Task.isCancelled {
+                let (origin, angle) = lock.withLock { () -> (GPSLocation, Double) in
+                    session.walkAngle += walkSpeed / walkRadius
+                    return (session.walkOrigin, session.walkAngle)
+                }
+                let pos = origin.moved(meters: walkRadius, course: 180).moved(
+                    meters: walkRadius,
+                    course: angle * 180 / .pi
+                )
+                let course = (angle * 180 / .pi + 90).truncatingRemainder(dividingBy: 360)
+                _ = try? await session.link.request(
+                    .modemSet(property: "gps-fix", value: pos.fix(speed: walkSpeed, course: course)),
+                    timeout: 5
+                )
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
+        lock.withLock { session.walkTask = t }
+        return 1
     }
 }
