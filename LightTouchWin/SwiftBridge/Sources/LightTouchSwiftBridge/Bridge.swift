@@ -225,6 +225,7 @@ private final class BridgeContext {
     nonisolated(unsafe) var sessions: [String: ActiveSession] = [:]
     nonisolated(unsafe) var storeStates: [String: StoreSessionState] = [:]
     nonisolated(unsafe) var lastError: String = ""
+    private var notificationObservers: [NSObjectProtocol] = []
 
     init(
         stateRootPath: String,
@@ -243,11 +244,20 @@ private final class BridgeContext {
         self.host = DeviceSessionHost(library: library, catalog: catalog)
 
         let preparerURL = Self.resolveFirmwareKit()
+        let store = IPSWStore(
+            downloads: stateURL.appendingPathComponent("Caches/IPSW", isDirectory: true),
+            imports: stateURL.appendingPathComponent("IPSW", isDirectory: true)
+        )
         var errorSink: ((String) -> Void)?
         self.jobs = FirmwareJobs(
             catalog: catalog,
+            store: store,
+            state: stateURL,
+            logs: stateURL.appendingPathComponent("Logs", isDirectory: true),
+            caches: stateURL.appendingPathComponent("Caches", isDirectory: true),
             preparer: preparerURL,
             library: library,
+            sweep: true,
             presentError: { err in errorSink?(err.localizedDescription) }
         )
         let cb = callback
@@ -275,6 +285,23 @@ private final class BridgeContext {
                 self?.lastError = msg
                 self?.callback?(self?.userData)
             }
+        }
+        notificationObservers = [
+            FirmwareJobs.didChangeNotification,
+            FirmwareJobs.didPublishNotification,
+            DeviceLibrary.didChangeNotification,
+            IPSWStore.didChangeNotification
+        ].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.model.adoptOwned()
+                    self.callback?(self.userData)
+                }
+            }
+        }
+        for _ in 0..<8 {
+            _ = RunLoop.main.run(mode: .default, before: Date())
         }
 
         // Seed default devices once on first run (never resurrect user-deleted devices)
@@ -336,6 +363,14 @@ private final class BridgeContext {
         let exeDir = exeDirectory()
         let candidates: [URL] = [
             exeDir.appendingPathComponent("firmwarekit.exe"),
+            URL(
+                fileURLWithPath:
+                    #"C:\Users\shg\Developer\LightTouchCross\Packages\FirmwareKit\.build\out\Products\Debug-windows-x86_64\firmwarekit.exe"#
+            ),
+            URL(
+                fileURLWithPath:
+                    #"C:\Users\shg\Developer\LightTouchCross\Packages\FirmwareKit\.build\x86_64-unknown-windows-msvc\debug\firmwarekit.exe"#
+            ),
             URL(
                 fileURLWithPath:
                     #"C:\Users\shg\Developer\LightTouchCross\Packages\FirmwareKit\.build\debug\firmwarekit.exe"#)
@@ -1634,7 +1669,11 @@ public func ltBridgeRemoveDevice(
 @_cdecl("lt_bridge_pump")
 public func ltBridgePump(_ raw: UnsafeMutableRawPointer?) {
     guard raw != nil else { return }
-    _ = RunLoop.main.run(mode: .default, before: Date())
+    let deadline = ProcessInfo.processInfo.systemUptime + 0.003
+    for _ in 0..<24 {
+        _ = RunLoop.main.run(mode: .default, before: Date())
+        if ProcessInfo.processInfo.systemUptime >= deadline { break }
+    }
 }
 
 @_cdecl("lt_bridge_is_sleeping")

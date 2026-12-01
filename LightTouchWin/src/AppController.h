@@ -83,6 +83,8 @@ class AppController {
     void SetNotifyHwnd(HWND hwnd) { m_notifyHwnd = hwnd; }
 
     void OnSwiftStateChangedOnUIThread() {
+        m_swiftNotifyQueued.store(false, std::memory_order_release);
+        m_bridge.Pump();
         RefreshDeviceCache();
         NotifyAllWindows();
     }
@@ -264,6 +266,8 @@ class AppController {
   private:
     static void OnSwiftStateChangedStatic(void *ctx) {
         if (auto *self = static_cast<AppController *>(ctx)) {
+            if (self->m_swiftNotifyQueued.exchange(true, std::memory_order_acq_rel))
+                return;
             // Always post asynchronously so Swift callbacks never re-enter a tearing-down XAML ContentDialog/MenuFlyout
             if (self->m_notifyHwnd) {
                 PostMessageW(self->m_notifyHwnd, WM_APP + 10, 0, 0);
@@ -276,6 +280,7 @@ class AppController {
     HINSTANCE m_hInst = nullptr;
     DWORD m_uiThreadId = 0;
     HWND m_notifyHwnd = nullptr;
+    std::atomic<bool> m_swiftNotifyQueued{false};
     std::string m_stateRoot;
     SwiftBridgeClient m_bridge;
     bool m_swiftConnected = false;

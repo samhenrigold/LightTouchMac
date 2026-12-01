@@ -1410,4 +1410,68 @@ GtkWidget *ltg_make_search_entry(const char *placeholder, const char *initial_te
     }
     return se;
 }
+
+typedef struct {
+    GtkWidget *label;
+    GtkWidget *bar;
+} PrepBarState;
+
+GtkWidget *ltg_make_prep_bar(ltg_clicked_cb on_cancel, void *cancel_ud) {
+    GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    gtk_widget_set_halign(outer, GTK_ALIGN_CENTER);
+    gtk_widget_set_margin_top(outer, 8);
+    gtk_widget_set_margin_bottom(outer, 10);
+    gtk_widget_set_margin_start(outer, 16);
+    gtk_widget_set_margin_end(outer, 16);
+
+    GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_widget_set_size_request(vbox, 280, -1);
+    gtk_widget_set_valign(vbox, GTK_ALIGN_CENTER);
+
+    GtkWidget *lbl = gtk_label_new("Connecting to firmware server…");
+    gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+    gtk_label_set_ellipsize(GTK_LABEL(lbl), PANGO_ELLIPSIZE_END);
+    gtk_widget_add_css_class(lbl, "dim-label");
+    gtk_widget_add_css_class(lbl, "caption");
+    gtk_box_append(GTK_BOX(vbox), lbl);
+
+    GtkWidget *pb = gtk_progress_bar_new();
+    gtk_progress_bar_set_pulse_step(GTK_PROGRESS_BAR(pb), 0.07);
+    gtk_box_append(GTK_BOX(vbox), pb);
+    gtk_box_append(GTK_BOX(outer), vbox);
+
+    GtkWidget *cancel_btn = gtk_button_new_with_label("Cancel");
+    gtk_widget_set_valign(cancel_btn, GTK_ALIGN_CENTER);
+    if (on_cancel)
+        ltg_connect_clicked(cancel_btn, on_cancel, cancel_ud);
+    gtk_box_append(GTK_BOX(outer), cancel_btn);
+
+    PrepBarState *st = (PrepBarState *)malloc(sizeof(PrepBarState));
+    st->label = lbl;
+    st->bar = pb;
+    g_object_set_data_full(G_OBJECT(outer), "ltg-prep-state", st, free);
+    return outer;
+}
+
+void ltg_update_prep_bar(GtkWidget *box, const char *phase_text, double fraction, int indeterminate, int pulse_now) {
+    if (!box)
+        return;
+    PrepBarState *st = (PrepBarState *)g_object_get_data(G_OBJECT(box), "ltg-prep-state");
+    if (!st)
+        return;
+    const char *want = (phase_text && phase_text[0]) ? phase_text : "Preparing…";
+    const char *cur = gtk_label_get_text(GTK_LABEL(st->label));
+    if (!cur || strcmp(cur, want) != 0) {
+        gtk_label_set_text(GTK_LABEL(st->label), want);
+    }
+    if (indeterminate) {
+        if (pulse_now)
+            gtk_progress_bar_pulse(GTK_PROGRESS_BAR(st->bar));
+    } else {
+        double clamped = fraction < 0.0 ? 0.0 : (fraction > 1.0 ? 1.0 : fraction);
+        if (fabs(gtk_progress_bar_get_fraction(GTK_PROGRESS_BAR(st->bar)) - clamped) > 0.0005) {
+            gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(st->bar), clamped);
+        }
+    }
+}
 #endif

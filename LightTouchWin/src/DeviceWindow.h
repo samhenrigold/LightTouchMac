@@ -72,14 +72,21 @@ class DeviceWindow {
         }
 
         // Boot real QEMU if this device has a prepared local base (e.g. n72ap-7E18)
-        if (autoBootQemu && !m_device.id.empty() && m_device.isBootableLocally && m_app->IsSwiftConnected()) {
+        const char *autoPrepEnv = std::getenv("LT_AUTO_PREPARE");
+        if (autoPrepEnv && *autoPrepEnv) {
+            std::string pid(autoPrepEnv);
+            SelectDevice(pid, false);
+            m_app->StartPreparationJob(pid, m_device.displayName);
+            m_app->RefreshDeviceCache();
+            RefreshFromModel();
+        } else if (autoBootQemu && !m_device.id.empty() && m_device.isBootableLocally && m_app->IsSwiftConnected()) {
             BootSelectedDevice();
         }
         UpdateCardHeaderStatus();
         UpdateStoppedOverlay();
         RebuildDeviceSidebar();
 
-        // 60Hz presentation + 250ms Swift bridge pump / preparation progress timer
+        // 60Hz presentation + Swift bridge pump, plus 250ms guest/prep watchdog timer
         SetTimer(m_hwnd, kFrameTimerId, 16, nullptr);
         SetTimer(m_hwnd, kPrepTimerId, 250, nullptr);
         return true;
@@ -248,6 +255,8 @@ class DeviceWindow {
     }
 
     void UpdateDeviceMetadata(DeviceRecord const &fresh) {
+        bool runningChanged = (m_device.isLiveQemuRunning != fresh.isLiveQemuRunning);
+        bool bootableChanged = (m_device.isBootableLocally != fresh.isBootableLocally);
         m_device.displayName = fresh.displayName;
         m_device.modelName = fresh.modelName;
         m_device.osVersion = fresh.osVersion;
@@ -259,8 +268,10 @@ class DeviceWindow {
         m_device.status = fresh.status;
         UpdateWindowTitle();
         UpdateCardHeaderStatus();
-        RefreshStoreResults();
-        RefreshGuestViews();
+        if (m_device.isLiveQemuRunning || runningChanged || bootableChanged) {
+            RefreshStoreResults();
+            RefreshGuestViews();
+        }
     }
 
     void ApplyTheme() {
@@ -287,6 +298,9 @@ class DeviceWindow {
             m_deviceContainer.Children().InsertAt(0, m_commandRow);
         }
         SyncRailSelection();
+        m_lastStoreSignature.clear();
+        m_lastGuestAppsSignature.clear();
+        m_lastGuestFilesSignature.clear();
         if (m_activeTool != ToolKind::None) {
             RebuildToolPane();
             UpdateAdaptiveLayout();
@@ -295,6 +309,10 @@ class DeviceWindow {
             ShowSection(m_activeSection);
         }
         m_lastSidebarSignature.clear();
+        m_lastFooterSignature.clear();
+        m_stoppedOverlayKey.clear();
+        m_lastCardTitle.clear();
+        m_lastCardStatus.clear();
         RebuildSidebarFooter();
         RebuildDeviceSidebar();
         UpdateCardHeaderStatus();
@@ -363,7 +381,11 @@ class DeviceWindow {
     void UpdateWindowTitle() {
         if (!m_hwnd)
             return;
-        SetWindowTextW(m_hwnd, L"Light Touch");
+        std::wstring want = L"Light Touch";
+        if (want != m_lastWindowTitle) {
+            m_lastWindowTitle = want;
+            SetWindowTextW(m_hwnd, want.c_str());
+        }
         UpdateCardHeaderStatus();
     }
 
@@ -458,6 +480,7 @@ class DeviceWindow {
                     break;
                 case WM_TIMER:
                     if (wParam == kFrameTimerId) {
+                        self->m_app->Bridge().Pump();
                         if (self->m_displayView && self->m_activeSection == MainSection::Device) {
                             self->m_displayView->Tick();
                             if (self->m_recorder.IsRecording()) {
@@ -597,7 +620,11 @@ class DeviceWindow {
 
     void UpdateCardHeaderStatus() {
         if (m_cardTitleText) {
-            m_cardTitleText.Text(m_device.id.empty() ? L"Light Touch" : Utf8ToWide(m_device.displayName));
+            std::wstring wantTitle = m_device.id.empty() ? L"Light Touch" : Utf8ToWide(m_device.displayName);
+            if (wantTitle != m_lastCardTitle) {
+                m_lastCardTitle = wantTitle;
+                m_cardTitleText.Text(wantTitle);
+            }
         }
         if (m_cardStatusText) {
             std::wstring sub;
@@ -627,11 +654,18 @@ class DeviceWindow {
             } else {
                 sub = L"Shut down";
             }
-            m_cardStatusText.Text(sub);
+            if (sub != m_lastCardStatus) {
+                m_lastCardStatus = sub;
+                m_cardStatusText.Text(sub);
+            }
         }
         if (m_powerBtn) {
-            wuxc::ToolTipService::SetToolTip(
-                m_powerBtn, winrt::box_value(m_device.isLiveQemuRunning ? L"Shut Down" : L"Start Device"));
+            int wantTip = m_device.isLiveQemuRunning ? 1 : 0;
+            if (wantTip != m_lastPowerTipState) {
+                m_lastPowerTipState = wantTip;
+                wuxc::ToolTipService::SetToolTip(
+                    m_powerBtn, winrt::box_value(m_device.isLiveQemuRunning ? L"Shut Down" : L"Start Device"));
+            }
         }
     }
 
@@ -755,6 +789,7 @@ class DeviceWindow {
         hamBtn.Click([this](auto const &, auto const &) {
             m_sidebarExpanded = !m_sidebarExpanded;
             m_lastSidebarSignature.clear();
+            m_lastFooterSignature.clear();
             RebuildSidebarFooter();
             RebuildDeviceSidebar();
             UpdateAdaptiveLayout();
@@ -785,8 +820,13 @@ class DeviceWindow {
     void RebuildSidebarFooter() {
         if (!m_sidebarFooterPanel)
             return;
-        m_sidebarFooterPanel.Children().Clear();
         bool dark = IsThemeDark(m_app->Settings().themeMode);
+        std::string footerSig = std::string(dark ? "D|" : "L|") + (m_sidebarExpanded ? "E|" : "C|") +
+                                std::to_string(static_cast<int>(m_activeSection));
+        if (footerSig == m_lastFooterSignature)
+            return;
+        m_lastFooterSignature = footerSig;
+        m_sidebarFooterPanel.Children().Clear();
         auto hoverBr = dark ? MakeBrush(0x14, 0xFF, 0xFF, 0xFF) : MakeBrush(0x0E, 0x00, 0x00, 0x00);
         auto selBr = dark ? MakeBrush(0xFF, 0x2D, 0x2D, 0x2D) : MakeBrush(0xFF, 0xE8, 0xE8, 0xE8);
 
@@ -1584,21 +1624,16 @@ class DeviceWindow {
         well.Margin(wux::ThicknessHelper::FromLengths(0, 0, 12, 0));
         well.VerticalAlignment(wux::VerticalAlignment::Center);
 
-        std::wstring uriStr;
-        if (!localPath.empty() && GetFileAttributesW(Utf8ToWide(localPath).c_str()) != INVALID_FILE_ATTRIBUTES) {
-            uriStr = L"file:///" + Utf8ToWide(localPath);
-            for (auto &ch : uriStr) {
-                if (ch == L'\\')
-                    ch = L'/';
-            }
-        } else if (!remoteIconURL.empty()) {
-            uriStr = Utf8ToWide(remoteIconURL);
+        wuxm::Imaging::BitmapImage bmp{nullptr};
+        if (!localPath.empty()) {
+            bmp = GetCachedBitmap(Utf8ToWide(localPath), 72);
+        }
+        if (!bmp && !remoteIconURL.empty()) {
+            bmp = GetCachedBitmapFromUri(Utf8ToWide(remoteIconURL), 72);
         }
 
-        if (!uriStr.empty()) {
+        if (bmp) {
             try {
-                wuxm::Imaging::BitmapImage bmp{wf::Uri{uriStr}};
-                bmp.DecodePixelHeight(72);
                 wuxm::ImageBrush ib;
                 ib.ImageSource(bmp);
                 ib.Stretch(wuxm::Stretch::UniformToFill);
@@ -1626,6 +1661,9 @@ class DeviceWindow {
         m_storeStatusText = nullptr;
         m_storeListPanel = nullptr;
         m_toolBackBtn = nullptr;
+        m_lastGuestAppsSignature.clear();
+        m_lastGuestFilesSignature.clear();
+        m_lastStoreSignature.clear();
         if (m_activeTool == ToolKind::None) {
             m_toolBorder.Child(nullptr);
             return;
@@ -2122,6 +2160,17 @@ class DeviceWindow {
         if (!m_guestAppsPanel || !m_guestAppsStatus)
             return;
 
+        bool dark = IsThemeDark(m_app->Settings().themeMode);
+        std::string appsSig = m_device.id + "|" + (dark ? "D|" : "L|") + (gs.agentAlive ? "A|" : "N|") +
+                              (m_device.isLiveQemuRunning ? "R|" : "S|") + gs.appsStatus + "|" +
+                              m_selectedInstalledBundleID + "|";
+        for (auto const &app : gs.apps) {
+            appsSig += app.bundleID + ":" + app.name + ":" + app.subtitle + ":" + app.iconPath + ";";
+        }
+        if (appsSig == m_lastGuestAppsSignature)
+            return;
+        m_lastGuestAppsSignature = appsSig;
+
         m_guestAppsPanel.Children().Clear();
         if (gs.apps.empty()) {
             std::string msg = gs.appsStatus;
@@ -2134,7 +2183,6 @@ class DeviceWindow {
         }
         m_guestAppsStatus.Visibility(wux::Visibility::Collapsed);
 
-        bool dark = IsThemeDark(m_app->Settings().themeMode);
         auto selBr = dark ? MakeBrush(0xFF, 0x2D, 0x2D, 0x2D) : MakeBrush(0xFF, 0xE6, 0xE6, 0xE6);
         auto hoverBr = dark ? MakeBrush(0x12, 0xFF, 0xFF, 0xFF) : MakeBrush(0x0A, 0x00, 0x00, 0x00);
 
@@ -2191,6 +2239,7 @@ class DeviceWindow {
                 [this, bid = app.bundleID, appName = app.name](auto const &, wuxi::TappedRoutedEventArgs const &e) {
                     m_selectedInstalledBundleID = bid;
                     m_selectedInstalledAppName = appName;
+                    m_lastGuestAppsSignature.clear();
                     RefreshGuestAppsPanel();
                     e.Handled(true);
                 });
@@ -2257,7 +2306,18 @@ class DeviceWindow {
         if (!m_filesListPanel || !m_filesStatusText)
             return;
         auto gs = m_app->Bridge().GetGuestState(m_device.id);
-        m_guestFilesPath = gs.filesPath.empty() ? "/var/mobile/Media" : gs.filesPath;
+        std::string nextPath = gs.filesPath.empty() ? "/var/mobile/Media" : gs.filesPath;
+        bool dark = IsThemeDark(m_app->Settings().themeMode);
+        std::string filesSig = m_device.id + "|" + (dark ? "D|" : "L|") + (gs.agentAlive ? "A|" : "N|") + nextPath +
+                               "|" + gs.filesStatus + "|";
+        for (auto const &e : gs.files) {
+            filesSig += e.name + (e.isDir ? ":D:" : ":F:") + std::to_string(e.size) + ";";
+        }
+        if (filesSig == m_lastGuestFilesSignature)
+            return;
+        m_lastGuestFilesSignature = filesSig;
+
+        m_guestFilesPath = nextPath;
         UpdateFilesBreadcrumb(m_guestFilesPath);
         m_filesStatusText.Text(
             Utf8ToWide(gs.filesStatus.empty() ? (gs.agentAlive ? "" : "Waiting for guest agent") : gs.filesStatus));
@@ -3976,11 +4036,7 @@ class DeviceWindow {
             inner.ColumnDefinitions().Append(cName);
 
             auto iconPath = DeviceFrameArt::ThumbPathForBoard(d.board);
-            if (GetFileAttributesW(iconPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
-                std::wstring uriStr = L"file:///" + iconPath;
-                std::replace(uriStr.begin(), uriStr.end(), L'\\', L'/');
-                wuxm::Imaging::BitmapImage bmp{winrt::Windows::Foundation::Uri(uriStr)};
-                bmp.DecodePixelHeight(40);
+            if (auto bmp = GetCachedBitmap(iconPath, 40)) {
                 wuxc::Image img;
                 img.Source(bmp);
                 img.Width(18);
@@ -4081,13 +4137,80 @@ class DeviceWindow {
     void UpdateStoppedOverlay() {
         if (!m_stoppedOverlay)
             return;
-        m_stoppedOverlay.Children().Clear();
 
         if (!m_device.id.empty() && m_device.isLiveQemuRunning) {
-            m_stoppedOverlay.Visibility(wux::Visibility::Collapsed);
+            if (m_stoppedOverlayKey != "__running_hidden__") {
+                m_stoppedOverlayKey = "__running_hidden__";
+                m_stoppedTitleBlock = nullptr;
+                m_stoppedSubBlock = nullptr;
+                m_stoppedProgressBar = nullptr;
+                m_stoppedOverlay.Children().Clear();
+                m_stoppedOverlay.Visibility(wux::Visibility::Collapsed);
+            }
             return;
         }
 
+        bool dark = IsThemeDark(m_app->Settings().themeMode);
+        std::string modeTag = m_device.id.empty() ? "E" : (m_device.isPreparing ? "P" : "S");
+        std::string key = std::string(dark ? "D|" : "L|") + modeTag + "|" + m_device.id + "|" + m_device.board + "|" +
+                          (m_device.isBootableLocally ? "1" : "0");
+
+        auto computeSubText = [&]() -> std::wstring {
+            if (m_device.isPreparing) {
+                return Utf8ToWide(m_device.prepPhase.empty() ? "Connecting to firmware server…" : m_device.prepPhase);
+            }
+            if (!m_device.prepPhase.empty() && m_device.prepPhase.rfind("Failed:", 0) == 0) {
+                return Utf8ToWide(m_device.prepPhase);
+            }
+            return Utf8ToWide(m_device.osVersion + " · Shut down");
+        };
+
+        if (key == m_stoppedOverlayKey) {
+            if (m_stoppedTitleBlock) {
+                auto wantTitle = Utf8ToWide(m_device.displayName);
+                if (m_stoppedTitleBlock.Text() != wantTitle)
+                    m_stoppedTitleBlock.Text(wantTitle);
+            }
+            if (m_stoppedSubBlock) {
+                auto wantSub = computeSubText();
+                if (m_stoppedSubBlock.Text() != wantSub)
+                    m_stoppedSubBlock.Text(wantSub);
+            }
+            if (m_device.isPreparing && m_stoppedProgressBar) {
+                bool wantIndet = (m_device.prepProgress <= 0.001);
+                if (wantIndet != m_stoppedProgressIndeterminate) {
+                    m_stoppedProgressIndeterminate = wantIndet;
+                    m_stoppedProgressBar.IsIndeterminate(wantIndet);
+                }
+                if (!wantIndet) {
+                    m_stoppedProgressBar.Value(std::clamp(m_device.prepProgress * 100.0, 0.0, 100.0));
+                }
+            }
+            ++m_stoppedOverlayInPlaceCount;
+            if (const char *statsEnv = std::getenv("LT_OVERLAY_STATS_PATH"); statsEnv && *statsEnv) {
+                std::ofstream out(statsEnv, std::ios::binary | std::ios::trunc);
+                if (out) {
+                    out << "overlay_builds=" << m_stoppedOverlayBuildCount
+                        << " in_place_updates=" << m_stoppedOverlayInPlaceCount << " progress=" << m_device.prepProgress
+                        << " phase=" << m_device.prepPhase << "\n";
+                }
+            }
+            return;
+        }
+
+        m_stoppedOverlayKey = key;
+        m_stoppedTitleBlock = nullptr;
+        m_stoppedSubBlock = nullptr;
+        m_stoppedProgressBar = nullptr;
+        ++m_stoppedOverlayBuildCount;
+        if (const char *statsEnv = std::getenv("LT_OVERLAY_STATS_PATH"); statsEnv && *statsEnv) {
+            std::ofstream out(statsEnv, std::ios::binary | std::ios::trunc);
+            if (out) {
+                out << "overlay_builds=" << m_stoppedOverlayBuildCount << " key=" << key << "\n";
+            }
+        }
+
+        m_stoppedOverlay.Children().Clear();
         m_stoppedOverlay.Background(CardSurfaceBrush());
         m_stoppedOverlay.Visibility(wux::Visibility::Visible);
 
@@ -4117,14 +4240,11 @@ class DeviceWindow {
             sp.Children().Append(addBtn);
         } else {
             auto iconPath = DeviceFrameArt::ThumbPathForBoard(m_device.board);
-            if (GetFileAttributesW(iconPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
-                std::wstring uriStr = L"file:///" + iconPath;
-                std::replace(uriStr.begin(), uriStr.end(), L'\\', L'/');
-                wuxm::Imaging::BitmapImage bmp{winrt::Windows::Foundation::Uri(uriStr)};
-                bmp.DecodePixelHeight(128);
+            if (auto bmp = GetCachedBitmap(iconPath, 168)) {
                 wuxc::Image img;
                 img.Source(bmp);
                 img.Height(84);
+                img.Stretch(wuxm::Stretch::Uniform);
                 img.HorizontalAlignment(wux::HorizontalAlignment::Center);
                 sp.Children().Append(img);
             }
@@ -4133,26 +4253,31 @@ class DeviceWindow {
             title.Text(Utf8ToWide(m_device.displayName));
             ApplyTextStyle(title, L"SubtitleTextBlockStyle");
             title.HorizontalAlignment(wux::HorizontalAlignment::Center);
+            m_stoppedTitleBlock = title;
             sp.Children().Append(title);
 
             wuxc::TextBlock sub;
-            sub.Text(Utf8ToWide(m_device.isPreparing ? m_device.prepPhase : (m_device.osVersion + " · Shut down")));
+            sub.Text(computeSubText());
             sub.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
             sub.HorizontalAlignment(wux::HorizontalAlignment::Center);
+            sub.TextAlignment(wux::TextAlignment::Center);
+            sub.TextWrapping(wux::TextWrapping::Wrap);
+            m_stoppedSubBlock = sub;
             sp.Children().Append(sub);
 
             if (m_device.isPreparing) {
                 muxc::ProgressBar pb;
                 pb.Width(260);
+                pb.Minimum(0);
+                pb.Maximum(100);
                 pb.HorizontalAlignment(wux::HorizontalAlignment::Center);
-                if (m_device.prepProgress <= 0.001) {
-                    pb.IsIndeterminate(true);
-                } else {
-                    pb.IsIndeterminate(false);
-                    pb.Minimum(0);
-                    pb.Maximum(100);
+                bool initIndet = (m_device.prepProgress <= 0.001);
+                m_stoppedProgressIndeterminate = initIndet;
+                pb.IsIndeterminate(initIndet);
+                if (!initIndet) {
                     pb.Value(std::clamp(m_device.prepProgress * 100.0, 0.0, 100.0));
                 }
+                m_stoppedProgressBar = pb;
                 sp.Children().Append(pb);
 
                 wuxc::Button cancelPrepBtn;
@@ -4802,6 +4927,20 @@ class DeviceWindow {
     wuxc::Button m_copyDiagBtn{nullptr};
     MainSection m_activeSection = MainSection::Device;
     std::string m_lastSidebarSignature;
+    std::string m_lastFooterSignature;
+    std::string m_lastGuestAppsSignature;
+    std::string m_lastGuestFilesSignature;
+    std::string m_stoppedOverlayKey;
+    wuxc::TextBlock m_stoppedTitleBlock{nullptr};
+    wuxc::TextBlock m_stoppedSubBlock{nullptr};
+    muxc::ProgressBar m_stoppedProgressBar{nullptr};
+    bool m_stoppedProgressIndeterminate = false;
+    int m_stoppedOverlayBuildCount = 0;
+    int m_stoppedOverlayInPlaceCount = 0;
+    std::wstring m_lastWindowTitle;
+    std::wstring m_lastCardTitle;
+    std::wstring m_lastCardStatus;
+    int m_lastPowerTipState = -1;
 
     int m_batteryLevel = 100;
     bool m_isCharging = true;

@@ -94,6 +94,8 @@ GtkWidget *ltg_make_app_row(const char *icon_path, const char *title, const char
                             ltg_clicked_cb on_activate, void *activate_ud, ltg_clicked_cb on_action, void *action_ud);
 GtkWidget *ltg_make_search_entry(const char *placeholder, const char *initial_text, ltg_str_cb on_changed,
                                  void *changed_ud, ltg_str_cb on_activate, void *activate_ud);
+GtkWidget *ltg_make_prep_bar(ltg_clicked_cb on_cancel, void *cancel_ud);
+void ltg_update_prep_bar(GtkWidget *box, const char *phase_text, double fraction, int indeterminate, int pulse_now);
 #endif
 
 #endif

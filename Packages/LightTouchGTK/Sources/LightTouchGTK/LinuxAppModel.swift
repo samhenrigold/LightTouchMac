@@ -100,6 +100,14 @@
         }
     }
 
+    struct PrepStatusWidget: AdwaitaWidget {
+        let controller: LinuxAppModel
+
+        func initializeWidget() -> Any {
+            OpaquePointer(controller.ensurePrepStatusWidget()) as Any
+        }
+    }
+
     // MARK: - Linux App Controller (Full Mac/Windows Parity via Shared CrossPlatformSession)
 
     @MainActor
@@ -197,7 +205,11 @@
         private var installedAppsBox: UnsafeMutablePointer<GtkWidget>?
         private var storeSearchEntry: UnsafeMutablePointer<GtkWidget>?
         private var storeAppsBox: UnsafeMutablePointer<GtkWidget>?
+        private var prepStatusBox: UnsafeMutablePointer<GtkWidget>?
+        private var prepCancelBox: VoidBox?
+        private var notificationObservers: [NSObjectProtocol] = []
         private var lastSidebarSignature: String = ""
+        private var lastFooterSignature: String = ""
         private var lastInstalledSignature: String = ""
         private var lastStoreSignature: String = ""
         private var cssLoaded: Bool = false
@@ -221,10 +233,23 @@
             self.stateRootURL = root
             let loadedCatalog = Self.loadCatalog()
             self.catalog = loadedCatalog
-            self.host = DeviceSessionHost(catalog: loadedCatalog)
+            let createdLibrary = DeviceLibrary(state: root)
+            self.host = DeviceSessionHost(library: createdLibrary, catalog: loadedCatalog)
+            let store = IPSWStore(
+                downloads: root.appendingPathComponent("Caches/IPSW", isDirectory: true),
+                imports: root.appendingPathComponent("IPSW", isDirectory: true)
+            )
+            let preparerURL = Self.resolveFirmwareKit()
             var jobsHolder: FirmwareJobs?
             let createdJobs = FirmwareJobs(
                 catalog: loadedCatalog,
+                store: store,
+                state: root,
+                logs: root.appendingPathComponent("Logs", isDirectory: true),
+                caches: root.appendingPathComponent("Caches", isDirectory: true),
+                preparer: preparerURL,
+                library: createdLibrary,
+                sweep: true,
                 presentError: { err in
                     _ = jobsHolder
                     scheduleOnMain {
@@ -259,15 +284,21 @@
                 }
             }
 
-            _ = NotificationCenter.default.addObserver(
-                forName: FirmwareJobs.didChangeNotification,
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.notifyChanged()
+            notificationObservers = [
+                FirmwareJobs.didChangeNotification,
+                FirmwareJobs.didPublishNotification,
+                DeviceLibrary.didChangeNotification,
+                IPSWStore.didChangeNotification
+            ].map { name in
+                NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+                    scheduleOnMain { [weak self] in
+                        guard let self else { return }
+                        self.libraryModel.adoptOwned()
+                        self.notifyChanged()
+                    }
                 }
             }
+            startFrameTimerIfNeeded()
         }
 
         // MARK: - Discovery & Bootstrap
@@ -320,6 +351,56 @@
             guard let job = jobs.jobs[entry.id] else { return false }
             if case .failed = job { return false }
             return true
+        }
+
+        func prepPhaseAndFraction(for entry: FirmwareCatalog.Entry) -> (
+            phase: String, fraction: Double, indeterminate: Bool
+        ) {
+            guard let job = jobs.jobs[entry.id] else {
+                return ("Preparing…", 0.0, true)
+            }
+            switch job {
+            case .downloading(let frac, let remaining, _, _, let speed):
+                let clamped = max(0.0, min(1.0, frac))
+                if clamped > 0.001 {
+                    var parts = [String(format: "Downloading firmware… %d%%", Int((clamped * 100.0).rounded()))]
+                    if let spd = speed, spd > 0 {
+                        parts.append(String(format: "%.1f MB/s", spd / (1024.0 * 1024.0)))
+                    }
+                    if let rem = remaining, rem >= 1 {
+                        let secs = Int(rem.rounded())
+                        if secs >= 60 {
+                            parts.append("\(secs / 60)m \(secs % 60)s left")
+                        } else {
+                            parts.append("\(secs)s left")
+                        }
+                    }
+                    return (parts.joined(separator: " · "), clamped, false)
+                }
+                return ("Connecting to firmware server…", 0.0, true)
+            case .preparing(let p):
+                let bar = p.bar ?? -1.0
+                return (p.detail ?? "Preparing device disk…", max(0.0, min(1.0, bar)), bar < 0.0)
+            case .failed(let msg):
+                return ("Failed: \(msg)", 0.0, false)
+            }
+        }
+
+        private static func resolveFirmwareKit() -> URL? {
+            if let p = FirmwareJobs.preparer { return p }
+            let fm = FileManager.default
+            let home = fm.homeDirectoryForCurrentUser.path
+            let exeDir = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().path
+            let candidates = [
+                "\(exeDir)/firmwarekit",
+                "\(home)/LightTouchCross/Packages/FirmwareKit/.build/out/Products/Debug-linux-x86_64/firmwarekit",
+                "\(home)/LightTouchCross/Packages/FirmwareKit/.build/x86_64-unknown-linux-gnu/debug/firmwarekit",
+                "\(home)/LightTouchCross/Packages/FirmwareKit/.build/debug/firmwarekit"
+            ]
+            for path in candidates where fm.isExecutableFile(atPath: path) {
+                return URL(fileURLWithPath: path)
+            }
+            return nil
         }
 
         private static func loadCatalog() -> FirmwareCatalog {
@@ -1930,7 +2011,7 @@
                 }
             ).toOpaque()
             _ = ltg_add_timer_ms(
-                33,
+                16,
                 { ud in
                     guard let ud else { return 0 }
                     return Unmanaged<TimerBox>.fromOpaque(ud).takeUnretainedValue().fn() ? 1 : 0
@@ -1939,6 +2020,21 @@
 
         private func onFrameTick() {
             frameCounter += 1
+            let pumpDeadline = ProcessInfo.processInfo.systemUptime + 0.002
+            for _ in 0..<24 {
+                _ = RunLoop.main.run(mode: .default, before: Date())
+                if ProcessInfo.processInfo.systemUptime >= pumpDeadline { break }
+            }
+            if let entry = selectedEntry, hasActiveJob(for: entry) {
+                updatePrepStatusWidget(pulseNow: frameCounter % 5 == 0)
+            }
+            if frameCounter == 5,
+                let prepID = ProcessInfo.processInfo.environment["LTG_AUTO_PREPARE"],
+                !prepID.isEmpty,
+                let entry = catalog.entry(id: prepID)
+            {
+                prepareFirmware(entry)
+            }
             if let session = selectedSession, session.isRunning {
                 if let frame = session.copyLatestFrame(), !frame.data.isEmpty, let stage = stageWidget {
                     frame.data.withUnsafeBytes { ptr in
@@ -2195,11 +2291,43 @@
             return box
         }
 
+        func ensurePrepStatusWidget() -> UnsafeMutablePointer<GtkWidget> {
+            installCustomCSSIfNeeded()
+            if let existing = prepStatusBox {
+                ltg_detach_from_parent(existing)
+                updatePrepStatusWidget(pulseNow: false)
+                return existing
+            }
+            let cancelBox = VoidBox { [weak self] in
+                guard let self, let entry = self.selectedEntry else { return }
+                self.cancelPreparation(entry)
+            }
+            prepCancelBox = cancelBox
+            let box = ltg_make_prep_bar(
+                { ud in
+                    guard let ud else { return }
+                    Unmanaged<VoidBox>.fromOpaque(ud).takeUnretainedValue().fn()
+                },
+                Unmanaged.passUnretained(cancelBox).toOpaque()
+            )!
+            _ = g_object_ref_sink(box)
+            prepStatusBox = box
+            updatePrepStatusWidget(pulseNow: true)
+            return box
+        }
+
+        private func updatePrepStatusWidget(pulseNow: Bool) {
+            guard let box = prepStatusBox, let entry = selectedEntry else { return }
+            let st = prepPhaseAndFraction(for: entry)
+            ltg_update_prep_bar(box, st.phase, st.fraction, st.indeterminate ? 1 : 0, pulseNow ? 1 : 0)
+        }
+
         func refreshNativeListWidgets() {
             rebuildSidebarDevicesBox()
             rebuildSidebarFooterBox()
             rebuildInstalledAppsBox()
             rebuildStoreAppsBox()
+            updatePrepStatusWidget(pulseNow: false)
         }
 
         private func rebuildSidebarDevicesBox() {
@@ -2250,6 +2378,8 @@
 
         private func rebuildSidebarFooterBox() {
             guard let box = sidebarFooterBox else { return }
+            guard activeNavTarget != lastFooterSignature else { return }
+            lastFooterSignature = activeNavTarget
             ltg_clear_box(box)
             footerRowBoxes.removeAll()
 

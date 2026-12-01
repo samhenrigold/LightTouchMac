@@ -61,7 +61,7 @@ class DevicesWindow {
         SetForegroundWindow(m_hwnd);
         UpdateWindow(m_hwnd);
 
-        SetTimer(m_hwnd, kPrepTimerId, 250, nullptr);
+        SetTimer(m_hwnd, kPrepTimerId, 33, nullptr);
         return true;
     }
 
@@ -135,6 +135,7 @@ class DevicesWindow {
         wuxc::TextBlock statusText{nullptr};
         wuxc::TextBlock prepPhaseText{nullptr};
         muxc::ProgressBar prepBar{nullptr};
+        bool prepIndeterminate = false;
         wuxc::MenuFlyoutItem shutDownMenuItem{nullptr};
     };
 
@@ -182,8 +183,18 @@ class DevicesWindow {
                     return 0;
                 case WM_TIMER:
                     if (wParam == kPrepTimerId) {
-                        if (self->m_app->HasActivePrepJobs()) {
+                        self->m_app->Bridge().Pump();
+                        bool anyPrep = self->m_app->HasActivePrepJobs();
+                        for (auto const &d : self->m_app->Devices()) {
+                            if (d.isPreparing) {
+                                anyPrep = true;
+                                break;
+                            }
+                        }
+                        if (anyPrep) {
                             self->m_app->TickPreparationJobs();
+                            self->m_app->RefreshDeviceCache();
+                            self->RefreshFromModel();
                             self->UpdateTaskbarProgress();
                         } else if (self->m_taskbarProgressActive) {
                             NativeDialogs::SetTaskbarProgress(hwnd, TBPF_NOPROGRESS);
@@ -755,10 +766,21 @@ class DevicesWindow {
                     rv.statusText.Foreground(
                         ThemeBrush(running ? L"TextFillColorPrimaryBrush" : L"TextFillColorSecondaryBrush"));
                 }
-                if (rv.prepPhaseText)
-                    rv.prepPhaseText.Text(Utf8ToWide(d.prepPhase));
-                if (rv.prepBar)
-                    rv.prepBar.Value(std::clamp(d.prepProgress * 100.0, 0.0, 100.0));
+                if (rv.prepPhaseText) {
+                    auto wantPhase = Utf8ToWide(d.prepPhase);
+                    if (rv.prepPhaseText.Text() != wantPhase)
+                        rv.prepPhaseText.Text(wantPhase);
+                }
+                if (rv.prepBar) {
+                    bool wantIndet = (d.prepProgress <= 0.001);
+                    if (wantIndet != rv.prepIndeterminate) {
+                        rv.prepIndeterminate = wantIndet;
+                        rv.prepBar.IsIndeterminate(wantIndet);
+                    }
+                    if (!wantIndet) {
+                        rv.prepBar.Value(std::clamp(d.prepProgress * 100.0, 0.0, 100.0));
+                    }
+                }
                 if (rv.shutDownMenuItem)
                     rv.shutDownMenuItem.IsEnabled(running);
             }
@@ -956,7 +978,11 @@ class DevicesWindow {
                 muxc::ProgressBar pb;
                 pb.Minimum(0);
                 pb.Maximum(100);
-                pb.Value(std::clamp(d.prepProgress * 100.0, 0.0, 100.0));
+                bool initIndet = (d.prepProgress <= 0.001);
+                rv.prepIndeterminate = initIndet;
+                pb.IsIndeterminate(initIndet);
+                if (!initIndet)
+                    pb.Value(std::clamp(d.prepProgress * 100.0, 0.0, 100.0));
                 rv.prepBar = pb;
                 pCol.Children().Append(pb);
                 prepBox.Children().Append(pCol);

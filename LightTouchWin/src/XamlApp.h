@@ -102,19 +102,44 @@ inline LRESULT HandleDpiChanged(HWND hwnd, LPARAM lParam) {
     return 0;
 }
 
+inline wuxm::Imaging::BitmapImage GetCachedBitmapFromUri(std::wstring const &uriStr, int decodePixelHeight = 0) {
+    if (uriStr.empty())
+        return nullptr;
+    static std::unordered_map<std::wstring, wuxm::Imaging::BitmapImage> s_uriCache;
+    std::wstring key = uriStr + L"#" + std::to_wstring(decodePixelHeight);
+    auto it = s_uriCache.find(key);
+    if (it != s_uriCache.end())
+        return it->second;
+    try {
+        wuxm::Imaging::BitmapImage bmp{wf::Uri{uriStr}};
+        if (decodePixelHeight > 0)
+            bmp.DecodePixelHeight(decodePixelHeight);
+        s_uriCache.emplace(std::move(key), bmp);
+        return bmp;
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+inline wuxm::Imaging::BitmapImage GetCachedBitmap(std::wstring const &filePath, int decodePixelHeight = 0) {
+    if (filePath.empty() || GetFileAttributesW(filePath.c_str()) == INVALID_FILE_ATTRIBUTES)
+        return nullptr;
+    std::wstring uriStr = L"file:///";
+    uriStr.reserve(filePath.size() + 8);
+    for (wchar_t ch : filePath) {
+        uriStr.push_back(ch == L'\\' ? L'/' : ch);
+    }
+    return GetCachedBitmapFromUri(uriStr, decodePixelHeight);
+}
+
 inline wuxc::Image MakeThumbImage(std::wstring const &filePath, double width, double height) {
     wuxc::Image img;
     img.Width(width);
     img.Height(height);
     img.Stretch(wuxm::Stretch::Uniform);
-    try {
-        std::wstring uriStr = L"file:///";
-        for (wchar_t ch : filePath) {
-            uriStr.push_back(ch == L'\\' ? L'/' : ch);
-        }
-        wuxm::Imaging::BitmapImage bmp{wf::Uri{uriStr}};
+    int decodeH = static_cast<int>(std::max(32.0, height * 2.0));
+    if (auto bmp = GetCachedBitmap(filePath, decodeH)) {
         img.Source(bmp);
-    } catch (...) {
     }
     return img;
 }

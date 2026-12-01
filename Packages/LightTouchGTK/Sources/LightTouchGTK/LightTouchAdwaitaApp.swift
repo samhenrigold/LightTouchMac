@@ -216,8 +216,10 @@
                 if liveRunning != model.isRunning { liveRunning = model.isRunning }
                 if liveSleeping != model.isSleeping { liveSleeping = model.isSleeping }
                 if liveAgentAlive != model.isAgentAlive { liveAgentAlive = model.isAgentAlive }
+                let activeJob = model.selectedEntry.map { model.hasActiveJob(for: $0) } ?? false
+                let prepared = model.selectedEntry.map { model.isBasePrepared(for: $0) } ?? false
                 let summary =
-                    "\(model.selectedDeviceID)|\(model.selectedInstalledBundleID)|\(model.isRunning)|\(model.isSleeping)|\(model.installedApps.count)|\(model.storeApps.count)|\(model.guestFiles.count)|\(model.isRecording ? model.recordingElapsedText : "")"
+                    "\(model.selectedDeviceID)|\(model.selectedInstalledBundleID)|\(model.isRunning)|\(model.isSleeping)|\(activeJob)|\(prepared)|\(model.installedApps.count)|\(model.storeApps.count)|\(model.guestFiles.count)|\(model.isRecording ? model.recordingElapsedText : "")"
                 if liveStateSummary != summary {
                     liveStateSummary = summary
                 }
@@ -497,13 +499,7 @@
                         .halign(.center)
                         .padding(8)
                     } else if let entry = model.selectedEntry, model.hasActiveJob(for: entry) {
-                        HStack(spacing: 10) {
-                            Text("Preparing \(model.displayName(for: entry))…")
-                                .style("dim-label")
-                            Button("Cancel") { model.cancelPreparation(entry) }
-                        }
-                        .halign(.center)
-                        .padding(8)
+                        PrepStatusWidget(controller: model)
                     } else if let entry = model.selectedEntry, !model.isRunning {
                         HStack(spacing: 8) {
                             if model.isBasePrepared(for: entry) {

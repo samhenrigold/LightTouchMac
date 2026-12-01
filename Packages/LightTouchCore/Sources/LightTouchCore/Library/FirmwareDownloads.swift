@@ -35,9 +35,11 @@ public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDe
     private let expectedBytes: @Sendable (String) -> Int64?
     private let sources: @Sendable (String) -> [URL]
     private let install: (@Sendable (String, URL, URL?) throws -> URL)?
+    private let progressInterval: TimeInterval
     private let onEvent: @Sendable (String, Event) -> Void
     private let lock = NSLock()
     private var cancelling: Set<String> = []
+    private var lastProgressUptime: [String: TimeInterval] = [:]
     /// Made in init, once self can be its delegate.
     private var session: URLSession?
 
@@ -57,12 +59,14 @@ public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDe
     public init(
         store: IPSWStore,
         configuration: URLSessionConfiguration = FirmwareDownloads.defaultConfiguration(),
+        progressInterval: TimeInterval = 0.05,
         expectedBytes: @escaping @Sendable (String) -> Int64?,
         sources: @escaping @Sendable (String) -> [URL] = { _ in [] },
         install: (@Sendable (String, URL, URL?) throws -> URL)? = nil,
         onEvent: @escaping @Sendable (String, Event) -> Void
     ) {
         self.store = store
+        self.progressInterval = progressInterval
         self.expectedBytes = expectedBytes
         self.sources = sources
         self.install = install
@@ -83,7 +87,10 @@ public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDe
     public func start(sha1: String, url: URL) throws {
         try StorageLocations.privateDirectory(store.downloads)
         guard let session else { throw FirmwareError.failed("The download couldn’t start.") }
-        lock.withLock { _ = cancelling.remove(sha1) }
+        lock.withLock {
+            _ = cancelling.remove(sha1)
+            lastProgressUptime.removeValue(forKey: sha1)
+        }
         let saved = store.resumeData(sha1)
         let task: URLSessionDownloadTask
         if let data = try? Data(contentsOf: saved) {
@@ -98,7 +105,10 @@ public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDe
 
     /// Stops the download and deletes its resume data; `.cancelled` follows.
     public func cancel(sha1: String) {
-        lock.withLock { _ = cancelling.insert(sha1) }
+        lock.withLock {
+            _ = cancelling.insert(sha1)
+            lastProgressUptime.removeValue(forKey: sha1)
+        }
         session?.getAllTasks { [self] tasks in
             for task in tasks where task.taskDescription == sha1 { task.cancel() }
             try? FileManager.default.removeItem(at: store.resumeData(sha1))
@@ -111,7 +121,10 @@ public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDe
         let urls = sources(sha1)
         guard let session, let failed = task.originalRequest?.url, let index = urls.firstIndex(of: failed),
             index + 1 < urls.count,
-            !lock.withLock({ cancelling.contains(sha1) })
+            !lock.withLock({
+                lastProgressUptime.removeValue(forKey: sha1)
+                return cancelling.contains(sha1)
+            })
         else { return false }
         let url = urls[index + 1]
         logEvent(
@@ -154,7 +167,21 @@ public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDe
     ) {
         guard let sha1 = downloadTask.taskDescription, Self.succeeded(downloadTask) else { return }
         let total = totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : expectedBytes(sha1) ?? 0
-        if total > 0 { onEvent(sha1, .progress(min(1, Double(totalBytesWritten) / Double(total)))) }
+        guard total > 0 else { return }
+        let fraction = min(1, Double(totalBytesWritten) / Double(total))
+        let now = ProcessInfo.processInfo.systemUptime
+        let shouldReport = lock.withLock { () -> Bool in
+            if fraction >= 1 || progressInterval <= 0 {
+                lastProgressUptime[sha1] = now
+                return true
+            }
+            if let last = lastProgressUptime[sha1], now - last < progressInterval {
+                return false
+            }
+            lastProgressUptime[sha1] = now
+            return true
+        }
+        if shouldReport { onEvent(sha1, .progress(fraction)) }
     }
 
     /// The file at `location` is deleted when this returns, so it moves out
@@ -165,6 +192,7 @@ public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDe
         didFinishDownloadingTo location: URL
     ) {
         guard let sha1 = downloadTask.taskDescription else { return }
+        lock.withLock { _ = lastProgressUptime.removeValue(forKey: sha1) }
         let partial = store.partial(sha1)
         let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 200
         do {
@@ -203,6 +231,7 @@ public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDe
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         guard let error, let sha1 = task.taskDescription else { return }
+        lock.withLock { _ = lastProgressUptime.removeValue(forKey: sha1) }
         let nsError = error as NSError
         // A cancel reports through its own completion and keeps nothing.
         if nsError.domain == NSURLErrorDomain, nsError.code == NSURLErrorCancelled,

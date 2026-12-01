@@ -175,11 +175,14 @@ public nonisolated enum CrossPlatformStorageActions {
             }
         }
 
-        for sub in ["IPSWs", "Downloads/IPSWs", "Library/IPSWs"] {
+        var seenIPSWPaths = Set<String>()
+        for sub in ["IPSW", "Caches/IPSW", "IPSWs", "Downloads/IPSWs", "Library/IPSWs"] {
             let dir = stateRoot.appendingPathComponent(sub, isDirectory: true)
             if let names = try? fm.contentsOfDirectory(atPath: dir.path) {
                 for n in names where n.lowercased().hasSuffix(".ipsw") {
                     let u = dir.appendingPathComponent(n)
+                    let std = u.standardizedFileURL.path
+                    guard seenIPSWPaths.insert(std).inserted else { continue }
                     let sz = directorySize(at: u)
                     ipswBytes += sz
                     items.append(CrossPlatformStorageItem(name: n, category: "ipsw", path: u.path, bytes: sz))
