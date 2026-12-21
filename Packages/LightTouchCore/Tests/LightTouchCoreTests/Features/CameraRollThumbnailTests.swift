@@ -1,11 +1,26 @@
 import CoreGraphics
 import Foundation
+import HostRuntime
 import ImageIO
 import Testing
 
 @testable import LightTouchCore
 
-/// iPhone OS 1.0's Camera Roll draws a photo's grid cell from its DCF group's THM, which PhotoLibrary reads as a JPEG of
+struct FirstGenPhotoDestinationTests {
+    @Test func photoLibraryOnTheOriginalIPhoneAndIPods() {
+        for version in ["1.0", "1.0.1", "1.0.2"] {
+            #expect(FirstGenLibrary.usesPhotoLibrary(profile: .m68, iosVersion: version))
+        }
+        for version in ["1.1.1", "1.1.4", "2.0"] {
+            #expect(!FirstGenLibrary.usesPhotoLibrary(profile: .m68, iosVersion: version))
+        }
+        #expect(FirstGenLibrary.usesPhotoLibrary(profile: .n45, iosVersion: "1.1"))
+        #expect(FirstGenLibrary.usesPhotoLibrary(profile: .n72, iosVersion: "2.2.1"))
+        #expect(!FirstGenLibrary.usesPhotoLibrary(profile: .n88, iosVersion: "1.0"))
+    }
+}
+
+/// The Camera Roll draws a photo's grid cell from its DCF group's THM, which PhotoLibrary reads as a JPEG of
 /// MLPhotoLibrary's format 1095 (75 by 75, cropped): FirstGenLibrary.cameraRollThumbnail writes that, the photo's
 /// centered square. Fails with the size changed or the crop left out (a wide photo's red middle with blue ends).
 struct CameraRollThumbnailTests {

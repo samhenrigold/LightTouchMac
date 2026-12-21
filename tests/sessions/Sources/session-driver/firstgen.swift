@@ -15,7 +15,8 @@ import SessionKit
 /// for another device after the import (the negative check: 1.1.x must not list it), "none" leaves it unsigned;
 /// LTM_FIRSTGEN_DB_VERSION writes it again at another mhbd version (the boot probe's). `titles`: boot 1's imports.
 @MainActor func firstGenMedia(
-    _ d: Device, guest: GuestServices? = nil, files: [String], generation: Int, hash: String?, titles: inout [String]
+    _ d: Device, iosVersion: String, guest: GuestServices? = nil, files: [String], generation: Int, hash: String?,
+    titles: inout [String]
 )
     async
 {
@@ -44,7 +45,7 @@ import SessionKit
                 fields["title"] = media.title
                 if media.destination != "Photos" { titles.append(media.title) }
                 if case .song(let song) = media, song.artwork != nil { firstGenCovered.append(song.title) }
-                try await library.add(media) { _ in }
+                try await library.add(media, profile: d.profile, iosVersion: iosVersion) { _ in }
                 fields["ok"] = true
             } catch {
                 fields["ok"] = false
@@ -90,9 +91,11 @@ import SessionKit
         await firstGenScreen(d, app: app, stage: "videos\(generation)", titles: videos, tabs: ["Videos", "Movies"])
     }
     if files.contains(where: { PreparedMedia.destination(forExtension: ($0 as NSString).pathExtension) == "Photos" }) {
-        // the iPhone's Camera Roll, the iPod touch's iTunes library
-        await firstGenScreen(
-            d, app: ["Photos"], stage: "photos\(generation)", titles: [], tabs: ["Camera Roll", "Photo Library"])
+        // On 1.0.x the Camera Roll can be listed first even when the import is in Photo Library.
+        let albums =
+            FirstGenLibrary.usesPhotoLibrary(profile: d.profile, iosVersion: iosVersion)
+            ? ["Photo Library"] : ["Camera Roll"]
+        await firstGenScreen(d, app: ["Photos"], stage: "photos\(generation)", titles: [], tabs: albums)
     }
 }
 
