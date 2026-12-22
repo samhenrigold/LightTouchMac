@@ -87,6 +87,27 @@ struct PhotoDatabaseTests {
         #expect(sizes == [3004: 56 * 55 * 2, 3011: 80 * 79 * 2, 3009: 160 * 120 * 2, 3008: 640 * 480 * 2])
     }
 
+    // A 160-pixel preview stretched to fit the original iPhone loses these one-pixel stripes.
+    @Test func fullScreenPreservesNativePortraitDetail() throws {
+        let context = try #require(
+            CGContext(
+                data: nil, width: 320, height: 480, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        )
+        for x in 0..<320 {
+            let gray: CGFloat = x.isMultiple(of: 2) ? 0 : 1
+            context.setFillColor(red: gray, green: gray, blue: gray, alpha: 1)
+            context.fill(CGRect(x: x, y: 0, width: 1, height: 480))
+        }
+        let image = try #require(context.makeImage())
+        let full = try #require(PhotoDatabase.photoFormats.first { $0.id == 3008 })
+        let (pixels, record) = try PhotoDatabase.pixels(of: image, in: full, file: "", offset: 0)
+        #expect(record.horizontalPadding == 160 && record.verticalPadding == 0)
+        let row = pixels.withUnsafeBytes { Array($0.bindMemory(to: UInt16.self).prefix(640)) }
+        let expected: [UInt16] = (0..<320).map { $0.isMultiple(of: 2) ? 0x8000 : 0xFFFF }
+        #expect(row.dropFirst(160).prefix(320).map(UInt16.init(littleEndian:)) == expected)
+    }
+
     @Test func aTallPhotoIsFittedAndCroppedInL555() throws {
         // 100 wide, 200 tall, red
         let context = try #require(

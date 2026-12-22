@@ -617,9 +617,10 @@ nonisolated enum WiFiProbe {
             await accessibility(guest: GuestServices(agent: guestAgent))
         }
         if let media = s.media {
-            if FirstGenLibrary.usesBinaryDatabase(iosVersion: lock?.productVersion ?? "") {
+            if let version = lock?.productVersion, FirstGenLibrary.usesBinaryDatabase(iosVersion: version) {
                 await firstGenMedia(
                     d,
+                    iosVersion: version,
                     guest: asks ? GuestServices(agent: guestAgent) : nil,
                     files: media,
                     generation: generation,
