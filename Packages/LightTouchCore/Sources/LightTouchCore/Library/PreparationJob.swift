@@ -269,7 +269,12 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
     /// The preparer, its JSON Lines read as they come, its stderr into the log.
     private func run(_ arguments: [String], log: FileDescriptor) async {
         var options = PlatformOptions()
-        #if !os(Windows)
+        #if os(Windows)
+            options.windowStyle = .hidden
+            options.preSpawnProcessConfigurator = { flags, _ in
+                flags |= 0x0800_0000  // CREATE_NO_WINDOW
+            }
+        #else
             options.teardownSequence = [.send(signal: .terminate, allowedDurationToNextStep: .seconds(5))]
         #endif
         let status: Int32
@@ -361,18 +366,20 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
         let preparing = preparing(state)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: preparing.path)) ?? []
         guard !names.isEmpty else { return }
-        if let preparer {
-            let detach = Process()
-            detach.executableURL = preparer
-            detach.arguments = FirmwareCommand.DetachImages(root: preparing).arguments
-            detach.standardOutput = FileHandle.nullDevice
-            if (try? detach.run()) != nil {
-                detach.waitUntilExit()
-                if detach.terminationStatus != 0 {
-                    logEvent("firmware: detach-images exited \(detach.terminationStatus)")
+        #if !os(Windows)
+            if let preparer {
+                let detach = Process()
+                detach.executableURL = preparer
+                detach.arguments = FirmwareCommand.DetachImages(root: preparing).arguments
+                detach.standardOutput = FileHandle.nullDevice
+                if (try? detach.run()) != nil {
+                    detach.waitUntilExit()
+                    if detach.terminationStatus != 0 {
+                        logEvent("firmware: detach-images exited \(detach.terminationStatus)")
+                    }
                 }
             }
-        }
+        #endif
         for name in names { try? DeviceStateStorage.removeTree(preparing.appendingPathComponent(name)) }
     }
 

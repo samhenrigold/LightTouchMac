@@ -173,12 +173,18 @@ struct DependencySourcesTests {
             try #require(listed.succeeded, "\(listed.error)")
             return listed.output.split(separator: "\n").map(String.init)
         }
+        // Linux-only GTK/Adwaita UI dependencies are not built on macOS and stay out of the macOS vendor pin hash.
+        let linuxOnlyIdentities: Set<String> = [
+            "adwaita-swift", "levenshtein-transformations", "meta", "meta-sqlite", "sqlite.swift", "xmlcoder"
+        ]
         let resolvedFiles = try tracked("*Package.resolved")
         #expect(
             resolvedFiles.contains("LightTouchMac.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"))
         for file in resolvedFiles {
+            let isLinuxApp = file.hasPrefix("Packages/LightTouchGTK/")
             for pin in try readJSON(repository.appendingPathComponent(file))["pins"] as? [[String: Any]] ?? [] {
                 let identity = pin["identity"] as? String ?? ""
+                if isLinuxApp && linuxOnlyIdentities.contains(identity) { continue }
                 let version = (pin["state"] as? [String: Any])?["version"] as? String
                 #expect(records[identity]?["version"] as? String == version, "\(file): \(identity) \(version ?? "")")
             }
@@ -199,15 +205,18 @@ struct DependencySourcesTests {
         }
         let manifests = try tracked("*Package.swift")
         #expect(manifests.count >= 10, "\(manifests)")
-        let pinned = /\.package\(url: "[^"]*\/([^\/"]+?)(?:\.git)?", exact: "([^"]+)"\)/
+        let pinned = /\.package\(\s*url: "[^"]*\/([^\/"]+?)(?:\.git)?",\s*(?:exact|revision): "([^"]+)"\s*\)/
         for manifest in manifests {
+            let isLinuxApp = manifest.hasPrefix("Packages/LightTouchGTK/")
             let text = try String(contentsOf: repository.appendingPathComponent(manifest), encoding: .utf8)
             #expect(
                 text.matches(of: pinned).count == text.matches(of: /\.package\(\s*url:/).count,
-                "\(manifest): a remote package pinned other than exact:"
+                "\(manifest): a remote package pinned other than exact: or revision:"
             )
             for match in text.matches(of: pinned) {
-                let record = records[String(match.1).lowercased()]
+                let name = String(match.1).lowercased()
+                if isLinuxApp && linuxOnlyIdentities.contains(name) { continue }
+                let record = records[name]
                 #expect(record?["version"] as? String == String(match.2), "\(manifest): \(match.1) \(match.2)")
                 #expect(
                     (record?["checksum_source"] as? String)?.contains(manifest) == true,

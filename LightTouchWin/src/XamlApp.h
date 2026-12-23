@@ -52,11 +52,20 @@ inline void ApplyWindowIcons(HWND hwnd) {
     static bool s_loaded = false;
     if (!s_loaded) {
         s_loaded = true;
-        wchar_t exePath[MAX_PATH]{};
-        GetModuleFileNameW(nullptr, exePath, MAX_PATH);
-        std::wstring icoPath = (std::filesystem::path(exePath).parent_path() / L"assets\\LightTouch.ico").wstring();
-        s_small = static_cast<HICON>(LoadImageW(nullptr, icoPath.c_str(), IMAGE_ICON, 16, 16, LR_LOADFROMFILE));
-        s_big = static_cast<HICON>(LoadImageW(nullptr, icoPath.c_str(), IMAGE_ICON, 48, 48, LR_LOADFROMFILE));
+        int sm = std::max(16, GetSystemMetrics(SM_CXSMICON));
+        int lg = std::max(32, GetSystemMetrics(SM_CXICON));
+        HINSTANCE hInst = GetModuleHandleW(nullptr);
+        s_small = static_cast<HICON>(LoadImageW(hInst, MAKEINTRESOURCEW(1), IMAGE_ICON, sm, sm, LR_DEFAULTCOLOR));
+        s_big = static_cast<HICON>(LoadImageW(hInst, MAKEINTRESOURCEW(1), IMAGE_ICON, lg, lg, LR_DEFAULTCOLOR));
+        if (!s_small || !s_big) {
+            wchar_t exePath[MAX_PATH]{};
+            GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+            std::wstring icoPath = (std::filesystem::path(exePath).parent_path() / L"assets\\LightTouch.ico").wstring();
+            if (!s_small)
+                s_small = static_cast<HICON>(LoadImageW(nullptr, icoPath.c_str(), IMAGE_ICON, sm, sm, LR_LOADFROMFILE));
+            if (!s_big)
+                s_big = static_cast<HICON>(LoadImageW(nullptr, icoPath.c_str(), IMAGE_ICON, lg, lg, LR_LOADFROMFILE));
+        }
     }
     if (s_small)
         SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(s_small));
@@ -93,19 +102,44 @@ inline LRESULT HandleDpiChanged(HWND hwnd, LPARAM lParam) {
     return 0;
 }
 
+inline wuxm::Imaging::BitmapImage GetCachedBitmapFromUri(std::wstring const &uriStr, int decodePixelHeight = 0) {
+    if (uriStr.empty())
+        return nullptr;
+    static std::unordered_map<std::wstring, wuxm::Imaging::BitmapImage> s_uriCache;
+    std::wstring key = uriStr + L"#" + std::to_wstring(decodePixelHeight);
+    auto it = s_uriCache.find(key);
+    if (it != s_uriCache.end())
+        return it->second;
+    try {
+        wuxm::Imaging::BitmapImage bmp{wf::Uri{uriStr}};
+        if (decodePixelHeight > 0)
+            bmp.DecodePixelHeight(decodePixelHeight);
+        s_uriCache.emplace(std::move(key), bmp);
+        return bmp;
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+inline wuxm::Imaging::BitmapImage GetCachedBitmap(std::wstring const &filePath, int decodePixelHeight = 0) {
+    if (filePath.empty() || GetFileAttributesW(filePath.c_str()) == INVALID_FILE_ATTRIBUTES)
+        return nullptr;
+    std::wstring uriStr = L"file:///";
+    uriStr.reserve(filePath.size() + 8);
+    for (wchar_t ch : filePath) {
+        uriStr.push_back(ch == L'\\' ? L'/' : ch);
+    }
+    return GetCachedBitmapFromUri(uriStr, decodePixelHeight);
+}
+
 inline wuxc::Image MakeThumbImage(std::wstring const &filePath, double width, double height) {
     wuxc::Image img;
     img.Width(width);
     img.Height(height);
     img.Stretch(wuxm::Stretch::Uniform);
-    try {
-        std::wstring uriStr = L"file:///";
-        for (wchar_t ch : filePath) {
-            uriStr.push_back(ch == L'\\' ? L'/' : ch);
-        }
-        wuxm::Imaging::BitmapImage bmp{wf::Uri{uriStr}};
+    int decodeH = static_cast<int>(std::max(32.0, height * 2.0));
+    if (auto bmp = GetCachedBitmap(filePath, decodeH)) {
         img.Source(bmp);
-    } catch (...) {
     }
     return img;
 }
@@ -147,6 +181,26 @@ inline wuxm::SolidColorBrush MakeBrush(uint8_t a, uint8_t r, uint8_t g, uint8_t 
 
 inline wuxm::Brush SemanticBrushForTheme(wchar_t const *key, AppThemeMode mode) {
     bool dark = IsThemeDark(mode);
+    if (key) {
+        if (wcscmp(key, L"TextFillColorPrimaryBrush") == 0)
+            return dark ? MakeBrush(0xFF, 0xFF, 0xFF, 0xFF) : MakeBrush(0xE4, 0x00, 0x00, 0x00);
+        if (wcscmp(key, L"TextFillColorSecondaryBrush") == 0)
+            return dark ? MakeBrush(0xC5, 0xFF, 0xFF, 0xFF) : MakeBrush(0x9E, 0x00, 0x00, 0x00);
+        if (wcscmp(key, L"TextFillColorTertiaryBrush") == 0)
+            return dark ? MakeBrush(0x87, 0xFF, 0xFF, 0xFF) : MakeBrush(0x72, 0x00, 0x00, 0x00);
+        if (wcscmp(key, L"TextFillColorDisabledBrush") == 0)
+            return dark ? MakeBrush(0x5D, 0xFF, 0xFF, 0xFF) : MakeBrush(0x5C, 0x00, 0x00, 0x00);
+        if (wcscmp(key, L"CardBackgroundFillColorDefaultBrush") == 0)
+            return dark ? MakeBrush(0xFF, 0x2B, 0x2B, 0x2B) : MakeBrush(0xFF, 0xFB, 0xFB, 0xFB);
+        if (wcscmp(key, L"CardBackgroundFillColorSecondaryBrush") == 0)
+            return dark ? MakeBrush(0xFF, 0x26, 0x26, 0x26) : MakeBrush(0xFF, 0xF6, 0xF6, 0xF6);
+        if (wcscmp(key, L"CardStrokeColorDefaultBrush") == 0 || wcscmp(key, L"DividerStrokeColorDefaultBrush") == 0)
+            return dark ? MakeBrush(0x22, 0xFF, 0xFF, 0xFF) : MakeBrush(0x16, 0x00, 0x00, 0x00);
+        if (wcscmp(key, L"LayerFillColorDefaultBrush") == 0)
+            return dark ? MakeBrush(0xFF, 0x27, 0x27, 0x27) : MakeBrush(0xFF, 0xFA, 0xFA, 0xFA);
+        if (wcscmp(key, L"SubtleFillColorSecondaryBrush") == 0)
+            return dark ? MakeBrush(0x12, 0xFF, 0xFF, 0xFF) : MakeBrush(0x0A, 0x00, 0x00, 0x00);
+    }
     auto themeKey = winrt::box_value(dark ? L"Dark" : L"Light");
     auto resKey = winrt::box_value(key);
 
@@ -220,6 +274,7 @@ inline wuxc::FontIcon MakeGlyph(wchar_t const *glyph, double size = 16.0) {
 }
 
 inline void ApplyMicaToPage(wuxc::Page const &page, AppThemeMode mode) {
-    // Resolve from the active ThemeDictionary so Light <-> Dark switches update immediately!
-    page.Background(SemanticBrushForTheme(L"SolidBackgroundFillColorBaseBrush", mode));
+    // Match DWMWA_CAPTION_COLOR (#F3F3F3 Light / #202020 Dark) exactly so the outer shell is 100% seamless!
+    bool dark = IsThemeDark(mode);
+    page.Background(dark ? MakeBrush(0xFF, 0x20, 0x20, 0x20) : MakeBrush(0xFF, 0xF3, 0xF3, 0xF3));
 }

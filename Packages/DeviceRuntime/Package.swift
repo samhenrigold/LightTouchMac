@@ -16,7 +16,13 @@ var testDependencies: [Target.Dependency] = ["DeviceRuntime", "RendezvousTestPee
     targets.append(
         .executableTarget(
             name: "LightTouchDeviceHelper",
-            dependencies: ["DeviceRuntime", "HostRuntime", "LTMLinkC"]
+            dependencies: ["DeviceRuntime", "HostRuntime", "LTMLinkC"],
+            linkerSettings: [
+                .unsafeFlags(
+                    ["-Xlinker", "/SUBSYSTEM:WINDOWS", "-Xlinker", "/ENTRY:mainCRTStartup"],
+                    .when(platforms: [.windows])
+                )
+            ]
         )
     )
     testDependencies.append("LightTouchDeviceHelper")

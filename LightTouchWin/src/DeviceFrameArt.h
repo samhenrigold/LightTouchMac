@@ -55,6 +55,12 @@ inline std::wstring FramePathForBoard(std::string const &board) {
 }
 
 inline std::wstring ThumbPathForBoard(std::string const &board) {
+    if (!board.empty()) {
+        std::wstring iconPath = GetAssetsDir() + L"\\icons\\" + std::wstring(board.begin(), board.end()) + L".png";
+        if (GetFileAttributesW(iconPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            return iconPath;
+        }
+    }
     auto spec = SpecForBoard(board);
     return GetAssetsDir() + L"\\thumbs\\" + spec.assetFile;
 }
@@ -66,10 +72,14 @@ inline std::wstring ThumbPathForProductType(std::string const &productType) {
         return ThumbPathForBoard("n90ap");
     if (productType.find("iPhone5") != std::string::npos)
         return ThumbPathForBoard("n42ap");
+    if (productType == "iPhone2,1")
+        return ThumbPathForBoard("n88ap");
     if (productType.find("iPhone") != std::string::npos)
         return ThumbPathForBoard("m68ap");
     if (productType == "iPod1,1")
         return ThumbPathForBoard("n45ap");
+    if (productType == "iPod3,1")
+        return ThumbPathForBoard("n18ap");
     if (productType == "iPod4,1")
         return ThumbPathForBoard("n81ap");
     return ThumbPathForBoard("n72ap");

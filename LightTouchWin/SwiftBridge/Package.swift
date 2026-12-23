@@ -13,7 +13,8 @@ let package = Package(
         .package(path: "../../Packages/HostRuntime"),
         .package(path: "../../Packages/LegacyStore"),
         .package(path: "../../Packages/LightTouchCore"),
-        .package(path: "../../Packages/LightTouchPresentation")
+        .package(path: "../../Packages/LightTouchPresentation"),
+        .package(path: "../../Packages/ZipArchive")
     ],
     targets: [
         .target(
@@ -24,7 +25,8 @@ let package = Package(
                 .product(name: "HostRuntime", package: "HostRuntime"),
                 .product(name: "LegacyStore", package: "LegacyStore"),
                 .product(name: "LightTouchCore", package: "LightTouchCore"),
-                .product(name: "LightTouchPresentation", package: "LightTouchPresentation")
+                .product(name: "LightTouchPresentation", package: "LightTouchPresentation"),
+                .product(name: "ZipArchive", package: "ZipArchive")
             ],
             swiftSettings: [.swiftLanguageMode(.v5)]
         )

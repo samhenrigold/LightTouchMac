@@ -740,6 +740,52 @@ import os
             _ = try published(h, iPod)
         }
     }
+
+    @Test func rapidDownloadWriteCallbacksAreCoalesced() async throws {
+        try await LibraryFixtures.withScratch { tmp in
+            let store = IPSWStore(
+                downloads: tmp.appendingPathComponent("Caches/IPSW"),
+                imports: tmp.appendingPathComponent("State/IPSW")
+            )
+            let fractions = OSAllocatedUnfairLock(initialState: [Double]())
+            let sha1 = String(repeating: "a", count: 40)
+            let totalBytes: Int64 = 500 * 16_384
+            let downloads = FirmwareDownloads(
+                store: store,
+                configuration: .ephemeral,
+                progressInterval: 0.05,
+                expectedBytes: { _ in totalBytes },
+                onEvent: { _, event in
+                    if case .progress(let fraction) = event {
+                        fractions.withLock { $0.append(fraction) }
+                    }
+                }
+            )
+            defer { downloads.invalidate() }
+
+            let session = URLSession(configuration: .ephemeral)
+            defer { session.invalidateAndCancel() }
+            let task = session.downloadTask(with: URL(string: "http://127.0.0.1:9/test.ipsw")!)
+            task.taskDescription = sha1
+
+            for step in 1...500 {
+                downloads.urlSession(
+                    session,
+                    downloadTask: task,
+                    didWriteData: 16_384,
+                    totalBytesWritten: Int64(step) * 16_384,
+                    totalBytesExpectedToWrite: totalBytes
+                )
+            }
+
+            let recorded = fractions.withLock { $0 }
+            #expect(recorded.first == 1.0 / 500.0, "first chunk reports immediately: \(recorded)")
+            #expect(recorded.last == 1.0, "final chunk always reports completion: \(recorded)")
+            #expect(
+                recorded.count >= 2 && recorded.count <= 10,
+                "500 tight chunks coalesce to <=10 events: \(recorded.count)")
+        }
+    }
 }
 
 extension IPSWStoreTests {

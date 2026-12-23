@@ -1,0 +1,5 @@
+iBoot32Patcher 1ff9bd14648efae691ed23ae0abb55a4635111e3: https://github.com/LukeZGD/iBoot32Patcher/archive/1ff9bd14648efae691ed23ae0abb55a4635111e3.tar.gz
+License: GPL-3.0-or-later (LICENSE alongside)
+Modified: iBoot32Patcher-ltm.patch (alongside) applied to that source.
+Built by build-support/recipes/build-iboot32patcher.sh: make CC=clang CFLAGS='-O2 -arch arm64 -arch x86_64 -mmacosx-version-min=14.0'
+firmwarekit runs it as a separate process for the iPad's real-iBoot boot chain (--rsa --debug -b boot-args).

@@ -38,14 +38,8 @@ class D3D11DeviceView {
     }
     ZoomMode GetZoomMode() const { return m_zoom; }
 
-    void RotateClockwise() {
-        m_rotation = (m_rotation + 90) % 360;
-        Present();
-    }
-    void RotateCounterClockwise() {
-        m_rotation = (m_rotation + 270) % 360;
-        Present();
-    }
+    void RotateClockwise() { StartRotationAnimation(+90); }
+    void RotateCounterClockwise() { StartRotationAnimation(-90); }
     int Rotation() const { return m_rotation; }
 
     void SetShowBezel(bool show) {
@@ -54,10 +48,16 @@ class D3D11DeviceView {
     }
     bool ShowBezel() const { return m_showBezel; }
 
+    void SetShowFingerDots(bool show) {
+        m_showFingerDots = show;
+        Present();
+    }
+    bool ShowFingerDots() const { return m_showFingerDots; }
+
     void SetDarkTheme(bool isDark) {
         m_isDarkWell = isDark;
         if (m_container) {
-            m_container.Background(isDark ? MakeBrush(0xFF, 0x1A, 0x1A, 0x1A) : MakeBrush(0xFF, 0xE8, 0xE8, 0xE8));
+            m_container.Background(MakeBrush(0, 0, 0, 0));
         }
         Present();
     }
@@ -107,21 +107,81 @@ class D3D11DeviceView {
         }
     }
 
+    void TriggerVolumeUp() {
+        if (m_bridge && m_device.isLiveQemuRunning) {
+            m_bridge->SendButton(m_device.id, 2, true);
+            m_pendingButtonReleases[2] = 6;
+        }
+    }
+
+    void TriggerVolumeDown() {
+        if (m_bridge && m_device.isLiveQemuRunning) {
+            m_bridge->SendButton(m_device.id, 3, true);
+            m_pendingButtonReleases[3] = 6;
+        }
+    }
+
     void TriggerShake() {
         m_shakeTicks = 18;
+        if (m_bridge && m_device.isLiveQemuRunning) {
+            m_bridge->SendShake(m_device.id);
+        }
         if (!m_hasLiveFrames) {
             RenderSyntheticFrame();
             Present();
         }
     }
 
-    void SetTilt(double dx, double dy) {
+    void SetTilt(double dx, double dy, int32_t pose = 0) {
         m_tiltX = dx;
         m_tiltY = dy;
+        if (m_bridge && m_device.isLiveQemuRunning) {
+            m_bridge->SetAttitude(m_device.id, dy * 0.785398, dx * 0.785398, pose);
+        }
         if (!m_hasLiveFrames) {
             RenderSyntheticFrame();
             Present();
         }
+    }
+
+    bool CopyScreenshotToClipboard(bool includeBezel = false) {
+        std::vector<uint8_t> bgra;
+        int w = 0, h = 0;
+        GetCaptureFramebuffer(includeBezel, bgra, w, h);
+        if (w <= 0 || h <= 0 || bgra.size() < static_cast<size_t>(w * h * 4))
+            return false;
+        size_t imgBytes = static_cast<size_t>(w) * static_cast<size_t>(h) * 4;
+        HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, sizeof(BITMAPINFOHEADER) + imgBytes);
+        if (!hMem)
+            return false;
+        void *mem = GlobalLock(hMem);
+        if (!mem) {
+            GlobalFree(hMem);
+            return false;
+        }
+        BITMAPINFOHEADER bih = {};
+        bih.biSize = sizeof(BITMAPINFOHEADER);
+        bih.biWidth = w;
+        bih.biHeight = -h; // top-down DIB
+        bih.biPlanes = 1;
+        bih.biBitCount = 32;
+        bih.biCompression = BI_RGB;
+        bih.biSizeImage = static_cast<DWORD>(imgBytes);
+        memcpy(mem, &bih, sizeof(bih));
+        memcpy(static_cast<uint8_t *>(mem) + sizeof(bih), bgra.data(), imgBytes);
+        GlobalUnlock(hMem);
+        if (!OpenClipboard(nullptr)) {
+            GlobalFree(hMem);
+            return false;
+        }
+        EmptyClipboard();
+        if (!SetClipboardData(CF_DIB, hMem)) {
+            GlobalFree(hMem);
+            CloseClipboard();
+            return false;
+        }
+        CloseClipboard();
+        return true;
     }
 
     void MarkLiveQemuActive() { m_device.isLiveQemuRunning = true; }
@@ -249,36 +309,94 @@ class D3D11DeviceView {
             Present();
     }
 
-    // Export either raw native guest framebuffer or full 2D hardware-framed composition (per Capture bezel preference!)
+    // Export either raw native guest framebuffer or full 2D hardware-framed composition,
+    // including active finger dots (when enabled) and current rotation (`m_rotation`).
     void GetCaptureFramebuffer(bool includeBezel, std::vector<uint8_t> &outBgra, int &outW, int &outH) const {
+        std::vector<uint8_t> screenBuf = m_frameBuffer;
+        if (m_showFingerDots && !m_activePointers.empty() && m_guestW > 0 && m_guestH > 0) {
+            float rad = std::max(10.0f, static_cast<float>(std::min(m_guestW, m_guestH)) * 0.045f);
+            float r2Outer = (rad + 1.5f) * (rad + 1.5f);
+            float r2Inner = rad * rad;
+            uint32_t *spx = reinterpret_cast<uint32_t *>(screenBuf.data());
+            for (auto const &[pid, ap] : m_activePointers) {
+                float cx = static_cast<float>(ap.lastNx) * static_cast<float>(m_guestW);
+                float cy = static_cast<float>(ap.lastNy) * static_cast<float>(m_guestH);
+                int x0 = std::max(0, static_cast<int>(std::floor(cx - rad - 2.0f)));
+                int x1 = std::min(m_guestW - 1, static_cast<int>(std::ceil(cx + rad + 2.0f)));
+                int y0 = std::max(0, static_cast<int>(std::floor(cy - rad - 2.0f)));
+                int y1 = std::min(m_guestH - 1, static_cast<int>(std::ceil(cy + rad + 2.0f)));
+                for (int y = y0; y <= y1; ++y) {
+                    float dy = static_cast<float>(y) + 0.5f - cy;
+                    for (int x = x0; x <= x1; ++x) {
+                        float dx = static_cast<float>(x) + 0.5f - cx;
+                        float d2 = dx * dx + dy * dy;
+                        if (d2 <= r2Outer) {
+                            spx[y * m_guestW + x] =
+                                AlphaBlend(spx[y * m_guestW + x], d2 <= r2Inner ? 0x8CFFFFFFu : 0xB4282828u);
+                        }
+                    }
+                }
+            }
+        }
+
+        std::vector<uint8_t> portraitBgra;
+        int pW = 0, pH = 0;
         if (!includeBezel || !m_hasFrameArt) {
-            outBgra = m_frameBuffer;
-            outW = m_guestW;
-            outH = m_guestH;
+            portraitBgra = std::move(screenBuf);
+            pW = m_guestW;
+            pH = m_guestH;
+        } else {
+            pW = m_artW;
+            pH = m_artH;
+            portraitBgra = m_artBgra;
+            uint32_t *dst = reinterpret_cast<uint32_t *>(portraitBgra.data());
+            float scaleX = static_cast<float>(m_artW) / static_cast<float>(std::max(1, m_artSpec.imgW));
+            float scaleY = static_cast<float>(m_artH) / static_cast<float>(std::max(1, m_artSpec.imgH));
+            float cutX = static_cast<float>(m_artSpec.cutX) * scaleX;
+            float cutY = static_cast<float>(m_artSpec.cutY) * scaleY;
+            float cutW = std::max(1.0f, static_cast<float>(m_artSpec.cutW) * scaleX);
+            float cutH = std::max(1.0f, static_cast<float>(m_artSpec.cutH) * scaleY);
+            int cx0 = std::max(0, static_cast<int>(std::floor(cutX)));
+            int cy0 = std::max(0, static_cast<int>(std::floor(cutY)));
+            int cx1 = std::min(m_artW, static_cast<int>(std::ceil(cutX + cutW)));
+            int cy1 = std::min(m_artH, static_cast<int>(std::ceil(cutY + cutH)));
+            for (int y = cy0; y < cy1; ++y) {
+                float v = (static_cast<float>(y) - cutY) / cutH;
+                for (int x = cx0; x < cx1; ++x) {
+                    float u = (static_cast<float>(x) - cutX) / cutW;
+                    dst[y * m_artW + x] =
+                        SampleBilinear(screenBuf.data(), m_guestW, m_guestH, u * static_cast<float>(m_guestW - 1),
+                                       v * static_cast<float>(m_guestH - 1));
+                }
+            }
+        }
+
+        int steps = ((m_rotation / 90) % 4 + 4) % 4;
+        if (steps == 0 || pW <= 0 || pH <= 0) {
+            outBgra = std::move(portraitBgra);
+            outW = pW;
+            outH = pH;
             return;
         }
-        // Composite guest pixels into the native-resolution 2D device frame PNG
-        outW = m_artW;
-        outH = m_artH;
-        outBgra = m_artBgra;
-        uint32_t *dst = reinterpret_cast<uint32_t *>(outBgra.data());
-        float scaleX = static_cast<float>(m_artW) / static_cast<float>(std::max(1, m_artSpec.imgW));
-        float scaleY = static_cast<float>(m_artH) / static_cast<float>(std::max(1, m_artSpec.imgH));
-        float cutX = static_cast<float>(m_artSpec.cutX) * scaleX;
-        float cutY = static_cast<float>(m_artSpec.cutY) * scaleY;
-        float cutW = std::max(1.0f, static_cast<float>(m_artSpec.cutW) * scaleX);
-        float cutH = std::max(1.0f, static_cast<float>(m_artSpec.cutH) * scaleY);
-        int cx0 = std::max(0, static_cast<int>(std::floor(cutX)));
-        int cy0 = std::max(0, static_cast<int>(std::floor(cutY)));
-        int cx1 = std::min(m_artW, static_cast<int>(std::ceil(cutX + cutW)));
-        int cy1 = std::min(m_artH, static_cast<int>(std::ceil(cutY + cutH)));
-        for (int y = cy0; y < cy1; ++y) {
-            float v = (static_cast<float>(y) - cutY) / cutH;
-            for (int x = cx0; x < cx1; ++x) {
-                float u = (static_cast<float>(x) - cutX) / cutW;
-                dst[y * m_artW + x] =
-                    SampleBilinear(m_frameBuffer.data(), m_guestW, m_guestH, u * static_cast<float>(m_guestW - 1),
-                                   v * static_cast<float>(m_guestH - 1));
+        outW = (steps % 2 == 1) ? pH : pW;
+        outH = (steps % 2 == 1) ? pW : pH;
+        outBgra.resize(static_cast<size_t>(outW) * outH * 4);
+        const uint32_t *srcPx = reinterpret_cast<const uint32_t *>(portraitBgra.data());
+        uint32_t *dstPx = reinterpret_cast<uint32_t *>(outBgra.data());
+        for (int sy = 0; sy < pH; ++sy) {
+            for (int sx = 0; sx < pW; ++sx) {
+                int dx = 0, dy = 0;
+                if (steps == 1) {
+                    dx = pH - 1 - sy;
+                    dy = sx;
+                } else if (steps == 2) {
+                    dx = pW - 1 - sx;
+                    dy = pH - 1 - sy;
+                } else {
+                    dx = sy;
+                    dy = pW - 1 - sx;
+                }
+                dstPx[dy * outW + dx] = srcPx[sy * pW + sx];
             }
         }
     }
@@ -303,21 +421,182 @@ class D3D11DeviceView {
         m_hasFrameArt = DeviceFrameArt::LoadPngBgra(path, m_artBgra, m_artW, m_artH);
     }
 
+    static int32_t MapVirtualKeyToMacKeyCode(winrt::Windows::System::VirtualKey key) {
+        using VK = winrt::Windows::System::VirtualKey;
+        switch (key) {
+            case VK::A:
+                return 0;
+            case VK::S:
+                return 1;
+            case VK::D:
+                return 2;
+            case VK::F:
+                return 3;
+            case VK::H:
+                return 4;
+            case VK::G:
+                return 5;
+            case VK::Z:
+                return 6;
+            case VK::X:
+                return 7;
+            case VK::C:
+                return 8;
+            case VK::V:
+                return 9;
+            case VK::B:
+                return 11;
+            case VK::Q:
+                return 12;
+            case VK::W:
+                return 13;
+            case VK::E:
+                return 14;
+            case VK::R:
+                return 15;
+            case VK::Y:
+                return 16;
+            case VK::T:
+                return 17;
+            case VK::Number1:
+                return 18;
+            case VK::Number2:
+                return 19;
+            case VK::Number3:
+                return 20;
+            case VK::Number4:
+                return 21;
+            case VK::Number6:
+                return 22;
+            case VK::Number5:
+                return 23;
+            case VK::Number9:
+                return 25;
+            case VK::Number7:
+                return 26;
+            case VK::Number8:
+                return 28;
+            case VK::Number0:
+                return 29;
+            case VK::O:
+                return 31;
+            case VK::U:
+                return 32;
+            case VK::I:
+                return 34;
+            case VK::P:
+                return 35;
+            case VK::Enter:
+                return 36;
+            case VK::L:
+                return 37;
+            case VK::J:
+                return 38;
+            case VK::K:
+                return 40;
+            case VK::N:
+                return 45;
+            case VK::M:
+                return 46;
+            case VK::Tab:
+                return 48;
+            case VK::Space:
+                return 49;
+            case VK::Back:
+                return 51;
+            case VK::Escape:
+                return 53;
+            case VK::Shift:
+            case VK::LeftShift:
+                return 56;
+            case VK::RightShift:
+                return 60;
+            case VK::Delete:
+                return 117;
+            case VK::Left:
+                return 123;
+            case VK::Right:
+                return 124;
+            case VK::Down:
+                return 125;
+            case VK::Up:
+                return 126;
+            default:
+                break;
+        }
+        switch (static_cast<int>(key)) {
+            case VK_OEM_PLUS:
+                return 24;
+            case VK_OEM_MINUS:
+                return 27;
+            case VK_OEM_4:
+                return 33; // [
+            case VK_OEM_6:
+                return 30; // ]
+            case VK_OEM_5:
+                return 42; // backslash
+            case VK_OEM_1:
+                return 41; // ;
+            case VK_OEM_7:
+                return 39; // '
+            case VK_OEM_COMMA:
+                return 43;
+            case VK_OEM_PERIOD:
+                return 47;
+            case VK_OEM_2:
+                return 44; // /
+            case VK_OEM_3:
+                return 50; // `
+            default:
+                return -1;
+        }
+    }
+
     void BuildPanel() {
         m_focusHost = wuxc::ContentControl();
         m_focusHost.IsTabStop(true);
-        m_focusHost.UseSystemFocusVisuals(true);
+        m_focusHost.UseSystemFocusVisuals(false);
         m_focusHost.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
         m_focusHost.VerticalContentAlignment(wux::VerticalAlignment::Stretch);
         wuxa::AutomationProperties::SetName(m_focusHost, Utf8ToWide(m_device.displayName));
 
+        m_focusHost.KeyDown([this](auto const &, wuxi::KeyRoutedEventArgs const &e) {
+            if (!m_bridge || !m_device.isLiveQemuRunning)
+                return;
+            bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+            if (ctrl)
+                return;
+            int32_t macCode = MapVirtualKeyToMacKeyCode(e.Key());
+            if (macCode >= 0) {
+                m_bridge->SendKey(m_device.id, macCode, true);
+                e.Handled(true);
+            }
+        });
+        m_focusHost.KeyUp([this](auto const &, wuxi::KeyRoutedEventArgs const &e) {
+            if (!m_bridge || !m_device.isLiveQemuRunning)
+                return;
+            int32_t macCode = MapVirtualKeyToMacKeyCode(e.Key());
+            if (macCode >= 0) {
+                m_bridge->SendKey(m_device.id, macCode, false);
+                e.Handled(true);
+            }
+        });
+
         m_container = wuxc::Grid();
-        m_container.Background(m_isDarkWell ? MakeBrush(0xFF, 0x1A, 0x1A, 0x1A) : MakeBrush(0xFF, 0xE8, 0xE8, 0xE8));
+        m_container.Background(MakeBrush(0, 0, 0, 0));
+        m_container.SizeChanged([this](auto const &, wux::SizeChangedEventArgs const &e) {
+            wuxm::RectangleGeometry clip;
+            clip.Rect({0.0f, 0.0f, e.NewSize().Width, e.NewSize().Height});
+            m_container.Clip(clip);
+        });
         m_focusHost.Content(m_container);
 
         m_panel = wuxc::SwapChainPanel();
         m_panel.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
         m_panel.VerticalAlignment(wux::VerticalAlignment::Stretch);
+        m_panel.RenderTransformOrigin({0.5f, 0.5f});
+        m_rotTransform = wuxm::CompositeTransform();
+        m_panel.RenderTransform(m_rotTransform);
         m_container.Children().Append(m_panel);
 
         m_panel.SizeChanged([this](auto const &, wux::SizeChangedEventArgs const &e) {
@@ -325,6 +604,11 @@ class D3D11DeviceView {
             m_panelH = e.NewSize().Height;
             EnsureSwapChain();
             Present();
+            if (m_rotTransform && !m_rotStoryboard) {
+                double s = ComputeRotationScale(m_rotation);
+                m_rotTransform.ScaleX(s);
+                m_rotTransform.ScaleY(s);
+            }
         });
         m_panel.CompositionScaleChanged([this](auto const &, auto const &) {
             EnsureSwapChain();
@@ -358,6 +642,8 @@ class D3D11DeviceView {
             } else if (fid == 0) {
                 HandleSyntheticTap(nx, ny, 0);
             }
+            if (m_showFingerDots)
+                Present();
             e.Handled(true);
         });
 
@@ -376,6 +662,8 @@ class D3D11DeviceView {
             } else if (it->second.fingerId == 0) {
                 HandleSyntheticTap(nx, ny, 1);
             }
+            if (m_showFingerDots)
+                Present();
             e.Handled(true);
         });
 
@@ -395,6 +683,8 @@ class D3D11DeviceView {
             } else if (fid == 0) {
                 HandleSyntheticTap(nx, ny, 2);
             }
+            if (m_showFingerDots)
+                Present();
             e.Handled(true);
         };
         m_panel.PointerReleased(endPointer);
@@ -522,7 +812,7 @@ class D3D11DeviceView {
             desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
             desc.BufferCount = 2;
             desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
-            desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+            desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
 
             if (FAILED(factory->CreateSwapChainForComposition(m_d3dDevice.get(), &desc, nullptr, m_swapChain.put()))) {
                 return false;
@@ -553,12 +843,14 @@ class D3D11DeviceView {
         RectF screenRect; // Inner LCD screen rect in swapchain pixels
     };
 
-    // Unified layout transform used by BOTH Present() and HitTest*()
+    // Unified portrait-space layout transform used by BOTH Present() and HitTest*().
+    // Rotation is applied purely by m_rotTransform on m_panel (matching macOS shellLayer),
+    // so SwapChain pixels never re-orient and WinUI automatically inverse-transforms pointer hit-tests!
     LayoutRects ComputeLayout() const {
         const float sw = static_cast<float>(m_swapW);
         const float sh = static_cast<float>(m_swapH);
         const float dpiScale = m_panel ? std::max(1.0f, m_panel.CompositionScaleX()) : 1.0f;
-        const float margin = 16.0f * dpiScale; // 16ep consistent margin across 100/125/150/200% DPI
+        const float margin = 16.0f * dpiScale;
         const float availW = std::max(32.0f, sw - margin * 2.0f);
         const float availH = std::max(32.0f, sh - margin * 2.0f);
 
@@ -566,57 +858,35 @@ class D3D11DeviceView {
         if (m_showBezel && m_hasFrameArt) {
             float specW = static_cast<float>(std::max(1, m_artSpec.imgW));
             float specH = static_cast<float>(std::max(1, m_artSpec.imgH));
-            float effArtW = (m_rotation % 180 == 0) ? specW : specH;
-            float effArtH = (m_rotation % 180 == 0) ? specH : specW;
 
-            float scale = std::min(availW / effArtW, availH / effArtH);
+            float scale = std::min(availW / specW, availH / specH);
             if (m_zoom == ZoomMode::ActualPixels) {
                 float s1 = static_cast<float>(m_guestW) / static_cast<float>(m_artSpec.cutW);
-                if (effArtW * s1 <= availW && effArtH * s1 <= availH)
+                if (specW * s1 <= availW && specH * s1 <= availH)
                     scale = s1;
             } else if (m_zoom == ZoomMode::Scale2x) {
                 float s2 = static_cast<float>(m_guestW * 2) / static_cast<float>(m_artSpec.cutW);
-                if (effArtW * s2 <= availW && effArtH * s2 <= availH)
+                if (specW * s2 <= availW && specH * s2 <= availH)
                     scale = s2;
             }
 
-            out.frameRect.w = effArtW * scale;
-            out.frameRect.h = effArtH * scale;
+            out.frameRect.w = specW * scale;
+            out.frameRect.h = specH * scale;
             out.frameRect.x = (sw - out.frameRect.w) * 0.5f;
             out.frameRect.y = (sh - out.frameRect.h) * 0.5f;
 
-            // Normalized screen cutout inside the unrotated 2D frame (always normalized to Board.swift spec dimensions)
             float nx0 = static_cast<float>(m_artSpec.cutX) / specW;
             float ny0 = static_cast<float>(m_artSpec.cutY) / specH;
             float nx1 = static_cast<float>(m_artSpec.cutX + m_artSpec.cutW) / specW;
             float ny1 = static_cast<float>(m_artSpec.cutY + m_artSpec.cutH) / specH;
 
-            // Rotate cutout box according to m_rotation
-            float rx0 = nx0, ry0 = ny0, rx1 = nx1, ry1 = ny1;
-            if (m_rotation == 90) {
-                rx0 = 1.0f - ny1;
-                rx1 = 1.0f - ny0;
-                ry0 = nx0;
-                ry1 = nx1;
-            } else if (m_rotation == 180) {
-                rx0 = 1.0f - nx1;
-                rx1 = 1.0f - nx0;
-                ry0 = 1.0f - ny1;
-                ry1 = 1.0f - ny0;
-            } else if (m_rotation == 270) {
-                rx0 = ny0;
-                rx1 = ny1;
-                ry0 = 1.0f - nx1;
-                ry1 = 1.0f - nx0;
-            }
-
-            out.screenRect.x = out.frameRect.x + rx0 * out.frameRect.w;
-            out.screenRect.y = out.frameRect.y + ry0 * out.frameRect.h;
-            out.screenRect.w = (rx1 - rx0) * out.frameRect.w;
-            out.screenRect.h = (ry1 - ry0) * out.frameRect.h;
+            out.screenRect.x = out.frameRect.x + nx0 * out.frameRect.w;
+            out.screenRect.y = out.frameRect.y + ny0 * out.frameRect.h;
+            out.screenRect.w = (nx1 - nx0) * out.frameRect.w;
+            out.screenRect.h = (ny1 - ny0) * out.frameRect.h;
         } else {
-            float effW = (m_rotation % 180 == 0) ? static_cast<float>(m_guestW) : static_cast<float>(m_guestH);
-            float effH = (m_rotation % 180 == 0) ? static_cast<float>(m_guestH) : static_cast<float>(m_guestW);
+            float effW = static_cast<float>(m_guestW);
+            float effH = static_cast<float>(m_guestH);
             float scale = std::min(availW / effW, availH / effH);
             if (m_zoom == ZoomMode::ActualPixels && effW <= availW && effH <= availH)
                 scale = 1.0f;
@@ -632,6 +902,22 @@ class D3D11DeviceView {
         return out;
     }
 
+    double ComputeRotationScale(int rotDeg) const {
+        if (rotDeg % 180 == 0 || m_swapW < 2 || m_swapH < 2)
+            return 1.0;
+        auto portrait = ComputeLayout().frameRect;
+        if (portrait.w < 1.0f || portrait.h < 1.0f)
+            return 1.0;
+        const float sw = static_cast<float>(m_swapW);
+        const float sh = static_cast<float>(m_swapH);
+        const float dpiScale = m_panel ? std::max(1.0f, m_panel.CompositionScaleX()) : 1.0f;
+        const float margin = 16.0f * dpiScale;
+        const float availW = std::max(32.0f, sw - margin * 2.0f);
+        const float availH = std::max(32.0f, sh - margin * 2.0f);
+        // When rotated 90/270, portrait.h spans horizontally (availW) and portrait.w spans vertically (availH)
+        return static_cast<double>(std::min(availW / portrait.h, availH / portrait.w));
+    }
+
     // Check if a click landed on the real 2D device frame's Home button
     bool HitTestFrameHomeButton(float dipX, float dipY) const {
         if (!m_hasFrameArt || m_swapW < 2 || m_swapH < 2)
@@ -645,19 +931,8 @@ class D3D11DeviceView {
         if (px < fr.x || px > fr.x + fr.w || py < fr.y || py > fr.y + fr.h)
             return false;
 
-        float u = (px - fr.x) / std::max(1.0f, fr.w);
-        float v = (py - fr.y) / std::max(1.0f, fr.h);
-        float su = u, sv = v;
-        if (m_rotation == 90) {
-            su = v;
-            sv = 1.0f - u;
-        } else if (m_rotation == 180) {
-            su = 1.0f - u;
-            sv = 1.0f - v;
-        } else if (m_rotation == 270) {
-            su = 1.0f - v;
-            sv = u;
-        }
+        float su = (px - fr.x) / std::max(1.0f, fr.w);
+        float sv = (py - fr.y) / std::max(1.0f, fr.h);
 
         float specW = static_cast<float>(std::max(1, m_artSpec.imgW));
         float specH = static_cast<float>(std::max(1, m_artSpec.imgH));
@@ -683,26 +958,8 @@ class D3D11DeviceView {
         if (!clamp && (px < r.x || px > r.x + r.w || py < r.y || py > r.y + r.h)) {
             return false;
         }
-        double u = std::clamp<double>((px - r.x) / std::max(1.0f, r.w), 0.0, 1.0);
-        double v = std::clamp<double>((py - r.y) / std::max(1.0f, r.h), 0.0, 1.0);
-        switch (m_rotation) {
-            case 90:
-                outNx = v;
-                outNy = 1.0 - u;
-                break;
-            case 180:
-                outNx = 1.0 - u;
-                outNy = 1.0 - v;
-                break;
-            case 270:
-                outNx = 1.0 - v;
-                outNy = u;
-                break;
-            default:
-                outNx = u;
-                outNy = v;
-                break;
-        }
+        outNx = std::clamp<double>((px - r.x) / std::max(1.0f, r.w), 0.0, 1.0);
+        outNy = std::clamp<double>((py - r.y) / std::max(1.0f, r.h), 0.0, 1.0);
         return true;
     }
 
@@ -731,19 +988,26 @@ class D3D11DeviceView {
                b;
     }
 
-    static inline uint32_t AlphaBlend(uint32_t dst, uint32_t src) {
-        uint32_t sa = (src >> 24) & 0xFF;
+    // Porter-Duff source-over for straight-alpha src over premultiplied-alpha dst (DXGI_ALPHA_MODE_PREMULTIPLIED)
+    static inline uint32_t AlphaBlend(uint32_t dstPremul, uint32_t srcStraight) {
+        uint32_t sa = (srcStraight >> 24) & 0xFF;
         if (sa == 0)
-            return dst;
+            return dstPremul;
+        uint32_t sr = ((srcStraight >> 16) & 0xFF) * sa / 255;
+        uint32_t sg = ((srcStraight >> 8) & 0xFF) * sa / 255;
+        uint32_t sb = (srcStraight & 0xFF) * sa / 255;
         if (sa == 255)
-            return src;
+            return 0xFF000000u | (sr << 16) | (sg << 8) | sb;
         uint32_t inv = 255 - sa;
-        uint32_t sr = (src >> 16) & 0xFF, sg = (src >> 8) & 0xFF, sb = src & 0xFF;
-        uint32_t dr = (dst >> 16) & 0xFF, dg = (dst >> 8) & 0xFF, db = dst & 0xFF;
-        uint32_t r = (sr * sa + dr * inv) / 255;
-        uint32_t g = (sg * sa + dg * inv) / 255;
-        uint32_t b = (sb * sa + db * inv) / 255;
-        return 0xFF000000u | (r << 16) | (g << 8) | b;
+        uint32_t da = (dstPremul >> 24) & 0xFF;
+        uint32_t dr = (dstPremul >> 16) & 0xFF;
+        uint32_t dg = (dstPremul >> 8) & 0xFF;
+        uint32_t db = dstPremul & 0xFF;
+        uint32_t oa = std::min<uint32_t>(255, sa + (da * inv + 127) / 255);
+        uint32_t or_ = std::min<uint32_t>(255, sr + (dr * inv + 127) / 255);
+        uint32_t og = std::min<uint32_t>(255, sg + (dg * inv + 127) / 255);
+        uint32_t ob = std::min<uint32_t>(255, sb + (db * inv + 127) / 255);
+        return (oa << 24) | (or_ << 16) | (og << 8) | ob;
     }
 
     void EnsureBezelCache(int sw, int sh, LayoutRects const &layout) {
@@ -761,7 +1025,8 @@ class D3D11DeviceView {
         m_bezelCacheGuestW = m_guestW;
         m_bezelCacheGuestH = m_guestH;
 
-        m_bezelCache.assign(static_cast<size_t>(sw) * sh, m_isDarkWell ? 0xFF1A1A1Au : 0xFFE8E8E8u);
+        // Transparent premultiplied background so ONLY the device + shadow rotate over the static m_container well
+        m_bezelCache.assign(static_cast<size_t>(sw) * sh, 0x00000000u);
 
         // Soft studio drop shadow behind device frame (or bare screen when frame is hidden)
         auto const &fr = layout.frameRect;
@@ -803,31 +1068,29 @@ class D3D11DeviceView {
             }
         }
 
-        // Composite real 2D device frame PNG (bilinear sampled, alpha-blended onto well)
+        // Composite real 2D device frame PNG (fast integer-indexed sampling — ~10x faster than float bilinear on 4K
+        // DPI)
         if (m_showBezel && m_hasFrameArt) {
             int fx0 = std::max(0, static_cast<int>(std::floor(fr.x)));
             int fy0 = std::max(0, static_cast<int>(std::floor(fr.y)));
             int fx1 = std::min(sw, static_cast<int>(std::ceil(fr.x + fr.w)));
             int fy1 = std::min(sh, static_cast<int>(std::ceil(fr.y + fr.h)));
+            const uint32_t *artSrc = reinterpret_cast<const uint32_t *>(m_artBgra.data());
+            const float invW = 1.0f / std::max(1.0f, fr.w);
+            const float invH = 1.0f / std::max(1.0f, fr.h);
+            const float maxAX = static_cast<float>(m_artW - 1);
+            const float maxAY = static_cast<float>(m_artH - 1);
             for (int y = fy0; y < fy1; ++y) {
                 uint32_t *row = m_bezelCache.data() + static_cast<size_t>(y) * sw;
-                float v = (static_cast<float>(y) - fr.y) / std::max(1.0f, fr.h);
+                float v = (static_cast<float>(y) - fr.y) * invH;
                 for (int x = fx0; x < fx1; ++x) {
-                    float u = (static_cast<float>(x) - fr.x) / std::max(1.0f, fr.w);
-                    float su = u, sv = v;
-                    if (m_rotation == 90) {
-                        su = v;
-                        sv = 1.0f - u;
-                    } else if (m_rotation == 180) {
-                        su = 1.0f - u;
-                        sv = 1.0f - v;
-                    } else if (m_rotation == 270) {
-                        su = 1.0f - v;
-                        sv = u;
+                    float su = (static_cast<float>(x) - fr.x) * invW;
+                    int ax = std::clamp(static_cast<int>(su * maxAX + 0.5f), 0, m_artW - 1);
+                    int ay = std::clamp(static_cast<int>(v * maxAY + 0.5f), 0, m_artH - 1);
+                    uint32_t sample = artSrc[ay * m_artW + ax];
+                    if ((sample >> 24) != 0) {
+                        row[x] = AlphaBlend(row[x], sample);
                     }
-                    uint32_t sample =
-                        SampleBilinear(m_artBgra.data(), m_artW, m_artH, su * (m_artW - 1), sv * (m_artH - 1));
-                    row[x] = AlphaBlend(row[x], sample);
                 }
             }
         }
@@ -874,7 +1137,7 @@ class D3D11DeviceView {
                 memcpy(dst + y * pitch, m_bezelCache.data() + static_cast<size_t>(y) * sw, static_cast<size_t>(sw) * 4);
             }
         } else {
-            const uint32_t wellColor = m_isDarkWell ? 0xFF1A1A1Au : 0xFFE8E8E8u;
+            const uint32_t wellColor = 0x00000000u;
             for (int y = 0; y < sh; ++y) {
                 uint32_t *row = reinterpret_cast<uint32_t *>(dst + y * pitch);
                 const uint32_t *cRow = m_bezelCache.data() + static_cast<size_t>(y) * sw;
@@ -887,30 +1150,18 @@ class D3D11DeviceView {
             layout.screenRect.x += static_cast<float>(shakeDx);
         }
 
-        // Subtle Home button press highlight on the 2D bezel
+        // Subtle Home button press highlight on the portrait 2D bezel
         if (m_homePressTicks > 0 && m_showBezel && m_hasFrameArt) {
             auto const &fr = layout.frameRect;
             float specW = static_cast<float>(std::max(1, m_artSpec.imgW));
             float specH = static_cast<float>(std::max(1, m_artSpec.imgH));
-            float su = 0.5f;
-            float sv = ((specH - static_cast<float>(m_artSpec.homeBottomInset)) -
-                        static_cast<float>(m_artSpec.homeDiameter) * 0.5f) /
-                       specH;
-            float u = su, v = sv;
-            if (m_rotation == 90) {
-                u = 1.0f - sv;
-                v = su;
-            } else if (m_rotation == 180) {
-                u = 1.0f - su;
-                v = 1.0f - sv;
-            } else if (m_rotation == 270) {
-                u = sv;
-                v = 1.0f - su;
-            }
+            float u = 0.5f;
+            float v = ((specH - static_cast<float>(m_artSpec.homeBottomInset)) -
+                       static_cast<float>(m_artSpec.homeDiameter) * 0.5f) /
+                      specH;
             float hcx = fr.x + u * fr.w;
             float hcy = fr.y + v * fr.h;
-            float rad = (static_cast<float>(m_artSpec.homeDiameter) * 0.45f) *
-                        (fr.w / ((m_rotation % 180 == 0) ? specW : specH));
+            float rad = (static_cast<float>(m_artSpec.homeDiameter) * 0.45f) * (fr.w / specW);
             int hx0 = std::max(0, static_cast<int>(std::floor(hcx - rad)));
             int hy0 = std::max(0, static_cast<int>(std::floor(hcy - rad)));
             int hx1 = std::min(sw, static_cast<int>(std::ceil(hcx + rad)));
@@ -935,26 +1186,15 @@ class D3D11DeviceView {
         int gx1 = std::min(sw, static_cast<int>(std::ceil(sr.x + sr.w)));
         int gy1 = std::min(sh, static_cast<int>(std::ceil(sr.y + sr.h)));
         const uint32_t *src = reinterpret_cast<const uint32_t *>(m_frameBuffer.data());
-        float effGW = (m_rotation % 180 == 0) ? static_cast<float>(m_guestW) : static_cast<float>(m_guestH);
+        float effGW = static_cast<float>(m_guestW);
         bool useNearest = (m_zoom == ZoomMode::ActualPixels || m_zoom == ZoomMode::Scale2x) ||
                           (std::fabs(sr.w - effGW) < 1.0f || std::fabs(sr.w - effGW * 2.0f) < 1.0f);
 
         for (int y = gy0; y < gy1; ++y) {
             uint32_t *row = reinterpret_cast<uint32_t *>(dst + y * pitch);
-            float v = (static_cast<float>(y) - sr.y) / std::max(1.0f, sr.h);
+            float sv = (static_cast<float>(y) - sr.y) / std::max(1.0f, sr.h);
             for (int x = gx0; x < gx1; ++x) {
-                float u = (static_cast<float>(x) - sr.x) / std::max(1.0f, sr.w);
-                float su = u, sv = v;
-                if (m_rotation == 90) {
-                    su = v;
-                    sv = 1.0f - u;
-                } else if (m_rotation == 180) {
-                    su = 1.0f - u;
-                    sv = 1.0f - v;
-                } else if (m_rotation == 270) {
-                    su = 1.0f - v;
-                    sv = u;
-                }
+                float su = (static_cast<float>(x) - sr.x) / std::max(1.0f, sr.w);
                 if (useNearest) {
                     int sxIdx = std::clamp(static_cast<int>(su * m_guestW), 0, m_guestW - 1);
                     int syIdx = std::clamp(static_cast<int>(sv * m_guestH), 0, m_guestH - 1);
@@ -967,152 +1207,44 @@ class D3D11DeviceView {
             }
         }
 
+        // Composite Show Finger Dots over active pointers
+        if (m_showFingerDots && !m_activePointers.empty()) {
+            float rad = std::max(12.0f, std::min(sr.w, sr.h) * 0.045f);
+            float r2Outer = (rad + 1.5f) * (rad + 1.5f);
+            float r2Inner = rad * rad;
+            for (auto const &[pid, ap] : m_activePointers) {
+                float cx = sr.x + static_cast<float>(ap.lastNx) * sr.w;
+                float cy = sr.y + static_cast<float>(ap.lastNy) * sr.h;
+                int x0 = std::max(gx0, static_cast<int>(std::floor(cx - rad - 2.0f)));
+                int x1 = std::min(gx1 - 1, static_cast<int>(std::ceil(cx + rad + 2.0f)));
+                int y0 = std::max(gy0, static_cast<int>(std::floor(cy - rad - 2.0f)));
+                int y1 = std::min(gy1 - 1, static_cast<int>(std::ceil(cy + rad + 2.0f)));
+                for (int y = y0; y <= y1; ++y) {
+                    uint32_t *row = reinterpret_cast<uint32_t *>(dst + y * pitch);
+                    float dy = static_cast<float>(y) + 0.5f - cy;
+                    for (int x = x0; x <= x1; ++x) {
+                        float dx = static_cast<float>(x) + 0.5f - cx;
+                        float d2 = dx * dx + dy * dy;
+                        if (d2 <= r2Outer) {
+                            row[x] = AlphaBlend(row[x], d2 <= r2Inner ? 0x8CFFFFFFu : 0xB4282828u);
+                        }
+                    }
+                }
+            }
+        }
+
         m_d3dContext->Unmap(m_stagingTex.get(), 0);
         m_d3dContext->CopyResource(backBuffer.get(), m_stagingTex.get());
         m_swapChain->Present(1, 0);
     }
 
-    void HandleSyntheticTap(double nx, double ny, int phase) {
-        if (phase == 0 && !m_syntheticUnlocked && ny > 0.80) {
-            m_syntheticUnlocked = true;
-            RenderSyntheticFrame();
-            Present();
-        } else if (phase == 0 && m_syntheticUnlocked) {
-            if (ny > 0.14 && ny < 0.34) {
-                if (nx < 0.25)
-                    m_syntheticApp = "Messages";
-                else if (nx < 0.50)
-                    m_syntheticApp = "Calendar";
-                else if (nx < 0.75)
-                    m_syntheticApp = "Photos";
-                else
-                    m_syntheticApp = "Safari";
-            } else if (ny > 0.82) {
-                m_syntheticApp = (nx > 0.5) ? "Music" : "Phone";
-            }
-            RenderSyntheticFrame();
-            Present();
-        }
-    }
+    void HandleSyntheticTap(double, double, int) {}
 
     void RenderSyntheticFrame() {
-        const int w = m_guestW;
-        const int h = m_guestH;
+        // Powered-off / booting black LCD screen inside the 2D device frame (no placeholder art)
         uint32_t *px = reinterpret_cast<uint32_t *>(m_frameBuffer.data());
-
-        for (int y = 0; y < h; ++y) {
-            float t = static_cast<float>(y) / static_cast<float>(h);
-            uint8_t r = static_cast<uint8_t>(22 + 24 * (1.0f - t) + m_tiltX * 15);
-            uint8_t g = static_cast<uint8_t>(48 + 64 * (1.0f - t) + m_tiltY * 15);
-            uint8_t b = static_cast<uint8_t>(78 + 86 * (1.0f - t));
-            float wave = std::sin(y * 0.025f + m_animTick * 0.05f) * 8.0f;
-            for (int x = 0; x < w; ++x) {
-                uint8_t rr = static_cast<uint8_t>(std::clamp<int>(r + static_cast<int>(wave * 0.4f), 0, 255));
-                uint8_t gg = static_cast<uint8_t>(std::clamp<int>(g + static_cast<int>(wave * 0.6f), 0, 255));
-                uint8_t bb = static_cast<uint8_t>(std::clamp<int>(b + static_cast<int>(wave), 0, 255));
-                px[y * w + x] =
-                    (0xFFu << 24) | (static_cast<uint32_t>(rr) << 16) | (static_cast<uint32_t>(gg) << 8) | bb;
-            }
-        }
-
-        auto fillRect = [&](int x0, int y0, int rw, int rh, uint32_t argb, int rad = 0) {
-            int x1 = std::min(w, x0 + rw);
-            int y1 = std::min(h, y0 + rh);
-            x0 = std::max(0, x0);
-            y0 = std::max(0, y0);
-            uint8_t sa = (argb >> 24) & 0xFF;
-            uint8_t sr = (argb >> 16) & 0xFF;
-            uint8_t sg = (argb >> 8) & 0xFF;
-            uint8_t sb = argb & 0xFF;
-            for (int y = y0; y < y1; ++y) {
-                for (int x = x0; x < x1; ++x) {
-                    if (rad > 0) {
-                        int dx = 0, dy = 0;
-                        if (x < x0 + rad)
-                            dx = (x0 + rad) - x;
-                        else if (x >= x1 - rad)
-                            dx = x - (x1 - rad - 1);
-                        if (y < y0 + rad)
-                            dy = (y0 + rad) - y;
-                        else if (y >= y1 - rad)
-                            dy = y - (y1 - rad - 1);
-                        if (dx * dx + dy * dy > rad * rad)
-                            continue;
-                    }
-                    if (sa == 255) {
-                        px[y * w + x] = argb;
-                    } else {
-                        uint32_t dstPx = px[y * w + x];
-                        uint8_t dr = (dstPx >> 16) & 0xFF;
-                        uint8_t dg = (dstPx >> 8) & 0xFF;
-                        uint8_t db = dstPx & 0xFF;
-                        uint8_t rr = static_cast<uint8_t>((sr * sa + dr * (255 - sa)) / 255);
-                        uint8_t gg = static_cast<uint8_t>((sg * sa + dg * (255 - sa)) / 255);
-                        uint8_t bb = static_cast<uint8_t>((sb * sa + db * (255 - sa)) / 255);
-                        px[y * w + x] = 0xFF000000u | (rr << 16) | (gg << 8) | bb;
-                    }
-                }
-            }
-        };
-
-        int barH = h / 22;
-        fillRect(0, 0, w, barH, 0x99000000);
-        for (int i = 0; i < 4; ++i) {
-            int bh = 4 + i * 2;
-            fillRect(10 + i * 5, barH - 5 - bh, 3, bh, 0xFFE8ECF2);
-        }
-        fillRect(w - 28, barH / 2 - 4, 20, 9, 0xFFD8E4D8, 2);
-        fillRect(w - 26, barH / 2 - 2, 14, 5, 0xFF56D364);
-
-        if (!m_syntheticUnlocked) {
-            fillRect(0, barH, w, h / 5, 0x66000000);
-            int cy = barH + h / 16;
-            fillRect(w / 2 - 46, cy, 18, 34, 0xEEFFFFFF, 4);
-            fillRect(w / 2 - 22, cy + 8, 5, 5, 0xEEFFFFFF, 2);
-            fillRect(w / 2 - 22, cy + 20, 5, 5, 0xEEFFFFFF, 2);
-            fillRect(w / 2 - 10, cy, 18, 34, 0xEEFFFFFF, 4);
-            fillRect(w / 2 + 16, cy, 14, 34, 0xEEFFFFFF, 4);
-
-            int dockH = h / 6;
-            fillRect(0, h - dockH, w, dockH, 0x88000000);
-            int trackW = static_cast<int>(w * 0.78);
-            int trackH = std::max(32, dockH / 2);
-            int tx = (w - trackW) / 2;
-            int ty = h - dockH + (dockH - trackH) / 2;
-            fillRect(tx, ty, trackW, trackH, 0xAA181C22, 8);
-            fillRect(tx + 4, ty + 4, trackH + 14, trackH - 8, 0xFFD8DEE8, 6);
-        } else {
-            int cols = 4;
-            int margin = w / 14;
-            int gap = w / 16;
-            int iconSize = (w - margin * 2 - gap * (cols - 1)) / cols;
-            const uint32_t palette[8] = {0xFF34C759, 0xFFE5484D, 0xFF3B82F6, 0xFF0EA5E9,
-                                         0xFFF59E0B, 0xFF8B5CF6, 0xFF64748B, 0xFF10B981};
-            for (int row = 0; row < 2; ++row) {
-                for (int col = 0; col < cols; ++col) {
-                    int ix = margin + col * (iconSize + gap);
-                    int iy = barH + 24 + row * (iconSize + gap + 12);
-                    fillRect(ix, iy, iconSize, iconSize, palette[row * 4 + col], iconSize / 5);
-                }
-            }
-            int dockH = iconSize + 28;
-            fillRect(0, h - dockH, w, dockH, 0x55FFFFFF);
-            const uint32_t dockColors[4] = {0xFF22C55E, 0xFF0284C7, 0xFF2563EB, 0xFFF97316};
-            for (int col = 0; col < 4; ++col) {
-                int ix = margin + col * (iconSize + gap);
-                int iy = h - dockH + 12;
-                fillRect(ix, iy, iconSize, iconSize, dockColors[col], iconSize / 5);
-            }
-            if (!m_syntheticApp.empty()) {
-                fillRect(14, barH + 14, w - 28, h - barH - 28, 0xEE11141B, 14);
-                fillRect(28, barH + 28, w - 56, 36, 0xFF2563EB, 8);
-            }
-        }
-
-        if (m_smsBannerTicks > 0) {
-            fillRect(12, barH + 8, w - 24, 52, 0xF01C2129, 10);
-            fillRect(22, barH + 18, 28, 28, 0xFF34C759, 6);
-        }
+        size_t count = m_frameBuffer.size() / 4;
+        std::fill_n(px, count, 0xFF000000u);
     }
 
     DeviceRecord m_device;
@@ -1141,8 +1273,62 @@ class D3D11DeviceView {
     uint64_t m_lastSeq = 0;
     bool m_hasLiveFrames = false;
 
+    void StartRotationAnimation(int deltaDeg) {
+        m_rotation = (m_rotation + (deltaDeg > 0 ? 90 : 270)) % 360;
+        double targetAngle = m_visualAngleDeg + static_cast<double>(deltaDeg);
+        double targetScale = ComputeRotationScale(m_rotation);
+        m_visualAngleDeg = targetAngle;
+
+        if (!m_rotTransform)
+            return;
+
+        double curDeg = m_rotTransform.Rotation();
+        double curScale = m_rotTransform.ScaleX();
+        if (m_rotStoryboard) {
+            m_rotStoryboard.Stop();
+            m_rotStoryboard = nullptr;
+        }
+        m_rotTransform.Rotation(curDeg);
+        m_rotTransform.ScaleX(curScale);
+        m_rotTransform.ScaleY(curScale);
+
+        wuxma::Storyboard sb;
+        auto dur = wux::DurationHelper::FromTimeSpan(std::chrono::milliseconds(240));
+        wuxma::CubicEase ease;
+        ease.EasingMode(wuxma::EasingMode::EaseInOut);
+
+        auto addAnim = [&](wchar_t const *prop, double fromVal, double toVal) {
+            wuxma::DoubleAnimation anim;
+            anim.From(fromVal);
+            anim.To(toVal);
+            anim.Duration(dur);
+            anim.EasingFunction(ease);
+            anim.EnableDependentAnimation(false);
+            wuxma::Storyboard::SetTarget(anim, m_rotTransform);
+            wuxma::Storyboard::SetTargetProperty(anim, prop);
+            sb.Children().Append(anim);
+        };
+        addAnim(L"Rotation", curDeg, targetAngle);
+        addAnim(L"ScaleX", curScale, targetScale);
+        addAnim(L"ScaleY", curScale, targetScale);
+
+        m_rotStoryboard = sb;
+        m_rotStoryboard.Completed([this, targetAngle, targetScale](auto const &, auto const &) {
+            if (m_rotTransform) {
+                m_rotTransform.Rotation(targetAngle);
+                m_rotTransform.ScaleX(targetScale);
+                m_rotTransform.ScaleY(targetScale);
+            }
+            m_rotStoryboard = nullptr;
+        });
+        m_rotStoryboard.Begin();
+    }
+
     ZoomMode m_zoom = ZoomMode::Fit;
     int m_rotation = 0;
+    double m_visualAngleDeg = 0.0;
+    wuxm::CompositeTransform m_rotTransform{nullptr};
+    wuxma::Storyboard m_rotStoryboard{nullptr};
     struct ActivePointer {
         int32_t fingerId = 0;
         double lastNx = 0.5;
@@ -1165,6 +1351,7 @@ class D3D11DeviceView {
     }
 
     bool m_showBezel = true;
+    bool m_showFingerDots = false;
     bool m_isDarkWell = true;
     std::unordered_map<uint32_t, ActivePointer> m_activePointers;
     std::unordered_map<int, int> m_pendingButtonReleases;

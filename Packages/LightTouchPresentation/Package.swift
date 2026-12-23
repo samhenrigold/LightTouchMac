@@ -8,19 +8,23 @@ let package = Package(
         .library(name: "LightTouchPresentation", targets: ["LightTouchPresentation"])
     ],
     dependencies: [
+        .package(path: "../DeviceRuntime"),
         .package(path: "../FirmwareKit"),
         .package(path: "../HostRuntime"),
         .package(path: "../LegacyStore"),
-        .package(path: "../LightTouchCore")
+        .package(path: "../LightTouchCore"),
+        .package(path: "../ZipArchive")
     ],
     targets: [
         .target(
             name: "LightTouchPresentation",
             dependencies: [
+                .product(name: "DeviceRuntime", package: "DeviceRuntime"),
                 .product(name: "FirmwareSchema", package: "FirmwareKit"),
                 .product(name: "HostRuntime", package: "HostRuntime"),
                 .product(name: "LegacyStore", package: "LegacyStore"),
-                .product(name: "LightTouchCore", package: "LightTouchCore")
+                .product(name: "LightTouchCore", package: "LightTouchCore"),
+                .product(name: "ZipArchive", package: "ZipArchive")
             ],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),

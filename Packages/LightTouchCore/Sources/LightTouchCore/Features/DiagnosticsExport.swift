@@ -6,6 +6,10 @@
 import Foundation
 import Subprocess
 
+#if !os(macOS)
+    import ZipArchive
+#endif
+
 #if canImport(System)
     import System
 #else
@@ -162,29 +166,56 @@ public nonisolated enum DiagnosticsExport {
             throw CocoaError(.fileReadCorruptFile)
         }
         try Task.checkCancellation()
-        guard rename(archive.path, destination.path) == 0 else {
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
+        #if os(Windows)
+            if fm.fileExists(atPath: destination.path) {
+                try fm.removeItem(at: destination)
+            }
+            try fm.moveItem(at: archive, to: destination)
+        #else
+            guard rename(archive.path, destination.path) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+        #endif
     }
 
     private static func runArchiver(_ executable: URL, staging: URL, archive: URL) async throws {
-        // Cancelling the task stops ditto (Subprocess's teardown).
-        let result = try await Subprocess.run(
-            .path(FilePath(executable.path)),
-            arguments: ["-c", "-k", "--sequesterRsrc", "--keepParent", staging.path, archive.path],
-            output: .discarded,
-            error: .discarded
-        )
-        try Task.checkCancellation()
-        guard result.terminationStatus.isSuccess else {
-            throw NSError(
-                domain: "LightTouch.Diagnostics",
-                code: 1,
-                userInfo: [
-                    NSLocalizedDescriptionKey: "Couldn’t create the diagnostics file."
-                ]
+        #if os(macOS)
+            // Cancelling the task stops ditto (Subprocess's teardown).
+            let result = try await Subprocess.run(
+                .path(FilePath(executable.path)),
+                arguments: ["-c", "-k", "--sequesterRsrc", "--keepParent", staging.path, archive.path],
+                output: .discarded,
+                error: .discarded
             )
-        }
+            try Task.checkCancellation()
+            guard result.terminationStatus.isSuccess else {
+                throw NSError(
+                    domain: "LightTouch.Diagnostics",
+                    code: 1,
+                    userInfo: [
+                        NSLocalizedDescriptionKey: "Couldn’t create the diagnostics file."
+                    ]
+                )
+            }
+        #else
+            let zip = try Archive(url: archive, accessMode: .create)
+            let fm = FileManager.default
+            let baseDir = staging.deletingLastPathComponent()
+            let basePath = baseDir.path.hasSuffix("/") ? baseDir.path : baseDir.path + "/"
+            if let en = fm.enumerator(at: staging, includingPropertiesForKeys: [.isRegularFileKey]) {
+                while let url = en.nextObject() as? URL {
+                    try Task.checkCancellation()
+                    let isFile = (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
+                    guard isFile else { continue }
+                    let rel =
+                        url.path.hasPrefix(basePath)
+                        ? String(url.path.dropFirst(basePath.count))
+                        : url.lastPathComponent
+                    let normalized = rel.replacingOccurrences(of: "\\", with: "/")
+                    try zip.addEntry(with: normalized, fileURL: url)
+                }
+            }
+        #endif
     }
 }
 

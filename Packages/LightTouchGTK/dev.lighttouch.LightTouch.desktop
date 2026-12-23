@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Light Touch
+Comment=Classic iOS Device Emulator
+Exec=LightTouchGTK
+Icon=dev.lighttouch.LightTouch
+Terminal=false
+Categories=Development;Emulator;
+StartupWMClass=dev.lighttouch.LightTouch

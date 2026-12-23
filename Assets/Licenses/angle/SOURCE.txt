@@ -1,0 +1,5 @@
+ANGLE 3d5feae4378fee3404431223d908446041348761: https://chromium.googlesource.com/angle/angle (depot_tools 9cb87e7cca51147a3b8f39033e561736f8460652; the rest from its DEPS)
+License: BSD-3-Clause (LICENSE); libGLESv2 links in Abseil (Apache-2.0, LICENSE.abseil-cpp) and zlib (Zlib, LICENSE.zlib).
+Modified: angle-metal-strong.patch (alongside) applied to that source.
+Built by build-support/recipes/build-angle.sh: gn args is_debug=false is_component_build=false angle_enable_metal=true angle_enable_gl=false angle_enable_vulkan=false angle_enable_null=false angle_build_tests=false angle_build_all=false angle_has_frame_capture=false angle_enable_perfetto=false angle_has_astc_encoder=false use_remoteexec=false use_siso=false clang_use_chrome_plugins=false use_custom_libcxx=false use_lld=false mac_deployment_target="14.4", for arm64 x86_64.
+The emulator opens libEGL and libGLESv2 for its experimental ANGLE renderer (Settings ▸ General).
