@@ -386,7 +386,7 @@ public enum SystemEdits {
             }
             if !o.bluetooth { try rewritePlist(v, btJob) { $0["Disabled"] = true } }
             do {
-                result.activation = try activate(v, a6: firmwareArch == "armv7s", log: log)
+                result.activation = try activate(v, a6: o.nativeGestaltActivation, log: log)
             } catch let e as ActivationFailure {
                 let build =
                     v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"] as? String
@@ -448,7 +448,7 @@ public enum SystemEdits {
             o,
             productMajor: productMajor,
             productVersion: productVersion,
-            a6: firmwareArch == "armv7s",
+            a6: o.nativeGestaltActivation,
             dataArk: result.activation?.dataArk,
             keyboards: keyboards,
             formats: formats,

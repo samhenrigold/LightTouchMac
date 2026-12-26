@@ -1,4 +1,5 @@
 import Foundation
+import HostRuntime
 
 /// Shared System/Data preparation for N42, using the same volume editor and
 /// activation/graphics/guest-service components as the existing board recipes.
@@ -10,7 +11,7 @@ public enum A6Preparation {
     nonisolated(nonsending) public static func volumes(
         ipsw: URL, decrypted: URL, helpers: URL, out: URL,
         language: String? = nil, keyboards: [String]? = nil, fit: FitCheck.Log = FitCheck.Log(),
-        seed: String? = nil, setupFinished: Date? = nil,
+        seed: String? = nil, setupFinished: Date? = nil, phone: HostRuntime.Board = .n42,
         log: (String) -> Void = { _ in }
     ) async throws -> SystemEdits.Result {
         let fm = FileManager.default
@@ -34,7 +35,7 @@ public enum A6Preparation {
         let result = try await SystemEdits.buildK48(
             rootfs: decrypted.appendingPathComponent("rootfs.dmg"),
             work: out, systemBytes: Int(layout.systemBytes), dataBytes: Int64(layout.dataBytes),
-            options: options, helpers: helpers, firmwareArch: "armv7s",
+            options: options, helpers: helpers, firmwareArch: phone == .n42 ? "armv7s" : "armv7",
             kernel: Data(contentsOf: decrypted.appendingPathComponent("kernelcache.mach")), fit: fit, log: log)
         let writer = try HFSPlusWriter(result.system)
         writer.owner = (0, 0)
@@ -48,8 +49,10 @@ public enum A6Preparation {
                 if prepared != bytes { try writer.put(prepared, at: path, mode: 0o644) }
                 log("14G61 development cache enables the installed OpenGLES framework; native code retained")
             }
-            let files = try BasebandFirmware.installMav5(from: IPSWArchive(ipsw), board: "n42ap", system: writer)
-            log("Original modem firmware: \(files.count) files")
+            if phone == .n42 {  // the 4s's modem, an MDM6610, isn't modeled
+                let files = try BasebandFirmware.installMav5(from: IPSWArchive(ipsw), board: "n42ap", system: writer)
+                log("Original modem firmware: \(files.count) files")
+            }
             try writer.close()
         } catch {
             try? writer.close()

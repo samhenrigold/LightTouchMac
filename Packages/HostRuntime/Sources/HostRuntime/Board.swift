@@ -20,12 +20,13 @@ public enum Board: String, Sendable, CaseIterable, Codable {
     case k48 = "k48ap"
     case n81 = "n81ap"
     case n90 = "n90ap"
+    case n94 = "n94ap"
     case n42 = "n42ap"
 
     /// The SoC family, which decides the prepared base's boot: the S5L8900's iBoot + NOR (iPhone OS 1), the
     /// S5L8720's direct iBoot or SecureROM chain, the S5L8920/S5L8930's direct-kernel kboot (iBoot too on K48), the
-    /// S5L8950's (A6) kboot on its PPN store.
-    public enum SoC: Sendable { case s5l8900, s5l8720, s5l8920, s5l8930, s5l8950 }
+    /// S5L8940's and S5L8950's (A5, A6) kboot on their PPN store.
+    public enum SoC: Sendable { case s5l8900, s5l8720, s5l8920, s5l8930, s5l8940, s5l8950 }
     public enum Kind: String, Sendable {
         case iPod = "iPod touch"
         case iPhone
@@ -162,6 +163,17 @@ public enum Board: String, Sendable, CaseIterable, Codable {
                 abbreviatedName: "iPhone 4",
                 art: art("shell-iphone4", nil, (730, 1426), (48, 236, 640, 960), home: 140, inset: 52, ppi: 326)
             )
+        // Prepared as the iPhone 5 is, on the A5 (qemu-ios s5l8950.c's board_n94); the iPhone 4's art, whose front it has.
+        case .n94:
+            return Facts(
+                soc: .s5l8940,
+                kind: .iPhone,
+                productType: "iPhone4,1",
+                marketingName: "iPhone 4s",
+                abbreviatedName: "iPhone 4s",
+                guestTools: true,
+                art: art("shell-iphone4", nil, (730, 1426), (48, 236, 640, 960), home: 140, inset: 52, ppi: 326)
+            )
         // Its image carries the guest agent from preparation (FirmwareKit's N42 recipe, SideloadTools). Its art is the
         // Xcode 4.6 Simulator's "iPhone (Retina 4-inch)" chrome_halfsize@2x.png cropped to the phone (x 1, y 2) and
         // its screen filled with the iPhone 4's LCD tone, as shell-iphone4 is the "Retina 3.5-inch" one's.
@@ -239,8 +251,10 @@ public enum Board: String, Sendable, CaseIterable, Codable {
     public var hasGPS: Bool { facts.hasGPS }
 
     /// The S5L8920/S5L8930 boards: FirmwareKit prepares them alike and they boot kboot (iBoot too on K48) through
-    /// BootRecipe.iPad; and the S5L8950 (iPhone 5), which boots kboot through BootRecipe.iPhone5.
-    public var isKBoot: Bool { soc == .s5l8920 || soc == .s5l8930 || soc == .s5l8950 }
+    /// BootRecipe.iPad; and the S5L8940 and S5L8950 (iPhone 4s and 5), which boot kboot through BootRecipe.iPhone5.
+    public var isKBoot: Bool { soc == .s5l8920 || soc == .s5l8930 || isPPN }
+    /// The A5 and A6: their flash manages itself (PPN), their volumes are restored in the guest, and there is no NOR.
+    public var isPPN: Bool { soc == .s5l8940 || soc == .s5l8950 }
     /// The guest packages' architecture.
     public var arch: String { soc == .s5l8900 || soc == .s5l8720 ? "armv6" : "armv7" }
     /// The SecureROM image the machine boots, under the device assets (BootRecipe.bootrom).
@@ -273,8 +287,8 @@ public enum Board: String, Sendable, CaseIterable, Codable {
         case (_, "bootrom") where self == .k48: return ("SecureROM.bin", ["nor.bin", "gid-blobs.bin"])
         case (.s5l8920, nil), (.s5l8920, "kboot"), (.s5l8930, nil), (.s5l8930, "kboot"):
             return ("kboot.bin", ["nor.bin"])
-        // no NOR: the A6 keeps its NVRAM and effaceable storage on the PPN store
-        case (.s5l8950, nil), (.s5l8950, "kboot"): return ("kboot.bin", [])
+        // no NOR: the A5 and A6 keep their NVRAM and effaceable storage on the PPN store
+        case (.s5l8940, nil), (.s5l8940, "kboot"), (.s5l8950, nil), (.s5l8950, "kboot"): return ("kboot.bin", [])
         default: throw unknown()
         }
     }

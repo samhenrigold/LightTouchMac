@@ -142,7 +142,7 @@ extension EmulatorController {
     /// recorded); for older kboot iPhones prepared before their identity carried an IMEI (n90/n88 recipe 1), the one
     /// their seed-derived IMEI makes; otherwise the record's.
     public var guestUDID: String? {
-        if profile == .n42,
+        if profile.isPPN,
             let data = try? Data(contentsOf: instance.paths.base.appendingPathComponent("identity.json")),
             let identity = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             let udid = IPhoneIdentity.ecidUDID(from: identity)

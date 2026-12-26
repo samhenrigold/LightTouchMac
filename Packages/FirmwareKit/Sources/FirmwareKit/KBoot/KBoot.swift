@@ -81,6 +81,13 @@ public enum KBoot {
         ] as [Int: UInt32] { c[i] = hz }
         return c
     }()
+    /// The A5's slots by the names AppleS5L8940XIO gives them (10B329; iPhonEmu's docs/n94/hardware.md): the oscillator
+    /// (0) and the "nclk" ones at 24 MHz, the rest at the bus's 100. A real 4s's aren't known.
+    static let n94Clocks: [UInt32] = {
+        var c = [UInt32](repeating: periphHz, count: 64)
+        for i in [0, 30, 50, 51, 52, 53, 54] { c[i] = timebaseHz }
+        return c
+    }()
     /// What iBoot fills the same on every A4 board: the iPad's 3.2.2 and 4.2.1 iBoots (817, 931) under the emulator,
     /// and the real iPad (3.2.2) and iPhone 4 (4.3): arm-io/pmgr's bridge-settings (the fabric bridges' settings, the
     /// first 168 of its 256 bytes) and otgphyctrl's phy-tuning-val. arm-io/pmgr/device-clocks is not one of them:
@@ -155,6 +162,8 @@ public enum KBoot {
         /// arm-io/clock-frequencies (cut to the DT's slots): the iPad's measured cpu0 rates in every slot, unless the
         /// board's own were read off a real unit.
         public var clocks: [UInt32] = KBoot.clocks
+        /// cpus/cpuN clock-frequency, where the kernel needs the CPU's (nil: 0, as measured on the iPad).
+        public var cpuHz: UInt32? = nil
         /// arm-io/i2c0/pmu swi-vcores, the CPU's two core voltages in mV, and arm-io/clcd dot-pitch, the panel's pixels
         /// per inch, as iBoot fills them: the iPad's from its iBoot (on the emulator and the real unit), the iPhone 4's
         /// from the real unit (nil: the IPSW's zeros).
@@ -213,8 +222,15 @@ public enum KBoot {
             boardID: 0x02, modelNumber: "MD299", dram: 0x4000_0000,
             physicalBase: 0x8000_0000, radio: true,
             platformName: "s5l8950x", chipID: 0x8950,
-            clocks: [UInt32](repeating: 24_000_000, count: 512),
+            clocks: [UInt32](repeating: 24_000_000, count: 512), cpuHz: 1_300_000_000,
             dotPitch: 326, chipRevision: 0x20
+        )
+        /// iPhone 4s (A5): the iPhone 5's layout in half the DRAM, on the iPhone 4's panel.
+        public static let n94 = Board(
+            fbWidth: 640, fbHeight: 960, rotation: 0, scale: 2,
+            boardID: 0x08, modelNumber: "MC918", dram: 0x2000_0000,
+            physicalBase: 0x8000_0000, radio: true,
+            platformName: "s5l8940x", chipID: 0x8940, clocks: KBoot.n94Clocks, dotPitch: 326, chipRevision: 0x10
         )
         /// iPhone 3GS (S5L8920): -M n88, model MB715. Its baseband node is unmatched (no modem model yet).
         public static let n88 = Board(
@@ -246,20 +262,22 @@ public enum KBoot {
         )
         /// The S5L8920 family (-M n18, n88): no metadata whitening in its DTs, the IPSW's NAND epoch, no USB host.
         public var isS5L8920: Bool { chipID == 0x8920 || chipID == 0x8922 }
-        public var isA6: Bool { chipID == 0x8950 }
-        var wifiDTNode: String { isA6 ? "wlan" : "arm-io/sdio" }
+        /// The A5 and A6: PPN flash with LwVM partitions, no NOR, and the PRAM at the top of DRAM.
+        public var isPPN: Bool { chipID == 0x8940 || chipID == 0x8950 }
+        var wifiDTNode: String { isPPN ? "wlan" : "arm-io/sdio" }
 
         /// From the DT's compatible ("N81AP\0iPod4,1\0AppleARM" -> n81); K48 otherwise.
         public static func of(_ dt: DeviceTree) -> Board {
             let first = dt.value("", "compatible").map { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } ?? ""
-            return ["N81AP": .n81, "N90AP": .n90, "N88AP": .n88, "N18AP": .n18, "N42AP": .n42][first] ?? .k48
+            return ["N81AP": .n81, "N90AP": .n90, "N88AP": .n88, "N18AP": .n18, "N94AP": .n94, "N42AP": .n42][first]
+                ?? .k48
         }
 
         var memSize: UInt32 { dram - KBoot.pramSize - KBoot.vramSize }
         var vramPA: UInt32 { physicalBase + memSize }
         /// iBoot puts the A4's PRAM at the top of its 512 MiB DRAM window whatever the DRAM (0x5fffc000 on the
         /// 256 MiB iPad too, where the window mirrors DRAM); the S5L8920's at the top of its DRAM.
-        var pramPA: UInt32 { physicalBase + ((isS5L8920 || isA6) ? dram : 0x2000_0000) - KBoot.pramSize }
+        var pramPA: UInt32 { physicalBase + ((isS5L8920 || isPPN) ? dram : 0x2000_0000) - KBoot.pramSize }
     }
 
     /// K48's 4.x (8C148) spi0/nor-flash subtree: diagnostics, nvram, the image area and effaceable storage
@@ -484,14 +502,15 @@ public enum KBoot {
             ("peripheral-frequency", periphHz), ("fixed-frequency", fixedHz), ("timebase-frequency", timebaseHz)
         ] {
             for cpu in ["cpus/cpu0", "cpus/cpu1"] where dt.props[cpu]?[k] != nil {
-                try dt.set(cpu, k, .u32(board.isA6 && k == "clock-frequency" ? 1_300_000_000 : hz))
+                try dt.set(cpu, k, .u32(k == "clock-frequency" ? board.cpuHz ?? hz : hz))
             }
         }
         let slots = (dt.props["arm-io"]?["clock-frequencies"]?.length ?? board.clocks.count * 4) / 4
         try dt.set("arm-io", "clock-frequencies", .words(Array(board.clocks.prefix(slots))))
         try dt.set("arm-io", "usbphy-frequency", .u32(usbphyHz))
-        if board.isA6,
+        if board.isPPN,
             let template = dt.value("arm-io/pmgr", "voltage-states1"),
+            template.count == 16 || template.count == 24,
             template.allSatisfy({ $0 == 0 }),
             let nominal = dt.value("arm-io/pmgr", "nominal-performance1"),
             let boost = dt.value("arm-io/pmgr", "boost-performance1")
@@ -500,10 +519,13 @@ public enum KBoot {
             // Use its own declared nominal/boost levels, in the same 8-byte
             // performance/voltage format as the supplied CPU-domain table.
             // Voltage zero denotes the firmware default in this template.
-            let states = nominal.prefix(4) + Data(count: 4) + boost.prefix(4) + Data(count: 4)
+            // A performance level is a clock period, 0x10000 to the nanosecond, the slowest first. The A5's 7.0 tree
+            // has a third slot, below nominal, and the kernel panics counting no states: 500 MHz, as no 4s's is known.
+            let slow = template.count == 24 ? DeviceTree.Value.le([0x20000, 0]) : Data()
+            let states = slow + nominal.prefix(4) + Data(count: 4) + boost.prefix(4) + Data(count: 4)
             try dt.set("arm-io/pmgr", "voltage-states1", .bytes(states))
         }
-        if !board.isS5L8920 && !board.isA6 {
+        if !board.isS5L8920 && !board.isPPN {
             if dt.props["arm-io/pmgr"]?["bridge-settings"]?.length ?? 0 >= a4BridgeSettings.count {
                 try dt.set("arm-io/pmgr", "bridge-settings", .bytes(a4BridgeSettings))
             }
@@ -554,10 +576,10 @@ public enum KBoot {
         }
         for node in nandNodes {
             guard let props = dt.props[node] else { continue }
-            for (k, v) in (board.isA6 ? a6PPN : nand) where props[k] != nil {
+            for (k, v) in (board.isPPN ? a6PPN : nand) where props[k] != nil {
                 try dt.set(node, k, .u32(v))
             }
-            if board.isA6 && props["device-readid"] != nil {
+            if board.isPPN && props["device-readid"] != nil {
                 try dt.set(node, "device-readid", .bytes(Data([0x50, 0x50, 0x4e, 1, 5, 5, 0, 0])))
             }
         }
@@ -598,7 +620,7 @@ public enum KBoot {
         let vbase = Int(lowest & 0xF000_0000)
         var dt = try DeviceTree(deviceTree)
         let board = Board.of(dt)
-        if board.isA6 {
+        if board.isPPN {
             // Later restore trees describe iBoot syscfg lookups rather than
             // reserving zero-filled slots. Resolve the same expressions before
             // measuring the tree. The original iBoot omits unavailable syscfg
@@ -632,7 +654,7 @@ public enum KBoot {
         }
         let physicalBase = board.physicalBase
         let pa = { (va: Int) in UInt32(truncatingIfNeeded: va - vbase + Int(physicalBase)) }
-        if !board.isA6 { try graftNOR(&dt) }
+        if !board.isPPN { try graftNOR(&dt) }
         // Host nubs (EHCI, OHCI0) up at arbitrator start, next to device mode (qemu-ios docs/ipad1/usb-keyboard.md).
         if dt.contains("arm-io/usb-complex") { try dt.add("arm-io/usb-complex", "hsic-enabled") }
         let dtLen = dt.data.count
@@ -677,7 +699,7 @@ public enum KBoot {
             memoryMap: memoryMap,
             identity: identity,
             iboot: iboot,
-            rootMatching: ramdisk == nil ? (namedRootMatching ?? (board.isA6 ? a6RootMatching : rootMatching)) : ""
+            rootMatching: ramdisk == nil ? (namedRootMatching ?? (board.isPPN ? a6RootMatching : rootMatching)) : ""
         )
         image.replaceSubrange(dtVA - vbase..<dtVA - vbase + dt.data.count, with: dt.data)
 

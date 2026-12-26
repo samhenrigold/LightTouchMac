@@ -19,7 +19,7 @@ import SessionKit
 // lockdown and still hold a file uploaded before the clean shutdown (the persist check).
 
 struct SingleConfig: Decodable {
-    /// "ipod", "ipad", "ipod1g", "iphone2g", "ipod4g", "iphone4", "ipod3g", "iphone3gs" or "iphone5".
+    /// "ipod", "ipad", "ipod1g", "iphone2g", "ipod4g", "iphone4", "ipod3g", "iphone3gs", "iphone4s" or "iphone5".
     var board: String
     var base: String
     /// AFC upload + download sizes; 16384 and 65536 are 512-byte multiples (a ZLP ends each transfer).
@@ -145,6 +145,7 @@ nonisolated enum WiFiProbe {
         case "iphone2g": (.m68, "m68ap")
         case "ipod4g": (.n81, "n81ap")
         case "iphone4": (.n90, "n90ap")
+        case "iphone4s": (.n94, "n94ap")
         case "ipod3g": (.n18, "n18ap")
         case "iphone3gs": (.n88, "n88ap")
         case "iphone5": (.n42, "n42ap")
@@ -285,7 +286,7 @@ nonisolated enum WiFiProbe {
         poweredOn = Date()
         do { try d.boot(generation: generation, guestPackage: offer()) } catch { fail("boot \(generation): \(error)") }
         await waitLit(d, ipad ? 0.2 : 0.03, d.profile.bootBudget * slow)  // the app's own boot budget (iPad 300 s)
-        if d.profile == .n42 { await d.trustThisComputer(generation, 300 * slow) }
+        if d.profile.isPPN { await d.trustThisComputer(generation, 300 * slow) }
         await waitUSB(d, expecting: d.profile.productType, 300 * slow)
         // The app's readiness answer (ReadinessWatch through DeviceApps.waitForSpringBoard): SpringBoard's layout
         // service, or the agent naming SpringBoard or Setup frontmost. Until wave 2.5 the app gave up after one 45 s
@@ -448,7 +449,7 @@ nonisolated enum WiFiProbe {
             )
         }
         // wake: the display may have slept while it booted (iOS 10 unlocked at Home would take Home to Spotlight)
-        if !ipad, d.profile != .n42 { await d.home() }
+        if !ipad, !d.profile.isPPN { await d.home() }
         try? await Task.sleep(for: .seconds(3))
         if ipad { await d.wakeIPad() }
         let lockShot = d.screenshot(generation == 1 ? "lock" : "lock\(generation)")

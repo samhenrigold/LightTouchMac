@@ -1,8 +1,8 @@
 # Contributing to Light Touch
 
 Light Touch is a native macOS (AppKit) app that runs a library of emulated legacy iOS devices.
-The device catalog covers the iPhone (m68ap), iPhone 3GS (n88ap), iPhone 4 (n90ap), iPhone 5 (n42ap), iPod touch 1G
-to 4G (n45ap, n72ap, n18ap, n81ap) and iPad (k48ap). Each device is prepared
+The device catalog covers the iPhone (m68ap), iPhone 3GS (n88ap), iPhone 4 (n90ap), iPhone 4s (n94ap),
+iPhone 5 (n42ap), iPod touch 1G to 4G (n45ap, n72ap, n18ap, n81ap) and iPad (k48ap). Each device is prepared
 from a stock Apple IPSW by the bundled Swift preparer, `firmwarekit` (`Packages/FirmwareKit`), using
 the keys pinned in `LightTouchMac/Resources/firmware-catalog.json`; there are no hand-prepared images
 per firmware. Each running device is its own helper process (`LightTouchDevice`), which is the only
@@ -142,7 +142,7 @@ A release is an Xcode archive made by `scripts/ship`; nothing edits the bundle a
    built-in iPod, which `sessions single` (tests/sessions) boots through the bundled helper, dylib, services worker
    and usbmuxd, and the prepare matrix: the bundled `firmwarekit create`, with its default helper and guest tools,
    prepares one firmware per preparation route (`Packages/ReleaseChecks/boots.json`: n45ap-4A102, n72ap-7E18,
-   k48ap-7B500, n90ap-8A293, n88ap-10B500, n42ap-10A405; two at a time) and each is booted the same way.
+   k48ap-7B500, n90ap-8A293, n88ap-10B500, n94ap-11A465, n42ap-10A405; two at a time) and each is booted the same way.
 
    Then Amore makes an unsigned DMG of the stapled app (`--skip-notarization`), which is signed with the app's own
    Developer ID identity (or `LTM_SIGN_IDENTITY`), notarized, stapled, checked by Gatekeeper and uploaded as a draft

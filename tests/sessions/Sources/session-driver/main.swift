@@ -555,7 +555,7 @@ extension String {
                 try? await Task.sleep(for: .seconds(2))
             }
             if attempt > 0 { await wakeForShot("unlock\(generation)-\(attempt)") }
-            if profile == .n42, attempt == 0, (try? await agent?.isLocked()) == false {
+            if profile.isPPN, attempt == 0, (try? await agent?.isLocked()) == false {
                 break  // trustThisComputer opened it
             }
             if homeOpensLock {

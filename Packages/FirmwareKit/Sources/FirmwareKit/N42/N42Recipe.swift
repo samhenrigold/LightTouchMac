@@ -1,4 +1,5 @@
-// N42Board: the iPhone 5's (n42ap, recipe "n42", -M iPhone-5) side of Recipe.create. Its store isn't written on
+// N42Board: the iPhone 5's (n42ap, recipe "n42", -M iPhone-5) side of Recipe.create, and the iPhone 4s's (n94ap,
+// "n94", -M iPhone-4S), whose flash and restore are the same. Its store isn't written on
 // the Mac: the volumes step is A6Preparation's bake, and the store step formats new PPN media and restores it in
 // the guest, as a restore does: a factory NAND (A6NAND), the volumes as an allocated-block restore stream
 // (A6RestoreStream), and one LightTouchDevice one-shot of the IPSW's own restore ramdisk with qemu-ios's
@@ -13,7 +14,7 @@ import HostRuntime
 
 final class N42Board: Board {
     let arch = "armv7"
-    let seedPrefix = "iphone5"
+    var seedPrefix: String { phone == .n42 ? "iphone5" : "iphone4s" }
     let bootStep = "Writing the identity"
     let volumesStep = "Building the system and data volumes"
     let storeStep = restoreStep
@@ -38,6 +39,7 @@ final class N42Board: Board {
         return options
     }
 
+    let phone: HostRuntime.Board
     let recipe: FirmwareEntry.Recipe
     var helper: URL?, hardware: DeviceInfo?, ident: UnitIdentity?
     var vols: SystemEdits.Result?, records: URL?
@@ -47,7 +49,8 @@ final class N42Board: Board {
     /// The first boot's limit: 14G61's migration lit SpringBoard after 380-430 s at a host load of 5, 800 s at 30.
     var firstBootTimeout: Double = 2400
 
-    init(_ o: Preparer.Options) throws {
+    init(_ o: Preparer.Options, _ phone: HostRuntime.Board) throws {
+        self.phone = phone
         guard let recipe = o.entry.recipe else { throw FirmwareError(.unsupported, "\(o.entry.id): no recipe") }
         self.recipe = recipe
         needsSeal = Self.needsSeal(version: o.entry.version)
@@ -69,8 +72,9 @@ final class N42Board: Board {
         }
         self.helper = helper
         Machines.helper = helper
-        guard let hardware = HostRuntime.Board.n42.hardware else {
-            throw FirmwareError(.internal, "\(helper.lastPathComponent)'s emulator library has no machine for n42ap")
+        guard let hardware = phone.hardware else {
+            throw FirmwareError(
+                .internal, "\(helper.lastPathComponent)'s emulator library has no machine for \(phone.rawValue)")
         }
         self.hardware = hardware
         let missing = [
@@ -86,7 +90,7 @@ final class N42Board: Board {
 
     func identity(seed: String) throws -> UnitIdentity {
         let ident = try UnitIdentity.synthesize(
-            seed: seed, storage: recipe.storage, modelNumber: KBoot.Board.n42.modelNumber
+            seed: seed, storage: recipe.storage, modelNumber: (phone == .n42 ? KBoot.Board.n42 : .n94).modelNumber
         ).addingIMEI(seed: seed, usesECIDForUDID: true)
         self.ident = ident
         return ident
@@ -114,6 +118,7 @@ final class N42Board: Board {
             // the same seed and build, the same files: Setup finished on the build's release day
             seed: c.seed,
             setupFinished: c.e.released.flatMap { ISO8601DateFormatter().date(from: $0 + "T12:00:00Z") },
+            phone: phone,
             log: c.log
         )
         let fm = FileManager.default

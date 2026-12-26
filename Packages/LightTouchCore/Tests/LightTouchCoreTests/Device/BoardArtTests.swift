@@ -63,7 +63,7 @@ private struct Pixels {
 struct BoardArtTests {
     static let assets = repository.appendingPathComponent("LightTouchMac/Assets.xcassets")
     /// The boards that show another's picture, and whose.
-    static let shared: [Board: Board] = [.n18: .n72, .n88: .m68]
+    static let shared: [Board: Board] = [.n18: .n72, .n88: .m68, .n94: .n90]
 
     static func png(_ name: String) throws -> URL {
         let imageset = assets.appendingPathComponent(name + ".imageset")

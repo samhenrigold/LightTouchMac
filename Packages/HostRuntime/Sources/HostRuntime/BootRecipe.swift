@@ -425,7 +425,12 @@ public nonisolated enum BootRecipe {
         machine += ",baseband=on" + options(d.machineOptions)
         let wifi =
             d.wifi
-            ? ["-device", "usb-bcm-hsic,bus=usb-bus.0,port=4" + (d.wifiMAC.map { ",mac=\($0)" } ?? "")] : []
+            ? [
+                "-device",
+                // the root port the board's device tree has its wlan node on
+                "usb-bcm-hsic,bus=usb-bus.0,port=\(hardware.board == "n94ap" ? 3 : 4)"
+                    + (d.wifiMAC.map { ",mac=\($0)" } ?? "")
+            ] : []
         // Without an explicit wifi0 the machine makes none (the iPad's makes its own): one off the LAN, as theirs.
         let wifi0 = netdev ?? "user,id=wifi0,lan=off"
         let cellular =

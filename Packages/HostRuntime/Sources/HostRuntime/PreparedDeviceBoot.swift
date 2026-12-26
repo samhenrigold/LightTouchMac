@@ -305,7 +305,7 @@ public struct PreparedDeviceBoot {
         let declared = board.machineOptions
         var options = machine.filter { declared.contains($0.key) }
         // the iPhone 5's modem takes its IMEI as a -global (BootRecipe.iPhone5)
-        for key in machine.keys.sorted() where options[key] == nil && !(board.soc == .s5l8950 && key == "imei") {
+        for key in machine.keys.sorted() where options[key] == nil && !(board.isPPN && key == "imei") {
             FileHandle.standardError.write(Data("boot: \(board.rawValue)'s machine has no \(key); left out\n".utf8))
         }
         if declared.contains("wifi-country"), options["wifi-country"] == nil, let country = Self.wifiCountry() {
@@ -410,7 +410,7 @@ public struct PreparedDeviceBoot {
                 netdev: netdev,
                 restore: restore
             )
-        case .s5l8950:
+        case .s5l8940, .s5l8950:
             var phone = BootRecipe.IPad(
                 boot: .kernel(image: boot.path, writableNOR: nil),
                 nand: nand.path,
