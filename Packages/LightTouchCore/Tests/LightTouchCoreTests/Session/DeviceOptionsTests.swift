@@ -28,6 +28,26 @@ struct DeviceOptionsTests {
         }
     }
 
+    /// The microphone: the guest's own is on until turned off; the headset an iPod records through takes the sound from
+    /// its speaker, so it is out until asked for; the first iPod touch has neither. A boot starts with it off.
+    @Test(arguments: [("n94ap", true), ("n72ap", false), ("n45ap", false)])
+    func theMicrophoneIsPerDeviceAndSentToEachBoot(board: String, enabled: Bool) throws {
+        try withTemporaryDirectory { directory in
+            let link = RecordingLink()
+            let options = DeviceOptions(
+                settings: DeviceSettingsFile(directory: directory),
+                board: board,
+                link: { link }
+            )
+            #expect(options.microphoneEnabled == enabled)
+            options.applyMicrophone()
+            #expect(link.commands == (enabled ? [.microphone(true)] : []))
+            options.toggleMicrophone()
+            #expect(options.microphoneEnabled == !enabled && link.commands.last == .microphone(!enabled))
+            #expect(DeviceSettings.load(directory).microphone == !enabled)
+        }
+    }
+
     @Test func aDebugPortOnlyWhenOnAndBooting() throws {
         try withTemporaryDirectory { directory in
             let options = DeviceOptions(

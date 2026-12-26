@@ -79,6 +79,7 @@ import LightTouchCore
     @objc func toggleFreeFormScreen(_ sender: Any?) {}
     @objc func freeFormNativeSize(_ sender: Any?) {}
     @objc func toggleHardwareKeyboard(_ sender: Any?) {}
+    @objc func toggleMicrophone(_ sender: Any?) {}
     @objc func toggleKeyboardInput(_ sender: Any?) {}
     @objc func togglePhoneRemote(_ sender: Any?) {}
     @objc func toggleRecording(_ sender: Any?) {}

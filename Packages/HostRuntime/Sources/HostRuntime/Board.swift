@@ -221,6 +221,16 @@ public enum Board: String, Sendable, CaseIterable, Codable {
 
     public var soc: SoC { facts.soc }
 
+    /// What the device records with: its own microphone, a headset's (the emulator plugs one in), or nothing.
+    public enum Microphone: Sendable { case builtIn, headset, none }
+    public var microphone: Microphone {
+        switch self {
+        case .n45: .none
+        case .n72, .n18: .headset
+        default: .builtIn
+        }
+    }
+
     /// The emulator globals for a panel refreshing at `hz` (Settings ▸ General's experimental 120 Hz), none at the
     /// devices' 60: the panel's frame interrupt, which the guest's compositor draws on, and the touch reports with
     /// it (the 1G's digitizer model has no rate to raise).

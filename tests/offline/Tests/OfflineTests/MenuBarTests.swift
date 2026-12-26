@@ -114,6 +114,7 @@ extension SharedState {
             Device/Input/-
             Device/Input/Send Keyboard Input
             Device/Input/Connect Hardware Keyboard  ⇧⌘k
+            Device/Input/Use Mac’s Microphone
             Device/Network ▸
             Device/Network/Connect to the Internet
             Device/Network/Attach to Local Network

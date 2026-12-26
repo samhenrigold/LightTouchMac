@@ -17,6 +17,9 @@ Drag the frame side to side to steer tilt games, or up/down to tip the device fo
 # Keyboard access
 Turn off Device → Input → Send Keyboard Input, then choose Window → Show Device. Arrow keys move a visible pointer. Hold Space to touch and use arrows to drag; release Space to lift the finger. Shift-arrow also drags until you release the arrow keys or Shift. Tab moves out of the screen; Control-Tab does so even while keyboard input is on. Turn keyboard input back on to type into apps on the device. Mac Command and Control shortcuts, including VoiceOver, stay with macOS.
 
+# Microphone
+A device that records hears this Mac’s microphone. macOS asks the first time; the microphone is on only while the device is recording. Device → Input → Use Mac’s Microphone turns it off. The iPod touch (2nd and 3rd generation) records through a headset: choose Device → Input → Connect Headset with Microphone. The first iPod touch has no microphone.
+
 # Installing apps
 Apps → Install App (⇧⌘I) chooses a decrypted, compatible IPA. You can also drag apps onto the device or find apps in the Store. Find (⌘F) searches apps when the device window is active; in Help and Device Logs, it searches the displayed text.
 

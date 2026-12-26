@@ -260,6 +260,8 @@ enum MainMenuBuilder {
                 [.shift, .command]
             )
         )
+        // Connect Headset on the iPods whose microphone is one's (MainWindowController.validateMenuItem).
+        input.addItem(item("Use Mac’s Microphone", #selector(MainWindowController.toggleMicrophone(_:))))
         menu.addItem(submenu(input, title: "Input"))
         let network = NSMenu(title: "Network")
         network.addItem(item("Connect to the Internet", #selector(AppDelegate.toggleInternetAccess(_:))))

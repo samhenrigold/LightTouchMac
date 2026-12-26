@@ -124,12 +124,12 @@ A release is an Xcode archive made by `scripts/ship`; nothing edits the bundle a
    `Package.resolved` records; `--archive` restarts with an archive made before). The archive's Copy Files phases
    bring in the vendor directory (Code Sign On Copy signs its binaries with the app's identity and the hardened
    runtime); `LightTouchDevice` carries `Configuration/LightTouchDevice-Sandbox.entitlements` (the App Sandbox,
-   allow-jit, network client and server, the app group; library validation on; a Debug build uses
+   allow-jit, audio input, network client and server, the app group; library validation on; a Debug build uses
    `LightTouchDevice-Sandbox-Debug.entitlements`, which also disables library validation for a development dylib),
-   the app `LightTouchMac-Sandbox.entitlements` (both helpers' app groups, location) and `LightTouchServices`
-   `LightTouchServices-Sandbox.entitlements` (the App Sandbox and the services' app group; usbmuxd has none of its own
+   the app `LightTouchMac-Sandbox.entitlements` (both helpers' app groups, audio input, location) and
+   `LightTouchServices` `LightTouchServices-Sandbox.entitlements` (the App Sandbox and the services' app group; usbmuxd has none of its own
    and runs in its sandbox); with `LTM_HELPER_SANDBOX=NO`, the helper's are `LightTouchDevice.entitlements` (`-Debug`),
-   the services helper's none and the app's only location. Nothing edits the bundle after Xcode.
+   the services helper's none and the app's only audio input and location. Nothing edits the bundle after Xcode.
 
    It exports for Developer ID (`Configuration/ExportOptions.plist`), notarizes a zip of the app (`notarytool submit
    --wait`; on Invalid it prints the log), staples and validates the ticket, and writes `LightTouchMac-universal.zip`
