@@ -4,8 +4,8 @@ import Testing
 @testable import FirmwareKit
 
 struct A6RestoreKernelTests {
-    @Test func rejectsUnknownKernelForQualifiedBuild() {
-        #expect(throws: FirmwareError.self) { try A6RestoreKernel.prepare(Data(), build: "12A365") }
+    @Test func rejectsWhatIsNoKernel() {
+        #expect(throws: FirmwareError.self) { try A6RestoreKernel.prepare(Data(), build: "12B411") }
     }
     @Test func leavesOtherBuildsUnchanged() throws {
         let input = Data([1, 2, 3])

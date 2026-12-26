@@ -22,7 +22,10 @@ enum LaunchdCache {
     }
 
     static func refresh(_ v: any VolumeFiles, jobs: [String], helpers: URL) throws {
-        if LaunchdCache.isIOS9(v) {
+        // iOS 8 and 9 keep the metadata in the shared cache. (An override file would do for 8.0, but not for 8.4.1,
+        // whose launchd stops at it: "No service cache".)
+        if [8, 9].contains(SystemEdits.majorVersion(v)), let cachePath = SystemEdits.nativeCaches.first(where: v.exists)
+        {
             var replacements: [String: Data] = [:]
             var removals: [String] = []
             for job in jobs {
@@ -35,7 +38,7 @@ enum LaunchdCache {
                     removals.append("/" + job)
                 }
             }
-            let cachePath = "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s"
+            if SystemEdits.majorVersion(v) == 9 { try A6GuestAssets.keepStock(cachePath, on: v) }
             try v.put(updatingCached(v.contents(at: cachePath), jobs: replacements, removing: removals), at: cachePath)
             if v.exists(path) { try v.remove(path) }
             return

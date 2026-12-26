@@ -4,7 +4,7 @@
   "qemu-ios": {
     "repository": "https://github.com/samhenrigold/qemu-ios",
     "branch": "main",
-    "commit": "2ee3534c5fd9bdc4898caa8f4dc01a21801539bd",
+    "commit": "6cab45b5016974fb32928dc217f93af555d286d0",
     "path": "~/Developer/qemu-ios",
     "build_dir": "build-w1-native",
     "provides": "contrib/export-guest-artifacts.sh (guest tools, tables, entitlements, headers, dylib); build_dir is the development build (the helper's dylib for Xcode and the checks), never the release's --qemu-build"

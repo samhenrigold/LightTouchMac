@@ -98,13 +98,23 @@ public nonisolated struct IPSWStore: Sendable {
 
     // MARK: - Checks
 
-    /// SHA1 of a file read in 4 MiB chunks, never whole. `progress` gets the fraction read. Throws CancellationError
+    /// SHA1 of a file (SHA-256 where `pin`, an entry's, is one) read in 4 MiB chunks, never whole. `progress` gets the fraction read. Throws CancellationError
     /// between chunks once the task it runs in is cancelled.
-    public static func sha1(of url: URL, progress: ((Double) -> Void)? = nil) throws -> String {
+    public static func sha1(
+        of url: URL, like pin: String? = nil, progress: ((Double) -> Void)? = nil
+    ) throws -> String {
+        pin?.count == 64
+            ? try digest(of: url, SHA256(), progress: progress)
+            : try digest(of: url, Insecure.SHA1(), progress: progress)
+    }
+
+    private static func digest<Hash: HashFunction>(
+        of url: URL, _ function: Hash, progress: ((Double) -> Void)?
+    ) throws -> String {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         let size = max(1, (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 1)
-        var hash = Insecure.SHA1()
+        var hash = function
         var read: Int64 = 0
         while let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty {
             try Task.checkCancellation()
@@ -120,7 +130,7 @@ public nonisolated struct IPSWStore: Sendable {
     public func install(_ file: URL, sha1: String, bytes: Int64?) throws -> URL {
         let fm = FileManager.default
         let size = (try? fm.attributesOfItem(atPath: file.path)[.size] as? Int64) ?? -1
-        guard bytes.map({ $0 == size }) ?? true, try Self.sha1(of: file) == sha1 else {
+        guard bytes.map({ $0 == size }) ?? true, try Self.sha1(of: file, like: sha1) == sha1 else {
             try? fm.removeItem(at: file)
             throw FirmwareError.corrupted
         }
@@ -240,8 +250,12 @@ public nonisolated struct IPSWStore: Sendable {
         let url = url.resolvingSymlinksInPath()
         // Taken before hashing: a file changed while it's read doesn't match.
         let stamp = Self.stamp(url)
-        let sha1 = try Self.sha1(of: url, progress: progress)
-        let entry = try Self.match(sha1: sha1, restore: Self.restoreInfo(url), in: catalog)
+        let restore = Self.restoreInfo(url)
+        let pin = catalog.entries.first {
+            $0.productType == restore?.productType && $0.build == restore?.build
+        }?.source.sha1
+        let sha1 = try Self.sha1(of: url, like: pin, progress: progress)
+        let entry = try Self.match(sha1: sha1, restore: restore, in: catalog)
         if let existing = existing(sha1) { return (entry, existing) }
         try StorageLocations.privateDirectory(imports)
         StorageLocations.excludeFromBackup(imports)

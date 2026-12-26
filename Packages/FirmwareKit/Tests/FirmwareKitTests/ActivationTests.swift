@@ -5,41 +5,143 @@ import Testing
 @testable import FirmwareKit
 
 struct ActivationTests {
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["FK_ACTIVATION_N42_12A365"] != nil,
-            "Set FK_ACTIVATION_N42_12A365 to the original mobactivationd executable"))
-    func nativeCachePlanIsRestrictedToTheQualifiedComponent() throws {
-        let path = try #require(ProcessInfo.processInfo.environment["FK_ACTIVATION_N42_12A365"])
-        let original = try Data(contentsOf: URL(fileURLWithPath: path))
-        let plan = try #require(Activation.nativeGestaltPlan(component: original, build: "12A365"))
-        #expect(plan.nativeCacheRequired == true)
-        #expect(plan.inputSHA256 == plan.outputSHA256)
-        #expect(plan.patch == nil && plan.dataArk == nil)
-        #expect(plan.gestaltOverrides == ["a6vjPkzcRjrsXmniFsm0dg": true])
-        #expect(Activation.nativeGestaltPlan(component: original, build: "13A344") == nil)
-        var changed = original
-        changed[0] ^= 1
-        #expect(Activation.nativeGestaltPlan(component: changed, build: "12A365") == nil)
-        #expect(Activation.nativeGestaltPlan(component: Data(), build: "12A365") == nil)
+    /// iOS 8 to 10: a daemon that asks ShouldHactivate and activates on its yes, in either release's words, gets the
+    /// native cache's route with its bytes unchanged; one that only asks, or neither, gets none.
+    @Test func nativeCachePlanNeedsTheDaemonsOwnShortCircuit() throws {
+        let path = Activation.activationDaemons[0]
+        for words in [
+            "Short circuiting activation state to Activated",
+            "Hactivation is enabled, short circuiting activation state to Activated."
+        ] {
+            let daemon = Data("ShouldHactivate\0\(words)\0".utf8)
+            let plan = try #require(Activation.nativeGestaltPlan(component: daemon, path: path))
+            #expect(plan.nativeCacheRequired == true && plan.component == path)
+            #expect(plan.inputSHA256 == plan.outputSHA256 && plan.patch == nil && plan.dataArk == nil)
+            #expect(plan.gestaltOverrides == ["a6vjPkzcRjrsXmniFsm0dg": true])
+        }
+        #expect(Activation.nativeGestaltPlan(component: Data("ShouldHactivate\0".utf8), path: path) == nil)
+        #expect(Activation.nativeGestaltPlan(component: Data(), path: path) == nil)
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["FK_ACTIVATION_N42_10A405"] != nil,
-            "Set FK_ACTIVATION_N42_10A405 to the stock native executable"))
-    func qualifiedA6FactoryKeepsTheNativePublicationAndSignature() throws {
-        let path = try #require(ProcessInfo.processInfo.environment["FK_ACTIVATION_N42_10A405"])
-        let before = try Data(contentsOf: URL(fileURLWithPath: path))
-        let (after, result) = try Activation.activated(before)
-        #expect(result.outputSHA256 == "dc5033e2bf1ba37790431cde3b3a19de8fe9dc799f46a348ad848eef3ca83fd4")
-        let patch = try #require(result.patch)
-        #expect(patch.strategy == "a6-native-no-record-factory-shortcut" && patch.replacement.count == 46)
-        #expect(after.subdata(in: patch.offset..<(patch.offset + 46)) == patch.replacement)
-        #expect(throws: ActivationFailure.self) { try Activation.activated(after) }
-        var otherBuild = before
-        otherBuild[0x109ce] ^= 1
-        #expect(try Activation.qualifiedA6Factory(otherBuild).map { _ in true } == nil)
+    /// 6.0's newer-baseband branch is found by the handler's name just after it, and becomes b.w with the same target;
+    /// the same test elsewhere is not it, and twice, or in an executable that has the short circuit, it is refused.
+    @Test func newerBasebandBranchIsFoundByTheHandlersName() throws {
+        let name = 0x200
+        /// bl; cmp r0, #1; bne.w; a few instructions; then the string at `name` in r1
+        func test(at: Int, names: Bool = true) -> [UInt8] {
+            let offset = name - (at + 20 + 4)
+            func move(_ op: Int, _ value: Int) -> [UInt8] {
+                let h = op | value >> 12 | (value >> 11 & 1) << 10
+                let l = (value >> 8 & 7) << 12 | 1 << 8 | value & 0xff
+                return [UInt8(h & 255), UInt8(h >> 8), UInt8(l & 255), UInt8(l >> 8)]
+            }
+            return [0x0a, 0xf0, 0x72, 0xf9, 0x01, 0x28, 0x40, 0xf0, 0x67, 0x83, 0x00, 0x20]
+                + (names ? move(0xf240, offset & 0xffff) + move(0xf2c0, offset >> 16) + [0x79, 0x44] : [])
+        }
+        func lockdownd(_ tests: [(Int, [UInt8])], _ more: String = "") -> Data {
+            var b = [UInt8](repeating: 0, count: 0x400)
+            for (at, code) in tests { b.replaceSubrange(at..<(at + code.count), with: code) }
+            let strings = Array("\0determine_activation_state_new\0\(more)".utf8)
+            b.replaceSubrange((name - 1)..<(name - 1 + strings.count), with: strings)
+            return Data(b)
+        }
+        let found = lockdownd([(0x40, test(at: 0x40)), (0x100, test(at: 0x100, names: false))])
+        let patch = try #require(Activation.newerBasebandBranch(found))
+        #expect(patch.offset == 0x46 && patch.original == Data([0x40, 0xf0, 0x67, 0x83]))
+        #expect(patch.replacement == Data([0x00, 0xf0, 0x67, 0xbb]))  // b.w, the same 0x6ce on
+        #expect(Activation.newerBasebandBranch(lockdownd([(0x40, test(at: 0x40)), (0x100, test(at: 0x100))])) == nil)
+        #expect(
+            Activation.newerBasebandBranch(
+                lockdownd([(0x40, test(at: 0x40))], "Short circuiting activation state to Activated.")) == nil)
+        #expect(Activation.newerBasebandBranch(Data()) == nil)
+    }
+
+    /// An iOS 9 beta's daemon: the older handler's question goes and every device takes that handler; the newer one's
+    /// question and one elsewhere stay, and two in the handler are refused.
+    @Test func factoryQuestionIsTheOlderHandlersOwn() throws {
+        /// `questions`: where a "was it FactoryActivated?" is; the older handler's message is at 0x280, the
+        /// newer one's at 0x80, after the branch, and 0x140.
+        func daemon(_ questions: [Int], deactivates: Bool = false) -> Data {
+            var b = [UInt8](repeating: 0, count: 0x800)
+            func word(_ at: Int, _ value: Int) {
+                for i in 0..<4 { b[at + i] = UInt8(truncatingIfNeeded: value >> (8 * i)) }
+            }
+            for (at, value) in [
+                (0, 0xfeed_face), (4, 12), (12, 2), (16, 1), (20, 56), (28, 1), (32, 56), (52, 0x4000), (56, 0x800),
+                (64, 0x800), (0x700 + 8, 0x4000 + 0x600)
+            ] { word(at, value) }
+            b.replaceSubrange(36..<42, with: "__TEXT".utf8)
+            /// movw, movt, add r1, pc: r1 takes `target`
+            func take(_ at: Int, _ target: Int) {
+                let offset = target - (at + 8 + 4)
+                for (i, value) in [offset & 0xffff, offset >> 16 & 0xffff].enumerated() {
+                    let h = (i == 0 ? 0xf240 : 0xf2c0) | value >> 12 | (value >> 11 & 1) << 10
+                    word(at + 4 * i, h | ((value >> 8 & 7) << 12 | 1 << 8 | value & 0xff) << 16)
+                }
+                word(at + 8, 0x4479)
+            }
+            for (at, s) in [
+                (0x5ff, "\0FactoryActivated\0"), (0x620, "\0determine_activation_state_new\0"),
+                (0x650, "\0determine_activation_state_old\0")
+            ] { b.replaceSubrange(at..<(at + s.utf8.count), with: s.utf8) }
+            word(0x74, 0xf972_f00a)  // bl; cmp r0, #1; bne.w
+            word(0x78, 0xf040_2801)
+            word(0x7c, 0x8367)
+            take(0x80, 0x621)
+            take(0x140, 0x621)
+            take(0x280, 0x651)
+            if deactivates {
+                b.replaceSubrange(0x680..<(0x680 + 37), with: "\0Failed to verify the AR - deleteing\0".utf8)
+                word(0x340, 0xd019_2800)  // cmp r0, #0; beq 0x378
+                take(0x378, 0x681)
+            }
+            for at in questions {
+                take(at, 0x700)
+                word(at + 10, 0xeee4_f078)  // blx CFEqual
+                word(at + 14, 0xf000_2800)  // cmp r0, #0; beq.w
+                word(at + 18, 0x819e)
+            }
+            return Data(b)
+        }
+        let patches = try #require(Activation.factoryQuestion(daemon([0x100, 0x200, 0x300])))
+        #expect(patches.map(\.offset) == [0x210, 0x7a])
+        #expect(patches[0].replacement == Data([0x00, 0xbf, 0x00, 0xbf]))
+        #expect(patches[0].original == Data([0x00, 0xf0, 0x9e, 0x81]))
+        #expect(patches[1].replacement == Data([0x00, 0xf0, 0x67, 0xbb]))
+        #expect(Activation.factoryQuestion(daemon([0x100, 0x300])) == nil)
+        // one that deactivates at its start without a record
+        let started = try #require(Activation.factoryQuestion(daemon([0x200], deactivates: true)))
+        #expect(started.map(\.offset) == [0x342, 0x210, 0x7a])
+        #expect(started[0].replacement == Data([0x00, 0xbf]))
+        #expect(Activation.factoryQuestion(daemon([0x1c0, 0x200])) == nil)
+    }
+
+    /// An iOS 10 beta's daemon: the property nothing sets answers yes; one that asks MobileGestalt is left alone.
+    @Test func hactivationGetterIsFoundInTheMethodList() throws {
+        func daemon(_ more: String = "", types: String = "c8@0:4") -> Data {
+            var b = [UInt8](repeating: 0, count: 0x400)
+            func word(_ at: Int, _ value: Int) {
+                for i in 0..<4 { b[at + i] = UInt8(truncatingIfNeeded: value >> (8 * i)) }
+            }
+            word(0, 0xfeed_face)
+            word(4, 12)
+            word(12, 2)
+            word(16, 1)
+            word(20, 56)
+            word(28, 1)  // LC_SEGMENT __TEXT at 0x4000
+            word(32, 56)
+            b.replaceSubrange(36..<42, with: "__TEXT".utf8)
+            for (at, value) in [(52, 0x4000), (56, 0x400), (64, 0x400)] { word(at, value) }
+            let strings = "\0should_hactivate\0\(types)\0short circuiting activation state to Activated.\0\(more)\0"
+            b.replaceSubrange(0x200..<(0x200 + strings.utf8.count), with: strings.utf8)
+            word(0x300, 0x4201)  // the selector alone
+            for (i, value) in [0x4201, 0x4212, 0x4101].enumerated() { word(0x340 + 4 * i, value) }
+            return Data(b)
+        }
+        let patch = try #require(Activation.hactivationGetter(daemon()))
+        #expect(patch.offset == 0x100 && patch.replacement == Data([0x01, 0x20, 0x70, 0x47]))
+        #expect(Activation.hactivationGetter(daemon("ShouldHactivate")) == nil)
+        #expect(Activation.hactivationGetter(daemon(types: "v12@0:4c8")) == nil)
     }
 
     @Test func gestaltRouteRequiresTheNativeFirmwareCache() throws {

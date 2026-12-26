@@ -51,13 +51,9 @@ struct A6Setup10Tests {
     func qualifiesOriginalRelocatedDaemon() throws {
         let path = try #require(ProcessInfo.processInfo.environment["FK_ACTIVATION_N42_14G61"])
         let bytes = try Data(contentsOf: URL(fileURLWithPath: path))
-        let plan = try #require(Activation.nativeGestaltPlan(component: bytes, build: "14G61"))
+        let plan = try #require(Activation.nativeGestaltPlan(component: bytes, path: Activation.activationDaemons[0]))
         #expect(plan.component == "usr/libexec/mobileactivationd")
         #expect(plan.inputSHA256 == plan.outputSHA256)
         #expect(plan.nativeCacheRequired == true)
-        #expect(Activation.nativeGestaltPlan(component: bytes, build: "13A344") == nil)
-        var changed = bytes
-        changed[0] ^= 1
-        #expect(Activation.nativeGestaltPlan(component: changed, build: "14G61") == nil)
     }
 }

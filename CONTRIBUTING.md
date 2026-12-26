@@ -336,8 +336,9 @@ one fits. `tests/fixtures/machines.json` is the listing the tests use without an
 ## Rules
 
 - **No Python bridge.** The app runs one preparer, the Swift `firmwarekit`. qemu-ios's Python `imgtools/` is the test oracle, not a runtime.
-- **Activation is maintained separately.** FirmwareKit runs it as a built-in preparation step
-  (`Packages/FirmwareKit/Sources/CActivation`, `tools/activation/`). Treat it as a black box.
+- **Activation finds its place, never a build.** Every device is activated as it is prepared
+  (`SystemEdits/Activation.swift`, `Sources/CActivation`; `tools/activation/README.md` has the routes). Find the code or
+  the string that decides, once, and refuse otherwise: no build numbers, hashes or addresses.
 - **No firmware in any repo.** IPSWs, decrypted components, NAND images, SDKs and prepared devices stay
   outside the three repositories; the app downloads or imports them on the user's Mac.
 - **Branches.** Both repositories work on `main`. Make a short branch per change and open a pull request;

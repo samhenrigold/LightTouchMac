@@ -44,6 +44,8 @@ nonisolated public enum FirmwareWire {
         public struct Source: Codable, Sendable, Equatable {
             public var kind: String
             public var url: URL?
+            /// What the IPSW is checked against, and its name in the stores: its SHA-1, or its SHA-256 (64 digits) where
+            /// that is all anyone published (the 9.3 betas).
             public var sha1: String?
             public var bytes: Int64?
             public var resource: String?

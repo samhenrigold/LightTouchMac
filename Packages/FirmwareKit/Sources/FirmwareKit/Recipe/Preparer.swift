@@ -468,6 +468,11 @@ public enum Preparer {
         return h.finalize().hexString
     }
 
+    /// `file`'s SHA-1, or its SHA-256 where that is what an entry's `pin` is (FirmwareWire.Entry.Source.sha1).
+    static func checksum(_ file: URL, like pin: String, count: ((Int) -> Void)? = nil) throws -> String {
+        pin.count == 64 ? try digest(file, SHA256(), count: count) : try digest(file, Insecure.SHA1(), count: count)
+    }
+
     /// A private copy of an IPSW in `work`, checked against the sha1 its entry pins, and the only file read after:
     /// the bytes hashed are the bytes parsed, whatever happens to the user's file (on another volume, or changed
     /// after the check). On the same APFS volume the copy is a clone, which takes no space and which a later write
@@ -484,10 +489,10 @@ public enum Preparer {
         let copy = work.appendingPathComponent("\(sha1.lowercased()).ipsw")
         try? fm.removeItem(at: copy)
         try fm.copyItem(at: ipsw.resolvingSymlinksInPath(), to: copy)
-        let actual = try digest(copy, Insecure.SHA1(), count: count)
+        let actual = try checksum(copy, like: sha1, count: count)
         guard actual == sha1.lowercased() else {
             try? fm.removeItem(at: copy)
-            throw FirmwareError(.shaMismatch, "\(ipsw.lastPathComponent): sha1 \(actual), \(entry) pins \(sha1)")
+            throw FirmwareError(.shaMismatch, "\(ipsw.lastPathComponent): checksum \(actual), \(entry) pins \(sha1)")
         }
         return copy
     }

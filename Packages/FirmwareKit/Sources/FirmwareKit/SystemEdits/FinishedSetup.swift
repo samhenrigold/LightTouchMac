@@ -59,13 +59,12 @@ extension SystemEdits {
         switch major {
         case 5, 6:
             buddy[major == 5 ? "AppleIDPresented" : "AppleIDPB3Presented"] = true
-            if major == 6 {
-                buddy["SetupVersion"] = 3
-                // Siri-capable 6.x devices also run PSSetupAssistantNeedsToRun's
-                // assistant-upgrade predicate. The walked N90 has no Siri step, and no other board in the catalog
-                // runs Siri: the iPhone 5 only.
-                if a6 { buddy["AssistantPresented"] = true }
-            }
+            if major == 6 { buddy["SetupVersion"] = 3 }
+            // Siri-capable devices also run PSSetupAssistantNeedsToRun's assistant-upgrade predicate; the walked N90
+            // has no Siri step. The A5 and A6 only.
+            if a6 { buddy["AssistantPresented"] = true }
+            // the iPad 3 on 5.1, which has dictation and no Siri
+            if a6, major == 5 { buddy["DictationPresented"] = true }
             buddyLocal = ["LocationServicesPresented": true]
             off = ["LocationServicesEnabled": locationServicesEnabled ? 1 : 0]
             ark = [
@@ -81,12 +80,12 @@ extension SystemEdits {
                 ]
             ) { $1 }
             // Native N42 11A465 completed setup uses version 4 / PB4 and
-            // records the Siri choice; 7.1's walked N90 oracle uses 5 / PB5.
-            // The iPhone 5 only: the iPhone 4's 7.0 rows keep what they were qualified with.
+            // records the Siri choice, as 7.1 does; 7.1's walked N90 oracle uses 5 / PB5.
+            // The A5 and A6 only: the iPhone 4's 7.0 rows keep what they were qualified with, and it has no Siri.
+            if a6 { buddy["AssistantPresented"] = true }
             if a6, productVersion == "7.0" || productVersion?.hasPrefix("7.0.") == true {
                 buddy.removeValue(forKey: "AppleIDPB5Presented")
                 buddy["AppleIDPB4Presented"] = true
-                buddy["AssistantPresented"] = true
                 buddy["SetupVersion"] = 4
             }
             if major == 8 {

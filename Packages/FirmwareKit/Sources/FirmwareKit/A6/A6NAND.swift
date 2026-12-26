@@ -5,7 +5,8 @@ import Foundation
 public enum A6NAND {
     public static let pageBytes = 16384, spareBytes = 64, pagesPerBlock = 256, blocksPerCE = 2128
 
-    public static func factoryHeader() -> Data {
+    /// `major`: iOS 5's storage driver takes a table of version 0 only, and later ones' of version 1.
+    public static func factoryHeader(major: Int = 1) -> Data {
         var b = Data(repeating: 0, count: 1536)
         func put(_ value: Int, _ at: Int, count: Int = 4) {
             for i in 0..<count { b[at + i] = UInt8(truncatingIfNeeded: value >> (8 * i)) }
@@ -30,7 +31,7 @@ public enum A6NAND {
             b[start + size + 1] = UInt8(c)
         }
         tag("ndrG", 0)
-        put(1, 8)
+        put(major, 8)
         put(9, 12)
         for (i, v) in [1, 2, blocksPerCE, pagesPerBlock, pageBytes / 512, spareBytes, 6, 0xdead_cafe].enumerated() {
             put(v, 0x200 + 4 * i)
@@ -67,7 +68,7 @@ public enum A6NAND {
         return b
     }
 
-    public static func create(at directory: URL) throws {
+    public static func create(at directory: URL, major: Int = 1) throws {
         let fm = FileManager.default
         guard !fm.fileExists(atPath: directory.path) else {
             throw FirmwareError(.internal, "NAND output already exists")
@@ -81,7 +82,7 @@ public enum A6NAND {
         try JSONSerialization.data(withJSONObject: geometry, options: [.prettyPrinted, .sortedKeys])
             .write(to: directory.appendingPathComponent("geometry.json"), options: .withoutOverwriting)
         let recordSize = pageBytes + spareBytes
-        let header = factoryHeader()
+        let header = factoryHeader(major: major)
         var record = Data(repeating: 0, count: recordSize)
         record.replaceSubrange(0..<header.count, with: header.map { $0 ^ 255 })
         for bus in 0..<2 {

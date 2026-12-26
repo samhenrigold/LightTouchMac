@@ -85,7 +85,8 @@ enum K48Oracle {
         #expect(buddy["SetupVersion"] as? Int == (early ? 4 : 5))
         #expect(buddy[early ? "AppleIDPB4Presented" : "AppleIDPB5Presented"] as? Bool == true)
         #expect(buddy[early ? "AppleIDPB5Presented" : "AppleIDPB4Presented"] == nil)
-        #expect((buddy["AssistantPresented"] as? Bool) == (early ? true : nil))
+        // Siri's step, on the boards that have it
+        #expect((buddy["AssistantPresented"] as? Bool) == (a6 ? true : nil))
     }
 
     /// ipad1_rootfs FSTAB_RO: only the root line turns ro (7.x), /private/var stays rw.

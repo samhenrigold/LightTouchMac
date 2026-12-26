@@ -32,6 +32,12 @@ The diagnostic CLI does not sign. FirmwareKit preserves entitlements and re-sign
   activation path. Register allocation and addresses need not match a particular build.
 - **ShouldHactivate answer (`--a6`):** for an A5 or A6 lockdownd without the shortcut: forces the answer the
   firmware's own development check asks for. Where both are found (6.1.3, 6.1.4) the shortcut is taken.
+  On a phone, 6.0 to 6.0.2 choose another handler for a newer baseband (the 4s's, the iPhone 5's), which never asks:
+  `Activation.newerBasebandBranch` turns the one branch past it into an unconditional one.
+- **Native cache (iOS 8 to 10):** no executable changes. The daemon that decides (`mobactivationd`, from 9.3
+  `mobileactivationd`) asks MobileGestalt for ShouldHactivate and short-circuits on yes; the restore boot has the
+  system's own library make its cache and sets that one answer in it (`Activation.nativeGestaltPlan`, qemu-ios's
+  `contrib/it-restore`).
 - **iPod 2.x no-record initializer:** recognizes the null-record guard and diagnostic, the state initializer, and its shared state store. Sets the local state to Activated and clears the brick flag. Runs automatically. A fresh 5F138 device reports Activated over paired USB; its home screen is not yet validated.
 - **1.x no-record initializer:** recognizes the `determine_activation_state` context, the guarded
   no-record initializer and its state/brick stores. Reuses the existing `Activated` CFString and clears

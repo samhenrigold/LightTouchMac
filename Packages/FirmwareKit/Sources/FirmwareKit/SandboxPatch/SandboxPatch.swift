@@ -73,7 +73,7 @@ public enum SandboxPatch {
 
     static func locate(_ img: Image) throws -> Found {
         let kernel = img.bytes
-        guard let klo = img.sandboxKextLoadAddr() else { throw Error.noSandboxKext }
+        guard let klo = img.kextLoadAddr() else { throw Error.noSandboxKext }
         guard let (taddr, tsize) = img.kextText(klo) else { throw Error.noKextText }
         guard let so = img.findCString("bad opcode"), let saddr = img.offToAddr(so) else { throw Error.noString }
         let switchAddress = img.findCString(switchMessage).flatMap { img.offToAddr($0) }
@@ -323,10 +323,10 @@ struct Image {
         return r.lowerBound
     }
 
-    /// The load address of the com.apple.security.sandbox kext: the _PrelinkExecutableLoadAddr in the same kext dict
-    /// as the bundle id in __PRELINK_INFO. The key sits ahead of the id on 5.x-7.x but after it on 4.x, so take the
+    /// The load address of the kext `bundle`, the first text of __PRELINK_INFO to have it (`>…<`: its own identifier, not
+    /// another's dependency on it): the _PrelinkExecutableLoadAddr in the same kext dict as the bundle id. The key sits ahead of the id on 5.x-7.x but after it on 4.x, so take the
     /// occurrence nearest the id (its own dict's) rather than the last one before it (which on 4.x is the prior kext's).
-    func sandboxKextLoadAddr() -> UInt32? {
+    func kextLoadAddr(_ bundle: String = "com.apple.security.sandbox") -> UInt32? {
         guard
             let section = segs.lazy.flatMap(\.sections).first(where: {
                 $0.name == "__info" && $0.segment == "__PRELINK_INFO"
@@ -334,7 +334,7 @@ struct Image {
         else { return nil }
         let lo = min(Int(section.offset), bytes.count)
         let info = String(decoding: bytes[lo..<min(bytes.count, lo + Int(section.size))], as: UTF8.self)
-        guard let idRange = info.range(of: "com.apple.security.sandbox") else { return nil }
+        guard let idRange = info.range(of: bundle) else { return nil }
         let anchor = idRange.lowerBound
         let key = "_PrelinkExecutableLoadAddr</key><integer"
         var before: (Range<String.Index>, UInt32)?  // last occurrence before the id

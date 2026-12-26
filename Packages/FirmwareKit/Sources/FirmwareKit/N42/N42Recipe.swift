@@ -33,10 +33,12 @@ final class N42Board: Board {
     /// What the normal boot passes: guest support, root on the LwVM System partition.
     static let bootArgs = A6Preparation.defaultBootArgs + " rd=disk0s1"
     /// What every boot of the device carries (the lock's machine): the PPN store, the cameras, no verbose handoff,
-    /// and the modem's IMEI (the identity's; BootRecipe.iPhone5 gives it to the modem).
+    /// the modem's IMEI (the identity's; BootRecipe.iPhone5 gives it to the modem), and a beta's pinned clock.
     var machineOptions: [String: String] {
         var options = ["ppn": "on", "camera": "on", "quiet-boot": "on"]
         options["imei"] = ident?["imei"]
+        // a developer beta stops activating past its expiry date
+        options["rtc-epoch"] = recipe.rtcEpoch.map(String.init)
         return options
     }
 
@@ -144,7 +146,7 @@ final class N42Board: Board {
         let work = c.work
         let stream = work.appendingPathComponent("initial.a6di")
         try A6RestoreStream.writeInitial(system: vols.system, data: vols.data, output: stream)
-        try A6NAND.create(at: c.nand)
+        try A6NAND.create(at: c.nand, major: c.e.version.hasPrefix("5.") ? 0 : 1)
         var inputs = A6RestoreBundle.Inputs(
             decrypted: try c.decrypted(),
             initializer: c.o.guestTools.appendingPathComponent(Self.initializer)

@@ -47,10 +47,11 @@ struct A6Setup9Tests {
     func admitsOnlyMatchingOriginalActivationComponent() throws {
         let path = try #require(ProcessInfo.processInfo.environment["FK_ACTIVATION_N42_13A344"])
         let bytes = try Data(contentsOf: URL(fileURLWithPath: path))
-        let plan = try #require(Activation.nativeGestaltPlan(component: bytes, build: "13A344"))
+        let path9 = Activation.activationDaemons[1]
+        let plan = try #require(Activation.nativeGestaltPlan(component: bytes, path: path9))
         #expect(plan.inputSHA256 == plan.outputSHA256)
         #expect(plan.nativeCacheRequired == true)
         #expect(plan.gestaltOverrides?.count == 1)
-        #expect(Activation.nativeGestaltPlan(component: bytes, build: "12A365") == nil)
+        #expect(plan.component == path9)
     }
 }

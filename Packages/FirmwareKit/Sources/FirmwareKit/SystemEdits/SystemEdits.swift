@@ -149,6 +149,8 @@ public enum SystemEdits {
     static let installdJob = daemons + "/com.apple.mobile.installd.plist"
     static let appsyncPath = "usr/lib/libappsync.dylib", appsyncLauncherPath = "usr/libexec/appsync-launch"
     static func dyldCache(_ arch: String) -> String { "System/Library/Caches/com.apple.dyld/dyld_shared_cache_" + arch }
+    /// The A5's and A6's shared cache: each has one, for its own architecture.
+    static let nativeCaches = ["armv7s", "armv7"].map(dyldCache)
     static let dyldOverride = "System/Library/Caches/com.apple.dyld/enable-dylibs-to-override-cache"
     static let lockdownd = "usr/libexec/lockdownd"
     static let retired = ["usr/local/bin/it_notip", daemons + "/com.qemu.it-notip.plist"]
@@ -281,10 +283,8 @@ public enum SystemEdits {
             if !quiet { tools.removeAll { $0.name == msm.name } }
             let typeIn = Helpers.typeIn
             let typeInURL = helpers.appendingPathComponent(pick(typeIn.name))
-            // shortcut: not from iOS 9 (the iPhone 5's), whose launchd takes DYLD_INSERT_LIBRARIES out of the apps' jobs
-            // too (13A344, with the file's hash registered): text there needs another way into the app.
             hasTypeIn =
-                (o.guestTools || o.nativeGestaltActivation && productMajor < 9)
+                (o.guestTools || o.nativeGestaltActivation)
                 && fm.fileExists(atPath: typeInURL.path) && v.exists(springBoardJob)  // host file
             if hasTypeIn {
                 let springBoard = try stockProgram(v, springBoardJob, label: "com.apple.SpringBoard")
@@ -348,7 +348,7 @@ public enum SystemEdits {
                 outcome: "kept: a switch nothing reads is inert"
             )
             try configureGraphicsJob(v, accelerated: o.caOGL)
-            if hasTypeIn { try insertTypeIn(v) }
+            if hasTypeIn, productMajor < 9 { try insertTypeIn(v) }
             if o.appsync {
                 _ = try installAppSync(
                     v,
@@ -386,17 +386,19 @@ public enum SystemEdits {
             do {
                 result.activation = try activate(v, a6: o.nativeGestaltActivation, log: log)
             } catch let e as ActivationFailure {
-                let build =
-                    v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"] as? String
-                let daemon =
-                    build == "13G36" || build == "14G61"
-                    ? "usr/libexec/mobileactivationd"
-                    : "System/Library/PrivateFrameworks/MobileActivation.framework/Support/mobactivationd"
-                if o.nativeGestaltActivation, let build, let component = try? v.contents(at: daemon),
-                    let plan = Activation.nativeGestaltPlan(component: component, build: build)
+                if o.nativeGestaltActivation, let daemon = Activation.activationDaemons.first(where: v.exists),
+                    let plan = Activation.nativeGestaltPlan(component: try v.contents(at: daemon), path: daemon)
                 {
                     result.activation = plan
                     log("Activation requires native MobileGestalt cache initialization before normal boot")
+                } else if o.nativeGestaltActivation, let daemon = Activation.activationDaemons.first(where: v.exists),
+                    let (after, plan) = try Activation.betaPlan(component: v.contents(at: daemon), path: daemon)
+                {
+                    try A6GuestAssets.keepStock(daemon, on: v)
+                    try v.put(after, at: daemon, mode: 0o755)
+                    rootOwned.append(daemon)
+                    result.activation = plan
+                    log("\((daemon as NSString).lastPathComponent): \(plan.patch?.strategy ?? "")")
                 } else {
                     guard let r = Activation.dataArkRoute(lockdownd: try v.contents(at: lockdownd)) else { throw e }
                     log(
@@ -447,7 +449,7 @@ public enum SystemEdits {
             productMajor: productMajor,
             productVersion: productVersion,
             a6: o.nativeGestaltActivation,
-            typeIn: hasTypeIn,
+            typeIn: hasTypeIn && productMajor < 9,
             dataArk: result.activation?.dataArk,
             keyboards: keyboards,
             formats: formats,
@@ -527,6 +529,7 @@ public enum SystemEdits {
             if major >= 10 {
                 // The environment reaches neither dyld nor, there, amfid, which the kernel asks about every app.
                 for path in [installd, amfid] {
+                    try A6GuestAssets.keepStock(path, on: v)
                     try edit(path) { try SideloadTools.installationServiceLinking($0, library: "/" + appsyncPath) }
                 }
             } else {
@@ -639,6 +642,7 @@ public enum SystemEdits {
     /// it_typein (Helpers.typeIn, on the volume by then) in SpringBoard, by its job, and where the apps look for it.
     /// An app isn't launched with SpringBoard's environment, but its launcher has a debugging default that puts
     /// libgmalloc.dylib in every app, which no iOS ships: that name is ours, and typeInDefaults turn it on.
+    /// Not from iOS 9, whose launchd takes DYLD_INSERT_LIBRARIES out of every job: our OpenGLES opens the file there.
     static func insertTypeIn(_ v: any VolumeFiles) throws {
         let library = "/" + Helpers.typeIn.path
         try editSpringBoardJob(v) { env, _ in

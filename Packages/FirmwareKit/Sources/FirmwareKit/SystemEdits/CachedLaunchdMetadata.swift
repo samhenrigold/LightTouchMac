@@ -43,24 +43,17 @@ extension LaunchdCache {
         return padded
     }
 
-    /// The iPhone 5's iOS 9 shared caches (armv7s), by their UUID: where the launchd metadata is and its size.
-    static let ios9Caches: [String: (build: String, offset: Int, size: UInt32)] = [
-        "dda03c9de23b3ac2a6ef2494bc268106": ("13A344", 1_874_536, 439704),
-        "9b7ae89ba2da365fb0d8b77706b1260d": ("13G36", 341_585_652, 459019)
-    ]
-    static func isIOS9(_ v: any VolumeFiles) -> Bool {
-        let build = v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"] as? String
-        return ios9Caches.values.contains { $0.build == build }
-    }
+    static func isIOS9(_ v: any VolumeFiles) -> Bool { SystemEdits.majorVersion(v) == 9 }
 
     /// iOS 9's launchd uses the embedded metadata, rather than iOS 8's
     /// standalone override. Preserve all headers, instructions and unrelated
     /// metadata. Refresh existing signature slots after the bounded edits.
     static func updatingCached(_ original: Data, jobs: [String: Data], removing: [String]) throws -> Data {
-        func invalid() -> FirmwareError { FirmwareError(.unsupported, "unrecognized iOS 9 launchd shared cache") }
-        guard original.count >= 112, let known = ios9Caches[original.subdata(in: 88..<104).hexString],
-            original[104] <= 1, original[105..<112].allSatisfy({ $0 == 0 })
-        else { throw invalid() }
+        func invalid() -> FirmwareError { FirmwareError(.unsupported, "unrecognized launchd shared cache") }
+        // From iOS 9 the header has the cache's type at 104; iOS 8's ends there, where its mappings begin.
+        guard original.count >= 112 else { throw invalid() }
+        let typed = original[16] >= 112
+        if typed { guard original[104] <= 1, original[105..<112].allSatisfy({ $0 == 0 }) else { throw invalid() } }
         let cache = try DyldSharedCache(data: original)
         guard let image = cache.image("/" + path), image.headerOffset >= 0,
             image.headerOffset <= original.count - 4096
@@ -68,7 +61,6 @@ extension LaunchdCache {
         let header = original.subdata(in: image.headerOffset..<(image.headerOffset + 4096))
         guard let section = try MachO(header).segments.flatMap(\.sections).first(where: { $0.name == "__xpcd_cache" }),
             let offset = cache.fileOffset(of: UInt64(section.addr)),
-            section.size == known.size, offset == known.offset,
             offset <= original.count - Int(section.size)
         else { throw invalid() }
         let range = offset..<(offset + Int(section.size))
@@ -94,7 +86,7 @@ extension LaunchdCache {
         // The native dyld override gate requires the development cache type.
         // Normal boot admits only this prepared cache's exact identity through
         // A6GuestAssets; no signature verification policy is changed here.
-        result.replaceSubrange(104..<112, with: Data(count: 8))
+        if typed { result.replaceSubrange(104..<112, with: Data(count: 8)) }
         return try DyldSharedCache(data: result).rehashingCodeSignature()
     }
 }
