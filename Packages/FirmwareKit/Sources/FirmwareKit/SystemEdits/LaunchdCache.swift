@@ -22,8 +22,7 @@ enum LaunchdCache {
     }
 
     static func refresh(_ v: any VolumeFiles, jobs: [String], helpers: URL) throws {
-        if v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"] as? String == "13A344"
-        {
+        if LaunchdCache.isIOS9(v) {
             var replacements: [String: Data] = [:]
             var removals: [String] = []
             for job in jobs {

@@ -542,6 +542,8 @@ nonisolated enum WiFiProbe {
                             error.output.isEmpty
                             ? "agent status \(error.status)" : String(decoding: error.output.prefix(300), as: UTF8.self)
                     } catch { output = "\(error)" }
+                    // 6.1's CFNetwork logs its response cache on the tool's stderr first
+                    if let page = output.range(of: "HTTP 200\n") { output.removeSubrange(..<page.lowerBound) }
                     if output.hasPrefix("HTTP 200") { break }
                 }
             }

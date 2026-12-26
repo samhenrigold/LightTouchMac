@@ -207,13 +207,16 @@ public enum Activation {
         let known = [
             "12A365": "1a2ea9ac54a5b7685cc70292a722762f4007c5cd493f85feb00738697756c513",
             "13A344": "6f09a4c6cfc1738db32b6065c0f05d11d1604a57f5652ccb6b47d556ab3567f7",
+            "13G36": "ef27412b7f148feb6f588374b42997d729b6659e9ae91e6da2b1b5174151b7e5",
             "14G61": "0261d2d149140ce0c7d290dc7e33a454168e6f5a2c424122af27da38e92ef753"
         ]
+        // 9.3's daemon is already iOS 10's, by name, place and message.
+        let renamed = build == "13G36" || build == "14G61"
         guard let expected = known[build], Preparer.sha256(component) == expected,
             component.range(of: Data("ShouldHactivate\0".utf8)) != nil,
             component.range(
                 of: Data(
-                    (build == "14G61"
+                    (renamed
                         ? "Hactivation is enabled, short circuiting activation state to Activated."
                         : "Short circuiting activation state to Activated").utf8)) != nil
         else { return nil }
@@ -221,7 +224,7 @@ public enum Activation {
         return Result(
             inputSHA256: hash, outputSHA256: hash,
             gestaltOverrides: ["a6vjPkzcRjrsXmniFsm0dg": true],
-            component: build == "14G61"
+            component: renamed
                 ? "usr/libexec/mobileactivationd"
                 : "System/Library/PrivateFrameworks/MobileActivation.framework/Support/mobactivationd",
             nativeCacheRequired: true)

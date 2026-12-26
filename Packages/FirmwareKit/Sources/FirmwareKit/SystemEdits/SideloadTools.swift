@@ -5,9 +5,7 @@ public enum SideloadTools {
     public static func install(system: URL, helpers: URL) throws {
         let v = try HFSPlusWriter(system)
         v.owner = (0, 0)
-        let nativeIOS9 =
-            v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"] as? String
-            == "13A344"
+        let nativeIOS9 = LaunchdCache.isIOS9(v)
         _ = try SystemEdits.installAppSync(
             v, helper: helpers.appendingPathComponent(SystemEdits.Helpers.appsync),
             cache: ["armv7s", "armv7"].map(SystemEdits.dyldCache).first(where: v.exists)
@@ -50,7 +48,7 @@ public enum SideloadTools {
         // There must only be one clipboard/agent owner.
         let old = "System/Library/LaunchDaemons/com.qemu.it-pbd.plist"
         if v.exists(old) { try v.remove(old) }
-        // 13A344's launchd filters the job's DYLD_INSERT_LIBRARIES: appsync-launch sets it and execs installd.
+        // iOS 9's launchd filters the job's DYLD_INSERT_LIBRARIES: appsync-launch sets it and execs installd.
         if nativeIOS9, let job = SystemEdits.installdJobs.first(where: v.exists) {
             try SystemEdits.rewritePlist(v, job) { job in
                 guard let arguments = job["ProgramArguments"] as? [String], !arguments.isEmpty else {

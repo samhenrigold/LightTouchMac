@@ -20,7 +20,23 @@ public enum A6GuestAssets {
         "System/Library/Caches/com.apple.xpcd/xpcd_cache.dylib",
         sharedCachePath
     ]
-    private static let ios9KernelSHA256 = "6591c8ae828298cf0131ed98e0dfa234c1dabadbb6bd8ce47b4a361733645bdc"
+    /// An iOS 9 kernel's AMFI kext in the kernelcache and its trust table: 256 (count, index) pairs at `header`, the
+    /// catalog of 19-byte suffixes after them, up to `end`; the lookup finds the catalog by the word at `literal`,
+    /// added to `anchor`. The kext's header is unused from 0x450 to `padding`.
+    private struct IOS9Table {
+        var file: Int, size: Int, sha256: String
+        var header: Int, literal: Int, anchor: Int, end: Int, entries: Int, padding: Int
+    }
+    private static let ios9Kernels = [
+        // 13A344
+        "6591c8ae828298cf0131ed98e0dfa234c1dabadbb6bd8ce47b4a361733645bdc": IOS9Table(
+            file: 0x70c000, size: 0x22000, sha256: "7096ef21f4bfa88072c27ccebc0cb365a6b2d5b3d60caca5c7507f7332993e09",
+            header: 0x6eb0, literal: 0x3bfc, anchor: 0x3bc6, end: 0x1dfeb, entries: 4921, padding: 0xb44),
+        // 13G36
+        "8ee9ef01acae03c506f4b6f6850878f9a74ff2c2d77d042f55787df17057949d": IOS9Table(
+            file: 0x729000, size: 0x23000, sha256: "c5b086195ad4778fb93f11471a634df80533ddad90ac343b94871315304e6877",
+            header: 0x6e70, literal: 0x3b84, anchor: 0x3b4e, end: 0x1efec, entries: 5140, padding: 0xac4)
+    ]
 
     public static func prepare(kernel: Data, system: URL, restoreRAMDisk: URL? = nil) throws -> Result {
         let volume = try HFSPlusVolume(system)
@@ -35,10 +51,10 @@ public enum A6GuestAssets {
         var assets: [Asset] = []
         var hashes = Set<Data>()
         var amfid: [Data]?
-        // 13A344's qualified preparation needs only the edited cache's exact
+        // iOS 9's qualified preparation needs only the edited cache's exact
         // identity. Do not broaden that recipe to unrelated support binaries.
         let kernelHash = Preparer.sha256(kernel)
-        var selected = kernelHash == ios9KernelSHA256 ? [sharedCachePath] : paths
+        var selected = ios9Kernels[kernelHash] != nil ? [sharedCachePath] : paths
         if kernelHash == "bbc90ec2bd9ce1cc43c6a98b47d39348d63443b5d6c22293f23a1f43bebe4b46" {
             selected += try A6FirstBoot.preparedPaths(in: volume)
         }
@@ -257,8 +273,8 @@ public enum A6GuestAssets {
     /// entries and lookup instructions; move only expanded buckets into
     /// verified unused header space. Other kernels fail closed.
     static func registering(_ owned: Set<Data>, in kernel: Data) throws -> Data {
-        if Preparer.sha256(kernel) == ios9KernelSHA256 {
-            return try registeringIOS9(owned, in: kernel)
+        if let table = ios9Kernels[Preparer.sha256(kernel)] {
+            return try registeringIOS9(owned, in: kernel, table)
         }
         guard Preparer.sha256(kernel) == "bbc90ec2bd9ce1cc43c6a98b47d39348d63443b5d6c22293f23a1f43bebe4b46",
             !owned.isEmpty, owned.allSatisfy({ $0.count == 20 })
@@ -321,28 +337,28 @@ public enum A6GuestAssets {
         return result
     }
 
-    /// Native-qualified 13A344 cache-identity extension. As on 14G61, retain
+    /// Native-qualified iOS 9 cache-identity extension. As on 14G61, retain
     /// the stock suffix table and lookup instructions; expanded buckets use
     /// only verified unused header bytes. Unknown layouts fail closed.
-    private static func registeringIOS9(_ owned: Set<Data>, in kernel: Data) throws -> Data {
+    private static func registeringIOS9(_ owned: Set<Data>, in kernel: Data, _ table: IOS9Table) throws -> Data {
         guard !owned.isEmpty, owned.allSatisfy({ $0.count == 20 }) else {
             throw invalid("invalid iOS 9 asset inventory")
         }
-        let file = 0x70c000
-        let header = 0x6eb0
+        let file = table.file
+        let header = table.header
         let oldBase = header + 1024
-        let literal = 0x3bfc
-        let anchor = 0x3bc6
-        guard kernel.count >= file + 0x22000 else { throw invalid("truncated iOS 9 kernel") }
-        let original = kernel.subdata(in: file..<(file + 0x22000))
-        guard Preparer.sha256(original) == "7096ef21f4bfa88072c27ccebc0cb365a6b2d5b3d60caca5c7507f7332993e09",
+        let literal = table.literal
+        let anchor = table.anchor
+        guard kernel.count >= file + table.size else { throw invalid("truncated iOS 9 kernel") }
+        let original = kernel.subdata(in: file..<(file + table.size))
+        guard Preparer.sha256(original) == table.sha256,
             try number(original, literal) + anchor == oldBase
         else {
             throw invalid("iOS 9 native table layout differs")
         }
         let newBase = 0x450 + (oldBase - 0x450) % 19
         let delta = (oldBase - newBase) / 19
-        guard original[newBase..<0xb44].allSatisfy({ $0 == 0 }) else {
+        guard original[newBase..<table.padding].allSatisfy({ $0 == 0 }) else {
             throw invalid("iOS 9 header padding is in use")
         }
         var patched = original
@@ -354,7 +370,7 @@ public enum A6GuestAssets {
         for first in 0..<256 {
             let count = try number(original, header + first * 4, count: 2)
             let index = try number(original, header + first * 4 + 2, count: 2)
-            guard oldBase + (index + count) * 19 <= 0x1dfeb else {
+            guard oldBase + (index + count) * 19 <= table.end else {
                 throw invalid("iOS 9 bucket exceeds native table")
             }
             var entries: [Data] = []
@@ -373,7 +389,7 @@ public enum A6GuestAssets {
             } else {
                 entries.append(contentsOf: additions)
                 entries.sort(by: { $0.lexicographicallyPrecedes($1) })
-                guard entries.count <= 65535, cursor + entries.count * 19 <= 0xb44 else {
+                guard entries.count <= 65535, cursor + entries.count * 19 <= table.padding else {
                     throw invalid("iOS 9 expanded buckets exceed verified padding")
                 }
                 put(entries.count, header + first * 4, count: 2)
@@ -384,10 +400,10 @@ public enum A6GuestAssets {
                 }
             }
         }
-        guard native.count == 4921 else { throw invalid("iOS 9 native inventory differs") }
+        guard native.count == table.entries else { throw invalid("iOS 9 native inventory differs") }
         if owned.isSubset(of: native) { return kernel }
         put((newBase - anchor) & 0xffff_ffff, literal, count: 4)
-        guard patched[oldBase..<0x1dfeb] == original[oldBase..<0x1dfeb] else {
+        guard patched[oldBase..<table.end] == original[oldBase..<table.end] else {
             throw invalid("iOS 9 native suffix table changed")
         }
         for i in original.indices where patched[i] != original[i] {

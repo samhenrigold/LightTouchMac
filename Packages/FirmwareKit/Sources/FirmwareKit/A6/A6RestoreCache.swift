@@ -8,8 +8,13 @@ import Foundation
 /// Admit a temporary source-built worker which runs with the matching System
 /// frameworks; never substitute unavailable-result stubs or opaque cache data.
 public enum A6RestoreCache {
-    static let librarySHA256 = "fc7b1e5943df2119cd1f258c0f197e9795ff62ad3257f0d3d844f17c048cab77"
-    static let ios9LibrarySHA256 = "f8946c1cb5178fd031ffaee896355cb7f8cb150d01541312709abc0671a08074"
+    /// The restore RAM disk's own MobileGestalt library, by build.
+    static let libraries = [
+        "12A365": "fc7b1e5943df2119cd1f258c0f197e9795ff62ad3257f0d3d844f17c048cab77",
+        "13A344": "f8946c1cb5178fd031ffaee896355cb7f8cb150d01541312709abc0671a08074",
+        "13G36": "51d17e1430505169b27da7aba28c91aa7ff50d24d8bf9a0757fed235672573be",
+        "14G61": "869ca5ca3830a9d67076ff45e593a06362d9e988e3d805ece2cd479944c4f3f2"
+    ]
 
     public static func validate(plan: Data, originalLibrary: Data, helper: Data) throws {
         func invalid(_ reason: String) -> FirmwareError {
@@ -17,7 +22,7 @@ public enum A6RestoreCache {
         }
         guard let p = try PropertyListSerialization.propertyList(from: plan, format: nil) as? [String: Any],
             let build = p["Build"] as? String,
-            ["12A365", "13A344", "14G61"].contains(build),
+            let expected = libraries[build],
             let overrides = p["Overrides"] as? [String: Any], !overrides.isEmpty,
             overrides.count <= 32,
             overrides.values.allSatisfy({
@@ -30,12 +35,6 @@ public enum A6RestoreCache {
         else {
             throw invalid("unqualified build or invalid plan")
         }
-        let expected =
-            build == "12A365"
-            ? librarySHA256
-            : build == "13A344"
-                ? ios9LibrarySHA256
-                : "869ca5ca3830a9d67076ff45e593a06362d9e988e3d805ece2cd479944c4f3f2"
         guard Preparer.sha256(originalLibrary) == expected else {
             throw invalid("unrecognized original MobileGestalt library")
         }

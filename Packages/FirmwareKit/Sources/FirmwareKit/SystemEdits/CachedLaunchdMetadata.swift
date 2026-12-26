@@ -43,16 +43,22 @@ extension LaunchdCache {
         return padded
     }
 
-    /// 13A344's launchd uses the embedded metadata, rather than iOS 8's
+    /// The iPhone 5's iOS 9 shared caches (armv7s), by their UUID: where the launchd metadata is and its size.
+    static let ios9Caches: [String: (build: String, offset: Int, size: UInt32)] = [
+        "dda03c9de23b3ac2a6ef2494bc268106": ("13A344", 1_874_536, 439704),
+        "9b7ae89ba2da365fb0d8b77706b1260d": ("13G36", 341_585_652, 459019)
+    ]
+    static func isIOS9(_ v: any VolumeFiles) -> Bool {
+        let build = v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"] as? String
+        return ios9Caches.values.contains { $0.build == build }
+    }
+
+    /// iOS 9's launchd uses the embedded metadata, rather than iOS 8's
     /// standalone override. Preserve all headers, instructions and unrelated
     /// metadata. Refresh existing signature slots after the bounded edits.
     static func updatingCached(_ original: Data, jobs: [String: Data], removing: [String]) throws -> Data {
-        func invalid() -> FirmwareError { FirmwareError(.unsupported, "unrecognized 13A344 launchd shared cache") }
-        let uuid = Data([
-            0xdd, 0xa0, 0x3c, 0x9d, 0xe2, 0x3b, 0x3a, 0xc2,
-            0xa6, 0xef, 0x24, 0x94, 0xbc, 0x26, 0x81, 0x06
-        ])
-        guard original.count >= 112, original.subdata(in: 88..<104) == uuid,
+        func invalid() -> FirmwareError { FirmwareError(.unsupported, "unrecognized iOS 9 launchd shared cache") }
+        guard original.count >= 112, let known = ios9Caches[original.subdata(in: 88..<104).hexString],
             original[104] <= 1, original[105..<112].allSatisfy({ $0 == 0 })
         else { throw invalid() }
         let cache = try DyldSharedCache(data: original)
@@ -62,7 +68,7 @@ extension LaunchdCache {
         let header = original.subdata(in: image.headerOffset..<(image.headerOffset + 4096))
         guard let section = try MachO(header).segments.flatMap(\.sections).first(where: { $0.name == "__xpcd_cache" }),
             let offset = cache.fileOffset(of: UInt64(section.addr)),
-            section.size == 439704, offset == 1_874_536,
+            section.size == known.size, offset == known.offset,
             offset <= original.count - Int(section.size)
         else { throw invalid() }
         let range = offset..<(offset + Int(section.size))

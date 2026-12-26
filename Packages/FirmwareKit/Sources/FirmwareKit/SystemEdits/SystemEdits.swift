@@ -389,7 +389,7 @@ public enum SystemEdits {
                 let build =
                     v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"] as? String
                 let daemon =
-                    build == "14G61"
+                    build == "13G36" || build == "14G61"
                     ? "usr/libexec/mobileactivationd"
                     : "System/Library/PrivateFrameworks/MobileActivation.framework/Support/mobactivationd"
                 if o.nativeGestaltActivation, let build, let component = try? v.contents(at: daemon),

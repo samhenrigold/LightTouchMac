@@ -545,15 +545,15 @@ static bool hactivation_answer(const Image *m, size_t o, uint32_t va, Match *out
     return true;
 }
 static Match locate(const Image *m) {
-    Match result = {0};
-    unsigned count = 0;
+    Match result = {0}, forced = {0};
+    unsigned count = 0, answers = 0;
     for (size_t rel = 0; fits(rel, 8, m->text_size); rel += 2) {
         size_t o = m->text_off + rel;
         uint32_t va = m->text_va + (uint32_t)rel;
         Match answer = {0};
         if (m->a6 && hactivation_answer(m, o, va, &answer)) {
-            result = answer;
-            count++;
+            forced = answer;
+            answers++;
         }
         uint16_t cmp = u16(m->bytes + o), b = u16(m->bytes + o + 2);
         uint32_t after = 0, target = 0;
@@ -624,6 +624,12 @@ static Match locate(const Image *m) {
                 }
             }
         }
+    }
+    /* 6.1.x on the A5 and A6 has the shortcut as well as the answer it asks for (10B329, 10B350): the shortcut is the
+     * path every other board takes. The answer is for lockdownds without one. */
+    if (!count) {
+        result = forced;
+        count = answers;
     }
     if (count != 1)
         fail(count ? "ambiguous activation paths; file unchanged"

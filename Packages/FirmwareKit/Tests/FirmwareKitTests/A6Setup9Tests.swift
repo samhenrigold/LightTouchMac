@@ -31,10 +31,13 @@ struct A6Setup9Tests {
         #expect(local["LocationServices5Presented"] as? Bool == true)
         for key in [
             "ShouldRunKeychainSyncMiniBuddy", "ShouldRunMesaMiniBuddy", "ShouldRunPaymentMiniBuddy",
-            "ShouldRunDiagnosticsMiniBuddy"
+            "ShouldRunDiagnosticsMiniBuddy", "ShouldRunHSA2MiniBuddy"
         ] {
             #expect(local[key] as? Bool == false)
         }
+        // 9.3.5's Setup already asks for iOS 10's version: with 9 it says Hello again
+        let later = SystemEdits.finishedSetup(major: 9, language: "en", locale: "en_US", productVersion: "9.3.5")
+        #expect(later.first { $0.path == SystemEdits.purpleBuddy }?.keys["SetupVersion"] as? Int == 10)
     }
 
     @Test(

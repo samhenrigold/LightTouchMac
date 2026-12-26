@@ -106,7 +106,7 @@ extension SystemEdits {
                 buddy["AssistantPresented"] = true
                 buddy["Passcode4Presented"] = true
                 buddy["PBDiagnostics2Presented"] = true
-                buddy["SetupVersion"] = 9
+                buddy["SetupVersion"] = productVersion?.hasPrefix("9.3") == true ? 10 : 9
             }
             if major == 10 {
                 // 14G61's native BYBuddyIOSCurrentVersion is 10; its qualified
@@ -129,6 +129,7 @@ extension SystemEdits {
             if major == 9 {
                 buddyLocal["ShouldRunDiagnosticsMiniBuddy"] = false
                 buddyLocal["ShouldRunPaymentMiniBuddy"] = false
+                buddyLocal["ShouldRunHSA2MiniBuddy"] = false
             }
             off = [
                 (8...10).contains(major) ? "LocationServicesEnabledIn8.0" : "LocationServicesEnabledIn7.0":

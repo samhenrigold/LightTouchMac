@@ -230,6 +230,13 @@ int main(void) {
         save(p, d, sizeof d);
         assert(runa6(p, true));
         same(p, d, sizeof d);
+        /* 6.1.x on the A5 and A6 has the shortcut too: it is taken, and the answer left alone. */
+        memset(d + 0x280, 0, 42);
+        block(d, 0x100, 1);
+        save(p, d, sizeof d);
+        assert(!runa6(p, false));
+        put16(d + 0x102, 0xbf00);
+        same(p, d, sizeof d);
     }
     for (int isa = 0; isa < 3; isa++) {
         fixture(d, isa);

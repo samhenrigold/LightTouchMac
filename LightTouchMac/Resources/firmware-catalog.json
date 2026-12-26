@@ -11129,7 +11129,7 @@
   "version": "6.1.3",
   "build": "10B329",
   "released": "2013-03-19",
-  "status": "coming_soon",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -11744,7 +11744,7 @@
   "version": "6.1.4",
   "build": "10B350",
   "released": "2013-05-02",
-  "status": "coming_soon",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -12204,6 +12204,127 @@
     "file": "058-03478-362.dmg",
     "iv": "1e6191828ffe1d285aacc3546ca3124a",
     "key": "dd2b4d6f4ddc364157df5ad1c7e37083e41fbe2a69ded44ff4a516ed12984680"
+   }
+  },
+  "recipe": {
+   "name": "n42",
+   "version": 2,
+   "storage": "16g",
+   "system_mib": 3072,
+   "data_size": "partition",
+   "boot": "kboot",
+   "options": {
+    "ca_ogl": true
+   }
+  },
+  "emulator": {
+   "min_protocol": 1
+  },
+  "estimates": {
+   "prepared_bytes": 1503238554,
+   "peak_bytes": 9000000000,
+   "seconds": 200
+  }
+ },
+ {
+  "id": "n42ap-13G36",
+  "board": "n42ap",
+  "product_type": "iPhone5,2",
+  "version": "9.3.5",
+  "build": "13G36",
+  "released": "2016-08-25",
+  "status": "experimental",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS9.3.5/031-73646-20160825-6A30DE4E-6711-11E6-9738-343834D2D062/iPhone5,2_9.3.5_13G36_Restore.ipsw",
+   "sha1": "f3aca7ece247a03c93707ced44174f5ddedfc1b2",
+   "bytes": 1697843650
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8950x.img3",
+    "iv": "5b65c19f8a4b2645033e0435c1484b01",
+    "key": "b0bb92961a1bca0166b24c475e3b8d5da31891ed52c8023120bbe0ce8a819c9d"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8950x.img3",
+    "iv": "00345a18b940e9d402db2df790e4f758",
+    "key": "31d787ceab74a849ae08b0fd66a330f51b042cc45714965672f266f9c774dfc9"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8950x.img3",
+    "iv": "c49d27587c7ea280b276fe1e4e029def",
+    "key": "222d413e488715a320ce3c525e8018a0ba092f91dfe3d88c1673ef9b19e8443c"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8950x.img3",
+    "iv": "a9d393a99ecfb64470edbd35e0e641c5",
+    "key": "1b18c3260644e67744134a118642be92dd49c7c82adb4595e8ccd0f143a65c3c"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8950x.img3",
+    "iv": "a45f71bc69487b2b3f9fde91412a61f8",
+    "key": "7e5cd8e21f9787f1e407307a05fc2dd8500f50d3f7b9c0fb4db8fd212013e1eb"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8950x.img3",
+    "iv": "4fc776d92db40484cc0567ede674131f",
+    "key": "68809d7376e51077a320a8a17b51a83229f4c8a6488608173e43ad4e3211f1be"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n42ap.img3",
+    "iv": "f621863d4002cffc6ef72786e87c6592",
+    "key": "705c22c32fb291a07c160c1fc3b9ac27ba799c00a74a7a785f31d13b44561017"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "7fc0831a6d63c14b6370002ce4662033",
+    "key": "c41fdadce746fbf67f4892a954d3a33996fd01a90ce619e36f1fa428e18fcf60"
+   },
+   "iBEC": {
+    "file": "iBEC.n42.RELEASE.dfu",
+    "iv": "d1adff5c7aa50e532c035a79b90d5da6",
+    "key": "0513a558444019cb1ffc3b176ad70fd83882aed61007e11d759dc3cd53066f06"
+   },
+   "iBoot": {
+    "file": "iBoot.n42.RELEASE.img3",
+    "iv": "7d7d25b9f8d6d3ea15195f97f429e76e",
+    "key": "d958a3bfdf81fc24114183eec0c1a1e994723772129b5719efad04e504c06f08"
+   },
+   "iBSS": {
+    "file": "iBSS.n42.RELEASE.dfu",
+    "iv": "02cb95b9e89ab9330f1390d7bce54d54",
+    "key": "08f1756e61c6f68f66a302c830389830fb82ab1ee91d997d52badd2365b953c9"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n42",
+    "iv": "2f2b867f7968c97c8b4fc381d2515920",
+    "key": "980214739bc45b6e1dcade4216d65f6f3f72abee62adc33be92a5899137a3d8e"
+   },
+   "LLB": {
+    "file": "LLB.n42.RELEASE.img3",
+    "iv": "3df4bd052cdace734af34eeee67d2617",
+    "key": "f378980b601dc41194372d70a8bd4a319339c88ba6cb0c6a9c38d0b420442287"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "d75ced6cddbb430d62fe54e3dcc91b62",
+    "key": "7dfe94f3f33a9970bc95c1565882d09cc75619937d87f543998beb285c7671d2"
+   },
+   "RestoreRamDisk": {
+    "file": "058-49199-036.dmg",
+    "iv": "3cdac6e72bdcc6aa2c5cc066267e9549",
+    "key": "ae0a23ed91c8425d9239b92635cb1274dd4447115b61dd6c164812afc771ed7c"
+   },
+   "rootfs": {
+    "file": "058-49065-036.dmg",
+    "key": "c1e95d290fffe973f1ff4880137b7b2fa41f8d04a18803a1ad1d6d74db5c20d8ea9c93fd"
+   },
+   "UpdateRamDisk": {
+    "file": "058-48920-036.dmg",
+    "iv": "068844893d7601074cbdf700a03192a0",
+    "key": "26cb618c1b050aa558111ef99c1dfb934cc734f0e1e95020d4ce61a4a9151e17"
    }
   },
   "recipe": {
