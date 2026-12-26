@@ -8,9 +8,11 @@ import Testing
 extension SharedState {
     /// The Files browser's listing (LightTouchServices/Engine/AFC.swift files(in:)) over the fake libimobiledevice: an
     /// entry whose file info isn't found is left out, as iPhone OS 1.x's afcd answers for /mach, a link to the
-    /// mach_kernel the device doesn't ship, when afc2 lists "/".
+    /// mach_kernel the device doesn't ship, when afc2 lists "/"; so is one iOS 8 and later refuse to describe, the
+    /// container manager's own file in every app's container.
     @Suite struct EngineDanglingLinkTests {
-        @Test func aLinkToNothingIsLeftOutOfTheListing() async throws {
+        @Test(arguments: [AFC_E_OBJECT_NOT_FOUND, AFC_E_PERM_DENIED])
+        func anEntryWithoutFileInfoIsLeftOutOfTheListing(answer: afc_error_t) async throws {
             let saved = (IMDFake.ideviceNew, IMDFake.afcClientNew, IMDFake.afcReadDirectory, IMDFake.afcFileInfo)
             defer { (IMDFake.ideviceNew, IMDFake.afcClientNew, IMDFake.afcReadDirectory, IMDFake.afcFileInfo) = saved }
             Attachment.install()
@@ -30,7 +32,7 @@ extension SharedState {
                 return AFC_E_SUCCESS
             }
             IMDFake.afcFileInfo = { _, p, out in
-                guard String(cString: p!) != "mach" else { return AFC_E_OBJECT_NOT_FOUND }
+                guard String(cString: p!) != "mach" else { return answer }
                 out?.pointee = strings(["st_ifmt", "S_IFDIR"])
                 return AFC_E_SUCCESS
             }

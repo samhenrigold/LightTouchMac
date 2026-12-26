@@ -268,7 +268,9 @@ extension DeviceServices {
                 let rc = afc_get_file_info(client, child, &values)
                 // Gone since the listing, or a link to nothing: 1.x's afcd stats through links, and every 1.x root
                 // has /mach -> mach_kernel, which the device doesn't ship, so afc2 couldn't list "/" at all.
-                if rc == AFC_E_OBJECT_NOT_FOUND { continue }
+                // Or one the guest won't describe: from iOS 8 every app container's root has a
+                // .com.apple.mobile_container_manager.metadata.plist, which house_arrest's sandbox denies it.
+                if rc == AFC_E_OBJECT_NOT_FOUND || rc == AFC_E_PERM_DENIED { continue }
                 guard rc.ok, let values else { throw DeviceError.afc(.init(code: rc.code)) }
                 defer { _ = afc_dictionary_free(values) }
                 var metadata: [String: String] = [:]
