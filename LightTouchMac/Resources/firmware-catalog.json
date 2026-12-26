@@ -11123,6 +11123,621 @@
   "estimates": {"prepared_bytes": 1905891738, "peak_bytes": 4604616680, "seconds": 90}
  },
  {
+  "id": "n42ap-10A405",
+  "board": "n42ap",
+  "product_type": "iPhone5,2",
+  "version": "6.0",
+  "build": "10A405",
+  "released": "2012-09-21",
+  "status": "experimental",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS6/Restore/041-7171.20120919.doJ1e/iPhone5,2_6.0_10A405_Restore.ipsw",
+   "sha1": "bd86f460ffcb0a7d198ab1db591335e832593dc1",
+   "bytes": 1030868962
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x.s5l8950x.img3",
+    "iv": "5458f2dce1333bfc5e0bd1aae814f089",
+    "key": "a64a7e657f574100abef63a64101b076d67394b08d4ce99ef6f99b88cba629c0"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x.s5l8950x.img3",
+    "iv": "1d3280e52ec4026da63f9552797d8ad3",
+    "key": "ff4b7b48abcd347f0d9abd8fcd1769a133a47fa8c323e2e85494fa26eb9bb786"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x.s5l8950x.img3",
+    "iv": "871ee607f1ea2096ff8ae47a1b23fcc8",
+    "key": "a99aa3fc6f382fa7c61ae9eb6f5137ad5e5c544895df44f59958d4955353aa9a"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x.s5l8950x.img3",
+    "iv": "f4f58e47c2d99dae18eca67ef0c443f4",
+    "key": "a52a6c89ae5362e205cb0cac01697d069d87d93cbf13b85b8b8ea5065bff928d"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x.s5l8950x.img3",
+    "iv": "af42e66c6ace7292e8aeabd9fe5bd5a4",
+    "key": "d24c85ba35ca99111113f25bbb84d4c025670b497e6adf2983ad4412a45d8078"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x.s5l8950x.img3",
+    "iv": "3b6ddc5a5e9744cce669c31bd59f01b4",
+    "key": "4f1a0907faed1af6a25ef3dbaa9567fedcd6580bd03a866ea6f51f9923be02e2"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n42ap.img3",
+    "iv": "ed55f52a765a12b675c04000eeac5a23",
+    "key": "96b128e7b2262a3da38209a2bd00851a97e217483c5a47d24cbff331d3a3b903"
+   },
+   "GlyphCharging": {
+    "file": "glyphcharging@2x.s5l8950x.img3",
+    "iv": "f26eed21bce1ba8d231de20551c1ff5d",
+    "key": "5d9b8a10d4d6298f57e02ad98dc1bcb79053335c4226ce1f3e92fecd8c46f5f7"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x.s5l8950x.img3",
+    "iv": "5d4a31ebd9a3c497782b237a64158751",
+    "key": "8e8354a101a8609cc90c6c9d2f95226cea7f50abfa2e0415dc44318a3815058f"
+   },
+   "iBEC": {
+    "file": "iBEC.n42ap.RELEASE.dfu",
+    "iv": "e0e779d7b6a0d2e08f5cdce3d9fe0261",
+    "key": "837af1be9405f362e1d7d46dc39032971005c9ae7eddf48f139e49e9e203a4bf"
+   },
+   "iBoot": {
+    "file": "iBoot.n42ap.RELEASE.img3",
+    "iv": "87ac80843ec14b0340170729a3232f42",
+    "key": "2b755c7222f27d0e3e84f10d19eb98a8dc8d2d05f4be67d3f31bec1a5b8f9bb3"
+   },
+   "iBSS": {
+    "file": "iBSS.n42ap.RELEASE.dfu",
+    "iv": "1e8e163389e73064096950c3e9a511af",
+    "key": "4dc9623f604ed09dd0d92eabab7f960534bf71df9d9c575a1c69a9c994b231d8"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n42",
+    "iv": "2dbea4c65d1988f491fe777325e4fd41",
+    "key": "827a9388f026985054343b2c09eda78d82afb61c90de11c360c3275fea126ba7"
+   },
+   "LLB": {
+    "file": "LLB.n42ap.RELEASE.img3",
+    "iv": "3e1ce6ae9fac52fed7576f7824146545",
+    "key": "224589f162bc31b34d61b7d02539829b91e890e1793a72b0a61a77dd0f81be41"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@1136~iphone.s5l8950x.img3",
+    "iv": "27d0a34c2e5540497e994d13670eab75",
+    "key": "b834576f5f21ce3dfa1e14795e99a6672213e72b99a72f1600113b8b0fc11bc8"
+   },
+   "RestoreRamDisk": {
+    "file": "038-6463-002.dmg",
+    "iv": "0134ed5be7c03cefa7f64b6efd680c2f",
+    "key": "ee79936acaab7c59cf7c34dc1338a7ab75e85fe9040a72597d3cd28dc4c5ce19"
+   },
+   "rootfs": {
+    "file": "038-6488-002.dmg",
+    "key": "38c040cba2b2c23d4096fdb57512fa78455f0a9521d4160641afb456fe87c246b27aed2d"
+   },
+   "UpdateRamDisk": {
+    "file": "038-6466-002.dmg",
+    "iv": "3487060588c41401e42435e7d2827f2b",
+    "key": "cb1fa272d497cd5c2e80272d734e60a2741984f74d5fcfa9889c307b082c8eb0"
+   }
+  },
+  "recipe": {
+   "name": "n42",
+   "version": 2,
+   "storage": "16g",
+   "system_mib": 3072,
+   "data_size": "partition",
+   "boot": "kboot",
+   "options": {
+    "ca_ogl": true
+   }
+  },
+  "emulator": {
+   "min_protocol": 1
+  },
+  "estimates": {
+   "prepared_bytes": 1503238554,
+   "peak_bytes": 9000000000,
+   "seconds": 90
+  }
+ },
+ {
+  "id": "n42ap-10B350",
+  "board": "n42ap",
+  "product_type": "iPhone5,2",
+  "version": "6.1.4",
+  "build": "10B350",
+  "released": "2013-05-02",
+  "status": "coming_soon",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS6.1/091-3423.20130502.Tr3Lz/iPhone5,2_6.1.4_10B350_Restore.ipsw",
+   "sha1": "5afaa5f085d19595d0884c2662a954d61b1a627e",
+   "bytes": 1037923480
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x.s5l8950x.img3",
+    "iv": "e3bc620448124e5853d679496b7fa43d",
+    "key": "db6eed02d1c5f5be50692e8fd5905b12f435dbe2a349d2afa7548e3667ec6e7b"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x.s5l8950x.img3",
+    "iv": "b885d909a42b6c02e2e7cda435efa2db",
+    "key": "a42e326764f3659a78472d79ff2a4ddd2693981b5a1ba15b257fa88448ca462d"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x.s5l8950x.img3",
+    "iv": "d7910399e645310d225e35d05c638d73",
+    "key": "8f821b54b1cb35c6bbd77f530bf3ba2224675d1eeafd911107c20b88740d79a4"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x.s5l8950x.img3",
+    "iv": "e085ca601d5fd53085e2e6b618b576b1",
+    "key": "91f52463e168dd5f252dd1aa6f701753c2fbcccca7ad01eabf72c5b8ae105062"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x.s5l8950x.img3",
+    "iv": "647cde0390e4c158d55c680c0112641f",
+    "key": "25daa02f2b7d93e818c87e46be71392d1b59042440c23cfc0d79b15e65a662be"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x.s5l8950x.img3",
+    "iv": "6e7d0681bc3d1e8b29af934abc1e44ca",
+    "key": "c82987ea4190e4811a18ca5a274e9f761b19ace8fe38d7e9b05c62f0fdbd70d0"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n42ap.img3",
+    "iv": "1adb3f1311009f60038141037721516f",
+    "key": "6ed29ef3f496b4d766cc73d2c4ab8deb37af0aec2b6bee9ec9d41edf4dcdad57"
+   },
+   "GlyphCharging": {
+    "file": "glyphcharging@2x.s5l8950x.img3",
+    "iv": "445f05a0952972cc41118b716021b29d",
+    "key": "96be205369c4342964ca9ae7b2ed008b6b1eff13a946afab7bb4a0c64703f59d"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x.s5l8950x.img3",
+    "iv": "ee0b7ad0ea769e8a626ec09de7d15ecb",
+    "key": "d94063f2450400b3177df8f7cd3ad5840b5f0b5dd08472aa64e7c08857e344fa"
+   },
+   "iBEC": {
+    "file": "iBEC.n42ap.RELEASE.dfu",
+    "iv": "3bc6c9a06b39dd9c84a571a4eddf2594",
+    "key": "92291a2c5623b0b3656fec02375e73cb607b28ab508fc18417b7b66e73fff137"
+   },
+   "iBoot": {
+    "file": "iBoot.n42ap.RELEASE.img3",
+    "iv": "c13c3705190682c2d4253ecea7910c56",
+    "key": "f0943a042103e899250e62043ce8a7d24a446eac77366fcdc12cd21a28828af9"
+   },
+   "iBSS": {
+    "file": "iBSS.n42ap.RELEASE.dfu",
+    "iv": "b213c5e7ea60235bf85cc555d3ca9b9c",
+    "key": "a7863aee09a20bbfd2829afd2d2967271e4b28db73a8da68e7ed396cd37624a4"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n42",
+    "iv": "360be822488daef816a2e78ad9119c9f",
+    "key": "05727b3d40dc0fc6e309e67f737e26031591a9e54adf62b1d74a4a75eaccf9fb"
+   },
+   "LLB": {
+    "file": "LLB.n42ap.RELEASE.img3",
+    "iv": "cba8d5fa42c6d93eb8b637aec4aceeb2",
+    "key": "564fdd1dee6836a713dd2fa4756ad6424ac3f07dbe35137a28a7bb2bba882efb"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@1136~iphone.s5l8950x.img3",
+    "iv": "d422c044ca94ed9af4ca0433c9c29f76",
+    "key": "22be93978127592b5a792735c37ba20e4d93195e8f00748aee2c295a4cf08200"
+   },
+   "RestoreRamDisk": {
+    "file": "048-2930-001.dmg",
+    "iv": "10e7926c1cce7bbdfb0ec956ef4c1768",
+    "key": "a31d81fdcdb6645edea8b5152702bdf92b5df273a1b377e62c9b3273f43d8cb9"
+   },
+   "rootfs": {
+    "file": "048-2944-001.dmg",
+    "key": "26636364204d5705d7aace7293e740616323eae2fd6c2d5aa7915b2ce7b22fa4ad8f7669"
+   },
+   "UpdateRamDisk": {
+    "file": "048-2891-001.dmg",
+    "iv": "d07c550c0820305d96ca91403763de98",
+    "key": "49975f9f8c82b4ee5ff617da125d92701b8515930f72763cfe679c0c6f4a2c55"
+   }
+  },
+  "recipe": {
+   "name": "n42",
+   "version": 2,
+   "storage": "16g",
+   "system_mib": 3072,
+   "data_size": "partition",
+   "boot": "kboot",
+   "options": {
+    "ca_ogl": true
+   }
+  },
+  "emulator": {
+   "min_protocol": 1
+  },
+  "estimates": {
+   "prepared_bytes": 1503238554,
+   "peak_bytes": 9000000000,
+   "seconds": 600
+  }
+ },
+ {
+  "id": "n42ap-11A465",
+  "board": "n42ap",
+  "product_type": "iPhone5,2",
+  "version": "7.0",
+  "build": "11A465",
+  "released": "2013-09-18",
+  "status": "experimental",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS7/091-9475.20130918.9Fu45/iPhone5,2_7.0_11A465_Restore.ipsw",
+   "sha1": "137e2031a4c03b5da2e05bf33b2741883131371c",
+   "bytes": 1324088264
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8950x.img3",
+    "iv": "39347e67b48ff81d1c7dbe0a23e06479",
+    "key": "be830b634d8dfc4cbb001df67b8797c7fb078dd3e7b997d4f8724cce9e00c5ee"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8950x.img3",
+    "iv": "547af40ea8614f0e474d96e7c51ceaf6",
+    "key": "77a8a4e5114cf6201cc5dba29924f3e9580f48cd4263ea4800d14d502a13a29c"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8950x.img3",
+    "iv": "89f8c3492b3678310fb35c105dc62ccd",
+    "key": "3bd7ddf91350554c0d88a14d6dbf1b8c9efa471bca67846d9cb31aafa1bcbd54"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8950x.img3",
+    "iv": "5c78f004fd3e6b1877a7c9ba3a6cfc98",
+    "key": "bf960ad8167b7f0fc04cb2e38ef698e9646e749ca749329c8a80535579d80fee"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8950x.img3",
+    "iv": "0e8aada640c642f357440d1ce5d656a1",
+    "key": "04c9a0ff5ae4450bd0e4c387ed9bb13237856b46d2168b032a8f6514c4555251"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8950x.img3",
+    "iv": "7a6d80c9ae46bd69906e36c83fee58b2",
+    "key": "d05224f63fb52989e9692cb977c460277d99e18c569a0535accb330424bf93dc"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n42ap.img3",
+    "iv": "1530845e01f08ab122b3e74d1635d7ae",
+    "key": "b63a9897f8301d28ea0db1c8e6c30e45240581881e362735deb82dc5166e3acf"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "9513196b8bc418cb844f04e6d9866d29",
+    "key": "2a7f7b7f7665d61f7383a6526a6bcf4bd98f9601cfd51686a9c02ead7f81ecd1"
+   },
+   "iBEC": {
+    "file": "iBEC.n42ap.RELEASE.dfu",
+    "iv": "7da6b09741820594def19ded0018ea4a",
+    "key": "66492e30f186fb1bba6042f6558bbad832e25c338f5ad8bb12ffb86a7e2e6c0a"
+   },
+   "iBoot": {
+    "file": "iBoot.n42ap.RELEASE.img3",
+    "iv": "eafb2c963f6d05cc40b1146abd2e7856",
+    "key": "2a60116e0f4c6ef3f7773f2f32ae045c665acad5956f285da035b9f34b794e85"
+   },
+   "iBSS": {
+    "file": "iBSS.n42ap.RELEASE.dfu",
+    "iv": "4a3ed8a8cf9d8714c872370a591659ea",
+    "key": "572313e3342986c01550809c66be42d8ad970a0f12343ff6cb500ad1dca9d514"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n42",
+    "iv": "b94be35b45f98368c080c701d5fb039b",
+    "key": "4d9d02ca18239aafef01fbb642a1dd362b77f00ed0a7aed60c7eef569eeeccf2"
+   },
+   "LLB": {
+    "file": "LLB.n42ap.RELEASE.img3",
+    "iv": "5c55472e0d844261c2112072cb64ca85",
+    "key": "9013c52afafb44ab7e576e29c86495e8f913e5e38ccc37b1d28955b98fbe9e77"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "ab05e9df7f7335f66e3d1999fd47a9dc",
+    "key": "45fa741309ee6a875eea7d46bd4f4695c2de1688e067c7ed21731874dd94a377"
+   },
+   "RestoreRamDisk": {
+    "file": "038-3474-250.dmg",
+    "iv": "a69cfdd6d439dca235399203493ae4ff",
+    "key": "72f37a03216f8594ea0d6f21238f417d101a5828e2fedfbc13cab7a0bdbd0f7c"
+   },
+   "rootfs": {
+    "file": "038-4014-394.dmg",
+    "key": "e36c8b97a6992d0c0f2d8076de29247bf076c52365efe1c3b983645a61ce1cc84e99adde"
+   },
+   "UpdateRamDisk": {
+    "file": "038-3394-250.dmg",
+    "iv": "3912223fa0b5bd3f3dc369cadbe2b4e9",
+    "key": "07e3f775954b973b3d4ea60555cfbf873ccf8d132bd81e2a6696aa62bb9b1165"
+   }
+  },
+  "recipe": {
+   "name": "n42",
+   "version": 2,
+   "storage": "16g",
+   "system_mib": 3072,
+   "data_size": "partition",
+   "boot": "kboot",
+   "options": {
+    "ca_ogl": true
+   }
+  },
+  "emulator": {
+   "min_protocol": 1
+  },
+  "estimates": {
+   "prepared_bytes": 1503238554,
+   "peak_bytes": 9000000000,
+   "seconds": 180
+  }
+ },
+ {
+  "id": "n42ap-12A365",
+  "board": "n42ap",
+  "product_type": "iPhone5,2",
+  "version": "8.0",
+  "build": "12A365",
+  "released": "2014-09-17",
+  "status": "experimental",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS8/031-05524.20140917.0wBls/iPhone5,2_8.0_12A365_Restore.ipsw",
+   "sha1": "f0b620101c07a0720bfa16780869b1c47eb3aa41",
+   "bytes": 1784051773
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8950x.img3",
+    "iv": "bc3ca1ca6b0e63c44a395f3d6a4b5d65",
+    "key": "7343497d98d47c7aef9b5f973f86a0ac780278c51a3c61ed8d7ee19c9838f684"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8950x.img3",
+    "iv": "433a7d7e7751046d8de64c1493714668",
+    "key": "fecc2823f76c3ec46c73b6d6fe197f4417f079693d2968ca8e0a9a37cb2775c3"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8950x.img3",
+    "iv": "861f5ed7f0178df5b3d48ea2494ef64e",
+    "key": "73b1bb893aca0bce39df7a0ac2aa565ccbb5e125eadd4e5f59269b4e0b49a16e"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8950x.img3",
+    "iv": "d30e01544bcd6c2633b96752a2efd4a9",
+    "key": "67a737c697b39e81abeff63d5afed33bace81e17ec48d989311460bb429170e5"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8950x.img3",
+    "iv": "70698bf7a23b6eaadabd439c445ad6c2",
+    "key": "0ea8607dfc612017520abf6ca41b186d5fc53e56190c8037e13f92bec8ebb3e0"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8950x.img3",
+    "iv": "d777b2354b9227ca5e0061d7b756c857",
+    "key": "41b65c0619f750a5e5245cb32fa28a9dcf5108e6a98af9064e3bae774a47ceca"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n42ap.img3",
+    "iv": "073683c222024eda63eaa5661dd41c89",
+    "key": "bf1af1dd109ad34e89a68fd3f069f3757734bcf37c1ea42610f9c47a6db664c6"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "e8816488765cfec4ff161076d4614626",
+    "key": "d0fb9ead2c158ffb0ce5e00a622641e5f5d55cfea6cd5771849048047847705f"
+   },
+   "iBEC": {
+    "file": "iBEC.n42.RELEASE.dfu",
+    "iv": "55decba896ab2f76462ee1cc7be29d9c",
+    "key": "3851fa160491b624dec8babc05bb7cde9c2ca34af7dbcba9e0daccbe03d9e9b9"
+   },
+   "iBoot": {
+    "file": "iBoot.n42.RELEASE.img3",
+    "iv": "7c21dde30b56a52a119ae3cb4d831f1e",
+    "key": "a111fa5fd2fc6ea6864e67c548e2f7438c4d58a01f7ca12c407f14d0d1b7bbd3"
+   },
+   "iBSS": {
+    "file": "iBSS.n42.RELEASE.dfu",
+    "iv": "200a7c00ae435ae5745e303cb204457f",
+    "key": "0ea2bc36f95a41cefc61cfdba7f455a82be6ea16a1340726f51f00304547e480"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n42",
+    "iv": "a7254cfc19ffcdaa6b26a477b8c0ef32",
+    "key": "683ea3cc0eabfeec82d79aa0da1aff8d62105807d3e52a86861173ebdd3ad492"
+   },
+   "LLB": {
+    "file": "LLB.n42.RELEASE.img3",
+    "iv": "1cd43c8fbc63abd7bd7c1fc94c3827b9",
+    "key": "fe6a2cd13060e2041b1b78347174f6f9cb851c1c0911045490b0c918c9eb0001"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "933d4002e519845cc250a3392769d096",
+    "key": "bcbc59c175f6500cca6c73501d601ebab251ab8f04b3dce66d508901ec10aeee"
+   },
+   "RestoreRamDisk": {
+    "file": "058-04628-035.dmg",
+    "iv": "08d9022873e25cce313e858d55a7c1c6",
+    "key": "4b1b053532821181c85efdef4a4eae330d604cfff621e9c06fa9ae63a1ecabba"
+   },
+   "rootfs": {
+    "file": "058-04813-035.dmg",
+    "key": "71ba318c41f7054b9b397d3fce56ea1c35204d650a91288c80836c0554d1f7795efd523a"
+   },
+   "UpdateRamDisk": {
+    "file": "058-04719-035.dmg",
+    "iv": "6b6402fcc8ce9a5aa344d6a893ddb211",
+    "key": "2b686d91473fd7d5dbca89feba40695fbb1832826983dfbad6a5cd39a8b97d20"
+   }
+  },
+  "recipe": {
+   "name": "n42",
+   "version": 2,
+   "storage": "16g",
+   "system_mib": 3072,
+   "data_size": "partition",
+   "boot": "kboot",
+   "options": {
+    "ca_ogl": true
+   }
+  },
+  "emulator": {
+   "min_protocol": 1
+  },
+  "estimates": {
+   "prepared_bytes": 1503238554,
+   "peak_bytes": 9000000000,
+   "seconds": 190
+  }
+ },
+ {
+  "id": "n42ap-13A344",
+  "board": "n42ap",
+  "product_type": "iPhone5,2",
+  "version": "9.0",
+  "build": "13A344",
+  "released": "2015-09-16",
+  "status": "experimental",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios9/058-23601-20150916-2D01837A-5678-11E5-97A2-F9F76CA99CB1/iPhone5,2_9.0_13A344_Restore.ipsw",
+   "sha1": "af4c09246e226d8c7008ef48193416a44c9f8614",
+   "bytes": 1658744414
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8950x.img3",
+    "iv": "ffa75ed41e594e84e75d02cc77236651",
+    "key": "1c3c32275bf4232fa58a67f72606a627b4b48774e6a9f1efa7326e6bd5e2626b"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8950x.img3",
+    "iv": "215d639217ed7196232cae4f85f08420",
+    "key": "c3b82f948250b4d9555e2502f86c4fe094bd88768c87c52cb3551a3523ac63d1"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8950x.img3",
+    "iv": "03ca866c847ed639cee9d577d78d3688",
+    "key": "751d766f40d0083f53b27a3997bbaee5664c1cb5f8eeee088bea5e1be8e922ba"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8950x.img3",
+    "iv": "1455ef4edf43920db8bae1f15daf792d",
+    "key": "e38f30795962a95bc56e4ce540016affae0ee8e36eb32c7a42c7fed64e5ae098"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8950x.img3",
+    "iv": "34651858fc2cfcf4b15673f88ff943d1",
+    "key": "71a502a857af1602db2235a056697d23ecc7b287d88205af3beb8680351e5b07"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8950x.img3",
+    "iv": "6c5c9d8fc0f1488381ee096b66bdb12d",
+    "key": "0079dbac416d0c615acb9164573838311cd6d568355c3b4c3f5a38517027a157"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n42ap.img3",
+    "iv": "3a91de7e4628baaac64e3ece33d512b9",
+    "key": "37647ad6288ebb750449954648acb3604f7c24be9d089f840aa59529c84019d1"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "8f26cf094e256bfd8ab95b05f1fbe540",
+    "key": "2d1b3d0d831200d488ab30ca00f7aa4e7326747bbf0d3ace5d7ab2660035c6d7"
+   },
+   "iBEC": {
+    "file": "iBEC.n42.RELEASE.dfu",
+    "iv": "437404a5b4165e635187a4e4b73a148b",
+    "key": "85cb205cd551442e629ffb267708c5eafe5642c845d46becf7dc5ef5f6244ca4"
+   },
+   "iBoot": {
+    "file": "iBoot.n42.RELEASE.img3",
+    "iv": "547e2505ec2c8b0517fad1d308b6abc8",
+    "key": "8667fe328a7dd41fde7dd8b34919718b99143638679c82431a621bb2143ea078"
+   },
+   "iBSS": {
+    "file": "iBSS.n42.RELEASE.dfu",
+    "iv": "f47771607eb9761ee4d62bfde4853afd",
+    "key": "a28a482dedea0079f79b19c0b77b8eca2f64371fed61bdd726dc6c5af6560758"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n42",
+    "iv": "51e771501d7f6fc95de3d789cf87bdf7",
+    "key": "00271f76c9e0728ed7b3cdb13c4ad4b7889b8fc59b42486d4aa068a48429277a"
+   },
+   "LLB": {
+    "file": "LLB.n42.RELEASE.img3",
+    "iv": "2a2c8db6a4a5dc9af814f6400983f729",
+    "key": "f347e10c50e7f480ac67446ac7767153142d5f39566110bd975e0330af56a58d"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "db942e0a0aaccc0c3422c3aa71441049",
+    "key": "e895e4ea838f19237c31cb84cd0a5b4aecb2b470120e147cb102f86e0b7e477c"
+   },
+   "RestoreRamDisk": {
+    "file": "058-03706-363.dmg",
+    "iv": "2feeecb321c7ae10307e5c268e427d71",
+    "key": "520af67fc9e11360df3af4cfca79a406fe8e0bd365898fda89ddece7b65b86dc"
+   },
+   "rootfs": {
+    "file": "058-07912-297.dmg",
+    "key": "9f7d72d87c827f616dd4b54f4747e3c3eb48206f1554ffc473e337faaff7024e02f3108e"
+   },
+   "UpdateRamDisk": {
+    "file": "058-03478-362.dmg",
+    "iv": "1e6191828ffe1d285aacc3546ca3124a",
+    "key": "dd2b4d6f4ddc364157df5ad1c7e37083e41fbe2a69ded44ff4a516ed12984680"
+   }
+  },
+  "recipe": {
+   "name": "n42",
+   "version": 2,
+   "storage": "16g",
+   "system_mib": 3072,
+   "data_size": "partition",
+   "boot": "kboot",
+   "options": {
+    "ca_ogl": true
+   }
+  },
+  "emulator": {
+   "min_protocol": 1
+  },
+  "estimates": {
+   "prepared_bytes": 1503238554,
+   "peak_bytes": 9000000000,
+   "seconds": 200
+  }
+ },
+ {
   "id": "n42ap-14G61",
   "board": "n42ap",
   "product_type": "iPhone5,2",

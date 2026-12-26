@@ -20,8 +20,9 @@ final class N42Board: Board {
     let keybagStep = "Creating the data-protection keybag"
     let dataProtection = false
     /// The first normal boot, run here: iOS's data migration (a progress bar under the logo) takes minutes in the
-    /// emulator, past the app's boot budget, so the device's first Start would read as a failed boot.
-    let needsSeal = true
+    /// emulator, past the app's boot budget, so the device's first Start would read as a failed boot. iOS 6 is at its
+    /// Home screen within half a minute of its first boot, and never prints firstBootDone.
+    let needsSeal: Bool
     let shipped = ["kboot.bin"]
     static let restoreStep = "Restoring the flash"
     /// What check() requires in --guest-tools besides the volumes' helpers.
@@ -49,6 +50,11 @@ final class N42Board: Board {
     init(_ o: Preparer.Options) throws {
         guard let recipe = o.entry.recipe else { throw FirmwareError(.unsupported, "\(o.entry.id): no recipe") }
         self.recipe = recipe
+        needsSeal = Self.needsSeal(version: o.entry.version)
+    }
+
+    static func needsSeal(version: String) -> Bool {
+        (version.split(separator: ".").first.flatMap { Int($0) } ?? 0) >= 10
     }
 
     func check(_ c: Recipe.Context) throws {

@@ -24,6 +24,14 @@ public enum A6GuestAssets {
 
     public static func prepare(kernel: Data, system: URL, restoreRAMDisk: URL? = nil) throws -> Result {
         let volume = try HFSPlusVolume(system)
+        // Through iOS 8 the kernel runs our ad-hoc files on the boot-args alone (cs_enforcement_disable,
+        // amfi_get_out_of_my_way); from iOS 9 it must have their hashes.
+        let version = try PropertyListSerialization.propertyList(
+            from: volume.contents(volume.record(at: "System/Library/CoreServices/SystemVersion.plist")), format: nil)
+        guard let product = (version as? [String: Any])?["ProductVersion"] as? String,
+            let major = product.split(separator: ".").first.flatMap({ Int($0) })
+        else { throw invalid("no system version") }
+        if major < 9 { return Result(kernel: kernel, assets: []) }
         var assets: [Asset] = []
         var hashes = Set<Data>()
         var amfid: [Data]?

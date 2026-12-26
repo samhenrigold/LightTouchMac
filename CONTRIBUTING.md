@@ -142,7 +142,7 @@ A release is an Xcode archive made by `scripts/ship`; nothing edits the bundle a
    built-in iPod, which `sessions single` (tests/sessions) boots through the bundled helper, dylib, services worker
    and usbmuxd, and the prepare matrix: the bundled `firmwarekit create`, with its default helper and guest tools,
    prepares one firmware per preparation route (`Packages/ReleaseChecks/boots.json`: n45ap-4A102, n72ap-7E18,
-   k48ap-7B500, n90ap-8A293, n88ap-10B500; two at a time) and each is booted the same way.
+   k48ap-7B500, n90ap-8A293, n88ap-10B500, n42ap-10A405; two at a time) and each is booted the same way.
 
    Then Amore makes an unsigned DMG of the stapled app (`--skip-notarization`), which is signed with the app's own
    Developer ID identity (or `LTM_SIGN_IDENTITY`), notarized, stapled, checked by Gatekeeper and uploaded as a draft

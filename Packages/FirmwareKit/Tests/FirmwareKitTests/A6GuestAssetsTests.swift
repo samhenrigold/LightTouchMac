@@ -4,6 +4,34 @@ import Testing
 @testable import FirmwareKit
 
 struct A6GuestAssetsTests {
+    /// Below iOS 9 the kernel is left alone (any kernel: 6.x's has no table we know); from 9 an unknown one is refused.
+    @Test(arguments: [("6.1.4", false), ("8.0", false), ("9.0", true), ("10.3.4", true)])
+    func onlyIOS9AndLaterNeedTheTrustTable(version: String, needed: Bool) throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let system = folder.appendingPathComponent("system.img")
+        try HFSPlusWriter.makeHFS(system, size: 8 << 20, name: "System", journaled: false)
+        let writer = try HFSPlusWriter(system)
+        try writer.makeDirectory("System/Library/CoreServices", mode: 0o755)
+        try writer.put(
+            PropertyListSerialization.data(fromPropertyList: ["ProductVersion": version], format: .xml, options: 0),
+            at: "System/Library/CoreServices/SystemVersion.plist", mode: 0o644)
+        try writer.close()
+        let kernel = Data("a kernel".utf8)
+        if needed {
+            #expect(throws: (any Error).self) { try A6GuestAssets.prepare(kernel: kernel, system: system) }
+        } else {
+            let result = try A6GuestAssets.prepare(kernel: kernel, system: system)
+            #expect(result.kernel == kernel && result.assets.isEmpty)
+        }
+    }
+
+    @Test func onlyIOS10RunsItsMigrationInPreparation() {
+        #expect(["6.0", "6.1.4", "9.0"].allSatisfy { !N42Board.needsSeal(version: $0) })
+        #expect(N42Board.needsSeal(version: "10.3.4"))
+    }
+
     @Test(
         .enabled(
             if: ProcessInfo.processInfo.environment["FK_A6_RESTORE_SYSTEM"] != nil,
