@@ -63,7 +63,7 @@ private struct Pixels {
 struct BoardArtTests {
     static let assets = repository.appendingPathComponent("LightTouchMac/Assets.xcassets")
     /// The boards that show another's picture, and whose.
-    static let shared: [Board: Board] = [.n18: .n72, .n88: .m68, .n94: .n90]
+    static let shared: [Board: Board] = [.n18: .n72, .n88: .m68, .n94: .n90, .j1: .k48, .p101: .k48]
 
     static func png(_ name: String) throws -> URL {
         let imageset = assets.appendingPathComponent(name + ".imageset")
@@ -92,7 +92,7 @@ struct BoardArtTests {
             let url = try Self.png(board.shellImageName)
             let data = try Data(contentsOf: url)
             for (other, otherName, otherData) in seen {
-                if Self.shared[board] == other || Self.shared[other] == board {
+                if Self.shared[board, default: board] == Self.shared[other, default: other] {
                     #expect(board.shellImageName == otherName, "\(name) should show \(other.rawValue)'s picture")
                     continue
                 }

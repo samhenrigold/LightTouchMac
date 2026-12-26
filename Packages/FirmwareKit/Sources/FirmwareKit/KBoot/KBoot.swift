@@ -145,6 +145,8 @@ public enum KBoot {
         /// DRAM bytes: memSize, vram and pram sit at its top, as iBoot puts them.
         public var dram: UInt32 = KBoot.dramSize
         public var physicalBase: UInt32 = KBoot.physBase
+        /// The boot's framebuffer, below the PRAM.
+        public var vramSize: UInt32 = KBoot.vramSize
         /// A radio board (N90) keeps its baseband node; the machine's `baseband` property unmatches it at boot.
         public var radio = false
         /// The machine answers the Bluetooth HCI on the UART the DT hangs the board's bluetooth node off (qemu-ios
@@ -232,6 +234,19 @@ public enum KBoot {
             physicalBase: 0x8000_0000, radio: true,
             platformName: "s5l8940x", chipID: 0x8940, clocks: KBoot.n94Clocks, dotPitch: 326, chipRevision: 0x10
         )
+        /// The Wi-Fi iPads, 3rd (A5X) and 4th generation (A6X): 1 GiB, and a Retina frame, mounted landscape as the
+        /// original iPad's, in 16 MiB with the PRAM.
+        static func retinaIPad(modelNumber: String, chip: UInt32, clocks: [UInt32], cpuHz: UInt32?) -> Board {
+            Board(
+                fbWidth: 2048, fbHeight: 1536, rotation: 270, scale: 2, boardID: 0, modelNumber: modelNumber,
+                dram: 0x4000_0000, physicalBase: 0x8000_0000, vramSize: 0x100_0000 - KBoot.pramSize,
+                platformName: "s5l\(String(chip, radix: 16))x", chipID: chip, clocks: clocks, cpuHz: cpuHz,
+                dotPitch: 264, chipRevision: 0x10
+            )
+        }
+        public static let j1 = retinaIPad(modelNumber: "MC705", chip: 0x8945, clocks: KBoot.n94Clocks, cpuHz: nil)
+        public static let p101 = retinaIPad(
+            modelNumber: "MD510", chip: 0x8955, clocks: n42.clocks, cpuHz: 1_400_000_000)
         /// iPhone 3GS (S5L8920): -M n88, model MB715. Its baseband node is unmatched (no modem model yet).
         public static let n88 = Board(
             fbWidth: 320,
@@ -262,18 +277,20 @@ public enum KBoot {
         )
         /// The S5L8920 family (-M n18, n88): no metadata whitening in its DTs, the IPSW's NAND epoch, no USB host.
         public var isS5L8920: Bool { chipID == 0x8920 || chipID == 0x8922 }
-        /// The A5 and A6: PPN flash with LwVM partitions, no NOR, and the PRAM at the top of DRAM.
-        public var isPPN: Bool { chipID == 0x8940 || chipID == 0x8950 }
+        /// The A5 to A6X: PPN flash with LwVM partitions, no NOR, and the PRAM at the top of DRAM.
+        public var isPPN: Bool { [0x8940, 0x8945, 0x8950, 0x8955].contains(chipID) }
         var wifiDTNode: String { isPPN ? "wlan" : "arm-io/sdio" }
 
         /// From the DT's compatible ("N81AP\0iPod4,1\0AppleARM" -> n81); K48 otherwise.
         public static func of(_ dt: DeviceTree) -> Board {
             let first = dt.value("", "compatible").map { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } ?? ""
-            return ["N81AP": .n81, "N90AP": .n90, "N88AP": .n88, "N18AP": .n18, "N94AP": .n94, "N42AP": .n42][first]
-                ?? .k48
+            return [
+                "N81AP": .n81, "N90AP": .n90, "N88AP": .n88, "N18AP": .n18, "N94AP": .n94, "N42AP": .n42, "J1AP": .j1,
+                "P101AP": .p101
+            ][first] ?? .k48
         }
 
-        var memSize: UInt32 { dram - KBoot.pramSize - KBoot.vramSize }
+        var memSize: UInt32 { dram - KBoot.pramSize - vramSize }
         var vramPA: UInt32 { physicalBase + memSize }
         /// iBoot puts the A4's PRAM at the top of its 512 MiB DRAM window whatever the DRAM (0x5fffc000 on the
         /// 256 MiB iPad too, where the window mirrors DRAM); the S5L8920's at the top of its DRAM.
@@ -510,7 +527,7 @@ public enum KBoot {
         try dt.set("arm-io", "usbphy-frequency", .u32(usbphyHz))
         if board.isPPN,
             let template = dt.value("arm-io/pmgr", "voltage-states1"),
-            template.count == 16 || template.count == 24,
+            template.count >= 16, template.count % 8 == 0,
             template.allSatisfy({ $0 == 0 }),
             let nominal = dt.value("arm-io/pmgr", "nominal-performance1"),
             let boost = dt.value("arm-io/pmgr", "boost-performance1")
@@ -519,9 +536,13 @@ public enum KBoot {
             // Use its own declared nominal/boost levels, in the same 8-byte
             // performance/voltage format as the supplied CPU-domain table.
             // Voltage zero denotes the firmware default in this template.
-            // A performance level is a clock period, 0x10000 to the nanosecond, the slowest first. The A5's 7.0 tree
-            // has a third slot, below nominal, and the kernel panics counting no states: 500 MHz, as no 4s's is known.
-            let slow = template.count == 24 ? DeviceTree.Value.le([0x20000, 0]) : Data()
+            // A performance level is a clock period, 0x10000 to the nanosecond, the slowest first. 7.0's trees have more
+            // slots than these two (three on the 4s, eight on the iPad 4), and the kernel panics counting no states:
+            // even steps from 500 MHz, as no real unit's are known.
+            let fastest = [UInt8](nominal.prefix(4)).enumerated().reduce(0) { $0 + Int($1.element) << (8 * $1.offset) }
+            let steps = template.count / 8 - 2
+            let slow = DeviceTree.Value.le(
+                (0..<steps).flatMap { [UInt32(0x20000 - $0 * (0x20000 - fastest) / steps), 0] })
             let states = slow + nominal.prefix(4) + Data(count: 4) + boost.prefix(4) + Data(count: 4)
             try dt.set("arm-io/pmgr", "voltage-states1", .bytes(states))
         }
@@ -547,9 +568,9 @@ public enum KBoot {
             let path = dt.props.keys.sorted().first { $0 == want || $0.hasSuffix("/" + want) } ?? want
             if dt.contains(path) { try dt.set(path, "local-mac-address", .bytes(mac)) }
         }
-        if dt.contains("arm-io/mipi-dsim/lcd") {  // the panel id iBoot's pinot_init writes; the DSI model's reply
+        // the panel id iBoot's pinot_init writes; the DSI model's reply
+        for lcd in ["arm-io/mipi-dsim/lcd", "arm-io/edp/lcd"] where dt.contains(lcd) {
             // 3.0's DTs (N88 7A341) have no raw-panel-id slot
-            let lcd = "arm-io/mipi-dsim/lcd"
             if dt.props[lcd]?["lcd-panel-id"] != nil { try dt.set(lcd, "lcd-panel-id", .u32(board.panelID)) }
             if dt.props[lcd]?["raw-panel-id"] != nil {
                 try dt.set(lcd, "raw-panel-id", board.rawPanelID.map { .bytes(Data($0)) } ?? .u32(board.panelID))
@@ -584,7 +605,7 @@ public enum KBoot {
             }
         }
         try dt.set("pram", "reg", .words([board.pramPA, pramSize]))
-        try dt.set("vram", "reg", .words([board.vramPA, vramSize]))
+        try dt.set("vram", "reg", .words([board.vramPA, board.vramSize]))
         for (i, (name, pa, size)) in memoryMap.enumerated() {
             try dt.rename("chosen/memory-map", "MemoryMapReserved-\(i)", name)
             try dt.set("chosen/memory-map", name, .words([pa, size]))

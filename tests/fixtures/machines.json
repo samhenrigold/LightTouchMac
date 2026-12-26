@@ -158,5 +158,37 @@
   "screenHeight": 1136,
   "screenScale": 2,
   "screenWidth": 640
+ },
+ {
+  "board": "j1ap",
+  "defaultOrientation": 1,
+  "hasCellular": false,
+  "hasCompass": false,
+  "hasUSBHost": false,
+  "machine": "iPad-3",
+  "panelMaxHeight": 1536,
+  "panelMaxPixels": 3145728,
+  "panelMaxWidth": 2048,
+  "panelMin": 1536,
+  "panelWidthStep": 16,
+  "screenHeight": 1536,
+  "screenScale": 2,
+  "screenWidth": 2048
+ },
+ {
+  "board": "p101ap",
+  "defaultOrientation": 1,
+  "hasCellular": false,
+  "hasCompass": false,
+  "hasUSBHost": false,
+  "machine": "iPad-4",
+  "panelMaxHeight": 1536,
+  "panelMaxPixels": 3145728,
+  "panelMaxWidth": 2048,
+  "panelMin": 1536,
+  "panelWidthStep": 16,
+  "screenHeight": 1536,
+  "screenScale": 2,
+  "screenWidth": 2048
  }
 ]

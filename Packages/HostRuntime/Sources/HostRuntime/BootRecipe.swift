@@ -428,7 +428,7 @@ public nonisolated enum BootRecipe {
             ? [
                 "-device",
                 // the root port the board's device tree has its wlan node on
-                "usb-bcm-hsic,bus=usb-bus.0,port=\(hardware.board == "n94ap" ? 3 : 4)"
+                "usb-bcm-hsic,bus=usb-bus.0,port=\(["n94ap": 3, "j1ap": 2, "p101ap": 2][hardware.board] ?? 4)"
                     + (d.wifiMAC.map { ",mac=\($0)" } ?? "")
             ] : []
         // Without an explicit wifi0 the machine makes none (the iPad's makes its own): one off the LAN, as theirs.

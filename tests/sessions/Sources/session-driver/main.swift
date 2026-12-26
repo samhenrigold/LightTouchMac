@@ -466,7 +466,7 @@ extension String {
     /// iOS 7 and later pair with a computer only once the device's "Trust This Computer?" is answered, which it asks
     /// while unlocked; the iPhone 5 asks on a new device's first connection. Answered as a user does: lockdown
     /// says the device is locked (-17), so it is opened; the answer is pending (-19), so Trust is tapped (the left
-    /// button of the centered alert, 640x1136). Returns once lockdown answers, or after `seconds`.
+    /// button of the centered alert). Returns once lockdown answers, or after `seconds`.
     func trustThisComputer(_ generation: Int, _ seconds: Double) async {
         let start = Date()
         var taps = 0
@@ -483,7 +483,7 @@ extension String {
                     try? await Task.sleep(for: .seconds(2))
                 }
                 _ = screenshot("trust\(generation)-\(taps)")
-                await tap(0.29, 0.6)
+                await (profile.isPhone ? tap(0.29, 0.6) : tap(0.41, 0.557))
                 taps += 1
             } catch {}
             try? await Task.sleep(for: .seconds(3))
@@ -602,13 +602,22 @@ extension String {
         }
     }
 
+    /// A point of the upright screen, where the panel scans it: the Retina iPads' lies on its side, its top at x 0.
+    /// (The original iPad's callers give the panel's own points.)
+    private func panel(_ x: Double, _ y: Double) -> (Double, Double) {
+        profile.isPPN && !profile.isPhone ? (y, 1 - x) : (x, y)
+    }
+
     @discardableResult
     func drag(_ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double) async -> Bool {
-        await gesture(HostInputAutomation.drag(from: (x0, y0), to: (x1, y1)), "drag")
+        await gesture(HostInputAutomation.drag(from: panel(x0, y0), to: panel(x1, y1)), "drag")
     }
 
     /// A short tap (a drag holds long enough to start SpringBoard's icon editing).
-    func tap(_ x: Double, _ y: Double) async { await gesture(HostInputAutomation.tap(x, y), "tap") }
+    func tap(_ x: Double, _ y: Double) async {
+        let at = panel(x, y)
+        await gesture(HostInputAutomation.tap(at.0, at.1), "tap")
+    }
 
     /// lockdown's ProductType through this device's socket, under the gate.
     func productType() async -> String? { await lockdownValue("ProductType") }

@@ -110,6 +110,8 @@ public enum Preparer {
             case ("n45ap", "n45"), ("m68ap", "m68"): try N45Board(o)
             case ("n42ap", "n42"): try N42Board(o, .n42)
             case ("n94ap", "n94"): try N42Board(o, .n94)
+            case ("j1ap", "j1"): try N42Board(o, .j1)
+            case ("p101ap", "p101"): try N42Board(o, .p101)
             default:
                 throw FirmwareError(
                     .unsupported,

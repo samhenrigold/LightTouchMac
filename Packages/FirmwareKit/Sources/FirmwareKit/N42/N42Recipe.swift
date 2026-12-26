@@ -1,5 +1,5 @@
-// N42Board: the iPhone 5's (n42ap, recipe "n42", -M iPhone-5) side of Recipe.create, and the iPhone 4s's (n94ap,
-// "n94", -M iPhone-4S), whose flash and restore are the same. Its store isn't written on
+// N42Board: the iPhone 5's (n42ap, recipe "n42", -M iPhone-5) side of Recipe.create, and those of the iPhone 4s (n94ap,
+// "n94"), iPad 3 (j1ap, "j1") and iPad 4 (p101ap, "p101"), whose flash and restore are the same. Its store isn't written on
 // the Mac: the volumes step is A6Preparation's bake, and the store step formats new PPN media and restores it in
 // the guest, as a restore does: a factory NAND (A6NAND), the volumes as an allocated-block restore stream
 // (A6RestoreStream), and one LightTouchDevice one-shot of the IPSW's own restore ramdisk with qemu-ios's
@@ -14,7 +14,8 @@ import HostRuntime
 
 final class N42Board: Board {
     let arch = "armv7"
-    var seedPrefix: String { phone == .n42 ? "iphone5" : "iphone4s" }
+    var seedPrefix: String { [.n94: "iphone4s", .j1: "ipad3", .p101: "ipad4"][phone] ?? "iphone5" }
+    var kboot: KBoot.Board { [.n94: .n94, .j1: .j1, .p101: .p101][phone] ?? .n42 }
     let bootStep = "Writing the identity"
     let volumesStep = "Building the system and data volumes"
     let storeStep = restoreStep
@@ -89,9 +90,10 @@ final class N42Board: Board {
     }
 
     func identity(seed: String) throws -> UnitIdentity {
-        let ident = try UnitIdentity.synthesize(
-            seed: seed, storage: recipe.storage, modelNumber: (phone == .n42 ? KBoot.Board.n42 : .n94).modelNumber
+        var ident = try UnitIdentity.synthesize(
+            seed: seed, storage: recipe.storage, modelNumber: kboot.modelNumber
         ).addingIMEI(seed: seed, usesECIDForUDID: true)
+        if !phone.isPhone { ident = UnitIdentity(fields: ident.fields.filter { $0.key != "imei" }) }
         self.ident = ident
         return ident
     }

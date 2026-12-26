@@ -410,7 +410,7 @@ public struct PreparedDeviceBoot {
                 netdev: netdev,
                 restore: restore
             )
-        case .s5l8940, .s5l8950:
+        case .s5l8940, .s5l8945, .s5l8950, .s5l8955:
             var phone = BootRecipe.IPad(
                 boot: .kernel(image: boot.path, writableNOR: nil),
                 nand: nand.path,

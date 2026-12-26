@@ -19,7 +19,8 @@ import SessionKit
 // lockdown and still hold a file uploaded before the clean shutdown (the persist check).
 
 struct SingleConfig: Decodable {
-    /// "ipod", "ipad", "ipod1g", "iphone2g", "ipod4g", "iphone4", "ipod3g", "iphone3gs", "iphone4s" or "iphone5".
+    /// "ipod", "ipad", "ipod1g", "iphone2g", "ipod4g", "iphone4", "ipod3g", "iphone3gs", "iphone4s", "iphone5", "ipad3" or
+    /// "ipad4".
     var board: String
     var base: String
     /// AFC upload + download sizes; 16384 and 65536 are 512-byte multiples (a ZLP ends each transfer).
@@ -149,6 +150,8 @@ nonisolated enum WiFiProbe {
         case "ipod3g": (.n18, "n18ap")
         case "iphone3gs": (.n88, "n88ap")
         case "iphone5": (.n42, "n42ap")
+        case "ipad3": (.j1, "j1ap")
+        case "ipad4": (.p101, "p101ap")
         default: (.n72, "n72ap")
         }
     // The A4 and S5L8920 boards boot as the iPad does (kboot, the armv7 offer from ipadItpack); input, wake and

@@ -22,11 +22,13 @@ public enum Board: String, Sendable, CaseIterable, Codable {
     case n90 = "n90ap"
     case n94 = "n94ap"
     case n42 = "n42ap"
+    case j1 = "j1ap"
+    case p101 = "p101ap"
 
     /// The SoC family, which decides the prepared base's boot: the S5L8900's iBoot + NOR (iPhone OS 1), the
     /// S5L8720's direct iBoot or SecureROM chain, the S5L8920/S5L8930's direct-kernel kboot (iBoot too on K48), the
-    /// S5L8940's and S5L8950's (A5, A6) kboot on their PPN store.
-    public enum SoC: Sendable { case s5l8900, s5l8720, s5l8920, s5l8930, s5l8940, s5l8950 }
+    /// S5L8940's to S5L8955's (A5, A5X, A6, A6X) kboot on their PPN store.
+    public enum SoC: Sendable { case s5l8900, s5l8720, s5l8920, s5l8930, s5l8940, s5l8945, s5l8950, s5l8955 }
     public enum Kind: String, Sendable {
         case iPod = "iPod touch"
         case iPhone
@@ -187,6 +189,28 @@ public enum Board: String, Sendable, CaseIterable, Codable {
                 guestTools: true,
                 art: art("shell-iphone5", nil, (762, 1599), (65, 236, 640, 1136), home: 140, inset: 47, ppi: 326)
             )
+        // The Retina iPads, prepared as the iPhone 4s and 5 are (qemu-ios s5l8950.c's board_j1 and board_p101).
+        // shortcut: the original iPad's 2D frame, whose bezel is wider than theirs, until they have art of their own.
+        case .j1:
+            return Facts(
+                soc: .s5l8945,
+                kind: .iPad,
+                productType: "iPad3,1",
+                marketingName: "iPad (3rd generation)",
+                abbreviatedName: "iPad 3",
+                guestTools: true,
+                art: art("ipad-frame", nil, (852, 1108), (42, 42, 768, 1024), home: 31, inset: 9, ppi: 264)
+            )
+        case .p101:
+            return Facts(
+                soc: .s5l8955,
+                kind: .iPad,
+                productType: "iPad3,4",
+                marketingName: "iPad (4th generation)",
+                abbreviatedName: "iPad 4",
+                guestTools: true,
+                art: art("ipad-frame", nil, (852, 1108), (42, 42, 768, 1024), home: 31, inset: 9, ppi: 264)
+            )
         }
     }
 
@@ -251,10 +275,12 @@ public enum Board: String, Sendable, CaseIterable, Codable {
     public var hasGPS: Bool { facts.hasGPS }
 
     /// The S5L8920/S5L8930 boards: FirmwareKit prepares them alike and they boot kboot (iBoot too on K48) through
-    /// BootRecipe.iPad; and the S5L8940 and S5L8950 (iPhone 4s and 5), which boot kboot through BootRecipe.iPhone5.
+    /// BootRecipe.iPad; and the PPN boards, which boot kboot through BootRecipe.iPhone5.
     public var isKBoot: Bool { soc == .s5l8920 || soc == .s5l8930 || isPPN }
-    /// The A5 and A6: their flash manages itself (PPN), their volumes are restored in the guest, and there is no NOR.
-    public var isPPN: Bool { soc == .s5l8940 || soc == .s5l8950 }
+    /// The A5 to A6X: their flash manages itself (PPN), their volumes are restored in the guest, and there is no NOR.
+    public var isPPN: Bool { soc == .s5l8940 || soc == .s5l8945 || isSwift }
+    /// The A6 and A6X: Apple's first core of its own, which runs armv7s code.
+    public var isSwift: Bool { soc == .s5l8950 || soc == .s5l8955 }
     /// The guest packages' architecture.
     public var arch: String { soc == .s5l8900 || soc == .s5l8720 ? "armv6" : "armv7" }
     /// The SecureROM image the machine boots, under the device assets (BootRecipe.bootrom).
@@ -287,8 +313,8 @@ public enum Board: String, Sendable, CaseIterable, Codable {
         case (_, "bootrom") where self == .k48: return ("SecureROM.bin", ["nor.bin", "gid-blobs.bin"])
         case (.s5l8920, nil), (.s5l8920, "kboot"), (.s5l8930, nil), (.s5l8930, "kboot"):
             return ("kboot.bin", ["nor.bin"])
-        // no NOR: the A5 and A6 keep their NVRAM and effaceable storage on the PPN store
-        case (.s5l8940, nil), (.s5l8940, "kboot"), (.s5l8950, nil), (.s5l8950, "kboot"): return ("kboot.bin", [])
+        // no NOR: the A5 to A6X keep their NVRAM and effaceable storage on the PPN store
+        case (_, nil) where isPPN, (_, "kboot") where isPPN: return ("kboot.bin", [])
         default: throw unknown()
         }
     }
