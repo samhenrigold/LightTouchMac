@@ -93,6 +93,34 @@ enum K48Oracle {
         #expect(SystemEdits.fstabRO == "/dev/disk0s1 / hfs ro 0 1\n/dev/disk0s2 /private/var hfs rw,nosuid,nodev 0 2\n")
     }
 
+    /// it_typein reaches the apps by their launcher's guard-malloc default, which must never be on without the file
+    /// it loads: every app would fail to launch.
+    @Test(arguments: [false, true]) func typeInByTheLaunchersDefault(installed: Bool) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ltm-typein-\(UUID().uuidString)")
+        defer { TemporaryTrees.remove(root) }
+        let v = MountedVolume(root: root)
+        try v.makeDirectory("usr/lib")
+        try SystemEdits.seedPlist(v, SystemEdits.springBoardJob) { $0["Label"] = "com.apple.SpringBoard" }
+        if installed {
+            try SystemEdits.insertTypeIn(v)
+            try SystemEdits.insertTypeIn(v)  // again, as an update would: still once
+        }
+        try SystemEdits.seedData(root, SystemEdits.Options(), productMajor: 7, typeIn: installed, dataArk: nil) { _ in }
+        let job = v.plist(at: SystemEdits.springBoardJob)
+        let library = (job?["EnvironmentVariables"] as? [String: String])?["DYLD_INSERT_LIBRARIES"]
+        #expect(library == (installed ? "/usr/lib/it_typein.dylib" : nil))
+        let link = try? FileManager.default.destinationOfSymbolicLink(
+            atPath: root.appendingPathComponent("usr/lib/libgmalloc.dylib").path)
+        #expect(link == (installed ? "/usr/lib/it_typein.dylib" : nil))
+        for (domain, key) in [
+            ("springboard", "SBGuardMallocAlways"), ("backboardd", "BKGuardMallocAlways"),
+            ("frontboard", "FBGuardMallocAlways")
+        ] {
+            let set = v.plist(at: "mobile/Library/Preferences/com.apple.\(domain).plist")?[key] as? Bool
+            #expect(set == (installed ? true : nil), "\(key)")
+        }
+    }
+
     /// A dated build's data volume leaves timed alone (its network answers NTP in the device's time): no
     /// com.apple.timed switches, which on 6.x and 7.x would drop lockdown's zone; its ark says unbricked.
     @Test func datedLeavesTimedAlone() throws {

@@ -250,6 +250,7 @@ public enum SystemEdits {
         var rootModes: [(path: String, mode: UInt16)] = []
         var mobileOwned: [String] = []
         var productMajor = 0
+        var hasTypeIn = false
         var productVersion: String?
         var keyboards: KeyboardCatalog?
         var formats: Set<String>?
@@ -280,8 +281,11 @@ public enum SystemEdits {
             if !quiet { tools.removeAll { $0.name == msm.name } }
             let typeIn = Helpers.typeIn
             let typeInURL = helpers.appendingPathComponent(pick(typeIn.name))
-            let hasTypeIn =
-                o.guestTools && fm.fileExists(atPath: typeInURL.path) && v.exists(springBoardJob)  // host file
+            // shortcut: not from iOS 9 (the iPhone 5's), whose launchd takes DYLD_INSERT_LIBRARIES out of the apps' jobs
+            // too (13A344, with the file's hash registered): text there needs another way into the app.
+            hasTypeIn =
+                (o.guestTools || o.nativeGestaltActivation && productMajor < 9)
+                && fm.fileExists(atPath: typeInURL.path) && v.exists(springBoardJob)  // host file
             if hasTypeIn {
                 let springBoard = try stockProgram(v, springBoardJob, label: "com.apple.SpringBoard")
                 let typeInData = try Data(contentsOf: typeInURL)  // host file
@@ -344,13 +348,7 @@ public enum SystemEdits {
                 outcome: "kept: a switch nothing reads is inert"
             )
             try configureGraphicsJob(v, accelerated: o.caOGL)
-            if hasTypeIn {
-                try editSpringBoardJob(v) { env, _ in
-                    let old = (env["DYLD_INSERT_LIBRARIES"] as? String ?? "").split(separator: ":").map(String.init)
-                    let libs = old.filter { $0 != "/" + typeIn.path } + ["/" + typeIn.path]
-                    env["DYLD_INSERT_LIBRARIES"] = libs.joined(separator: ":")
-                }
-            }
+            if hasTypeIn { try insertTypeIn(v) }
             if o.appsync {
                 _ = try installAppSync(
                     v,
@@ -449,6 +447,7 @@ public enum SystemEdits {
             productMajor: productMajor,
             productVersion: productVersion,
             a6: o.nativeGestaltActivation,
+            typeIn: hasTypeIn,
             dataArk: result.activation?.dataArk,
             keyboards: keyboards,
             formats: formats,
@@ -636,6 +635,26 @@ public enum SystemEdits {
     ) throws {
         try editLaunchJob(v, path: springBoardJob, label: "com.apple.SpringBoard", edit)
     }
+
+    /// it_typein (Helpers.typeIn, on the volume by then) in SpringBoard, by its job, and where the apps look for it.
+    /// An app isn't launched with SpringBoard's environment, but its launcher has a debugging default that puts
+    /// libgmalloc.dylib in every app, which no iOS ships: that name is ours, and typeInDefaults turn it on.
+    static func insertTypeIn(_ v: any VolumeFiles) throws {
+        let library = "/" + Helpers.typeIn.path
+        try editSpringBoardJob(v) { env, _ in
+            let old = (env["DYLD_INSERT_LIBRARIES"] as? String ?? "").split(separator: ":").map(String.init)
+            env["DYLD_INSERT_LIBRARIES"] = (old.filter { $0 != library } + [library]).joined(separator: ":")
+        }
+        if !v.exists(guardMalloc) { try v.makeSymlink(guardMalloc, to: library) }
+    }
+    static let guardMalloc = "usr/lib/libgmalloc.dylib"
+    /// The default by the domain its launcher reads: SpringBoard through 5.x, backboardd in 6 and 7, FrontBoard from
+    /// 8. One nothing reads is inert.
+    static let typeInDefaults = [
+        "com.apple.springboard": "SBGuardMallocAlways",
+        "com.apple.backboardd": "BKGuardMallocAlways",
+        "com.apple.frontboard": "FBGuardMallocAlways"
+    ]
 
     public static func configureGraphicsJob(_ v: any VolumeFiles, accelerated: Bool) throws {
         let version = v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductVersion"] as? String
@@ -841,6 +860,7 @@ public enum SystemEdits {
         productMajor: Int,
         productVersion: String? = nil,
         a6: Bool = false,
+        typeIn: Bool = false,
         dataArk: [String: String]?,
         keyboards: KeyboardCatalog? = nil,
         formats: Set<String>? = nil,
@@ -848,6 +868,10 @@ public enum SystemEdits {
     ) throws {
         let sc = skeleton.appendingPathComponent("preferences/SystemConfiguration")
         if o.webProxy { try seedPlist(sc.appendingPathComponent("preferences.plist"), wifiProxyPrefs) }
+        for (domain, key) in typeInDefaults where typeIn {
+            let prefs = skeleton.appendingPathComponent("mobile/Library/Preferences/\(domain).plist")
+            try seedPlist(prefs) { $0[key] = true }
+        }
         let language = try seedLanguage(
             MountedVolume(root: skeleton),
             "",
