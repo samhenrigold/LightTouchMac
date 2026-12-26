@@ -14,7 +14,7 @@ public enum A6Preparation {
     nonisolated(nonsending) public static func volumes(
         ipsw: URL, decrypted: URL, helpers: URL, out: URL,
         language: String? = nil, keyboards: [String]? = nil, fit: FitCheck.Log = FitCheck.Log(),
-        seed: String? = nil, setupFinished: Date? = nil, phone: HostRuntime.Board = .n42,
+        seed: String? = nil, setupFinished: Date? = nil, dated: Bool = false, phone: HostRuntime.Board = .n42,
         log: (String) -> Void = { _ in }
     ) async throws -> SystemEdits.Result {
         let fm = FileManager.default
@@ -35,6 +35,7 @@ public enum A6Preparation {
         options.language = language
         options.keyboards = keyboards
         options.setupFinished = setupFinished
+        options.dated = dated
         let result = try await SystemEdits.buildK48(
             rootfs: decrypted.appendingPathComponent("rootfs.dmg"),
             work: out, systemBytes: Int(layout.systemBytes), dataBytes: Int64(layout.dataBytes),

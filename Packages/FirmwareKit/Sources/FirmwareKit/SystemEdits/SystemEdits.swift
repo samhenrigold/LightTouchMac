@@ -255,6 +255,7 @@ public enum SystemEdits {
         var hasTypeIn = false
         var productVersion: String?
         var keyboards: KeyboardCatalog?
+        var lastActivated: String?
         var formats: Set<String>?
         try await VolumeMount.withVolume(system, at: work.appendingPathComponent("mnt-system"), date: newest) { v in
             keyboards = KeyboardCatalog(v)
@@ -394,6 +395,11 @@ public enum SystemEdits {
                 } else if o.nativeGestaltActivation, let daemon = Activation.activationDaemons.first(where: v.exists),
                     let (after, plan) = try Activation.betaPlan(component: v.contents(at: daemon), path: daemon)
                 {
+                    if after.range(of: Data("\0check_build_needs_reactivation\0".utf8)) != nil {
+                        lastActivated =
+                            v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"]
+                            as? String
+                    }
                     try A6GuestAssets.keepStock(daemon, on: v)
                     try v.put(after, at: daemon, mode: 0o755)
                     rootOwned.append(daemon)
@@ -451,6 +457,7 @@ public enum SystemEdits {
             a6: o.nativeGestaltActivation,
             typeIn: hasTypeIn && productMajor < 9,
             dataArk: result.activation?.dataArk,
+            lastActivated: lastActivated,
             keyboards: keyboards,
             formats: formats,
             log: log
@@ -866,6 +873,7 @@ public enum SystemEdits {
         a6: Bool = false,
         typeIn: Bool = false,
         dataArk: [String: String]?,
+        lastActivated: String? = nil,
         keyboards: KeyboardCatalog? = nil,
         formats: Set<String>? = nil,
         log: (String) -> Void
@@ -900,6 +908,13 @@ public enum SystemEdits {
             // activation record, which this route has none of (Setup then insists on activating online). A dated
             // build says unbricked, as lockdownd's own "factoryactivation unbricks by default".
             try seedActivationArk(MountedVolume(root: skeleton), dataArk: dataArk, dated: o.dated)
+        }
+        if let lastActivated {
+            // 8.0 beta 1's activation daemon drops any activation made on another build, or on none it knows of
+            // ("pre Sochi - reactivate"): its own ark says this one.
+            try seedPlist(skeleton.appendingPathComponent("mobile/Library/mad/data_ark.plist")) {
+                $0["-LastActivated"] = lastActivated
+            }
         }
     }
 
@@ -952,7 +967,7 @@ public enum SystemEdits {
         if let ark = result.dataArk { try seedActivationArk(data, dataArk: ark, dated: dated) }
         let version = system.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductVersion"] as? String
         try seedFinishedSetup(
-            data, "", major: major, language: language, locale: locale, productVersion: version, a6: a6)
+            data, "", major: major, language: language, locale: locale, productVersion: version, a6: a6, dated: dated)
         log("Setup Assistant: seeded as finished (iOS \(major))")
         return result
     }

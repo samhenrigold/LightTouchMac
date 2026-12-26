@@ -137,7 +137,10 @@ extension DeviceServices {
                     progress(1)
                     return remote
                 }
-                guard result == AFC_E_OBJECT_NOT_FOUND else { throw DeviceError.afc(.init(code: result.code)) }
+                // 9.0 beta 1's afcd calls the path of a file that isn't there an invalid argument
+                guard result == AFC_E_OBJECT_NOT_FOUND || result == AFC_E_INVALID_ARG else {
+                    throw DeviceError.afc(.init(code: result.code))
+                }
             }
             // Publish complete media only. Interrupted uploads never truncate a
             // library file or leave a partial file at its content-derived path, nor a replaced file.

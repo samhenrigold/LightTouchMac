@@ -140,6 +140,20 @@ enum K48Oracle {
         #expect(ark?["-BrickState"] as? Bool == false)
     }
 
+    /// 8.0 beta 1's activation daemon reads the last build it activated from its own ark, not lockdownd's.
+    @Test func lastActivatedIsTheDaemonsOwn() throws {
+        let skeleton = FileManager.default.temporaryDirectory.appendingPathComponent("ltm-last-\(UUID().uuidString)")
+        defer { TemporaryTrees.remove(skeleton) }
+        let ark = skeleton.appendingPathComponent("mobile/Library/mad/data_ark.plist")
+        try SystemEdits.seedData(skeleton, SystemEdits.Options(), productMajor: 8, dataArk: nil) { _ in }
+        #expect(!FileManager.default.fileExists(atPath: ark.path))
+        try SystemEdits.seedData(
+            skeleton, SystemEdits.Options(), productMajor: 8, dataArk: nil, lastActivated: "12A4265u"
+        ) { _ in }
+        let seeded = try PropertyListSerialization.propertyList(from: Data(contentsOf: ark), format: nil)
+        #expect((seeded as? [String: String]) == ["-LastActivated": "12A4265u"])
+    }
+
     /// A pinned clock (recipe rtc_epoch, a developer beta) makes the build dated.
     @Test func datedFromRTCEpoch() throws {
         func recipe(_ extra: String) throws -> FirmwareEntry.Recipe {

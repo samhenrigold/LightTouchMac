@@ -126,6 +126,7 @@ final class N42Board: Board {
             // the same seed and build, the same files: Setup finished on the build's release day
             seed: c.seed,
             setupFinished: c.e.released.flatMap { ISO8601DateFormatter().date(from: $0 + "T12:00:00Z") },
+            dated: recipe.rtcEpoch != nil,
             phone: phone,
             log: c.log
         )
