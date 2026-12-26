@@ -268,7 +268,8 @@ func single(_ args: SingleCheck) -> Never {
         // afc2 at the container's path on a jailbroken base.
         let files = events.one("appFiles", ["device": d])
         let steps = ["listed", "same", "renamed", "folder", "deleted"]
-        let inside = files.bool("agent") ? ["agentRead", "agentRenamed", "agentDeleted"] : []
+        // The agent finds the container in installd's own list, which iOS 8 no longer keeps where it looks.
+        let inside = files.bool("agent") && base.major < 8 ? ["agentRead", "agentRenamed", "agentDeleted"] : []
         let failed = (steps + inside + (args.jailbreak ? ["afc2"] : [])).filter { !files.bool($0) }
         // From 5.0 installd makes Documents in every container it populates; a container without one is an
         // install that failed part-way (issue 23: no protection classes on the data volume).
@@ -276,7 +277,8 @@ func single(_ args: SingleCheck) -> Never {
         r.check(
             !files.has("error") && failed.isEmpty && !documentsMissing,
             "\(d): Files edits the app's container (\((files["top"] as? [String] ?? []).joined(separator: ", ")))"
-                + (files.bool("agent") ? ", the app reads the changes" : ", no guest agent")
+                + (!inside.isEmpty
+                    ? ", the app reads the changes" : files.bool("agent") ? "" : ", no guest agent")
                 + (files.bool("madeDocuments") ? ", Documents made" : "")
                 + (failed.isEmpty ? "" : "; failed: \(failed.joined(separator: ", "))")
                 + (files.string("error").map { ": \($0)" } ?? "")
