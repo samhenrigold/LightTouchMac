@@ -78,6 +78,8 @@ func matrix(_ args: MatrixCheck) -> Never {
     env["LTM_STATE_DIR"] = FileManager.default.temporaryDirectory.appendingPathComponent("ltm-sessions-state").path
     env["LTM_HOST_SERVICE_WORKER"] = app.appendingPathComponent("Contents/MacOS/LightTouchServices").path
     env["FIRMWAREKIT_IBOOT_PATCHER"] = app.appendingPathComponent("Contents/MacOS/iBoot32Patcher").path
+    // Each job's preparation and its check both boot the emulator under test.
+    if let dylib = args.inputs.dylib { env["LTM_QEMU_DYLIB"] = dylib.path }
     let environment = env
     let allowStale = args.inputs.allowStale
     let keepWork = args.inputs.keepWork

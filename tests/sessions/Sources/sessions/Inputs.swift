@@ -105,7 +105,9 @@ struct Tools {
             requirement: args.requirement ?? (args.app == nil ? teamRequirement : nil)
         )
         var t = tools
-        if let dylib = args.dylib { t.dylib = dylib }
+        // LTM_QEMU_DYLIB: a matrix's --dylib, whose checks get its tools as --app.
+        let named = ProcessInfo.processInfo.environment["LTM_QEMU_DYLIB"].map { URL(fileURLWithPath: $0) }
+        if let dylib = args.dylib ?? named { t.dylib = dylib }
         if let usbmuxd = args.usbmuxd { t.usbmuxd = usbmuxd }
         for (what, url) in [
             ("helper", t.helper), ("services worker", t.services), ("firmwarekit", t.firmwarekit),

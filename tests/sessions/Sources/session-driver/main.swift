@@ -452,14 +452,19 @@ extension String {
     }
     /// Home, pressed and released: wakes a display that slept.
     func home() async { await gesture(HostInputAutomation.press(0), "home") }
-    /// iOS 10's lock screen: one Home press wakes the panel ("Press home to open"), a second while it is lit opens it.
-    func unlockWithHome() async {
+    /// iOS 10's lock screen opens with Home, where a slide shows the widgets; the earlier ones slide.
+    private(set) lazy var homeOpensLock =
+        (((try? DeviceLock.read(base: base)) ?? nil)?.productVersion ?? "")
+        .compare("10.0", options: .numeric) != .orderedAscending
+    /// One Home press wakes the panel, then the lock screen is opened: a second Home while it is lit ("Press home to
+    /// open"), or a slide.
+    func wakeAndUnlock() async {
         await home()
         try? await Task.sleep(for: .seconds(1.5))
-        await home()
+        if homeOpensLock { await home() } else { await drag(0.18, 0.9, 0.92, 0.9) }
     }
     /// iOS 7 and later pair with a computer only once the device's "Trust This Computer?" is answered, which it asks
-    /// while unlocked; the iPhone 5 (iOS 10) asks on a new device's first connection. Answered as a user does: lockdown
+    /// while unlocked; the iPhone 5 asks on a new device's first connection. Answered as a user does: lockdown
     /// says the device is locked (-17), so it is opened; the answer is pending (-19), so Trust is tapped (the left
     /// button of the centered alert, 640x1136). Returns once lockdown answers, or after `seconds`.
     func trustThisComputer(_ generation: Int, _ seconds: Double) async {
@@ -470,11 +475,11 @@ extension String {
                 _ = try await services.lockdownValue("ProductType")
                 break
             } catch DeviceError.lockdown(-17) {
-                await unlockWithHome()
+                await wakeAndUnlock()
             } catch DeviceError.lockdown(-19) {
                 // the alert waits on an unlocked screen; a panel that slept has locked again
                 if (brightness() ?? 0) < 0.03 {
-                    await unlockWithHome()
+                    await wakeAndUnlock()
                     try? await Task.sleep(for: .seconds(2))
                 }
                 _ = screenshot("trust\(generation)-\(taps)")
@@ -550,11 +555,11 @@ extension String {
                 try? await Task.sleep(for: .seconds(2))
             }
             if attempt > 0 { await wakeForShot("unlock\(generation)-\(attempt)") }
-            if profile == .n42 {
-                // iOS 10 (the iPhone 5's) opens from the lock screen with Home, where a slide shows the widgets; a panel
-                // that slept was woken above
-                if attempt == 0, (try? await agent?.isLocked()) == false { break }  // trustThisComputer opened it
-                await home()
+            if profile == .n42, attempt == 0, (try? await agent?.isLocked()) == false {
+                break  // trustThisComputer opened it
+            }
+            if homeOpensLock {
+                await home()  // a panel that slept was woken above
             } else {
                 read =
                     profile == .k48 ? await drag(0.9365, 0.621, 0.9365, 0.0612) : await drag(0.18, 0.9, 0.92, 0.9)
