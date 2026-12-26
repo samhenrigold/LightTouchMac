@@ -60,17 +60,19 @@ struct ActivationTests {
     /// question and one elsewhere stay, and two in the handler are refused.
     @Test func factoryQuestionIsTheOlderHandlersOwn() throws {
         /// `questions`: where a "was it FactoryActivated?" is; the older handler's message is at 0x280, the
-        /// newer one's at 0x80, after the branch, and 0x140.
+        /// newer one's at 0xb0, after the branch, and 0x140.
         func daemon(_ questions: [Int], deactivates: Bool = false) -> Data {
             var b = [UInt8](repeating: 0, count: 0x800)
             func word(_ at: Int, _ value: Int) {
                 for i in 0..<4 { b[at + i] = UInt8(truncatingIfNeeded: value >> (8 * i)) }
             }
             for (at, value) in [
-                (0, 0xfeed_face), (4, 12), (12, 2), (16, 1), (20, 56), (28, 1), (32, 56), (52, 0x4000), (56, 0x800),
-                (64, 0x800), (0x700 + 8, 0x4000 + 0x600)
+                (0, 0xfeed_face), (4, 12), (12, 2), (16, 2), (20, 112), (28, 1), (32, 56), (52, 0x4000), (56, 0x700),
+                (64, 0x700), (84, 1), (88, 56), (108, 0x4700), (112, 0x100), (116, 0x700), (120, 0x100),
+                (0x700 + 8, 0x4000 + 0x600)
             ] { word(at, value) }
             b.replaceSubrange(36..<42, with: "__TEXT".utf8)
+            b.replaceSubrange(92..<98, with: "__DATA".utf8)
             /// movw, movt, add r1, pc: r1 takes `target`
             func take(_ at: Int, _ target: Int) {
                 let offset = target - (at + 8 + 4)
@@ -84,10 +86,10 @@ struct ActivationTests {
                 (0x5ff, "\0FactoryActivated\0"), (0x620, "\0determine_activation_state_new\0"),
                 (0x650, "\0determine_activation_state_old\0")
             ] { b.replaceSubrange(at..<(at + s.utf8.count), with: s.utf8) }
-            word(0x74, 0xf972_f00a)  // bl; cmp r0, #1; bne.w
-            word(0x78, 0xf040_2801)
-            word(0x7c, 0x8367)
-            take(0x80, 0x621)
+            word(0xa4, 0xf972_f00a)  // bl; cmp r0, #1; bne.w
+            word(0xa8, 0xf040_2801)
+            word(0xac, 0x8367)
+            take(0xb0, 0x621)
             take(0x140, 0x621)
             take(0x280, 0x651)
             if deactivates {
@@ -104,14 +106,14 @@ struct ActivationTests {
             return Data(b)
         }
         let patches = try #require(Activation.factoryQuestion(daemon([0x100, 0x200, 0x300])))
-        #expect(patches.map(\.offset) == [0x210, 0x7a])
+        #expect(patches.map(\.offset) == [0x210, 0xaa])
         #expect(patches[0].replacement == Data([0x00, 0xbf, 0x00, 0xbf]))
         #expect(patches[0].original == Data([0x00, 0xf0, 0x9e, 0x81]))
         #expect(patches[1].replacement == Data([0x00, 0xf0, 0x67, 0xbb]))
         #expect(Activation.factoryQuestion(daemon([0x100, 0x300])) == nil)
         // one that deactivates at its start without a record
         let started = try #require(Activation.factoryQuestion(daemon([0x200], deactivates: true)))
-        #expect(started.map(\.offset) == [0x342, 0x210, 0x7a])
+        #expect(started.map(\.offset) == [0x342, 0x210, 0xaa])
         #expect(started[0].replacement == Data([0x00, 0xbf]))
         #expect(Activation.factoryQuestion(daemon([0x1c0, 0x200])) == nil)
     }
@@ -132,7 +134,8 @@ struct ActivationTests {
             word(32, 56)
             b.replaceSubrange(36..<42, with: "__TEXT".utf8)
             for (at, value) in [(52, 0x4000), (56, 0x400), (64, 0x400)] { word(at, value) }
-            let strings = "\0should_hactivate\0\(types)\0short circuiting activation state to Activated.\0\(more)\0"
+            let strings =
+                "\0should_hactivate\0\(types)\0should_hactivate\0short circuiting activation state to Activated.\0\(more)\0"
             b.replaceSubrange(0x200..<(0x200 + strings.utf8.count), with: strings.utf8)
             word(0x300, 0x4201)  // the selector alone
             for (i, value) in [0x4201, 0x4212, 0x4101].enumerated() { word(0x340 + 4 * i, value) }

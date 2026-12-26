@@ -892,7 +892,7 @@ public enum SystemEdits {
             try seedFinishedSetup(
                 MountedVolume(root: skeleton), "", major: productMajor, language: l, locale: locale,
                 productVersion: productVersion, locationServicesEnabled: o.locationServicesEnabled,
-                a6: a6, now: o.setupFinished ?? Date())
+                a6: a6, now: o.setupFinished ?? Date(), dated: o.dated)
             log("Setup Assistant: seeded as finished (iOS \(productMajor))")
         }
         if let dataArk {

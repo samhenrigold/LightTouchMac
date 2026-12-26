@@ -314,7 +314,8 @@ extension SystemEdits {
     /// already there, as Setup's walk in `language` and `locale` (seedLanguage's) leaves it.
     static func seedFinishedSetup(
         _ v: any VolumeFiles, _ top: String, major: Int, language: String, locale: String,
-        productVersion: String? = nil, locationServicesEnabled: Bool = false, a6: Bool = false, now: Date = Date()
+        productVersion: String? = nil, locationServicesEnabled: Bool = false, a6: Bool = false, now: Date = Date(),
+        dated: Bool = false
     )
         throws
     {
@@ -322,7 +323,12 @@ extension SystemEdits {
             major: major, language: language, locale: locale, now: now, productVersion: productVersion,
             locationServicesEnabled: locationServicesEnabled, a6: a6)
         {
-            try seedPlist(v, top.isEmpty ? path : top + "/" + path) { $0.addEntries(from: keys) }
+            try seedPlist(v, top.isEmpty ? path : top + "/" + path) {
+                $0.addEntries(from: keys)
+                // A beta of 8.0 or later has its own steps, by names no release has: its PSSetupAssistantNeedsToRun
+                // (BYSetupAssistantNeedsToRun) answers no at once for this.
+                if dated, major >= 8, path == purpleBuddy { $0["ForceNoBuddy"] = true }
+            }
         }
     }
 }

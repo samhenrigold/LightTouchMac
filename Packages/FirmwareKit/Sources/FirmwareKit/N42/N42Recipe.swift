@@ -32,6 +32,10 @@ final class N42Board: Board {
     static let restoreDone = "A6RESTORE DONE"
     /// What the normal boot passes: guest support, root on the LwVM System partition.
     static let bootArgs = A6Preparation.defaultBootArgs + " rd=disk0s1"
+    /// A beta's: 8.0 beta 1's cc_fips_test finds its corecrypto altered, which no release's does, and launchd shuts the
+    /// device down for it. The test's own switch skips it.
+    /// shortcut: why the beta's hash differs isn't known; look at libcorecrypto's integrity check if a release fails it.
+    var bootArgs: String { Self.bootArgs + (recipe.rtcEpoch == nil ? "" : " fips_mode=0") }
     /// What every boot of the device carries (the lock's machine): the PPN store, the cameras, no verbose handoff,
     /// the modem's IMEI (the identity's; BootRecipe.iPhone5 gives it to the modem), and a beta's pinned clock.
     var machineOptions: [String: String] {
@@ -166,7 +170,7 @@ final class N42Board: Board {
             system: vols.system
         )
         try KBoot.write(
-            decrypted: c.decrypted(), to: c.file("kboot.bin"), identity: ident, bootArgs: Self.bootArgs,
+            decrypted: c.decrypted(), to: c.file("kboot.bin"), identity: ident, bootArgs: bootArgs,
             kernelOverride: assets.kernel, rootDevice: "disk0s1"
         )
         try? fm.removeItem(at: vols.system)

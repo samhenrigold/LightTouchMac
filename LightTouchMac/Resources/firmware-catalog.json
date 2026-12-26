@@ -15675,6 +15675,116 @@
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
  },
  {
+  "id": "n94ap-13A4293g",
+  "board": "n94ap",
+  "product_type": "iPhone4,1",
+  "version": "9.0",
+  "build": "13A4293g",
+  "released": "2015-07-08",
+  "prerelease": "beta",
+  "prerelease_number": 3,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPhone_Firmware/Apple%20iPhone%204.1%20Firmware%209.0%20%289.0.13A4293g%29%20%28beta3%29/media_ipsw.rar",
+   "archive_sha1": "1077b81e6379a14c208a04cdc232e532f634ba0c",
+   "archive_bytes": 1756659825,
+   "member": "iPhone4,1_9.0_13A4293g_Restore.ipsw",
+   "sha1": "458ee7260024bdb5c2e4ca57d5144bff5757c934",
+   "bytes": 1673157090
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8940x.img3",
+    "iv": "d4799a75a8f10d60654196e9dbd2cc3b",
+    "key": "3cae3b1c1677539cbaab02ee055bb91bd3a2b565a539156d1c5432ee0c95b156"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8940x.img3",
+    "iv": "6d9e417c45309a03d3d38d84d85b0473",
+    "key": "0e21c1bb6e663e56f8d8c174231b320bd6e2de0d4ca2aaa1cb7b756d87972189"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8940x.img3",
+    "iv": "16eb5350f294f5901f6a3abb8bed3a73",
+    "key": "ed022cc0a3d082e59685295b3904d23e0cf97de1c38486b1f58ec586983f4c10"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8940x.img3",
+    "iv": "f9fe8638677d9b12dd73ba1152f8e269",
+    "key": "4cc93eb81dea41e15b578ea9f27664eec4cd48529a6ca962caf452a5e5482e75"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8940x.img3",
+    "iv": "ce1feec1bf844adc087c38452cadb0e2",
+    "key": "2891e847fb80bd3f6b83e9f5c7b527c29bb0d1daf74757583823ed4291f2806e"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8940x.img3",
+    "iv": "98cfb75a1b90c47b040f266afa16b27f",
+    "key": "5608329e92b72d00133328fa3bc42b89ed563155811578984fa6d4c37c0ba6cb"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n94ap.img3",
+    "iv": "ec1eaf8d48367c774f0e5374f3be3c26",
+    "key": "89720c8faab66fb4d968feed2fd6d79b38a48f3fb7c8e3b2d90e001558f2f178"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~iphone-30pin.s5l8940x.img3",
+    "iv": "313ed3f672e04e44fe7ae6edc9255853",
+    "key": "9ce01925ba9939812122b6c4156afb02d10d21653c78133c981c69d9293cc311"
+   },
+   "iBEC": {
+    "file": "iBEC.n94.RELEASE.dfu",
+    "iv": "3e1e950471664f7587d79e8145dc2160",
+    "key": "485bfd89f9f99c5cd2c56174c04c566f2fe8d877d60d26693c778a775f4dc4d0"
+   },
+   "iBoot": {
+    "file": "iBoot.n94.RELEASE.img3",
+    "iv": "2a9dc7ce3540ab646fd1e2d6e9242435",
+    "key": "5af8a612b8691704c5ff56d522bd92a308b0927460a0707beb92e4f2537215d0"
+   },
+   "iBSS": {
+    "file": "iBSS.n94.RELEASE.dfu",
+    "iv": "dcb69895e9e04798825ab8f258b9ddef",
+    "key": "cf8c3e07c117d2bfac0a193f28b56dfb6ef405ef88019a19db511979b5c3839d"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n94",
+    "iv": "b4d13b571eb09dc907f0cf2bc9b150d8",
+    "key": "47029b64f45e84abd07f72e6124ec68af2ef605fa9383f9eba90cb3a36ee4fcf"
+   },
+   "LLB": {
+    "file": "LLB.n94.RELEASE.img3",
+    "iv": "d64d8009714918fb5348641617fa702a",
+    "key": "cccc902a46baf7b4b82ccb37316610d9492e51a5508aa8043250c594c80e9854"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~iphone-30pin.s5l8940x.img3",
+    "iv": "05d3b1ed84651b91b3d58610d121d940",
+    "key": "407758c2be4e9ae1b62b92caabf350e676977da1eb77c8f233b87cee4ad119e4"
+   },
+   "RestoreRamDisk": {
+    "file": "058-20756-042.dmg",
+    "iv": "9e6c95b13e85abb5081c2dc0fa9b6d22",
+    "key": "a3f6ae530b5c2982db1475135a90757ac7bfcfdacfb816b32bdbbfcb98756589"
+   },
+   "rootfs": {
+    "file": "058-21643-041.dmg",
+    "key": "4d55cd5dd93a6bcec5759c6433b1011225c82cb90bf44b3fb5f72e2fd849e4a64621961f"
+   },
+   "UpdateRamDisk": {
+    "file": "058-21047-042.dmg",
+    "iv": "fbc7c60963b7ada96c15480e52d7f8ab",
+    "key": "c29270db7da649ac74da8c2e3eb046f1c912a00c55646cd2ef9bd000ab79222d"
+   }
+  },
+  "recipe": {"name": "n94", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1436788800},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
   "id": "n94ap-13A4305g",
   "board": "n94ap",
   "product_type": "iPhone4,1",
@@ -15781,6 +15891,116 @@
    }
   },
   "recipe": {"name": "n94", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1437912000},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "n94ap-13A4325c",
+  "board": "n94ap",
+  "product_type": "iPhone4,1",
+  "version": "9.0",
+  "build": "13A4325c",
+  "released": "2015-08-06",
+  "prerelease": "beta",
+  "prerelease_number": 5,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPhone_Firmware/Apple%20iPhone%204.1%20Firmware%209.0%20%289.0.13A4325c%29%20%28beta5%29/media_ipsw.rar",
+   "archive_sha1": "71968ff10efdaef75ad4ec1e427e8d7f480f1077",
+   "archive_bytes": 1641775989,
+   "member": "iPhone4,1_9.0_13A4325c_Restore.ipsw",
+   "sha1": "4b4cee1c09bc6338f15987edcfe7ce14461727b4",
+   "bytes": 1563734668
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8940x.img3",
+    "iv": "9ea5e1dc7b3693bb12d2c4f11ee19350",
+    "key": "07d2926aacdc02c8f5259c4e8ac9a4398c91d99f139fc759b31d51ab147f2e17"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8940x.img3",
+    "iv": "11ba85dc7fd53a3b4a4d3ddf8082b7ed",
+    "key": "aa9b6b6473ebd12680be24319c27cf5d8e26a3efe516a03a55f6b1b4dedf9840"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8940x.img3",
+    "iv": "c46a57cce6bcd336284bae31d9d9ab35",
+    "key": "a32ee256ebce90846b5378325ea080493e41aefd6e3a6249f4a8351325f0a650"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8940x.img3",
+    "iv": "0f089a4197372a36b0714a909aad2aad",
+    "key": "5e9915fe862cc2296c987be8f361f9ee3e34edc3f6b59b99f170604b0c27c250"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8940x.img3",
+    "iv": "e397e2c988ad6508fa3f2fe91692bb03",
+    "key": "8d529a251946a14246514a767968f90644115d45145eb33f7a37388a40d1808a"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8940x.img3",
+    "iv": "ffe57b2290e31a875e7937ad646631a4",
+    "key": "f0930746f19e00b7556e62dc1ed243eb9537195a61e336753f535caf50194667"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n94ap.img3",
+    "iv": "a44227840de7194dde8694ebf46a9bb2",
+    "key": "7723576f59d2c135e6466952aa5c2e7c689a46e7cb4537e8072c6a247023ffd4"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~iphone-30pin.s5l8940x.img3",
+    "iv": "4125cc01fbc3e5582d7f3393fbe842ef",
+    "key": "9af617631d8207ab0a3a9bd85d05c607125a1d2ecbbcc3e118dd84467b0a352a"
+   },
+   "iBEC": {
+    "file": "iBEC.n94.RELEASE.dfu",
+    "iv": "29d18967f157526b6cea2b06b5086437",
+    "key": "f1b6af094491cbe40405f5be8a411ac3cd68a9eb1da25d98591b67ed2d4ae35d"
+   },
+   "iBoot": {
+    "file": "iBoot.n94.RELEASE.img3",
+    "iv": "337c6b8816fe8681c3c363dee3d53120",
+    "key": "86398ee02cf27a3b20725ae61193a964b0869784334c3b389d921e87b5d599ed"
+   },
+   "iBSS": {
+    "file": "iBSS.n94.RELEASE.dfu",
+    "iv": "d9a53d8b7662128b32ea329b381dac50",
+    "key": "d6ffa8218bbe107603c816d97597da71634379b8504a0992ed181ab2984d7fef"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n94",
+    "iv": "796407e29890c7577d101236a73603e4",
+    "key": "3a708b3f37de9b510bcc3440921da5ebc1347f7a029b9ae462516101c19521c0"
+   },
+   "LLB": {
+    "file": "LLB.n94.RELEASE.img3",
+    "iv": "6d1d68cd4609ca4a67eaf4084ad685f2",
+    "key": "c2f2061f71b02eab70cfd327999b2b34e3a87fdd49a1a63666dae7d009614fa4"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~iphone-30pin.s5l8940x.img3",
+    "iv": "24f0ecd1636caf15a7e8aabc3ec127c2",
+    "key": "5ac79171fc64361e645ab65004630b7be914ce95ad5f53e162b34d999660c362"
+   },
+   "RestoreRamDisk": {
+    "file": "058-20756-058.dmg",
+    "iv": "aa170c1da307d01fe992fa2f3ad842fa",
+    "key": "b61fcd2b73b6bfc6d99d2d6141531fee096c938a735b24c0ffa7ad2cbfa5c4a1"
+   },
+   "rootfs": {
+    "file": "058-21643-057.dmg",
+    "key": "e84c403ad58f91e11abddbd94c1af07c0b3008c4b1116612623f03294ee08abac6db9e17"
+   },
+   "UpdateRamDisk": {
+    "file": "058-21047-058.dmg",
+    "iv": "7751202ad26ccc5064cd10193549e385",
+    "key": "4a99509fed97681e0051538c44ec0c1cf4b4cf1f0984b085124ec13f022f6c7a"
+   }
+  },
+  "recipe": {"name": "n94", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1439294400},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
  },
@@ -16202,6 +16422,446 @@
    }
   },
   "recipe": {"name": "n94", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "n94ap-13B5110e",
+  "board": "n94ap",
+  "product_type": "iPhone4,1",
+  "version": "9.1",
+  "build": "13B5110e",
+  "released": "2015-09-09",
+  "prerelease": "beta",
+  "prerelease_number": 1,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPhone_Firmware/Apple%20iPhone%204.1%20Firmware%209.1%20%289.1.13B5110e%29%20%28beta1%29/media_ipsw.rar",
+   "archive_sha1": "a1804ccd21e0be424a814c5d7c111a7fb9dd57a0",
+   "archive_bytes": 1662166732,
+   "member": "iPhone4,1_9.1_13B5110e_Restore.ipsw",
+   "sha1": "0dc6f6dd131ad9ac4116164ab402f7b85cd8a2a7",
+   "bytes": 1583155597
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8940x.img3",
+    "iv": "7234f8a1ad94c028dcc6c334e9123863",
+    "key": "31b2944cf0b7da6a07d632b007af1373d331c45478fb4fc738c37b3d719e41d6"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8940x.img3",
+    "iv": "2e4b030c0e2a1c91faea6f7e75d77de2",
+    "key": "926fbe4741fd2dac9c8e9de87ef2d418911674d4a475880783b00ce5fe19a41d"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8940x.img3",
+    "iv": "1ec1a3413578738bbbcd0e54b853b1f6",
+    "key": "2bb04ff1ba2903e2d5670c1bbdbe344af71542159cea41a133e7386bf472f5e0"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8940x.img3",
+    "iv": "ca199cc681d8741b4c684940c0373ca2",
+    "key": "1eb45ca811fe26e15cb673625a39e90323bb83e7dfb6a826e466efd1a34aeb32"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8940x.img3",
+    "iv": "be7f0554bb3944f3b2d7108c13385ae4",
+    "key": "ef3dfc1d9546bb4b6bdb76f3029b091840d18312e1bca3a1abe32ed0a948706f"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8940x.img3",
+    "iv": "55ee3003d469c3d5986b7286025035f5",
+    "key": "c546b220064be2a6c01fc7494981204b4310102c9719eaadc2663e3cae43f8e8"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n94ap.img3",
+    "iv": "f4a440d51d5f1f928301736e5d83adc7",
+    "key": "46a5e89c818b34dbd371e61440d4f86046c9eae14bd34a1924ba46840b5e4f70"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~iphone-30pin.s5l8940x.img3",
+    "iv": "5abda35da0c4c7de48f862b9bda5b46e",
+    "key": "d2560be3351b277bcb329ee28f23f38df403cb4183fc2e2afb163410e59fe1af"
+   },
+   "iBEC": {
+    "file": "iBEC.n94.RELEASE.dfu",
+    "iv": "c5508e9fa36f30fad6fd3cf5668ebb92",
+    "key": "a651d66a5fdc0675e64286708f3a932697d2ed8984e5bb31511a99026afdc0f2"
+   },
+   "iBoot": {
+    "file": "iBoot.n94.RELEASE.img3",
+    "iv": "feaf485547b1550a5d9e84cd850b8aec",
+    "key": "65bf13dcf118b8e8bf38c9fd1973b5a8f5915983e4ba9a28b5cee7ef3f22b57f"
+   },
+   "iBSS": {
+    "file": "iBSS.n94.RELEASE.dfu",
+    "iv": "f00b197f94ced6fb2d748ff90cee2ff9",
+    "key": "0d434e60d2977b63501e73e5695d0a895555e1470e1e15a22e8035481891bc0b"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n94",
+    "iv": "0065df3b01724da45053b58689d0d62e",
+    "key": "579fb1f1d137b66a9ecb2842311fb6ecd39f6b1675b0f0dcb340e63f3ea9b3a4"
+   },
+   "LLB": {
+    "file": "LLB.n94.RELEASE.img3",
+    "iv": "c921dd15388c7642df2e7f2530f43917",
+    "key": "ee475ded46bbfc9176e7e76b236f6c627b0494f1de70a4c592c192ac94beaf66"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~iphone-30pin.s5l8940x.img3",
+    "iv": "6e7d4a15436a7f28def10f82696aeabe",
+    "key": "52846ea65e63d87184227f6fde3eb5fa6888f8c323bb54c8c7d5aa22f0973a1c"
+   },
+   "RestoreRamDisk": {
+    "file": "058-28024-012.dmg",
+    "iv": "4997cf71503b7ee0500fddfe7819f041",
+    "key": "eeb31fc76d0d6fdab7c769f666f33c5985698c1443c0fbae2497cd2959cd333a"
+   },
+   "rootfs": {
+    "file": "058-27981-012.dmg",
+    "key": "ec67c40a20f202c6f50b7259cccba21b38141feebd418a33bca37082d7f5ae860353caef"
+   },
+   "UpdateRamDisk": {
+    "file": "058-28145-012.dmg",
+    "iv": "1d76a19e85c8c934c4172e0fb56c6a95",
+    "key": "9abae9171bc370ad9e9f89288d7be73f32981b71f97d4f47dae31ea036ac3251"
+   }
+  },
+  "recipe": {"name": "n94", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1442232000},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "n94ap-13B5119e",
+  "board": "n94ap",
+  "product_type": "iPhone4,1",
+  "version": "9.1",
+  "build": "13B5119e",
+  "released": "2015-09-23",
+  "prerelease": "beta",
+  "prerelease_number": 2,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPhone_Firmware/Apple%20iPhone%204.1%20Firmware%209.1%20%289.1.13B5119e%29%20%28beta2%29/media_ipsw.rar",
+   "archive_sha1": "7a1fab1770d14003a43da7f0f35fbc401b68c825",
+   "archive_bytes": 1661321570,
+   "member": "iPhone4,1_9.1_13B5119e_Restore.ipsw",
+   "sha1": "e2905140e9d9edaf74cf8031022ff00adff9f91d",
+   "bytes": 1582350443
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8940x.img3",
+    "iv": "7af83f70053f0a6eba43dc60ae41f48c",
+    "key": "ba28be00327b4d49c746363c1991e7d6c947af9aa0268c1af7bbb270916bcc84"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8940x.img3",
+    "iv": "63b2a9940a09127b00f4b476c4410d02",
+    "key": "03718a5ecd3ae6ce7361b514db2684f4c70b8aa27ad74cb269c6dea8362a9d27"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8940x.img3",
+    "iv": "4f31f540facc7c2efffe101e408054fb",
+    "key": "2ad6a6a74f485ca82e03d41b01b9c7b529cf7de767d48ea2041ed8bd5d826dd3"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8940x.img3",
+    "iv": "e172687ebf6ee3a11c828510293b4959",
+    "key": "4ddae342e9bd68a3c969c444bbd746296e3e6235035beeb611d461df62622524"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8940x.img3",
+    "iv": "eaef15cad000e8b7907ac9437224c80a",
+    "key": "8b6e4c631496149875580d8a5e356ab4ff3e933184a7a9de2663f9b0c6e9bd9c"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8940x.img3",
+    "iv": "17004d1d3bdd831252c7904b0ada33e7",
+    "key": "bc40993f57fe3f20da34276247f2b2d53eeebca6f2d928879d5070fc66e65486"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n94ap.img3",
+    "iv": "4be5c402bac349d4f93af63f25f7fab5",
+    "key": "7ba731ecba401374d16fe83be0c42d60872cbefd50e2b96ac82525a2323b561c"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~iphone-30pin.s5l8940x.img3",
+    "iv": "3e321cd0f1897ac03b82d34ab6b17072",
+    "key": "7516c55087cb46a83bc2d18e28ce9eddb053f5db41753e0f3cbc32be681a0dff"
+   },
+   "iBEC": {
+    "file": "iBEC.n94.RELEASE.dfu",
+    "iv": "dca5da2983d94320ad89dcaa8668f22e",
+    "key": "0c2992ab8aff70c2fc1e8b6158f5c35c265725d9562b6d600e0f53be4e186a63"
+   },
+   "iBoot": {
+    "file": "iBoot.n94.RELEASE.img3",
+    "iv": "8446dc19f6dd86e2de19379ea48fd818",
+    "key": "79aa7bf742c09bd831daf14dfc8c18a979b34fa1934d8b7828e05eefa8a57e17"
+   },
+   "iBSS": {
+    "file": "iBSS.n94.RELEASE.dfu",
+    "iv": "c69bbb312d6e7b1178970a1b67ed7356",
+    "key": "edea2038e236786e2faf0600cb0295ddf275da54e31ef7a784a17700efca0f32"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n94",
+    "iv": "1a3e626206da295fa4dd8341f575cc18",
+    "key": "15c17c57643f1acbe003ed8b6b6b92c4886c657929f8545d2cc9bb9bc9738e2a"
+   },
+   "LLB": {
+    "file": "LLB.n94.RELEASE.img3",
+    "iv": "39eee9d6f92425d139c4100320a84f2c",
+    "key": "14bb89f81a8d76816f2ed48dc29bf8cd728db512537cc3ff98f396b3e1178f52"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~iphone-30pin.s5l8940x.img3",
+    "iv": "78319614bbcd25d8f330c3da15bcbaa3",
+    "key": "06f3f870558a3318aab9836a26001649144ea6c71b0a6b59b24979b967ca2c67"
+   },
+   "RestoreRamDisk": {
+    "file": "058-28024-019.dmg",
+    "iv": "a033345789a596e46093f1505f6cbc6d",
+    "key": "508f8dc0d1a1155194a05eabd6967016651f7d3faaf8f3a2e339ab4edec4f80b"
+   },
+   "rootfs": {
+    "file": "058-27981-019.dmg",
+    "key": "ee0b9d407d3437084e8eacb1828515fb3818ea3d395604068a947859e4535b4060f7b4c2"
+   },
+   "UpdateRamDisk": {
+    "file": "058-28145-019.dmg",
+    "iv": "cec4a3f61b2a26b37021ea84c40fa6f5",
+    "key": "437e2ac586490e37248d2f3979d8b1df658072117423d47dd3a5066a93fbe5db"
+   }
+  },
+  "recipe": {"name": "n94", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1443441600},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "n94ap-13B5130b",
+  "board": "n94ap",
+  "product_type": "iPhone4,1",
+  "version": "9.1",
+  "build": "13B5130b",
+  "released": "2015-09-30",
+  "prerelease": "beta",
+  "prerelease_number": 3,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPhone_Firmware/Apple%20iPhone%204.1%20Firmware%209.1%20%289.1.13B5130b%29%20%28beta3%29/media_ipsw.rar",
+   "archive_sha1": "8b8eff77e85f8ac4cd8b7855350c4535c09cd3d5",
+   "archive_bytes": 1659808696,
+   "member": "iPhone4,1_9.1_13B5130b_Restore.ipsw",
+   "sha1": "f91b948ad3600a364c8c33f6738f156796e0d8e5",
+   "bytes": 1580909757
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8940x.img3",
+    "iv": "675f6505a187359fdbc6c80a19e503ce",
+    "key": "60d4bdc75cc9d597f02a0031823d285843fcd41a124d3e0a216c7f1ef40a7710"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8940x.img3",
+    "iv": "50a7f6052f7213a4f1aa7de53d0240f6",
+    "key": "08f77f24532c1330fe331997cd2a60f9b77bafa506782c5cebe1ea9ec9d8f653"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8940x.img3",
+    "iv": "ca0f91f32b1e0f884ac4d5241dc8aba1",
+    "key": "b034ddac38914821aeb74d8f2fb93b9ecc98062a266cbd85586b7411c4085749"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8940x.img3",
+    "iv": "e6635c4dcc7e86a9154fb661f505c57a",
+    "key": "b836ef7099d587729964f3188b24deea4fe8da43cdbfbf904a18e3275d030c05"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8940x.img3",
+    "iv": "e51d68d6dcd903c090dc7ef062798a33",
+    "key": "7c28d10b10857caf5cc1a839b5e19ca03a11774c24ca3c236a549c4221d9e3ba"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8940x.img3",
+    "iv": "1fa051673aa78ea76910f8e4d9b54b05",
+    "key": "7f0cd44b9a7b84e0528bc627cb8e81eecd16f06349e909e70eda19fea641db43"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n94ap.img3",
+    "iv": "d7db5d5cc34eef8ae36b82fc015a58ce",
+    "key": "942217dc9a4488d6f2d67a60dbfb8667293f5ca8289f3cbae9587c3daf81f331"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~iphone-30pin.s5l8940x.img3",
+    "iv": "372301646cf1361dd3bcd0f6a7bf8f93",
+    "key": "fdbce902a0d9433de04caf83a6f9896fbd0395c00fc2670b3576fc35ad94f09a"
+   },
+   "iBEC": {
+    "file": "iBEC.n94.RELEASE.dfu",
+    "iv": "ced1a175f7dbc6467ead6a3cff083b7f",
+    "key": "c517508e2b9416b71b84bd5d8f99a83a7d9f08256891d433fb2635d6198cc9e0"
+   },
+   "iBoot": {
+    "file": "iBoot.n94.RELEASE.img3",
+    "iv": "9051174efdacb116b160225ef68e3208",
+    "key": "e02bdea8afbe98888f5e09eb26b4ebde2f2fa3df838c5f2a70916563a24bdb25"
+   },
+   "iBSS": {
+    "file": "iBSS.n94.RELEASE.dfu",
+    "iv": "c8fe29d37bc75aefbcca05613a29ec07",
+    "key": "4dc9232455d3e8804a413764cdba9c839fa3bbe3f9be83dcbcf9424cce06bbc7"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n94",
+    "iv": "125b1a723bc0ddbeacc9785c09586020",
+    "key": "a0172a928a868863b9c51e9b3db41df2bc904030153505e526ac8fd1f29f6634"
+   },
+   "LLB": {
+    "file": "LLB.n94.RELEASE.img3",
+    "iv": "16aff9a2bdf63fc2e9c26a3da8393e03",
+    "key": "e5497f213635204087cda5e26036a3d86f9c85f7f8c75b580cf9c96dc531fdc2"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~iphone-30pin.s5l8940x.img3",
+    "iv": "794988624c72e15454f4f03843351e84",
+    "key": "a458110f9cda9e69a619b56005ee8f8489c5dd96d052ad85d9d37dc20849359e"
+   },
+   "RestoreRamDisk": {
+    "file": "058-28024-022.dmg",
+    "iv": "c5dc7575af9f184af8b89944498dc71b",
+    "key": "e4800430e8093a785e11d78fa3c760ddf83c948e2f4d7234f78386491fca1582"
+   },
+   "rootfs": {
+    "file": "058-27981-022.dmg",
+    "key": "3a8be8167bd6f6dcb6f9993ba44db20799704a7f9e38e4cca05fb452caf7afe158dd2844"
+   },
+   "UpdateRamDisk": {
+    "file": "058-28145-022.dmg",
+    "iv": "06afb4d2c4b3d69986fd8944d4023f63",
+    "key": "a9e36487d2050bfd649db30ce6dad1fe9285d151f635257cbf8313ef086ade35"
+   }
+  },
+  "recipe": {"name": "n94", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1444046400},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "n94ap-13B136",
+  "board": "n94ap",
+  "product_type": "iPhone4,1",
+  "version": "9.1",
+  "build": "13B136",
+  "released": "2015-10-06",
+  "prerelease": "beta",
+  "prerelease_number": 4,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPhone_Firmware/Apple%20iPhone%204.1%20Firmware%209.1%20%289.1.13B136%29%20%28beta4%29/media_ipsw.rar",
+   "archive_sha1": "c41e84bfe73c6ff942cf80fe2b5c0b5cd22d709b",
+   "archive_bytes": 1661740340,
+   "member": "iPhone4,1_9.1_13B136_Restore.ipsw",
+   "sha1": "83599a471bd7559a42c44f5af3d99ee8a70a1d63",
+   "bytes": 1582749225
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8940x.img3",
+    "iv": "3d3cbb02f09eca62a0dc6196f252eac0",
+    "key": "1d178e06e0498288ce0e1fb0fecbf0d9a19389d7c286ac770b8387775989bab4"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8940x.img3",
+    "iv": "d355b5a5734f5c572887d32f64428d9a",
+    "key": "3427d51312291a5736672bc33913a25431428d8fe148d60e5ab67c4deb6c1b57"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8940x.img3",
+    "iv": "7e60f716ebeabf09cd32714dea5649a9",
+    "key": "89bed5d520d1913367947d462e57f12d5754f5713cad5ce86840c5e5adf6ea09"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8940x.img3",
+    "iv": "bbfb1235d96e0223e95b8aec9e14e8f5",
+    "key": "bab6d046ae5e41bef610886791ec2f8b68d95c22216c0f24e6760a1b47555cd3"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8940x.img3",
+    "iv": "edd2860e7501feb62f343838567fc2a5",
+    "key": "62274679991715683c01688ae455f8da338991318af62fb9aa55abe12e6b6361"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8940x.img3",
+    "iv": "3c186cbc080075c6a84a023a27c3b454",
+    "key": "9faf526f5587174c8ca36d97df663bde9e7f461d9c161d95dfe9d4c1eec07ee7"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n94ap.img3",
+    "iv": "b50ef0b04fb53e9607f1bfdc317c0303",
+    "key": "d5b3d72897fa1a9789a56db0f586a4229772081cdf4ad010406211f71eb27f63"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~iphone-30pin.s5l8940x.img3",
+    "iv": "5fe38292d9f28fb611a1b5d81cbc7693",
+    "key": "7d599e53c6e2ed4bd36274b054919ba7f070f0c70a9090d3a63a7c02761d3443"
+   },
+   "iBEC": {
+    "file": "iBEC.n94.RELEASE.dfu",
+    "iv": "f9883bcbd163b9e87f583be876db4c8f",
+    "key": "a19372a6df737bbacfab9b6788786d9e9b9673ae26a3156942f71655afa88500"
+   },
+   "iBoot": {
+    "file": "iBoot.n94.RELEASE.img3",
+    "iv": "f0fdaa7a688bf512ce38094b789c6296",
+    "key": "5bc7e112f22f57b6355da4a9629a23a4b752f307664691a217e801ca4fc21a20"
+   },
+   "iBSS": {
+    "file": "iBSS.n94.RELEASE.dfu",
+    "iv": "305b696a0be86e008171beaf24c07b6f",
+    "key": "50403b134d4aa51a2ee2bafd07d071325c21fdca5013dce3fcbd5b414826c2ae"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n94",
+    "iv": "908fa8d2f6323f0918d1575360c508bf",
+    "key": "8da6fca26bc5e69fac4cc75eab6334bb872ea490ea72e71bc5b99161dbb67850"
+   },
+   "LLB": {
+    "file": "LLB.n94.RELEASE.img3",
+    "iv": "77870ed629d0efa59a8757cb6d0c0aa3",
+    "key": "a34e25e78b93cb3d557a00fed9b06361faabba9288248469ab2f3f0e78cf9a99"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~iphone-30pin.s5l8940x.img3",
+    "iv": "ce0e4e7fa0feb3b883fd517205057652",
+    "key": "64bb251dbea0b702be906b5369fa00ade67fa85814ab7c2c6f7ad2ef332b8196"
+   },
+   "RestoreRamDisk": {
+    "file": "058-25131-074.dmg",
+    "iv": "6b67ca82d761cb4d1d8e6ab36e0a0bd5",
+    "key": "a78cfea915097afdcb587d01b8ad1ba3d861eff31453266b0aea69c5ea411887"
+   },
+   "rootfs": {
+    "file": "058-25367-074.dmg",
+    "key": "f7c6c0961ace3252cdba6f7c8b648fd8943bbd6f5ea023c8bcbde10f82144c63fa6a827c"
+   },
+   "UpdateRamDisk": {
+    "file": "058-25390-074.dmg",
+    "iv": "245782ad86d1ed4831bde7f04356b439",
+    "key": "d04562e6d9c8a9a584ff929499ab0b2a321743f7d2707bdde76e1c7a9990cc0f"
+   }
+  },
+  "recipe": {"name": "n94", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1444564800},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
  },
@@ -20822,6 +21482,116 @@
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 120}
  },
  {
+  "id": "j1ap-12A4265u",
+  "board": "j1ap",
+  "product_type": "iPad3,1",
+  "version": "8.0",
+  "build": "12A4265u",
+  "released": "2014-06-02",
+  "prerelease": "beta",
+  "prerelease_number": 1,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_1/Apple%20iPad%203.1%20Firmware%208.0%20%288.0.12A4265u%29%20%28beta1%29/media_ipsw.rar",
+   "archive_sha1": "a01f52566042ec6fb1380fa2470defa9e38b4f19",
+   "archive_bytes": 1882620412,
+   "member": "iPad3,1_8.0_12A4265u_Restore.ipsw",
+   "sha1": "96c09fa990299cefca629560d52e316248de1460",
+   "bytes": 1793130695
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8945x.img3",
+    "iv": "cc785fab825e7be14fd83d5d532436c8",
+    "key": "a580b8ce4e5a07d670de4b2af610bd643e0889ad9e7d22f098acb69d30df0a8d"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8945x.img3",
+    "iv": "fc8c40a778d0f9a09b4c0c6c0da43f82",
+    "key": "90bc92bbdefe988bb55f8eb4681f1b561ae7d5204fcf7d975ca5780fcb6756f0"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8945x.img3",
+    "iv": "424854f579c495164fc7e5511eae48c0",
+    "key": "5c0becd9b3b2df368daf32a49d608d7191ae95da69b2bd96f4afa7566a0a72ed"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8945x.img3",
+    "iv": "ec879e6b9dbb047f29dac39fc970a692",
+    "key": "31f103afd5cc01605cffd4837ffcf12a65a63a69290f65277591e4760082ab38"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8945x.img3",
+    "iv": "2eebd1feaf19b9cf0f257e5c8855502c",
+    "key": "a2277ee7adddf1347af05ecf918961c6d5e0ef519bc833c486d6fd058ace3588"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8945x.img3",
+    "iv": "24743c362d318e194608feeba41cee9d",
+    "key": "b2f4edeaf4259c54115b89c236bfaa52d23164b09d42254a810449666b66c251"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.j1ap.img3",
+    "iv": "eea2848f5fb5ba6831fb25117defb2d8",
+    "key": "a985a005a60587594976a2fda544e184d455f0fd9453ae7e4e757454a52ee1fd"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "b91fc6b0001eee70ddb35fd5170fb01e",
+    "key": "200af27ddea8f65a68dd9f940e71efb1cdf6fbcc60c4cd196570bbe28afa88a6"
+   },
+   "iBEC": {
+    "file": "iBEC.j1ap.RELEASE.dfu",
+    "iv": "32f38e7d998cca78fce17620b3e336c2",
+    "key": "fdceacf085e00915a14a2402b7924080a7227df0afe2b8366b7b2b2b5dbdcbb4"
+   },
+   "iBoot": {
+    "file": "iBoot.j1ap.RELEASE.img3",
+    "iv": "f475fd6ac6258638aeeb23740c5ba161",
+    "key": "79df471bc6adfc840e53cf4a3f1158f4a7f4bf0785e06290c163d26ae3cfe6e7"
+   },
+   "iBSS": {
+    "file": "iBSS.j1ap.RELEASE.dfu",
+    "iv": "85c14a4073ae93b2b926f5a5629d3773",
+    "key": "c8ba329fcc2dabdf3c7af52b90549805ee885d64f9bbd5df963ab9eccf89319f"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.j1",
+    "iv": "3d273da5f9f385b371168ed3353ae672",
+    "key": "66d4a44a2afd8ea3f35f3bf64b9bef7d653b1e1122ab6096a6c4251e550f16e0"
+   },
+   "LLB": {
+    "file": "LLB.j1ap.RELEASE.img3",
+    "iv": "759d3cb7ffcb86ce1da3e833332a5276",
+    "key": "483ab9fc63036a7416bcb5799a0d14fbfe0ddb6d9ba8677389c3e0b0a17acf7a"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "49255eda1fbdb1b9308ee07b36e85456",
+    "key": "ab28dc593b0e720759f6e1bfad5ca99826cccfeb57bdcc93d21a46a4f4f0d0f7"
+   },
+   "RestoreRamDisk": {
+    "file": "058-01226-031.dmg",
+    "iv": "40e73f68ed98fd163aca77f5a5a41d1a",
+    "key": "8218ac875b6796bf4a5656c37090d527d9f2abfc55b9f3bae0689efac988e4fb"
+   },
+   "rootfs": {
+    "file": "058-01130-031.dmg",
+    "key": "b8538d8a2a29ba6fe33f096f5fcb0aed5c2eace1d63560a2d2c8493a07d7ad4580e94f8d"
+   },
+   "UpdateRamDisk": {
+    "file": "058-01201-031.dmg",
+    "iv": "c3a639c3b55e721491a2e024066bd040",
+    "key": "362a9c4e9e3d5886734b415155b2225d19db17b8af555f75619354e2f1d55477"
+   }
+  },
+  "recipe": {"name": "j1", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1402142400},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 120}
+ },
+ {
   "id": "j1ap-12A4297e",
   "board": "j1ap",
   "product_type": "iPad3,1",
@@ -22322,6 +23092,116 @@
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 120}
  },
  {
+  "id": "j1ap-12F61",
+  "board": "j1ap",
+  "product_type": "iPad3,1",
+  "version": "8.3",
+  "build": "12F61",
+  "released": "2015-03-24",
+  "prerelease": "beta",
+  "prerelease_number": 4,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_1/Apple%20iPad%203.1%20Firmware%208.3%20%288.3.12F61%29%20%28beta4%29/media_ipsw.rar",
+   "archive_sha1": "c5f7906c35e2bc9de95ad5a0dcb4bd2bc4c9b43f",
+   "archive_bytes": 1859623427,
+   "member": "iPad3,1_8.3_12F61_Restore.ipsw",
+   "sha1": "271cd8a9a642279c7f2b124558d31074793f7e3a",
+   "bytes": 1771226891
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8945x.img3",
+    "iv": "0726fd0fc5468a1f1bb8d3586585d4d7",
+    "key": "7b09a79101b8d67695b7b6400f2ce923504b79d6fb75a16ca6672c7e72c8b056"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8945x.img3",
+    "iv": "c36bff6fe66ce4a1714fe2869d3c4e93",
+    "key": "197e8903d32d0d5bcebbf1f3b89b27b1eeba5f587097d1be24799f542acee3c6"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8945x.img3",
+    "iv": "b7119b7de098a77ca59d35fdbafcc1da",
+    "key": "49bb4466207792510376b4ac2a9d79ac095db24516a473afd798286b0a64e81e"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8945x.img3",
+    "iv": "ef4ac14c051f633fbe3e6cbf918986da",
+    "key": "c20a8f213e8e02245ba46d7a47627ea4f83e28c95883f419b8ef3707d71fb186"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8945x.img3",
+    "iv": "97e3cd2e254dc128a9b6d30117569953",
+    "key": "b9cc92469114765c8806af35e10641da4dc3fd75ac108abd26846482feb7eba6"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8945x.img3",
+    "iv": "61b1e003f7c5189acba399dd70486c71",
+    "key": "bcc2d182f2a3da07251ec529a33a27a0de960bdd42a86858f5fe80492dddf084"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.j1ap.img3",
+    "iv": "5c5897575a42cb597fb58343a23e0853",
+    "key": "424cde77a915601819623094f1f7a130fd682e9009718ae3486c4382e2658516"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "8a4b49da25c0b95acf0104622f78568b",
+    "key": "e2130bf06bc7f648c14968cf33a8255c12666e021b6c885ee3e8c42f25e953c0"
+   },
+   "iBEC": {
+    "file": "iBEC.j1.RELEASE.dfu",
+    "iv": "349b246e22ab57ad7bda112a4e261275",
+    "key": "ee1b2305452b83c89bae93b4e53cc5d96c9730216b321eada555f6587d9f664f"
+   },
+   "iBoot": {
+    "file": "iBoot.j1.RELEASE.img3",
+    "iv": "a1b9b4a857c04f5d0914ed06b8ecdc1f",
+    "key": "b3cd406a65230607a3734c0952497acafe55e551bbfe837b7f19d29b4fecc450"
+   },
+   "iBSS": {
+    "file": "iBSS.j1.RELEASE.dfu",
+    "iv": "5cd3adc99efc6b1ca68a07309aea5c76",
+    "key": "cf39321a3248a1aa5eea1cfcefabff6adcede5c68e8e0d6fe4d8f15aa01520a5"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.j1",
+    "iv": "fad087d448f044980775accd288c824e",
+    "key": "d8f64a86bf18232f401e513ee7c836d61b280742622117cb47123273782a7822"
+   },
+   "LLB": {
+    "file": "LLB.j1.RELEASE.img3",
+    "iv": "de2e2556809ef7ed99a063e454235f0f",
+    "key": "b23242568b8dace1c516ce298e36b587f321342d13b0ac952db65585900e728f"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "8978ef560e944400fca776e3faa59007",
+    "key": "25ee3e63ef84ce7eb540ba15820fd049bdd9250364d23b026293582233c0c1f4"
+   },
+   "RestoreRamDisk": {
+    "file": "058-14501-064.dmg",
+    "iv": "663b15408575f67424fd6d2c30e3e909",
+    "key": "6e73626b702b4ae5b9be5b7dcdbd9d173b849a61d0b1393a557f1c008e813c16"
+   },
+   "rootfs": {
+    "file": "058-14397-064.dmg",
+    "key": "c86f7f4960d613e1bdc878fac9914c86f0adfe5afbbe86a8227d9a866cc670af4079d102"
+   },
+   "UpdateRamDisk": {
+    "file": "058-14471-064.dmg",
+    "iv": "fb2565089dcc2eb405902942a8331804",
+    "key": "34bfb97932a472a2b84d2d81dc1ea31ceb42f6b1e1e6003356bda24769f9f059"
+   }
+  },
+  "recipe": {"name": "j1", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1427630400},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 120}
+ },
+ {
   "id": "j1ap-12F69",
   "board": "j1ap",
   "product_type": "iPad3,1",
@@ -23077,6 +23957,116 @@
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 120}
  },
  {
+  "id": "j1ap-13A4293g",
+  "board": "j1ap",
+  "product_type": "iPad3,1",
+  "version": "9.0",
+  "build": "13A4293g",
+  "released": "2015-07-08",
+  "prerelease": "beta",
+  "prerelease_number": 3,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_2/Apple%20iPad%203.1%20Firmware%209.0%20%289.0.13A4293g%29%20%28beta3%29/media_ipsw.rar",
+   "archive_sha1": "faacb24b00f21b9d65f18fb4d0cf3a723b4b6201",
+   "archive_bytes": 1977336063,
+   "member": "iPad3,1_9.0_13A4293g_Restore.ipsw",
+   "sha1": "a357add03fa71516c680e3ce5fd5843a51ed7afc",
+   "bytes": 1883343680
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8945x.img3",
+    "iv": "e8d60a036743b793099721a8239ad833",
+    "key": "d2056933a1c44e8e0aa940b8e3d9c0f94463133098cbe7e3f35f4afc7ea2a7a8"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8945x.img3",
+    "iv": "d9ca494b3f9cc66579397b68f20969fd",
+    "key": "6501e680e0570d645c928f5e6262126fa1bc587d0eaeb09cd45e7d22200ce55c"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8945x.img3",
+    "iv": "40c00a630f14f7b7fcf504bf01983185",
+    "key": "69d7a63b0b1fce00e37bb420dc0b273c7804b2ae5ec483eddd48bce534ed1ce2"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8945x.img3",
+    "iv": "a888ce35f70970e3cbd3107162b3a13c",
+    "key": "3dc6aac6ff30b718c434beabf3dad672875fc247640caab9cb1ef2c9cc92fba4"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8945x.img3",
+    "iv": "feda63dbdc2ffbd968efd8727dabdd6e",
+    "key": "a7595e817ba739ab27e8af4a347d30a28c87ac0dbe299c3c3057649e710db553"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8945x.img3",
+    "iv": "c1a49e07361fcf5394e2c02812104a8d",
+    "key": "9cdefd728c794ed388160fc9ddd9acdcf731d6f440e5d4d2d3a3037792767abb"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.j1ap.img3",
+    "iv": "c85d36138b348a7adf0117963fda28c3",
+    "key": "3b2838b6594538595e25ed0f99861565494b4607772ebff414068e0ac1df2a58"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "2c4d031b44ede1b36284deb1fe525418",
+    "key": "9087956342dca4b20f6906e99d4a003fbb88e82d8e45abdf9b273a60983d2eb9"
+   },
+   "iBEC": {
+    "file": "iBEC.j1.RELEASE.dfu",
+    "iv": "1c2018bc86d0f294e0f96ee9ef693b91",
+    "key": "5856c749b6437dcc637f06a0d6abc348930fffac7a2c3ef4a6718031fa1d995d"
+   },
+   "iBoot": {
+    "file": "iBoot.j1.RELEASE.img3",
+    "iv": "0ca3bb54f5625e0c8d1d2b1a88346ccf",
+    "key": "36644558a23b550345a7ca9b3d68350f411370bdbbbbc4750f5d821021c15d83"
+   },
+   "iBSS": {
+    "file": "iBSS.j1.RELEASE.dfu",
+    "iv": "e82a63949720be7e63170785a75a78e4",
+    "key": "d51f60892e94283d2f7cb5b978721d5fb55214af616d68202a89e78ed6024dc2"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.j1",
+    "iv": "b0c86929e34c588753b125ed0766926e",
+    "key": "24215bd3ea256091edd79e57213dcc8f5fb96f18247eb8f6d56ec2a3ed951de4"
+   },
+   "LLB": {
+    "file": "LLB.j1.RELEASE.img3",
+    "iv": "ddff73a161634b309c4f8950a7bf990b",
+    "key": "264e1877e3543852e2e502658260bf14e8c350ae763c838fdc8f5d370e4a082e"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "dde9906eac8184bc1ec4dc86d3a587dd",
+    "key": "28cd301cede85178308f36b311aa26f90ae2c31c84a869f9075c7c80c9a7a932"
+   },
+   "RestoreRamDisk": {
+    "file": "058-20778-042.dmg",
+    "iv": "fc6255d4b4f498e44ac2949b2b52b62d",
+    "key": "08b06d6d7d3c46e3dab382b8c78d4bdd8b6b6fc003af58ccd9e7f0008c0ba35e"
+   },
+   "rootfs": {
+    "file": "058-21603-041.dmg",
+    "key": "ae08fd2984057c2a36f2682e73166d2904fd46dc1ebabd67eac66da9f5b70b95469d4792"
+   },
+   "UpdateRamDisk": {
+    "file": "058-20772-042.dmg",
+    "iv": "5525296c92e6994d49e1fc6e85804eeb",
+    "key": "5041d9ca115815a7b02abc7a380a9712e7be1e74bc1eeef04d7fc913d5959d49"
+   }
+  },
+  "recipe": {"name": "j1", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1436788800},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 120}
+ },
+ {
   "id": "j1ap-13A4305g",
   "board": "j1ap",
   "product_type": "iPad3,1",
@@ -23183,6 +24173,116 @@
    }
   },
   "recipe": {"name": "j1", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1437912000},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 120}
+ },
+ {
+  "id": "j1ap-13A4325c",
+  "board": "j1ap",
+  "product_type": "iPad3,1",
+  "version": "9.0",
+  "build": "13A4325c",
+  "released": "2015-08-06",
+  "prerelease": "beta",
+  "prerelease_number": 5,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_2/Apple%20iPad%203.1%20Firmware%209.0%20%289.0.13A4325c%29%20%28beta5%29/media_ipsw.rar",
+   "archive_sha1": "f042a473397a2024a8a179beac9c7612dbb19321",
+   "archive_bytes": 1748927079,
+   "member": "iPad3,1_9.0_13A4325c_Restore.ipsw",
+   "sha1": "21252eda70b3ab202e9e9a1c403363b2d14fc26c",
+   "bytes": 1665792058
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8945x.img3",
+    "iv": "f76d2142b9f3b46a71ff4248d3bf659e",
+    "key": "0605ddcf9c4036967e9b823619e1dc5f91f50a5a00cc73ddfc0cbd3448ac0587"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8945x.img3",
+    "iv": "916adac566af781196df13bb474f502d",
+    "key": "22da8acdea0796c6fd507321724010d34f91ccd1b4565790555f1ff2b7079b2a"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8945x.img3",
+    "iv": "e277dff1d9e90f3c7b0284a8d8fe9536",
+    "key": "fcedcc2fa5561612ebb23c2aed5804d3aa540810f2b4034b6a610ad236c9a00b"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8945x.img3",
+    "iv": "1ce061a4e41145c251cd1ec9468fea2b",
+    "key": "8f8f9d3847fddc1c78cc389b08b670903432eaf8a917f203d61439d547df1280"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8945x.img3",
+    "iv": "8873f827ffdca7fea1726be3e5e85f4f",
+    "key": "0caf2a4c460392578d9f5cc3d46097b12a06502eca7dc3be14581bf811066d52"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8945x.img3",
+    "iv": "f50c11772ff5ec20ddeee0ba6db21053",
+    "key": "4cce9489197aadfa79c1c66bbf453c62a33ec0926a7cd352d020805fa68fcc04"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.j1ap.img3",
+    "iv": "f7ffe78f8e075ea533303bbf4d03378c",
+    "key": "a268723b697a6d59940d0036c38918231dd1f1c059f16bfcfd327842198ed26f"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "f55d128fea903abe89d060d59224e81f",
+    "key": "812080baee0e7bce116c6af46ef3d7b5ddaf74132a95fcadfadacec5b35fa873"
+   },
+   "iBEC": {
+    "file": "iBEC.j1.RELEASE.dfu",
+    "iv": "78359507d987f69551c674720ddd118f",
+    "key": "4bb7735939be92a9dac60d7d073877d1ba8ef6edfe9de7db2037a81ff7650676"
+   },
+   "iBoot": {
+    "file": "iBoot.j1.RELEASE.img3",
+    "iv": "a853ad14ec7f894c6f3da61266d55caa",
+    "key": "db6740e10a1f7d4283b8b96381202f43957b1a606e70240ae9ba150fbf5721f1"
+   },
+   "iBSS": {
+    "file": "iBSS.j1.RELEASE.dfu",
+    "iv": "d73682983510669f7d397b2ec67099ee",
+    "key": "52f57c18fa645d05f5a3b41f4df649c162029583b9c26e7c453f41eb592c9915"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.j1",
+    "iv": "2f39382e831c371d168e2e3832b4b7c9",
+    "key": "041ba6bfb171d6617dfb2adc4aeae5d6dcc80af902f990257564447fe495a409"
+   },
+   "LLB": {
+    "file": "LLB.j1.RELEASE.img3",
+    "iv": "fe46c0a1cd70b190cdb7739c3bf720a2",
+    "key": "4a1abaa767e2ede104c336790423b0db4ab756a68bba9c7cd5eed10d92783c35"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "e6b0187f969e07d4607ed7b43b09b7f0",
+    "key": "6813cac6356718eb894f03b51f7de2b185b6f69434b35956889cb5c3553e05d6"
+   },
+   "RestoreRamDisk": {
+    "file": "058-20778-058.dmg",
+    "iv": "8fa89d23ee1c23ba255ab4fc3e58935b",
+    "key": "d9e3a33437c01fac8dfa18e83865f32855888a5f752b357f069634068a346d82"
+   },
+   "rootfs": {
+    "file": "058-21603-057.dmg",
+    "key": "84fc19bcf645f7d7b245ee177d28783335d33e3b643113bf9b88c0fed809ff64aa18b994"
+   },
+   "UpdateRamDisk": {
+    "file": "058-20772-058.dmg",
+    "iv": "93da94e3bd1f44ea3a84469af3c4aeb3",
+    "key": "1b46984921b7d9b4e65eb142633c41e0b09c98b04a5e8e43a0e36cece31252a2"
+   }
+  },
+  "recipe": {"name": "j1", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1439294400},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 120}
  },
@@ -23604,6 +24704,446 @@
    }
   },
   "recipe": {"name": "j1", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 120}
+ },
+ {
+  "id": "j1ap-13B5110e",
+  "board": "j1ap",
+  "product_type": "iPad3,1",
+  "version": "9.1",
+  "build": "13B5110e",
+  "released": "2015-09-09",
+  "prerelease": "beta",
+  "prerelease_number": 1,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_2/Apple%20iPad%203.1%20Firmware%209.1%20%289.1.13B5110e%29%20%28beta1%29/media_ipsw.rar",
+   "archive_sha1": "bb51f705eb450450ee4bdf2e9fed56e9ff6ff05d",
+   "archive_bytes": 1803723214,
+   "member": "iPad3,1_9.1_13B5110e_Restore.ipsw",
+   "sha1": "086864e4d77836fd566dec4f5d2973f9827a11b0",
+   "bytes": 1717983043
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8945x.img3",
+    "iv": "a7521fb3836f23a33282434998b1035f",
+    "key": "4b403626ec3506c8d2f73f3f00ebdf5734b3d4b418fd7a565115b9aa515854fb"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8945x.img3",
+    "iv": "811da5ca5548cdb29008a834380a0135",
+    "key": "23ac1180b8f213b6d2ea1c9eb2c90af15fe5c8ec0f5d1196f31e6a02e8804367"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8945x.img3",
+    "iv": "870c7492168800e29183517b582d726c",
+    "key": "75725d2b11296be0f29044bed779e966cd6bcef92256cf8cd323764189d6d94c"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8945x.img3",
+    "iv": "b778700da1e1df5f0ae8cebd7fcf9b35",
+    "key": "e60add8b4abea5634d5f5ee4c3fbbde710855b483767e80b7562d6410a2e9b0c"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8945x.img3",
+    "iv": "5e9ece9cdfc3ef01ce51c6c1e7e334df",
+    "key": "36de0d7251d3a30bdc51440933ce25baddc024367ec20bb77a4bb4c59bef61c9"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8945x.img3",
+    "iv": "edf1f3a3015c70356870691d06737ce1",
+    "key": "7eaa9e4a15623b69900c269ad3a5df32250eea116ad1fc4c060b0164011f4fa4"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.j1ap.img3",
+    "iv": "4204c5541eb32d41afcc56b14c1720a0",
+    "key": "b4e551edc6b31b8f83b2cecbdd07f85227e206a77548ba02f750942edb4aae26"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "78960d485de1b641417121ca2b518430",
+    "key": "e170dd84760f04e9f9cfe8fbc41ca7aa3fa0a3306fc4731510cd78f83282c1c4"
+   },
+   "iBEC": {
+    "file": "iBEC.j1.RELEASE.dfu",
+    "iv": "401716b5dd481037f2bec64d4ea28adf",
+    "key": "c13f32478b1f229c607332fea73db9c3babc5759749714d4e487dbb2757096a9"
+   },
+   "iBoot": {
+    "file": "iBoot.j1.RELEASE.img3",
+    "iv": "c518bfc6cd8225b2bedfae916514fae0",
+    "key": "906f801513799250161523a34a43732271c3040f396103b4ff97fa1479c8520f"
+   },
+   "iBSS": {
+    "file": "iBSS.j1.RELEASE.dfu",
+    "iv": "a98e09b48285203829de1d0cb3d35471",
+    "key": "0bb425fe713f636831bfab8fd10bcf345ffdd59514de69fbfb33aac1fba677a9"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.j1",
+    "iv": "5bb088f4d0edd6160119ffedbeecdaf6",
+    "key": "fddcfcba4b99a711799e82c441f9bdaa525b2030b92aa1ab253e74d4282dd598"
+   },
+   "LLB": {
+    "file": "LLB.j1.RELEASE.img3",
+    "iv": "ae7a6b7ee832d44f103877606c641f4a",
+    "key": "65c544b742e9ca25b01a4f22f0d1c56c3613e431d8729c7100c6a30bd0a852bc"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "d0f3784102c8fa2963132e4ce2741e8e",
+    "key": "125c9e3b690716654918ac2717896feb08463d3bffb766aed1da7659ab3a54e2"
+   },
+   "RestoreRamDisk": {
+    "file": "058-28118-012.dmg",
+    "iv": "ddf0e3f231310b33c6e2b698511a68a2",
+    "key": "327d04521b5884633e756ca2e3eabf382319526df177c25234deb4dab7f926d7"
+   },
+   "rootfs": {
+    "file": "058-28219-012.dmg",
+    "key": "7b75d9bfaecd225b16deddd4f997e057db7485bc2fcaec65ac084515ae9e462f3caf7646"
+   },
+   "UpdateRamDisk": {
+    "file": "058-27928-012.dmg",
+    "iv": "cc796e07126b134a7c349d90171f0044",
+    "key": "b7090e8b3a3311f44d2b75bdcd09d27a72f8e9499c191e49e692f79603b43a59"
+   }
+  },
+  "recipe": {"name": "j1", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1442232000},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 120}
+ },
+ {
+  "id": "j1ap-13B5119e",
+  "board": "j1ap",
+  "product_type": "iPad3,1",
+  "version": "9.1",
+  "build": "13B5119e",
+  "released": "2015-09-23",
+  "prerelease": "beta",
+  "prerelease_number": 2,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_2/Apple%20iPad%203.1%20Firmware%209.1%20%289.1.13B5119e%29%20%28beta2%29/media_ipsw.rar",
+   "archive_sha1": "a570c254d5ff67367a6c75697f8eea3f31b4d9f1",
+   "archive_bytes": 1767613139,
+   "member": "iPad3,1_9.1_13B5119e_Restore.ipsw",
+   "sha1": "f250b113aa778cbb900a41aaf21bb61ba75e3dab",
+   "bytes": 1683589398
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8945x.img3",
+    "iv": "bb61cd86764c12519ef474753a153e8e",
+    "key": "9bac561b9f71cc14dc6b72a2f498c468f4366bf53c4f6a79db819258ee3f7a67"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8945x.img3",
+    "iv": "670da888e22d913fc40aef8135759336",
+    "key": "b03fcec37954826566e775a9c130aed2f80cdc98fa1f25976b8f690eae19aa34"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8945x.img3",
+    "iv": "d9d32d93b23398a95a15d3c71d33e338",
+    "key": "4047dfa46be15416dfcfd703de997ccfacea48851a7ebcb0f0d99938672c0363"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8945x.img3",
+    "iv": "142072b3f5ef343402303c669d250b50",
+    "key": "af93e7b7dee98b0e7f48c11e3c68668b60154447209d27e2e3e28e774745780e"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8945x.img3",
+    "iv": "3d7e3956ee9440034741aebb1abc997d",
+    "key": "7cea2eaa0af398b24bfc0e2c48f0b268b4b06d7edd4d91fe192f8e58b3826ce3"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8945x.img3",
+    "iv": "a745e275579296a3a36cb94843789ece",
+    "key": "82bb7901eee0a1bdb06ce0a9a13865ccfba5e0a869f3e2d32d5048532860967c"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.j1ap.img3",
+    "iv": "fef97c072c1811629be315fd5586764a",
+    "key": "a0ece0562dcd6d00cd01d06ce8f85c896e4506c0991118c74f06d28079363d52"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "6ee4ea7ef1a18dbd01478e1b1ff1e1f0",
+    "key": "1eb1feca9e92af7e4559ddfec7356b3781d18eb14b7e5497efc7164b95c518a8"
+   },
+   "iBEC": {
+    "file": "iBEC.j1.RELEASE.dfu",
+    "iv": "972ddf5e2fb0bd966b6d713dcd497277",
+    "key": "6ab323daa2e55f8f3be82bc30a97aff062cee053d30474813a6b6d1731d9b92b"
+   },
+   "iBoot": {
+    "file": "iBoot.j1.RELEASE.img3",
+    "iv": "b6236fdb0e48ea8e1b564bbb8f32b6d2",
+    "key": "6cc1eee8098a422854e4c83c459f6a871b0aa1f196e22d1982b07f24f58ba3d1"
+   },
+   "iBSS": {
+    "file": "iBSS.j1.RELEASE.dfu",
+    "iv": "3562e8caf43017a6b1fbee1b9b8f4c52",
+    "key": "6c8e6ae71bb2693ab923eb99d3ba293eb3220ef5b68c2a0490d0db9a62fedbfc"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.j1",
+    "iv": "e2d82725e90aaedb7b91c9f67d10ffd1",
+    "key": "c02a46072cc46aaf91719de9048d0f533863664150fa530b15bfb0fca2896c15"
+   },
+   "LLB": {
+    "file": "LLB.j1.RELEASE.img3",
+    "iv": "e3fe1f629ce12406db06013a1a4200f9",
+    "key": "82023d9e7a16342bdd2e87b254a95aae2d88a4bc37b7d79c4d88dd4ad8d99913"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "7c39295ab545852d2bd2b8d1b2e9c6dc",
+    "key": "1913a56429d6633977d523fd16f1f821ea55f91e85462f02864862ab24711213"
+   },
+   "RestoreRamDisk": {
+    "file": "058-28118-019.dmg",
+    "iv": "3ef7b9349139aa949099e3a4270c5334",
+    "key": "6071f83ddb6b75807e8f20f4dfdde52f33f8f80e68e892ffadbfbc655d1b41fc"
+   },
+   "rootfs": {
+    "file": "058-28219-019.dmg",
+    "key": "8678cc5628be5622349bbb0829f81fbbd98583f7858a871a041efacf562390476dcdd45c"
+   },
+   "UpdateRamDisk": {
+    "file": "058-27928-019.dmg",
+    "iv": "fd5cbf2e6b1f710094e67c9026dd3ac0",
+    "key": "2e1e3556a8c2310991d1ac78b0eb6edb049fbc370a7b3eb4dd45e18d1cf7b33c"
+   }
+  },
+  "recipe": {"name": "j1", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1443441600},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 120}
+ },
+ {
+  "id": "j1ap-13B5130b",
+  "board": "j1ap",
+  "product_type": "iPad3,1",
+  "version": "9.1",
+  "build": "13B5130b",
+  "released": "2015-09-30",
+  "prerelease": "beta",
+  "prerelease_number": 3,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_2/Apple%20iPad%203.1%20Firmware%209.1%20%289.1.13B5130b%29%20%28beta3%29/media_ipsw.rar",
+   "archive_sha1": "20f1809a1b329ce2667546fc858f60e82cfdf543",
+   "archive_bytes": 1720379589,
+   "member": "iPad3,1_9.1_13B5130b_Restore.ipsw",
+   "sha1": "54932783627d7d06846abaa35fd232931d2f4972",
+   "bytes": 1638601088
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8945x.img3",
+    "iv": "0291d3b14692f686df5948db5835134e",
+    "key": "c07da4b37ac5d6976babcbf318190bd6870b6d063cf5bd197350c99e0fab12b8"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8945x.img3",
+    "iv": "9895a54b985a1377aa7fc40f1df75c95",
+    "key": "1aa981f68b028d578c02ab80681b808c052cdf5b536d93fbac8be073014d470b"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8945x.img3",
+    "iv": "c2841696eeffa02463a9476f01b6bf23",
+    "key": "212ae3695c854b11b767999c536e6e683c239f7e3510324f0032afaa037aef88"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8945x.img3",
+    "iv": "638b1ff881e7ca0d4e6c103baf42a8d9",
+    "key": "694060904ddb52dcf2b6d53e0a2cc46a26a9465bf720d76351665c8dd09b7f98"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8945x.img3",
+    "iv": "db8f6966ed912afd99004210e31b9127",
+    "key": "780f881158563320969f623dd91c6e305e19ffce11a1e0e0ca100fa03bd768a0"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8945x.img3",
+    "iv": "b6abbc07a2ba3ef62426b49c702ef0cf",
+    "key": "7cf5b6fb3fddd6ecb6471759066dd4d162d3435a7f651aa012bc6f41a8aa6521"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.j1ap.img3",
+    "iv": "7d24f25696419631f9a00802768e1506",
+    "key": "6edfe5136998a9ffcc966fa1d7668ab54143afa188f17f7afa089ce08c99eeb7"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "77fd5df763b3ea00fc517abc87103ffa",
+    "key": "d9311f22db6550f6cf6a02e93737c8cac1c9928799b8e0dbe83b6f61bd815057"
+   },
+   "iBEC": {
+    "file": "iBEC.j1.RELEASE.dfu",
+    "iv": "81abf23368f432a1d37e0f41c6522a63",
+    "key": "9579a3ef86baedb168ff6a3ea3d001922f2dd8a3989da9a8a815dae1a6a8905c"
+   },
+   "iBoot": {
+    "file": "iBoot.j1.RELEASE.img3",
+    "iv": "f4d45336d9eeebf51be025411b9e07b5",
+    "key": "67634d1c029cfc4bef26912c17d8bc751c1694939efa970c8aa33c964795c187"
+   },
+   "iBSS": {
+    "file": "iBSS.j1.RELEASE.dfu",
+    "iv": "1038a3a7a27573c051969556f3c5f2eb",
+    "key": "f8ad4e28724cfb62045f7845e6c76ca47a260e7ab303013dd7bdb58c4a863f77"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.j1",
+    "iv": "d09a134db671f8b36100d1abe73ee25c",
+    "key": "0a8d9dbc731a43650f628312e1b59b7963a22b2fc61d5d4d7edbb53016d08ea0"
+   },
+   "LLB": {
+    "file": "LLB.j1.RELEASE.img3",
+    "iv": "f556999f86a09f3b7c5ebb784ac9d9a7",
+    "key": "b3f48ecbfc3ab6bc224c96d0069ff3d12a004cfdeddaff39c2fdd561bb6f1d60"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "80505476f0f017d91f74d1d5ee67af72",
+    "key": "7287061a3dce4a2c7fe7ea496f6b334da79f00b6ee85552c167030e270fa25bd"
+   },
+   "RestoreRamDisk": {
+    "file": "058-28118-022.dmg",
+    "iv": "014113a5123487e8f818a4797e900b0a",
+    "key": "5a435b533bf06d6c1e82dcf6d597be5ebf087284b0d7f43ba95f7b3c8e05955f"
+   },
+   "rootfs": {
+    "file": "058-28219-022.dmg",
+    "key": "be782f39efb37093fc5c053484ee2ba294b93922697a499e897e4f35a8301c78ce04b894"
+   },
+   "UpdateRamDisk": {
+    "file": "058-27928-022.dmg",
+    "iv": "3623b3f1fc5044bc48c574ab0885d5bc",
+    "key": "b84b9940777bf11bd3284366517dc7983c82cdc17c423f6bdf11a4db35bb3f15"
+   }
+  },
+  "recipe": {"name": "j1", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1444046400},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 120}
+ },
+ {
+  "id": "j1ap-13B136",
+  "board": "j1ap",
+  "product_type": "iPad3,1",
+  "version": "9.1",
+  "build": "13B136",
+  "released": "2015-10-06",
+  "prerelease": "beta",
+  "prerelease_number": 4,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_2/Apple%20iPad%203.1%20Firmware%209.1%20%289.1.13B136%29%20%28beta4%29/media_ipsw.rar",
+   "archive_sha1": "3daeedbd8040daddcbb679504cf37ba0d6f892c1",
+   "archive_bytes": 1722014871,
+   "member": "iPad3,1_9.1_13B136_Restore.ipsw",
+   "sha1": "1901924b19f7ed3f8b552033c1b76508d147fe51",
+   "bytes": 1640158608
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8945x.img3",
+    "iv": "05fc6febea30d1a88c48131824152775",
+    "key": "b413e1b0e99ed0140540421c24011c89c36ea32e64cfb3108476b8ee67138325"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8945x.img3",
+    "iv": "b7f7b3af2777d63331c309f800c1afd6",
+    "key": "d1f4087fe3bf7224b1702cff4cc3867622c27a1a445d10580a8655ddf6c15bbf"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8945x.img3",
+    "iv": "a8a77ece6af4c3c361adc0706764e6db",
+    "key": "c46b2dbb7461e6e70f348857877ca6ea43ea53be5adffb07b1669d95656559d5"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8945x.img3",
+    "iv": "7ca64c820e3b4c8e63c41dbbe8eee184",
+    "key": "a09004723c987550a4243b1e84c4fec20c5acc337e2493c51b7dbdfa362ec0e9"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8945x.img3",
+    "iv": "d08dc6514031c71f0ded9627c7314355",
+    "key": "c377d08a33dff8a352f68fbef13095aad961dcc45f60193b928c1101f7a87123"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8945x.img3",
+    "iv": "ccdd0265dc1130d9364817d91de42a1b",
+    "key": "e0423657bdd14af9a7c9ff6bc786e6e4ff8d5d5968554c81d113ae38982c18ea"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.j1ap.img3",
+    "iv": "a6a9f1160662da3d841bfc00bf11fe07",
+    "key": "6690464b224c7989375d61872a93fb3db6f13f28e65baa31cdf83d2300945c9f"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "b4729ccfcea077187f92057fab4345f8",
+    "key": "b4849d0856e5066217cf1b9210bb2b8a509e2fb03394746a3ad981a3f2bd5336"
+   },
+   "iBEC": {
+    "file": "iBEC.j1.RELEASE.dfu",
+    "iv": "86e0385c91af69192aec34cbf02bdba4",
+    "key": "894a5fec2b7e6928f5d9ee710a26bbd4e050ec2e89511addb09e1e714811e0cc"
+   },
+   "iBoot": {
+    "file": "iBoot.j1.RELEASE.img3",
+    "iv": "730f9572b58864c79eccf822541b36f0",
+    "key": "7986ea094f6d92d62e4d3819043a2fa784a13808fb848c377e705c85333ece94"
+   },
+   "iBSS": {
+    "file": "iBSS.j1.RELEASE.dfu",
+    "iv": "17c15960d19d7322eec644f487444fd9",
+    "key": "3bf5099df39f615b4f38c2ec740922e31246f04075a9e5c2e2842f9a3868a91f"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.j1",
+    "iv": "633b1e7f3bec827ddf9a1abc91826845",
+    "key": "36aafeb8a5fba99110bf2061d9a09b118615526562adb270404cfa9372411c42"
+   },
+   "LLB": {
+    "file": "LLB.j1.RELEASE.img3",
+    "iv": "99abe4120b762d1687632172019845fa",
+    "key": "07ac153cbcc4f449827c06f37d61a89e5e6a7f364f654a64b8309dd34062fc41"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-30pin.s5l8945x.img3",
+    "iv": "c0d26751f9004176914e2de932adb2c2",
+    "key": "3f834ef65b87459504dd0d0060d22dff345ed4e83d677b9f6a41e23ad1b9510a"
+   },
+   "RestoreRamDisk": {
+    "file": "058-25421-074.dmg",
+    "iv": "fe9ac4c1cfce7cf5d187b8765def8665",
+    "key": "7a7eb0201d312f5e15177ff7d6d514f8654f2e43f2b2fb196870a69cec209549"
+   },
+   "rootfs": {
+    "file": "058-25404-074.dmg",
+    "key": "5c60020b3548ee45a2eb2390431d06de54dae10825598e6fb7526bd98cee4a9c2ec77742"
+   },
+   "UpdateRamDisk": {
+    "file": "058-25405-074.dmg",
+    "iv": "f6eda2bf8627110b53d401f35cc121c3",
+    "key": "2f5871e28f4a028a9e9019e46ddd06de6494e32ee1c00ca626db62673eeb5914"
+   }
+  },
+  "recipe": {"name": "j1", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1444564800},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 120}
  },
@@ -27888,6 +29428,116 @@
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 110}
  },
  {
+  "id": "p101ap-12A4265u",
+  "board": "p101ap",
+  "product_type": "iPad3,4",
+  "version": "8.0",
+  "build": "12A4265u",
+  "released": "2014-06-02",
+  "prerelease": "beta",
+  "prerelease_number": 1,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_1/Apple%20iPad%203.4%20Firmware%208.0%20%288.0.12A4265u%29%20%28beta1%29/media_ipsw.rar",
+   "archive_sha1": "f9d1c71994fbf5c81dfae3a754455e1841c71f20",
+   "archive_bytes": 1906584529,
+   "member": "iPad3,4_8.0_12A4265u_Restore.ipsw",
+   "sha1": "4e005b73ad18766fa26162c929e66673a58a515a",
+   "bytes": 1815955030
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8955x.img3",
+    "iv": "cc9dd6b18e1491d2b0ee067583eb031b",
+    "key": "a62c0236e040063597fe880e7f384b0c9ac2592164ba035ec08a1d04ef3ddda6"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8955x.img3",
+    "iv": "3ce019475c5494e220692b1c632957da",
+    "key": "1344c2da2b690125ddb6d9fbef7b4348a96efd3499f6c61a9efc51406445bc8a"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8955x.img3",
+    "iv": "42ba73d78217c1893b6c5dfd3bf543e6",
+    "key": "b1109dc8d2a4588a9a1843fa429b6ad5b9f53178a5d9d8e339a5f7b51f56155b"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8955x.img3",
+    "iv": "46136ef1cf67fd07aef84de117d66d13",
+    "key": "4ca05279b5482a3ff466202d3cd904b2c6e9b9f894d5d3212805705a1dec3abd"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8955x.img3",
+    "iv": "2cdca86c8e9ba3749cf3c06484462fe3",
+    "key": "66d7d1947efaf6ef1bc2e2e3e4b4390695a62533976644d16d1c3e3ad2d992af"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8955x.img3",
+    "iv": "0d8d0c7296095528f52e069f2c5d7a40",
+    "key": "fe2e8cb3c18e2a32d572f0719a16c27b91ddc4949e9ea36ba62f0f4a8db2a857"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.p101ap.img3",
+    "iv": "842499e3921be22c2d4c1491c3c79b40",
+    "key": "dc68c7a938a6ed2ffd3aaaa582a9cf62d214b72d192328efbf49811c963fc931"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "484a378fd81390036fcfdd2c711f07b5",
+    "key": "9a4633754a9e79e8e20939d359ae841e7a7145562205f31b32162f6c6cb554c8"
+   },
+   "iBEC": {
+    "file": "iBEC.p101ap.RELEASE.dfu",
+    "iv": "d68dc5433f59f7430bf9bab65dad0aeb",
+    "key": "1d7e3fdf985dc1dbbe64b0a867734ad636c08862838725cd077bd251223518d9"
+   },
+   "iBoot": {
+    "file": "iBoot.p101ap.RELEASE.img3",
+    "iv": "485df3c23043868cb7c96cd7963ab682",
+    "key": "94248ffc75a255ca8583c7aac1bb3204ce358d3dc73efdcbac2bc567ca664111"
+   },
+   "iBSS": {
+    "file": "iBSS.p101ap.RELEASE.dfu",
+    "iv": "04fffc833ca60b523704f794916340af",
+    "key": "e89d2a7c36725959bc5dc601a60c6ee7382651034ae557cf6fffda6afe7746bd"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.p101",
+    "iv": "6fd570602b8ad5dbdc411ad6c9c670ab",
+    "key": "75ad848f470d96f126bb0d7d54de4101c56c2ed77af99fe4a1933f6375d23cce"
+   },
+   "LLB": {
+    "file": "LLB.p101ap.RELEASE.img3",
+    "iv": "30c070620c44187886ed13e3a30d67db",
+    "key": "a86ba7aa475a4cac7fde31df44f7b1e3e22959ef5b90d32a4eb3130cd5ed67dc"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "eabf16c0b5ec3c893242871dbfa7f8fa",
+    "key": "c9bb42b3d3ccc21d831dfd2ffa0c38f446f8e2fc898ff26fe68eaee9db37075e"
+   },
+   "RestoreRamDisk": {
+    "file": "058-01351-031.dmg",
+    "iv": "e9baa6c17a740b5801eb837565afcd74",
+    "key": "4df17951188b5fa4d193d5a210948d162f9c8d3b4ecab3cc69d46c1f89e319ae"
+   },
+   "rootfs": {
+    "file": "058-01382-031.dmg",
+    "key": "070eb9ebed4143e27765093b7ca5af828b094913fc1a2675cd54b2f28ea799919ebb0d73"
+   },
+   "UpdateRamDisk": {
+    "file": "058-01273-031.dmg",
+    "iv": "32e29821f18151e32a874c8f211a11cb",
+    "key": "c1280285a6836d1246d8f805a4af6c4ad72feb1543fb2f6c457c8c16120ee19a"
+   }
+  },
+  "recipe": {"name": "p101", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1402142400},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 110}
+ },
+ {
   "id": "p101ap-12A4297e",
   "board": "p101ap",
   "product_type": "iPad3,4",
@@ -29498,6 +31148,116 @@
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 110}
  },
  {
+  "id": "p101ap-12F61",
+  "board": "p101ap",
+  "product_type": "iPad3,4",
+  "version": "8.3",
+  "build": "12F61",
+  "released": "2015-03-24",
+  "prerelease": "beta",
+  "prerelease_number": 4,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_1/Apple%20iPad%203.4%20Firmware%208.3%20%288.3.12F61%29%20%28beta4%29/media_ipsw.rar",
+   "archive_sha1": "65e6963f5299d944aabdc0b5eb533e2f59bd67c4",
+   "archive_bytes": 1881108442,
+   "member": "iPad3,4_8.3_12F61_Restore.ipsw",
+   "sha1": "5120a9bf5b9fd180e222c27cb619ad0351ed3bf6",
+   "bytes": 1791689892
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8955x.img3",
+    "iv": "3f3a142e6dd296f26ac35712e8ed64e8",
+    "key": "af13019d6afbf8f851ece4bd5dcca53410b45510cc37b8a417ebcec0c4bc8ab9"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8955x.img3",
+    "iv": "e367a064c01594e047112967adcfe7d2",
+    "key": "cff6b7f2a900328affbaea557b6649a1926be68a8d024bf4ce9eb19fcff258eb"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8955x.img3",
+    "iv": "63f37a0dcc86ba61d9180aabc6c4ad54",
+    "key": "0980c749af905562d98655262d8e3c345f8f0c0a453acda8ddcad318496c82e3"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8955x.img3",
+    "iv": "39c8f6e525e93a57e003fdf002b2a567",
+    "key": "0b31c44aca41afd652a7f28029bf1e8ea0dd74c2bdb986164b42538dc2918f92"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8955x.img3",
+    "iv": "54e978414d85226b54a14fcb869625a7",
+    "key": "21c26d588ffbc8eed20cfeba6c95ef3de59cc609874346debdca723a5dcc5360"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8955x.img3",
+    "iv": "08b41a2f2413636ff51f7e6737413d30",
+    "key": "5fa410e8a6007e40a16bff0b3db0d365d76f64a7aa66d6e53a4a761a1f915324"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.p101ap.img3",
+    "iv": "d7a9b33663d67930bc266e0b3727a0b4",
+    "key": "036a265d039ccf130ea3c5a325fb69d54e7aa289839968bd8978219afcb28b4b"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "725910ddc044f7328c6315d460038e89",
+    "key": "4ae4e9037ce74d6ba344477162d0b94f3edd94e5ef9a4a1c11727a74495909c0"
+   },
+   "iBEC": {
+    "file": "iBEC.p101.RELEASE.dfu",
+    "iv": "cd61e68ba2073a10e7afe4411a40535a",
+    "key": "b7a8f4cbbc3fadbbaea2b80781206cb3c0eb4ca60cb36d34696e7dfecefd7abe"
+   },
+   "iBoot": {
+    "file": "iBoot.p101.RELEASE.img3",
+    "iv": "0489d7e422bdf95ccb0d69aaa3a9648b",
+    "key": "199d90771b8b09ab711ddf90887a3c5b7e94958965c6c2f57236b7dafd2ac32a"
+   },
+   "iBSS": {
+    "file": "iBSS.p101.RELEASE.dfu",
+    "iv": "14118552405f3772b288a843733be457",
+    "key": "6c6c6435fdd4109c7004c658ca0c5f9917a475a0d07303a1f1e9f35d24560f70"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.p101",
+    "iv": "91698d995ab8cdc7e8cfc712e8d9930f",
+    "key": "0bfeb165ed5f4c4fda494ce169decd5824bbef478a5c6dea6b3b68297209476a"
+   },
+   "LLB": {
+    "file": "LLB.p101.RELEASE.img3",
+    "iv": "b8650deb885306033c6ff3b82eb5ee1d",
+    "key": "cfb0d4b8b1459205d377adf9e75a4d4402be5e82e6e36d1e13340b65c60e5178"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "a6f1b2828310717f0ef9c8c869f7359c",
+    "key": "350b5174b1c1b18cb10c39875607264acb4b2cac49823c9e10af4e067f1e5711"
+   },
+   "RestoreRamDisk": {
+    "file": "058-14978-064.dmg",
+    "iv": "c8999d32bb55ffe896e1c6ec592d74d3",
+    "key": "ebe18a7c6f5584f79b070240c60acafbb1d3542d20a910302c44cfa895132255"
+   },
+   "rootfs": {
+    "file": "058-14645-064.dmg",
+    "key": "a03f83684959a8287651d0d0f5e236d5a30ed7d77cbae8f0f103ab8b82b1718a66b132a6"
+   },
+   "UpdateRamDisk": {
+    "file": "058-14911-064.dmg",
+    "iv": "01a1cefc8ccf46fac539568987803959",
+    "key": "b5055269033887791bf5ba4a0a567d1f3b1ecdb392dd3aa19d3867a4044c0c8e"
+   }
+  },
+  "recipe": {"name": "p101", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1427630400},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 110}
+ },
+ {
   "id": "p101ap-12F69",
   "board": "p101ap",
   "product_type": "iPad3,4",
@@ -30253,6 +32013,116 @@
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 110}
  },
  {
+  "id": "p101ap-13A4293g",
+  "board": "p101ap",
+  "product_type": "iPad3,4",
+  "version": "9.0",
+  "build": "13A4293g",
+  "released": "2015-07-08",
+  "prerelease": "beta",
+  "prerelease_number": 3,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_2/Apple%20iPad%203.4%20Firmware%209.0%20%289.0.13A4293g%29%20%28beta3%29/media_ipsw.rar",
+   "archive_sha1": "55f2f94cbcfdd1d37c8db5c7b92c04f9b436179b",
+   "archive_bytes": 1998977737,
+   "member": "iPad3,4_9.0_13A4293g_Restore.ipsw",
+   "sha1": "8c4bce0771ec848fbc523b2c999c5330d67d3fe6",
+   "bytes": 1903956610
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8955x.img3",
+    "iv": "9e1493e53666f0708233fd87f6b3a0e8",
+    "key": "82c35464ad47ea52e6b181894402281248f5e5972ccba5ea9a2d35585cb4c553"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8955x.img3",
+    "iv": "f94ce4fc0d198a3c43fe0d6f59ac6fa3",
+    "key": "e537e7f7a6bff107732d89d56a726d7efec65cd73eb6f6bf56c8c0d3ccb42110"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8955x.img3",
+    "iv": "f4143545734a82f33cb3de21b786c326",
+    "key": "e57b67772286d4370fe978e12ca37338e6c07ea0809e254fbc5c44e9dd17b854"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8955x.img3",
+    "iv": "00587a3bec73556de5a8d2ecd7cdbbee",
+    "key": "70d36c9f65133acc7279d59acd9c204ec950fb73a2d583fa8f61f7310470fbdb"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8955x.img3",
+    "iv": "8520adce8390e6e3086ffa8b175d688a",
+    "key": "c58587532defb29b841121f639bb95a7bec5ca49ea54e5ebd524aa976f560c65"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8955x.img3",
+    "iv": "640b22aaeb578eaeaec0dce5bcaae806",
+    "key": "f036ecd8220240f19de6ee7a7687ef6081816d2212b45614b65b9397a63f7627"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.p101ap.img3",
+    "iv": "89308355794437e14c84f71ba3190578",
+    "key": "dd3d2c6700a779b13d71b8d5646afc8cd0937a7e56c8ff996c5a0dac11279b86"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "462ee66f192c2c286bbbfec9aef523a1",
+    "key": "920a4b56049272a2fa8398c3f75acae497c75d50221f010fabd0e46d155ef39b"
+   },
+   "iBEC": {
+    "file": "iBEC.p101.RELEASE.dfu",
+    "iv": "d35ecfa45381bf7ed00c7b588ed068ac",
+    "key": "7381cc2acfcfc84f578fffd8f6e3b681e65d2eb4aa750a91748b3d8724104f05"
+   },
+   "iBoot": {
+    "file": "iBoot.p101.RELEASE.img3",
+    "iv": "3f352f9991f28edcff9d4bfa8ec27379",
+    "key": "926c1ed3f164fea0e72c5061d24216f0a75352c2c9e284d2e671075680c59fe0"
+   },
+   "iBSS": {
+    "file": "iBSS.p101.RELEASE.dfu",
+    "iv": "cb75c80a2cd6a21194d5fc4050efe446",
+    "key": "b05ddc7968bf9ad7b8d8db4995632751914320ad4a2a54773377b6ae3909b891"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.p101",
+    "iv": "635161ad1f52272d81e24d0b6235cc68",
+    "key": "5a817d8cb3e6ade8542c3cae7b6dd6e23ca21b0cf2f821f3d6a823492e107d3b"
+   },
+   "LLB": {
+    "file": "LLB.p101.RELEASE.img3",
+    "iv": "299efdacd654bd4b6f9d4ebd5ff79928",
+    "key": "987cec576a77a3ac1e0c768783516870eed310de79874863046cfac722ee2928"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "d88a7a0afea7239e0d270d9b9ad9514e",
+    "key": "f229d5e7ca382a24c5bcae56e07e70e6c788d95a39d355c31268e2fe8b5e1507"
+   },
+   "RestoreRamDisk": {
+    "file": "058-20743-042.dmg",
+    "iv": "5b16f298ff653e6a99f41511e2eefcdf",
+    "key": "84d62d8e584fa650694888c6f75ef1d78eeff22f60cec5af81216ea180834080"
+   },
+   "rootfs": {
+    "file": "058-21642-041.dmg",
+    "key": "1416a5aef6379f8d78e883db75ca84a6a3a0f1baf7d66420e216dcd027c4a11158c66420"
+   },
+   "UpdateRamDisk": {
+    "file": "058-20877-044.dmg",
+    "iv": "8ba5d98a2c6ec2c1c417505dd945290a",
+    "key": "137311b8fe0c18e123c8e8142f35cad95c9d2a2591b7f9b41ef04680fe5dcfdd"
+   }
+  },
+  "recipe": {"name": "p101", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1436788800},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 110}
+ },
+ {
   "id": "p101ap-13A4305g",
   "board": "p101ap",
   "product_type": "iPad3,4",
@@ -30780,6 +32650,446 @@
    }
   },
   "recipe": {"name": "p101", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 110}
+ },
+ {
+  "id": "p101ap-13B5110e",
+  "board": "p101ap",
+  "product_type": "iPad3,4",
+  "version": "9.1",
+  "build": "13B5110e",
+  "released": "2015-09-09",
+  "prerelease": "beta",
+  "prerelease_number": 1,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_2/Apple%20iPad%203.4%20Firmware%209.1%20%289.1.13B5110e%29%20%28beta1%29/media_ipsw.rar",
+   "archive_sha1": "bf0a805b4240756a172736f49b502be5f985cc8a",
+   "archive_bytes": 1825320543,
+   "member": "iPad3,4_9.1_13B5110e_Restore.ipsw",
+   "sha1": "3c1647858de8de437889b62cc160f647ce7cef14",
+   "bytes": 1738553842
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8955x.img3",
+    "iv": "19e9f070e330a9de810fa3f0b1f227d5",
+    "key": "f144ab7f4fca4a713667e3bd7aa834b35801dd60f649ddad02626c9b4b85df39"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8955x.img3",
+    "iv": "71acf96e14cafb900da6474ab821b9e1",
+    "key": "4ee1628619f3aa176f10ecded5e1cf1ce96f8ee47ac02592f987b790c9d8a266"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8955x.img3",
+    "iv": "05dd07626428c02780199989458ae3cc",
+    "key": "2596f7dc1d1c396138bdb9d09a17e464593c13d7080a4a2a666e93e389014cb4"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8955x.img3",
+    "iv": "2e8536982013764747fba00e5f5e2666",
+    "key": "710dc1fac6403cb82af93ac2490b983da482913ca08eb5db89ca19f236016d2a"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8955x.img3",
+    "iv": "744f9e930505629a6859c76e96b60c92",
+    "key": "b4b837f295f21c07ded8d710b64d62aab63002f623598711d72cd3ca66854f6d"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8955x.img3",
+    "iv": "da8a91141c3d97fe1fc0bc9d3859c0fe",
+    "key": "698e1a6f809438b38779421b31907fadd09fbe94bb885db5c1795269bc4f9428"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.p101ap.img3",
+    "iv": "1bfa6a30beb99ab69e0b4dd0ca0eb5dd",
+    "key": "a6b64b21e43a8711a219eb5a5c78116c99c8ba4085b8a17cfad2e0f6ba320a3a"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "6767ce87332dea2553b2822158c7dafc",
+    "key": "89120491f2ac08996305afd5c309b7b3d4053e14c90511520795fb8db9800baa"
+   },
+   "iBEC": {
+    "file": "iBEC.p101.RELEASE.dfu",
+    "iv": "a3ec52c0c689c1e1adc5d87dad51f21a",
+    "key": "347b54244230d2bc6e46163122946dc2dc8a0b232a42e2bbce8c5954441f7637"
+   },
+   "iBoot": {
+    "file": "iBoot.p101.RELEASE.img3",
+    "iv": "ccff2555f7844f852b27fe27842080cd",
+    "key": "38ee2e849d4befe16b0adbe412f2e0337ed666f473b80276d13993bfb41f8aa7"
+   },
+   "iBSS": {
+    "file": "iBSS.p101.RELEASE.dfu",
+    "iv": "b4513a61a2ebc7b9b9e14877cb1d29bc",
+    "key": "0c627baa527ab1104205e4e0b92b20561f6b4d3d9502f4483c89fce680fc90c6"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.p101",
+    "iv": "74bb85543e32651c88f5e1d235716f3f",
+    "key": "bed98fed977007630b170456bf51cb0623bc53277930f03bb3c4e0da94dd7577"
+   },
+   "LLB": {
+    "file": "LLB.p101.RELEASE.img3",
+    "iv": "3a88603f410a572418d9563419169788",
+    "key": "e939cbda7cf3ab86cd9562b43e774b1cec97785f6cc47b0bb7477fdcf72bace1"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "58f46ed0ab5a0184fcb21cc9f4848cb3",
+    "key": "59753ca2af91e8690dd75eb4fd3daacd7c534035721151f69437e04b2302266f"
+   },
+   "RestoreRamDisk": {
+    "file": "058-28247-012.dmg",
+    "iv": "cedc021aae4b98baff0458cf9aa95575",
+    "key": "4ed7927eb9c479e425e7b8e0a2e410f9a3396d14a28f568a65f1efa6275f1467"
+   },
+   "rootfs": {
+    "file": "058-28147-012.dmg",
+    "key": "4acedfbe63f75b80a6ca1be0f8832fab7c1f44940ad58298ba64f86c79536017acf18c00"
+   },
+   "UpdateRamDisk": {
+    "file": "058-27978-012.dmg",
+    "iv": "d0d498d60bbb3f1d5beb26d28a3081e2",
+    "key": "9a46f0e563344bd364c63bd5f0f985a6375e095a8f29d8f02a15711c73e1337d"
+   }
+  },
+  "recipe": {"name": "p101", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1442232000},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 110}
+ },
+ {
+  "id": "p101ap-13B5119e",
+  "board": "p101ap",
+  "product_type": "iPad3,4",
+  "version": "9.1",
+  "build": "13B5119e",
+  "released": "2015-09-23",
+  "prerelease": "beta",
+  "prerelease_number": 2,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_2/Apple%20iPad%203.4%20Firmware%209.1%20%289.1.13B5119e%29%20%28beta2%29/media_ipsw.rar",
+   "archive_sha1": "b6ff08f233f1dd6a53a648c2f28cdb006004e47c",
+   "archive_bytes": 1789082165,
+   "member": "iPad3,4_9.1_13B5119e_Restore.ipsw",
+   "sha1": "b0148ba96e3a7d1b1ad1a52706557c63acfcc7a5",
+   "bytes": 1704038512
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8955x.img3",
+    "iv": "c228e8b03fa14db8191b807fd0ffe90c",
+    "key": "ff8c79e482bf50e1a41a5967177702ca699187ff9b5c9c27995c1dfc4221c3be"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8955x.img3",
+    "iv": "4ccb9b0c9224c9887170cc3fae32ca8c",
+    "key": "e2ff37bd55f41fbf591ae6b37e49811d15f8aed7256e983ad06306737b1609f1"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8955x.img3",
+    "iv": "72ccde1023eb48e28e794e30f25a7d00",
+    "key": "6748a3d620da47692e8ba7c22b1c34a74f2d33f6edb1ea30fc7c595bd603d0fb"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8955x.img3",
+    "iv": "19091b2e823219f00ca1793135f5a364",
+    "key": "ecaf769004a7e8fc5322d13d7aef9760113eb67f6d37df12a8505057e936f0c4"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8955x.img3",
+    "iv": "f0171f82cc8e62ca13b39e31fb7e8e4c",
+    "key": "3f2365b3de0ceb1f0353798bb4fb5748dcde579f87971b56ca0a08441b287f74"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8955x.img3",
+    "iv": "6772bc4e3f0ff05a7b008d9e6ba2b61e",
+    "key": "8e3d2bf0e11c828cb28f8f70a9c79afda95ca350ab9b60ed0d5a6876826b753c"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.p101ap.img3",
+    "iv": "c908572a49b127350acb65b96dc464f2",
+    "key": "a0898f5dab8aa9a31721d99b1f7f9d8a4c889f6d9068b193bffd3319c7b63d97"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "a32ba1d87eb1b3810950d729c8279d8f",
+    "key": "10a2ea97380f91ce73bff3a45586e142562cc6df7571e17f298cb79bcb39a8c7"
+   },
+   "iBEC": {
+    "file": "iBEC.p101.RELEASE.dfu",
+    "iv": "cff4e4460545434eab5b70f3e1349019",
+    "key": "73c9e734c2e179341e619c898f56d7026e7dc0d52fa99bad8f19c17612c4366f"
+   },
+   "iBoot": {
+    "file": "iBoot.p101.RELEASE.img3",
+    "iv": "16282e2f92e1c4c6ab1a8c9d714c435d",
+    "key": "294e1e243e48b899936ccc83287b588566a6f571e896dbc13bfbcab05e408749"
+   },
+   "iBSS": {
+    "file": "iBSS.p101.RELEASE.dfu",
+    "iv": "be871dc064a2bc6df768086233113bcd",
+    "key": "d811569c10f6de931bae901b4efdad2dd43427f35e10ebc0bddfb9fe393e0922"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.p101",
+    "iv": "d661eea8531c530e5cbc18643aeeeb15",
+    "key": "e78935cd078acdf9e4e3f8b1e418e52d270a22ffcd6b5e067ba9c63225efe389"
+   },
+   "LLB": {
+    "file": "LLB.p101.RELEASE.img3",
+    "iv": "96b405b592a2b607b298ca40a953ee43",
+    "key": "18b623b729467e2bac7bba9271261584e9ecceed0693f2d1423264cb179a5bdb"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "36331d4812a3c4d691837f95a30a2e0a",
+    "key": "8f1e02ff2d10ec94cc6a01712283ad8940ba76fb8c87857f42e632fd794fa870"
+   },
+   "RestoreRamDisk": {
+    "file": "058-28247-019.dmg",
+    "iv": "fcc00b005fa8d541a8c87e37c805e377",
+    "key": "adec456ffa59093dcbbe8c46bf847baa97294fb8b54af8278ea0f977e3e6af6a"
+   },
+   "rootfs": {
+    "file": "058-28147-019.dmg",
+    "key": "991bbb4812cb9d653c9c0adecd6384e34ac4cab65f29b0a6d3d3f54d116055202a1c8c6f"
+   },
+   "UpdateRamDisk": {
+    "file": "058-27978-019.dmg",
+    "iv": "61875d1beec29a2962b5ba9363aec509",
+    "key": "ede0112535823cda1d756013c2ea77257b05b6441176d0023c98e51558bb9ae4"
+   }
+  },
+  "recipe": {"name": "p101", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1443441600},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 110}
+ },
+ {
+  "id": "p101ap-13B5130b",
+  "board": "p101ap",
+  "product_type": "iPad3,4",
+  "version": "9.1",
+  "build": "13B5130b",
+  "released": "2015-09-30",
+  "prerelease": "beta",
+  "prerelease_number": 3,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_2/Apple%20iPad%203.4%20Firmware%209.1%20%289.1.13B5130b%29%20%28beta3%29/media_ipsw.rar",
+   "archive_sha1": "475d43ecb588c678e8a37cc60363646c460fdc20",
+   "archive_bytes": 1741948679,
+   "member": "iPad3,4_9.1_13B5130b_Restore.ipsw",
+   "sha1": "978adb332b538d7272c78d6230a610721b68a7c3",
+   "bytes": 1659145796
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8955x.img3",
+    "iv": "3b8b08fb697e17e6a852468162952701",
+    "key": "8168edecc6294b92d13c130bba87d785f5d246e439540b8da1b56cfc9aaeb4fc"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8955x.img3",
+    "iv": "340d7a57ac89e94340c7a195b8062d00",
+    "key": "3e9a660f0fca23882cb3f68e6ae188e1fb3af43f9be2c8a90124cd8af9a68e9c"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8955x.img3",
+    "iv": "f3461386f506c9f0cd764a74dd871c2c",
+    "key": "a7d4d1d9622bbfe744f37db8765addb9db634308001bee0e2c2b5186d4a1b92e"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8955x.img3",
+    "iv": "a1304ad16f021a8d0edd4d469eba8f1d",
+    "key": "9079dd462efe1c622c70b609391c8372abc9d323ea4e36324fbeca056ebd47b3"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8955x.img3",
+    "iv": "32f8e5d28453faa1ca51d67e03cdfcf2",
+    "key": "c829425c7d9a280d0d42e1225474f12f9a14e85aafe41b1541fdfc8378cc02d1"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8955x.img3",
+    "iv": "1e1e5748d974c0b5e467df7e672211f1",
+    "key": "a9c9fc8aaeb4b0c28e635b6ce9547650801049c6f824dd3fc7394f7388c83421"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.p101ap.img3",
+    "iv": "0d1cfae0cf4a429b243b4618c706687a",
+    "key": "a98bf1caf983be5fa95cb2fbf85ebd54806d85ef1674fed8c09fac6029e68d6d"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "4ccc0a87256e667db4b673c4f39674b6",
+    "key": "a86304d534c7132acac303df7d2d090b9352c8b0d539a08d367eaf8e307a7756"
+   },
+   "iBEC": {
+    "file": "iBEC.p101.RELEASE.dfu",
+    "iv": "01020fe483c93d1cf9499c65409a6db4",
+    "key": "16dba4031d9a9a60e46bee4f470e3bb11b8ecfed388dbfb5bde16fac104db044"
+   },
+   "iBoot": {
+    "file": "iBoot.p101.RELEASE.img3",
+    "iv": "8b0b26bd280905c7730d0cd6636ae0c5",
+    "key": "c3970410b597574795b0270586df2373933b58b349028537f6e498ce7683afa6"
+   },
+   "iBSS": {
+    "file": "iBSS.p101.RELEASE.dfu",
+    "iv": "97c6eabefff0f118a3fe4f71913082b4",
+    "key": "28e4605f19df58a4f7a03d6a9607003274c4ab371bc337e5bb4fbe2d78c7dd48"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.p101",
+    "iv": "78f56a10a78ee22bc565fd8afd91ad59",
+    "key": "68a36d4d5bae6619c4f2b1230230955bf404d40e5cb2d06e85bdc406bb1738ad"
+   },
+   "LLB": {
+    "file": "LLB.p101.RELEASE.img3",
+    "iv": "1cac6adb014d72659034a64974bf0d88",
+    "key": "994f3359e18007d1d419dd78cd5692ea4b3b2d39e94616b51a76e537e1cae78b"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "a8f7565b6c3216371f404d4b43d917f2",
+    "key": "559d0e7ca9d4461d64b52e1b7cbda21c9765e22ef10b6b190f569c674241ed5c"
+   },
+   "RestoreRamDisk": {
+    "file": "058-28247-022.dmg",
+    "iv": "3f78705fa20c97ff8481d4a0653510ce",
+    "key": "d383d4efdfe3dae6ef6d5dada5045c93af5eab115bd439380962900be20e9acd"
+   },
+   "rootfs": {
+    "file": "058-28147-022.dmg",
+    "key": "dd027559e4b5527037b7298476f1405a244237c6456195633254e01ce654af0f4c1475ca"
+   },
+   "UpdateRamDisk": {
+    "file": "058-27978-022.dmg",
+    "iv": "d166e08b70ffc7f30b506329be88b3aa",
+    "key": "e448b382942443d815cb09530cc6dd56241ef963e2c2de273e09c52a87964aa4"
+   }
+  },
+  "recipe": {"name": "p101", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1444046400},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 110}
+ },
+ {
+  "id": "p101ap-13B136",
+  "board": "p101ap",
+  "product_type": "iPad3,4",
+  "version": "9.1",
+  "build": "13B136",
+  "released": "2015-10-06",
+  "prerelease": "beta",
+  "prerelease_number": 4,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPad_Firmware_Part_2/Apple%20iPad%203.4%20Firmware%209.1%20%289.1.13B136%29%20%28beta4%29/media_ipsw.rar",
+   "archive_sha1": "dca8e513b3db48322827987b398c49202f4eda20",
+   "archive_bytes": 1742482588,
+   "member": "iPad3,4_9.1_13B136_Restore.ipsw",
+   "sha1": "4516a7650952a483141c270890f1a109203dd8b1",
+   "bytes": 1659654169
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~ipad.s5l8955x.img3",
+    "iv": "727ce7456060cc9edad3c5154acd85b4",
+    "key": "5c8cbbb6cc3bf48e050fbbf7a08094088892f2895f0e6e62fdf286c52e9d2eb5"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~ipad.s5l8955x.img3",
+    "iv": "bacb4a9a0e3a31e58350a5ce801ea562",
+    "key": "0b9d0d9d42e9c27bdfc9e2f9d64ec8e57cc6e09eea7873fc28d5783ad589fd9b"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~ipad.s5l8955x.img3",
+    "iv": "6de13f925dcf9d95de8676b4596dca10",
+    "key": "577e412327b9e6909241433fef828cb6e03e5dd491080f2725be48f6f3548912"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~ipad.s5l8955x.img3",
+    "iv": "0053ceceec03b40d6ed82c15506feee3",
+    "key": "1f418a51cb26341c852ab83865a66f76e667e0f1b8e5803b34a8ed67c5d79ec5"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~ipad.s5l8955x.img3",
+    "iv": "0ad4494ccb50e58ac03bffa77feba954",
+    "key": "ad8fc1d0a45bf7c56bf3c308cc378353c45bcdcab7a387a2f5f2a7c98b999147"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~ipad.s5l8955x.img3",
+    "iv": "ff902514d97fadc89f28adb693f4348b",
+    "key": "41a1aff37d36e48aacb70fbb7739cb29a6b85846cb17bdb03d5355dd2e53d1aa"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.p101ap.img3",
+    "iv": "cbe63891cd17f54cd6d9ddadbe129a41",
+    "key": "b1c1e6525a5eacf7ee7e301c8775fe67c64be8cfa1c5ef8f0c5869378ac6a460"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "3bdfba565df77c628283241ba1437089",
+    "key": "be180be03f85b1a6123b0b04ca0aa5338dc88ce4f346ef72aab6e5c9dc3a55ac"
+   },
+   "iBEC": {
+    "file": "iBEC.p101.RELEASE.dfu",
+    "iv": "1b9b3cddf21afd0d7a17730cbc6d8675",
+    "key": "ac235762669f669084b059679dd7cc4152be2955d5027f08662aae13e912e9b0"
+   },
+   "iBoot": {
+    "file": "iBoot.p101.RELEASE.img3",
+    "iv": "5da8e52cbc12c4e2aea8848080c41383",
+    "key": "28bc7e377b920907e4a406162793d265d5131591589442ff348781ce46841cd4"
+   },
+   "iBSS": {
+    "file": "iBSS.p101.RELEASE.dfu",
+    "iv": "d3f5e4a5683a5fdd7988839a2f0e79dd",
+    "key": "6d47cfca90bc85f73f8632910b16d671c84e0b062b229a7cb63d91f92ecebaca"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.p101",
+    "iv": "99f9aeec37abc165692f7da6809218b5",
+    "key": "3efafc9e51691a2626e8e9f866e5b9aeacd2e4ba3777dbbbef53deacc063573d"
+   },
+   "LLB": {
+    "file": "LLB.p101.RELEASE.img3",
+    "iv": "0feececdb3f42ca428be601b72d712fd",
+    "key": "1643244933d7655f9e1199ca09489670478ce68ec378bba5405688902a61362a"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@2x~ipad-lightning.s5l8955x.img3",
+    "iv": "a331360ae5efddd1b70d858f984ccb7c",
+    "key": "18c46f1f8874a72af7f0b8528582a71dff77245e53a5bae13f7504ab7451e10e"
+   },
+   "RestoreRamDisk": {
+    "file": "058-25208-074.dmg",
+    "iv": "ad23c0941f2d31f4a2bd3d8a8a6e2c55",
+    "key": "f55160963c07471987d79a05be81435b0c715eb27b2f36c9edd8c33f4fb42cc4"
+   },
+   "rootfs": {
+    "file": "058-25099-074.dmg",
+    "key": "7d8fb4a29dd42cb2d435cdc5d59aea382a1e9e1d96a959d39ed4991ee9f40a3a0250f36b"
+   },
+   "UpdateRamDisk": {
+    "file": "058-25210-074.dmg",
+    "iv": "f24f38431f17da228130c7da6a91280c",
+    "key": "e3e279f99804065221ce7081d2d7520ed561bb7ed923231d221199899591d010"
+   }
+  },
+  "recipe": {"name": "p101", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1444564800},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 110}
  },
@@ -38131,6 +40441,116 @@
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
  },
  {
+  "id": "n42ap-12F61",
+  "board": "n42ap",
+  "product_type": "iPhone5,2",
+  "version": "8.3",
+  "build": "12F61",
+  "released": "2015-03-24",
+  "prerelease": "beta",
+  "prerelease_number": 4,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPhone_Firmware/Apple%20iPhone%205.2%20Firmware%208.3%20%288.3.12F61%29%20%28beta4%29/media_ipsw.rar",
+   "archive_sha1": "1a01414bd02a7365564495328993ccd02f573565",
+   "archive_bytes": 1728275991,
+   "member": "iPhone5,2_8.3_12F61_Restore.ipsw",
+   "sha1": "8dd0fcd9ce58255e862b91faf6147b235581b226",
+   "bytes": 1646123021
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8950x.img3",
+    "iv": "33931c74649f398e3449b0c24476af9d",
+    "key": "e2b67e0e2bd3e80be17b24c7865b25c57e85ee62d84883da51f53b736d222223"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8950x.img3",
+    "iv": "c1c6510298f21e333932fea25b617515",
+    "key": "837460bfac4b2fc755f7b69ad1592df54c3308277ff317a816c566170d1ddc8c"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8950x.img3",
+    "iv": "b27e790bfe2430aa053c0a42f817fcae",
+    "key": "cfcb7278e9df6d06f6f9b6d66c9f2a4b4d68075cae16e2e6a21641197bd4c70d"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8950x.img3",
+    "iv": "979c933989991f81fea1adcc03f28fd9",
+    "key": "5fa9c152cff85df1e17bd9bb9ec357d112cadf3ea36d7d8fbe4c4c2d58eea926"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8950x.img3",
+    "iv": "47136fd5bb6d55f2272a422626eec32f",
+    "key": "5631aa2b68ffca53950b5b8089bb7d647cce8c42560d9d99972d18f83d660c48"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8950x.img3",
+    "iv": "017957ef87a58c1530bf9f960b541dbc",
+    "key": "c9d53fdca215c4dbe323fb9e0b026221dcb89e3dd24b41d6efe3c667caa5d4ba"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n42ap.img3",
+    "iv": "20463e9698ec9fb9033d2a172217ef24",
+    "key": "edcda0d8883179dac353a895ec92f461d25ab56f141a0a6a0b7b48478d14be53"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "c35b4a5dec9439e20f4cf7f311363eb0",
+    "key": "6bc268fa3cdf7ac5eb09102c526de6e8f9f27c905bb7cc04ac5bfd8303f7fb12"
+   },
+   "iBEC": {
+    "file": "iBEC.n42.RELEASE.dfu",
+    "iv": "d8f8d7d52f8407e245def6b223168745",
+    "key": "a494674f389be58e665a4177f8a86f4795c4ea670eb58314b38d9b444d23469a"
+   },
+   "iBoot": {
+    "file": "iBoot.n42.RELEASE.img3",
+    "iv": "79ccbd6c55bb0ed8c02f521c2247e039",
+    "key": "ffb925898c44b405cb06bab91b9be78c100673a15ea2bcac286950729f66e367"
+   },
+   "iBSS": {
+    "file": "iBSS.n42.RELEASE.dfu",
+    "iv": "7f4cc1d0804961c09d24cd2ce7fbd230",
+    "key": "7d4ec2ce7b904b9e999eba7f6983560ea49e187e1ebf65052665833f76c00e57"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n42",
+    "iv": "bbd322fcf3b5295f432d778a77749239",
+    "key": "da762bd9965f892ba7b060a07d057c9315f36fa368d9dbf19b2b1e55e951ec47"
+   },
+   "LLB": {
+    "file": "LLB.n42.RELEASE.img3",
+    "iv": "38c9a3d610c6fafa4f770bda493ebf69",
+    "key": "5ffff477d087b81a54b2793d4b977c77e63f9f9a9fec8b4cfa60cd023bb8b458"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "2c8678ecf48d27ac452cbab18e9b8522",
+    "key": "629877418799e374088a242b58d9ad0cd6c2523d84a18de7b7d64dc5041a59b9"
+   },
+   "RestoreRamDisk": {
+    "file": "058-14496-064.dmg",
+    "iv": "1f5ad5db546478ee30bf5ba071907a73",
+    "key": "b99e2e7fc75aeaf0cfdac3ac53ae2e585e59dafd9597f8f2892da235a98466c7"
+   },
+   "rootfs": {
+    "file": "058-14680-064.dmg",
+    "key": "f6aab6453443cec2d4befe32e885ab165e737b525a127abad0aa563459db8f746672a59e"
+   },
+   "UpdateRamDisk": {
+    "file": "058-14557-064.dmg",
+    "iv": "45a5d290ac42074d1de9b6a7bcad5775",
+    "key": "0f895a85e5fdea85a65c43f80d53c8051d4e81e33c114f8cf6b493bb1309e89a"
+   }
+  },
+  "recipe": {"name": "n42", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1427630400},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
   "id": "n42ap-12F70",
   "board": "n42ap",
   "product_type": "iPhone5,2",
@@ -38886,6 +41306,116 @@
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
  },
  {
+  "id": "n42ap-13A4293g",
+  "board": "n42ap",
+  "product_type": "iPhone5,2",
+  "version": "9.0",
+  "build": "13A4293g",
+  "released": "2015-07-08",
+  "prerelease": "beta",
+  "prerelease_number": 3,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPhone_Firmware/Apple%20iPhone%205.2%20Firmware%209.0%20%289.0.13A4293g%29%20%28beta3%29/media_ipsw.rar",
+   "archive_sha1": "c8f673a44ae0b84f0f6f6525dbe7a7f110d6a804",
+   "archive_bytes": 1840623397,
+   "member": "iPhone5,2_9.0_13A4293g_Restore.ipsw",
+   "sha1": "5f3ebbdc33411fd0d7a5556cbdf38c1a63b65c9d",
+   "bytes": 1753130058
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8950x.img3",
+    "iv": "734b641f19fca307463399b72c2d7b45",
+    "key": "78b48e653af805214d6c1e64b724b8bb2041862dc9b88e2ca198f9398e4a9894"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8950x.img3",
+    "iv": "ebfe88e89c1aa3a54869ca847ab8230d",
+    "key": "20efbf8cc38e857c02ba7ad954444b92fe92f4adb511d95d19d089a6368d2493"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8950x.img3",
+    "iv": "700dcbba8a97b23bdefc2bf6c955b559",
+    "key": "1de48f87e0e0a98dd701feecd4af5e999e02028299797e0d71df3507d5889756"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8950x.img3",
+    "iv": "98591cd362024aa9f75c355b53ea83c5",
+    "key": "40a0bc48175d61a2c8e80b6af5aa268f12d7b426b6c02cabd9db6a81696e463d"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8950x.img3",
+    "iv": "a8311c077b85d5ec44fefc6dbc83916d",
+    "key": "cf55040061e3ea6e761740c6bad7749552a9aa4c4f515f2522f472482271713b"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8950x.img3",
+    "iv": "10b2119ace4704e6b1ca5fe2a1b8a87d",
+    "key": "f27decd66c9d68f4f3fa79d6df485f4d6778bef519acdac47c964f577d4fa0ea"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n42ap.img3",
+    "iv": "abc83790241340dbfc766e4f5199e423",
+    "key": "9d7e4f9637b3648e6664dc7a42b4ee70e5919b9aae36f833c20338fc09b6550f"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "88608ba925657e6a7a7184474ac42661",
+    "key": "b227edc6293fee4f22298c2893e6e1f7ce47fa8a1cdb1d6fd7872d24e2c9360c"
+   },
+   "iBEC": {
+    "file": "iBEC.n42.RELEASE.dfu",
+    "iv": "d422aa35e72c6a74ec7fff581720ee34",
+    "key": "a0ad713d977cab95cc79ebd38d89746a8108883a7baa9b2b1ff9410e7ad071a8"
+   },
+   "iBoot": {
+    "file": "iBoot.n42.RELEASE.img3",
+    "iv": "eee4cd54e5f7a028fc1611f05b63db25",
+    "key": "2f67b0693946e3e1b411a22d18ff53bedf44bb6fe0dc4a46d08e220bb9b6adb4"
+   },
+   "iBSS": {
+    "file": "iBSS.n42.RELEASE.dfu",
+    "iv": "39e217fcb06d4c973be4713575af2e76",
+    "key": "18e79ae0a963a4b3f8c18f2cea153f1d5862f2752266f16dd14bf3937c2b1e28"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n42",
+    "iv": "aa07381a83b2a82de93a89a098e553f3",
+    "key": "6b11db9cce842befa048ee655a9405d60d3f050dff617e212a4dd938f1c68488"
+   },
+   "LLB": {
+    "file": "LLB.n42.RELEASE.img3",
+    "iv": "ca7d392dee59f75e38880cc92cd82f50",
+    "key": "f5902030436a9a0696a7b59ac71c57014c07ce74336c9bbfbe4ecf568a46d3f1"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "09e96faca426a8f15d032ad80d9c1507",
+    "key": "b608a31f66a05b04c79731d84f9bb7e8b520b58b690b082eb39640909a5b3be3"
+   },
+   "RestoreRamDisk": {
+    "file": "058-20975-042.dmg",
+    "iv": "0854c65e9e4ef29e673eb70499245610",
+    "key": "547e603b54cb8a6145887552f5f3dd90c9ffb3182ecd340624cb794a2e920ee0"
+   },
+   "rootfs": {
+    "file": "058-21658-041.dmg",
+    "key": "0e7b7b222565edf29c0909d5d932c930158629bc8aea3f990331d5606261775585cb4744"
+   },
+   "UpdateRamDisk": {
+    "file": "058-20720-042.dmg",
+    "iv": "a17da5d4a831fcc40b7cd8576976c270",
+    "key": "80ff6f537d9661fee5e1dadb08f37552827490629daf131bb0f279542f837478"
+   }
+  },
+  "recipe": {"name": "n42", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1436788800},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
   "id": "n42ap-13A4305g",
   "board": "n42ap",
   "product_type": "iPhone5,2",
@@ -38992,6 +41522,116 @@
    }
   },
   "recipe": {"name": "n42", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1437912000},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "n42ap-13A4325c",
+  "board": "n42ap",
+  "product_type": "iPhone5,2",
+  "version": "9.0",
+  "build": "13A4325c",
+  "released": "2015-08-06",
+  "prerelease": "beta",
+  "prerelease_number": 5,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPhone_Firmware/Apple%20iPhone%205.2%20Firmware%209.0%20%289.0.13A4325c%29%20%28beta5%29/media_ipsw.rar",
+   "archive_sha1": "2005b0f6dc4da2f77adc179834807b6851403ff9",
+   "archive_bytes": 1727184058,
+   "member": "iPhone5,2_9.0_13A4325c_Restore.ipsw",
+   "sha1": "8bd7c25872b99013b5385110712050b592f1b4bc",
+   "bytes": 1645082253
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8950x.img3",
+    "iv": "d37f1088576855ca7c5cb6e07be7cc72",
+    "key": "d3e6504c338b6b0cfffb741a04a7f44d68a35154f28195bc1832128b3328891b"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8950x.img3",
+    "iv": "069176e90b363802d630124a966257d7",
+    "key": "6a0d02bfa577be13611ea1e612d03a962d99b89d4f03dc0e9834228504da3ee7"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8950x.img3",
+    "iv": "2b0f2bad9f53e16b4d68205025c930e1",
+    "key": "4ce1a035ab79de80de5c99d03760055fdf692703ad823c83b6be6469599a766b"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8950x.img3",
+    "iv": "fb9a7687d139c079e2e5003b70362980",
+    "key": "3cdb041b30c4962493e883bd29d0b009642a4671a8c326227949c9ebbabb2178"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8950x.img3",
+    "iv": "bddb12a8b95a3cd8dcddbadc3419fbb0",
+    "key": "5ecb3d3e863f60ed8b24ce60f1782d0a21a503589be1519065563938d569d170"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8950x.img3",
+    "iv": "bcf20925e1a60b65ac8feb84270c3906",
+    "key": "684c36c18b6135061390eef14e1b43012a6b2d3c1b5ba602f6cbe60ba66e4a3c"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n42ap.img3",
+    "iv": "9e2ab2158cf72d6d819b8813ec2d5513",
+    "key": "4913a9d10fc23291e25d54862d22bc8b79d29b2adea78543899113b67f28898d"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "846b3f6de8226c69b4be89324600c8cd",
+    "key": "2778c6a766bfe3d2e88a8d3649d1b940ddac007578066ae353332bd72477a43d"
+   },
+   "iBEC": {
+    "file": "iBEC.n42.RELEASE.dfu",
+    "iv": "639332257eb3a7d84aed22d2aa97ceec",
+    "key": "0498dd6049153f17c801a8821ed42559e95ed448e2ce63638cf3829215fc4277"
+   },
+   "iBoot": {
+    "file": "iBoot.n42.RELEASE.img3",
+    "iv": "5e765d509ce413e7ef18f79e4d851b2d",
+    "key": "61583959631576e661055a7be2a6c293237212f2f577a08be31da3007c15cb67"
+   },
+   "iBSS": {
+    "file": "iBSS.n42.RELEASE.dfu",
+    "iv": "b61bd6820362394623706b8d42df2613",
+    "key": "bcad4c2f4ae5656738a06f15ac09ee74ab310cfa217890d5c2174bb3bdf163fe"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n42",
+    "iv": "4da8930d9257dcb571310db46175fe85",
+    "key": "ad448a81b05f462ff00f995365b5d92f0363652b0a0040dd38b6b83fc6d0d3a6"
+   },
+   "LLB": {
+    "file": "LLB.n42.RELEASE.img3",
+    "iv": "ed9da29027dcad87100e8d14546fbb60",
+    "key": "cd45958971920e4ec197ec8c1a737f45a8911acfa51f3d2cad58c7838f152210"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "0c9258e92d7a43206040fdaf25fc706a",
+    "key": "22f26356e32f2c52e3be30bd873bbeecbcbdb5ea8e128ea310d2e8bbaff9c6b3"
+   },
+   "RestoreRamDisk": {
+    "file": "058-20975-058.dmg",
+    "iv": "ba9a6157979835b24c50ec6109e16cfc",
+    "key": "6790b270d5a0aa6545e8619bddb861595c0cbb8a9b07b1178187aa007de62de2"
+   },
+   "rootfs": {
+    "file": "058-21658-057.dmg",
+    "key": "0ce4085549c48862a31d55ba4717fdc14b24674f3dd1d18069031e0d50aae5eb4cd32e57"
+   },
+   "UpdateRamDisk": {
+    "file": "058-20720-058.dmg",
+    "iv": "13b2d1cb074e2edd6c95bb6e7bfd7f3e",
+    "key": "63664f507d1b98843507cdb5245e4cd891365fff8b85bf81e13ffeff6887ff74"
+   }
+  },
+  "recipe": {"name": "n42", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1439294400},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
  },
@@ -39429,6 +42069,446 @@
    }
   },
   "recipe": {"name": "n42", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "n42ap-13B5110e",
+  "board": "n42ap",
+  "product_type": "iPhone5,2",
+  "version": "9.1",
+  "build": "13B5110e",
+  "released": "2015-09-09",
+  "prerelease": "beta",
+  "prerelease_number": 1,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPhone_Firmware/Apple%20iPhone%205.2%20Firmware%209.1%20%289.1.13B5110e%29%20%28beta1%29/media_ipsw.rar",
+   "archive_sha1": "10edda940ae8b71dbcb462b9fad908f4a110196a",
+   "archive_bytes": 1750049715,
+   "member": "iPhone5,2_9.1_13B5110e_Restore.ipsw",
+   "sha1": "c4529aaa71539313d606f57256b39abcf540c6dc",
+   "bytes": 1666861364
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8950x.img3",
+    "iv": "6c99dfcb40cfb978b919a0b579c0f587",
+    "key": "eac5185a19155f59c5d75057bbaf65f12f5abda62e80d5eb910e9912592fb5a3"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8950x.img3",
+    "iv": "6837dbb72d23192ddbeab77288a1f3db",
+    "key": "5926ee9aa83358f5bc45170d496c04e75b284dd45fb61c22de4cf3c2b28eeb2f"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8950x.img3",
+    "iv": "3d39f81984ac5b926cc0d5f54af2f192",
+    "key": "9c4666374263895d27bd3548ac7765239b5addced04f483136ecb54efcd53de0"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8950x.img3",
+    "iv": "cdde776998768d97075f58a9bebe1fdf",
+    "key": "072667469d3197f0fd85d31b9e9ba133832d4502a8897dc174e786caf0d6682c"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8950x.img3",
+    "iv": "4b27e7ea112f02e292b8ff7b8fc0624f",
+    "key": "3470208d8617b5570d975b27d91bcb1df37d43c1beaef2f7a5d2df68b4906e92"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8950x.img3",
+    "iv": "7e33c31a02903dd7265f241c927c9175",
+    "key": "2e5c75382b076803c6bf481d58a54e7880d8bfcdc6ac6b12a99028007283efa5"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n42ap.img3",
+    "iv": "da6c2f0d6b9f5becd77349a4ed73c461",
+    "key": "d6d3b2ab070495dba8c3a84554ec51e15293c8440e8e5d62f7dcbe2025806017"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "7df97ec174d36fa2ee3a8e5b8c6a81f1",
+    "key": "e63bfbcf71f6be1de29bee2cf1c7b66337cf0adb0a26477e2051785a655b5bec"
+   },
+   "iBEC": {
+    "file": "iBEC.n42.RELEASE.dfu",
+    "iv": "03f1f7d250cd9f7c23f2723d1a875f27",
+    "key": "2475b3d6466a28c000f519e1a69ab81ecc4723f335a7fa143a6d498d17304eea"
+   },
+   "iBoot": {
+    "file": "iBoot.n42.RELEASE.img3",
+    "iv": "7677658483a8e7c203e635fa5af51c7c",
+    "key": "9e75242120e10f5d4cade91190db8ea346cc748c2bf2a646afd099968369f9c2"
+   },
+   "iBSS": {
+    "file": "iBSS.n42.RELEASE.dfu",
+    "iv": "e1c672106a9f26611826d7b614d91a5d",
+    "key": "0a546a12b63435efa9d651986f21659e4e0203ed57ce7d889909cf8d6700a8c1"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n42",
+    "iv": "66c003b131ee423314ea8a8b8dc9ec41",
+    "key": "1b9a48a44acbe6c0c0ce7793858c17453c32a5057028bc88ca82adf398beeb14"
+   },
+   "LLB": {
+    "file": "LLB.n42.RELEASE.img3",
+    "iv": "6b2cfde9ca3b71b48f38178727037326",
+    "key": "a14b3df7e3233cee9f87b7b0bd5468166097b31342311dff8404d66f7ce5baa4"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "1cd47c49e8e3cf73cd4d85d0732ce297",
+    "key": "e55e4dab657c0d60f5f90ba8b6da7b12fec2a30fb614819f4277db9fe0ac0149"
+   },
+   "RestoreRamDisk": {
+    "file": "058-28026-012.dmg",
+    "iv": "e18099b67de0c5929a1f0fd60dd8f17d",
+    "key": "7c3bd8bab3d81c6189ffc15502f88f99869dc43fdb4bc633ba47d0f434ada29d"
+   },
+   "rootfs": {
+    "file": "058-27892-012.dmg",
+    "key": "7b4cd58e49865f46a634bd0fd3c26678ec0e76ce9c3cfd304955ef01485c0577182964d7"
+   },
+   "UpdateRamDisk": {
+    "file": "058-28039-012.dmg",
+    "iv": "0cd712dae94b2db7c60ce30261082b42",
+    "key": "3029cd6591ad74fc4d748a9321b5d453166897af135ee6fca9365aab8030abab"
+   }
+  },
+  "recipe": {"name": "n42", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1442232000},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "n42ap-13B5119e",
+  "board": "n42ap",
+  "product_type": "iPhone5,2",
+  "version": "9.1",
+  "build": "13B5119e",
+  "released": "2015-09-23",
+  "prerelease": "beta",
+  "prerelease_number": 2,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPhone_Firmware/Apple%20iPhone%205.2%20Firmware%209.1%20%289.1.13B5119e%29%20%28beta2%29/media_ipsw.rar",
+   "archive_sha1": "9a506488fd4d1759f5c6b534720136df0e6e7f73",
+   "archive_bytes": 1747806519,
+   "member": "iPhone5,2_9.1_13B5119e_Restore.ipsw",
+   "sha1": "814b1e7c98a636c3e854ede4331cbacf2d6a67fe",
+   "bytes": 1664724818
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8950x.img3",
+    "iv": "3a17d95affd10938662841ae7acaa133",
+    "key": "f3ae3ec01422b1f5f41d140373c846fe1a97ccb9a68876c051301421b5be0586"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8950x.img3",
+    "iv": "3a86ff4c92877d24c35e4610ae70fa1e",
+    "key": "ebc4fae1f5bcd113e577fcf11f5257a172bf07fa5800562c78abcbd62c443da1"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8950x.img3",
+    "iv": "d3ce4683e4470ac333718b9a772872b1",
+    "key": "1edf71a9f17546ed58091eea0251cd30ed6dee2b35dfa7fce361cea46536542c"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8950x.img3",
+    "iv": "fb2cc4b94eb860dc686f104a08644f66",
+    "key": "dcf57b0bdfd97912a672a38fbeb267e3c67c747734719ecc980809045cc04a21"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8950x.img3",
+    "iv": "34b642e363144dfac09511da60ee5e8a",
+    "key": "1d5abd579319395a988753bc12aa01f219b50ad1b54ba29b634da8f799001c8c"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8950x.img3",
+    "iv": "1d1f5624d05915dbc658a84002e4f61f",
+    "key": "4eb8233821b538ee6cb3830bc1cc6f2bdc4428338cb443b1e203651f17bed257"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n42ap.img3",
+    "iv": "bd12e8ef9bc9e361f528963ab2d61fb7",
+    "key": "ffadfddb1bb5eba3c60a3334ede729dafad04b164435021f2432340080c2bb3b"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "14a4163aecef1724aae3312a796bac55",
+    "key": "2f9806266b5ca5e7314a06211bf14a376607dd4e7d411d2e7472ac35bca4887a"
+   },
+   "iBEC": {
+    "file": "iBEC.n42.RELEASE.dfu",
+    "iv": "4a19092bcf7e77a9088fa77b43dd9800",
+    "key": "ed65404188859b51cc9254c5fc90469299e6bc3737828f8c99e4be04650fb38f"
+   },
+   "iBoot": {
+    "file": "iBoot.n42.RELEASE.img3",
+    "iv": "00bc8e99912c1707d1006c6f12552f0e",
+    "key": "7de3dec4e9e661451fa8f221fc0c813a465c435973f5f8e8c4a226cc3b62c158"
+   },
+   "iBSS": {
+    "file": "iBSS.n42.RELEASE.dfu",
+    "iv": "75ab6f6eb42a060dcf938f5fc73e842f",
+    "key": "9500cecf8f79d6ffe51bf44ee588b7ecc7e6d30147dcff8f244cca8ac0e07d4a"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n42",
+    "iv": "c6163d74e95d78f9ad7b14e22cae3022",
+    "key": "cda0bfe3fffffde12f49869171b54f48361423764b290da841ce6503f34c30d9"
+   },
+   "LLB": {
+    "file": "LLB.n42.RELEASE.img3",
+    "iv": "fda5adc26369ef4a9bed49f3ee931fb5",
+    "key": "e0ee81f1217cdf97c92bae909b83250e496dbd7d2a50648ac24874c281e0d35f"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "2b6540dbf87b3ec709100575baa409b5",
+    "key": "031b157da7105436d1c08003531bcb12b6f0cec6a3ac088a9953ec57b382bcd9"
+   },
+   "RestoreRamDisk": {
+    "file": "058-28026-019.dmg",
+    "iv": "20887ad3871a3ea02cd2775fb7fe97b2",
+    "key": "1900f1cf06667c1473c01e80db449d51669617471d7c7b4d22096145513b0922"
+   },
+   "rootfs": {
+    "file": "058-27892-019.dmg",
+    "key": "8b7b790647abdcad14dc7798b1bc9ebc63fc23c8953a3575b8648efd11a57fbb81f61d41"
+   },
+   "UpdateRamDisk": {
+    "file": "058-28039-019.dmg",
+    "iv": "7372b6a776fe06e9b524e9ff4353919f",
+    "key": "d7236fc458fc08aea187b9a988fc4f7aa762b25a11a2ebec950c2bfd8bde9ae7"
+   }
+  },
+  "recipe": {"name": "n42", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1443441600},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "n42ap-13B5130b",
+  "board": "n42ap",
+  "product_type": "iPhone5,2",
+  "version": "9.1",
+  "build": "13B5130b",
+  "released": "2015-09-30",
+  "prerelease": "beta",
+  "prerelease_number": 3,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPhone_Firmware/Apple%20iPhone%205.2%20Firmware%209.1%20%289.1.13B5130b%29%20%28beta3%29/media_ipsw.rar",
+   "archive_sha1": "a58b477778203ef1159dd5da9624376756c0ea35",
+   "archive_bytes": 1746919717,
+   "member": "iPhone5,2_9.1_13B5130b_Restore.ipsw",
+   "sha1": "c20d044648fa67e2cdd7c3477846dc73d7056ef2",
+   "bytes": 1663880226
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8950x.img3",
+    "iv": "b1b322dd85371d357dffb85eb4e298e1",
+    "key": "f3f9db1d4c461d1d318cd82d2e534049f667a7711389900fe605c259ab7471c1"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8950x.img3",
+    "iv": "b4044b23059959fb5cc9841f181e93b2",
+    "key": "1c302399ee18797ce8ebb4e58e92966f84e1ca7bd744ca1dab8ae9702658b929"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8950x.img3",
+    "iv": "2718df62fc67634ecb23960c0cdd32f2",
+    "key": "1109c3affe72448e4f3792118a6dd5d6271e990f40a01ac6ea3feff3743a69d0"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8950x.img3",
+    "iv": "7e4e1310c45d2be091304bbe500f7fc1",
+    "key": "dda122b2c071aab7838d69296c35a3165a7d3c243446dd7c625af8377750147d"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8950x.img3",
+    "iv": "72f7406d7f8f9f188e3dc1c3ab1f8c47",
+    "key": "83ac3f0d1c07a97e71c6cf0d9a6527e5c99fb5ba6caf3318c56351dbc4834a48"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8950x.img3",
+    "iv": "adc92a79801bff0d834e81e9f169118d",
+    "key": "940ead0b174d9c2046c480a9da24de38965ae09407f28aa28104cbc2a4e926b3"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n42ap.img3",
+    "iv": "d1dbf01f6556cb1d5167a8b7c51ce3ca",
+    "key": "15ef109a71301d4533fcaf898a2addc90ab3f405537aa26bcd40f709b61a5652"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "677ff56343b2ab76ffc87138da2df0fc",
+    "key": "6e15da464abd9a9a91e706757ada7e335951e8805e92a17177e3d326eef0e892"
+   },
+   "iBEC": {
+    "file": "iBEC.n42.RELEASE.dfu",
+    "iv": "5e41b11640012411ec83172b61451f80",
+    "key": "f20b3b55c1d3455207dfc2233468f78ba2cd4ea87d1a781df48749d4dd9c089a"
+   },
+   "iBoot": {
+    "file": "iBoot.n42.RELEASE.img3",
+    "iv": "31171f59ae1c7bddad24cefddf1b6597",
+    "key": "b8c9155c83cfe9f16ebce808306687ff4fd437ff66079b64ac8807bc8837cd63"
+   },
+   "iBSS": {
+    "file": "iBSS.n42.RELEASE.dfu",
+    "iv": "59997ac85bbfcd4985d20d515a4deaa8",
+    "key": "b8b160fd7aa9bd184e819028dc3201ad11983e20a9fd6b76b0c50e78025ab83e"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n42",
+    "iv": "15711dbdd032dfc0097927f0a22618e0",
+    "key": "8566265af65c17d8b110f66440898df751b78e713e77bffea928c6e9968ee471"
+   },
+   "LLB": {
+    "file": "LLB.n42.RELEASE.img3",
+    "iv": "2c97195f4002babf816d05da7b544886",
+    "key": "0c9ab2f3c78e905d1b35b9c4376ff568d331ec9c3424da3badea0a9f6c509b3a"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "2fecad4589febae58e4c57ee14ca1b97",
+    "key": "0195f3fdb5f768526db7387bcc5a84ee552ca76c4959545f2d16acb8f5a035fa"
+   },
+   "RestoreRamDisk": {
+    "file": "058-28026-022.dmg",
+    "iv": "8849959519024e100aeebf086db5daef",
+    "key": "f48235f9edf7b4bb85b9ebde92ea88dd186d8b2f0a1e883b2a3b3fc3737706cc"
+   },
+   "rootfs": {
+    "file": "058-27892-022.dmg",
+    "key": "06664038f6efa93523278912a7db5a5c2fced859abb12245be6ad1717f3aecc4c917b35a"
+   },
+   "UpdateRamDisk": {
+    "file": "058-28039-022.dmg",
+    "iv": "a8b22e34bd2488ba18a4206fca09eaaf",
+    "key": "758c8fd62ca77ee2d8ce9483e90500396cfa089c5c370222fa0346dededd5b97"
+   }
+  },
+  "recipe": {"name": "n42", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1444046400},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "n42ap-13B136",
+  "board": "n42ap",
+  "product_type": "iPhone5,2",
+  "version": "9.1",
+  "build": "13B136",
+  "released": "2015-10-06",
+  "prerelease": "beta",
+  "prerelease_number": 4,
+  "status": "untested",
+  "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
+  "source": {
+   "kind": "rar",
+   "url": "https://archive.org/download/Apple_iPhone_Firmware/Apple%20iPhone%205.2%20Firmware%209.1%20%289.1.13B136%29%20%28beta4%29/media_ipsw.rar",
+   "archive_sha1": "b82def9cf27d64014f8ba8892db215afa0a50d38",
+   "archive_bytes": 1747350232,
+   "member": "iPhone5,2_9.1_13B136_Restore.ipsw",
+   "sha1": "d339e7b4643e6f0692fedd96889c016bf0ebdce3",
+   "bytes": 1664289689
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo@2x~iphone.s5l8950x.img3",
+    "iv": "31c147dce418df178682a5862a7822c9",
+    "key": "67f5385e26114c353e010b4f573b15692632e89f64e39aeaef8ddc81c377e5bb"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0@2x~iphone.s5l8950x.img3",
+    "iv": "af00757708159bcea9e4126704832c65",
+    "key": "8e5c29111e968464f10c93dcd100d83bd18676b7e37c3fe15be7e2ca9fe9e9b7"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1@2x~iphone.s5l8950x.img3",
+    "iv": "ec2e52c092fb739a4f25da75c9ae8289",
+    "key": "cea8b7ae0dedaac08f915744b6379cce96bcd505ad5341b972442bc50b622da3"
+   },
+   "BatteryFull": {
+    "file": "batteryfull@2x~iphone.s5l8950x.img3",
+    "iv": "3475759b035926d3aa500837f8ededd7",
+    "key": "f4a2cb81c6d33369c5755c37133818a400378aff2850f8b49afdce80fcbfe4f1"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0@2x~iphone.s5l8950x.img3",
+    "iv": "f114cda1ce3e8a85def12d812b91421f",
+    "key": "360246755ca645968f70f6a2db661c0f9178b8745287e1368aae372938bfca56"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1@2x~iphone.s5l8950x.img3",
+    "iv": "6df708c19a93e3010c013765a54abba2",
+    "key": "68328945fb7a679c3fe63e90a49ab4059d8328ce0a3195eeac2dc5195c11136e"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.n42ap.img3",
+    "iv": "6edbef6d702be1ac2ce3d53909788201",
+    "key": "9a369c72a17ed243ed6a6f28ab3675572f69b34a07dfd3a30491a8c17fc901aa"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "09817c14113bab23fdad39d028a40503",
+    "key": "f1ffec20da4446abf89d8e180b63b521cb0bbb8a817393996f1602cd5c432ba1"
+   },
+   "iBEC": {
+    "file": "iBEC.n42.RELEASE.dfu",
+    "iv": "1c6cb8e3c95350955e9e57c1be4b810a",
+    "key": "0dcb2853b520f1886b7c69ad098f064e9f288d89508b74e7d2bea345dce7e1e0"
+   },
+   "iBoot": {
+    "file": "iBoot.n42.RELEASE.img3",
+    "iv": "3cf31c43fb2197ad87b559cf52c11912",
+    "key": "d843c37eff02af71ae69da43495709e685a2dc31e0820d86c0b715982b5076b5"
+   },
+   "iBSS": {
+    "file": "iBSS.n42.RELEASE.dfu",
+    "iv": "25c261d52767572f19f9218a699bea96",
+    "key": "0c139d5678bbdcccd515d399c4a0509591b728d56b983b6fb4aa5f62f7e414d7"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.n42",
+    "iv": "db167060f18512c1c032b37898d7ab0a",
+    "key": "2ecd0698ccf3acf53c8b3faa5b7dba75383cb1fbc34f76ae8bf22c308cfe8d63"
+   },
+   "LLB": {
+    "file": "LLB.n42.RELEASE.img3",
+    "iv": "95370a02b9220df29c23ede5c9908f7a",
+    "key": "e2564695d94e0671e6524e3617e40417c3590ba718f92d7e70ab208f32e0108b"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode@1136~iphone-lightning.s5l8950x.img3",
+    "iv": "28ef29d0e511d1b70e741e5d9eada82f",
+    "key": "e0b7a5c6c2e6c982719ab6f5f40a60e810bd6e61265339e001392c7401b1a6e7"
+   },
+   "RestoreRamDisk": {
+    "file": "058-25124-074.dmg",
+    "iv": "88c2a70609473831d6d5145823b1cc1c",
+    "key": "311ae52eff16ac863eab6b8490ba4cd5377c21c9877d129c94072c7bb1c4df28"
+   },
+   "rootfs": {
+    "file": "058-25403-074.dmg",
+    "key": "2577ce59744e87b01b37a733346c293583c39c64e51169e73d6bd03e52a9c89f61757d92"
+   },
+   "UpdateRamDisk": {
+    "file": "058-25394-074.dmg",
+    "iv": "3bba6d43b825620b05f5dff12299ac37",
+    "key": "29d16865e89ffb02e1c28677d097f86d54e50110add56e658f7caff401633a2d"
+   }
+  },
+  "recipe": {"name": "n42", "version": 2, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}, "rtc_epoch": 1444564800},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
  },

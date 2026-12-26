@@ -561,8 +561,12 @@ extension String {
             if homeOpensLock {
                 await home()  // a panel that slept was woken above
             } else {
+                // The iPad's slider is shorter and lower than a phone's: iOS 5's takes no drag that starts beside it.
                 read =
-                    profile == .k48 ? await drag(0.9365, 0.621, 0.9365, 0.0612) : await drag(0.18, 0.9, 0.92, 0.9)
+                    profile == .k48
+                    ? await drag(0.9365, 0.621, 0.9365, 0.0612)
+                    : profile.isPPN && !profile.isPhone
+                        ? await drag(0.36, 0.935, 0.8, 0.935) : await drag(0.18, 0.9, 0.92, 0.9)
             }
             attempts += 1
             try? await Task.sleep(for: .seconds(5))

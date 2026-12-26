@@ -115,7 +115,7 @@ public enum Activation {
         let found = stride(from: 4, through: b.count - 8, by: 2).filter { i in
             b[i] == 0x01 && b[i + 1] == 0x28 && b[i + 2] == 0x40 && b[i + 3] == 0xf0 && b[i + 5] & 0xf8 == 0x80
                 && b[i - 3] & 0xf8 == 0xf0 && b[i - 1] & 0xd0 == 0xd0
-                && takes([name], in: (i + 6)..<(i + 0x66), of: b)
+                && takes([name], in: (i + 6)..<(i + 0xa0), of: b)
         }
         guard found.count == 1, let offset = found.first.map({ $0 + 2 }) else { return nil }
         return Patch(
@@ -160,7 +160,8 @@ public enum Activation {
             let old = strings("determine_activation_state_old"),
             let factory = strings("FactoryActivated"), let macho = try? MachO(before),
             let text = macho.segments.first(where: { $0.name == "__TEXT" }), text.fileoff == 0,
-            macho.segments.allSatisfy({ $0.filesize == 0 || $0.vmaddr &- text.vmaddr == $0.fileoff })
+            let data = macho.segments.first(where: { $0.name == "__DATA" }),
+            data.vmaddr - text.vmaddr == data.fileoff
         else { return nil }
         let b = [UInt8](before)
         // the CFString objects of the state: isa, flags, characters, length
@@ -211,10 +212,16 @@ public enum Activation {
     static func hactivationGetter(_ before: Data) -> Patch? {
         guard before.range(of: Data("hort circuiting activation state to Activated".utf8)) != nil,
             before.range(of: Data("\0ShouldHactivate\0".utf8)) == nil,
-            let name = before.range(of: Data("\0should_hactivate\0".utf8)).map({ $0.lowerBound - before.startIndex + 1 }
-            ),
             let text = (try? MachO(before))?.segments.first(where: { $0.name == "__TEXT" })
         else { return nil }
+        // the property's name is another string than the method's, where both are
+        var names: Set<Int> = []
+        let name = Data("\0should_hactivate\0".utf8)
+        var from = before.startIndex
+        while let found = before.range(of: name, in: from..<before.endIndex) {
+            names.insert(found.lowerBound - before.startIndex + 1)
+            from = found.upperBound - 1
+        }
         let b = [UInt8](before)
         func word(_ i: Int) -> Int { (0..<4).reduce(0) { $0 | Int(b[i + $1]) << (8 * $1) } }
         /// The file offset of an address in __TEXT.
@@ -225,7 +232,7 @@ public enum Activation {
         // a method: its name, its types ("c8@0:4": a BOOL of no arguments), its Thumb implementation
         let types = Array("c8@0:4\0".utf8)
         let getters = stride(from: 0, through: b.count - 12, by: 4).compactMap { i -> Int? in
-            guard offset(word(i)) == name, word(i + 8) & 1 == 1, let type = offset(word(i + 4)),
+            guard offset(word(i)).map(names.contains) == true, word(i + 8) & 1 == 1, let type = offset(word(i + 4)),
                 type + types.count <= b.count, b[type..<(type + types.count)].elementsEqual(types)
             else { return nil }
             return offset(word(i + 8) & ~1)
