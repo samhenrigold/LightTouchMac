@@ -206,6 +206,22 @@ import Testing
         #expect(N45Board.requiredModem(lockdownd: Data("\0A 04.02.13_G modem\0".utf8)) == nil)
     }
 
+    @Test func everyCarrierSaysTheNetworkSendsNoTime() throws {
+        let root = try Fixtures.tempDir("n45-nitz")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let v = MountedVolume(root: root)
+        #expect(try N45Board.networkSendsNoTime(v).isEmpty)
+        func carrier(_ name: String) -> String { "System/Library/Carrier Bundles/\(name).bundle/carrier.plist" }
+        for (name, says) in [("A", true), ("B", false)] {
+            try SystemEdits.seedPlist(v, carrier(name)) {
+                $0.addEntries(from: ["SupportsNITZ": says, "CarrierName": name])
+            }
+        }
+        #expect(try N45Board.networkSendsNoTime(v) == [carrier("A")])
+        let changed = try #require(v.plist(at: carrier("A")))
+        #expect(changed["SupportsNITZ"] as? Bool == false && changed["CarrierName"] as? String == "A")
+    }
+
     /// A phone's lockdownd store says it has joined a network before (no "iPhone is activated" over its first Home
     /// screen), beside what the bake put there.
     @Test func thePhoneHasBeenOnANetwork() throws {

@@ -101,6 +101,18 @@ final class N45Board: Board {
     static let registered: [String: any Sendable] = [
         "-SBLockdownEverRegisteredKey": true, "com.apple.mobile.lockdown_cache-ActivationState": "Activated"
     ]
+    /// The carrier bundles of a phone from 2.0 on say that the network sends no time (SupportsNITZ), whichever carrier
+    /// is chosen: this one doesn't. Where one says it does, CommCenter turns Set Automatically on, and lockdownd from
+    /// 2.2.1 then takes neither the time nor the zone from the Mac. Returns the files changed, to make root-owned.
+    static func networkSendsNoTime(_ v: any VolumeFiles) throws -> [String] {
+        let bundles = "System/Library/Carrier Bundles"
+        guard v.exists(bundles) else { return [] }
+        let plists = try v.contentsOfDirectory(at: bundles)  // no link followed
+            .filter { $0.hasSuffix(".bundle") }.sorted().map { "\(bundles)/\($0)/carrier.plist" }
+            .filter { v.isFile($0) && v.plist(at: $0)?["SupportsNITZ"] as? Bool == true }
+        for plist in plists { try SystemEdits.rewritePlist(v, plist) { $0["SupportsNITZ"] = false } }
+        return plists
+    }
     /// `values` in lockdownd's store, which keeps what else is there. Returns the paths to make root-owned.
     static func seedLockdown(_ v: any VolumeFiles, _ values: [String: Any]) throws -> [String] {
         let directory = rootLibrary + "/Lockdown"
@@ -464,7 +476,12 @@ final class N45Board: Board {
                 owners.append((501, prefs))
             }
             owners += try Self.seedSystemConfiguration(v).map { (UInt32(0), $0) }
-            if iPhone { owners += try Self.seedLockdown(v, Self.registered).map { (0, $0) } }
+            if iPhone {
+                owners += try Self.seedLockdown(v, Self.registered).map { (0, $0) }
+                let carriers = try Self.networkSendsNoTime(v)
+                owners += carriers.map { (0, $0) }
+                report["network_time"] = "off in \(carriers.count) carrier bundles"
+            }
             return report
         }
         c.activation = report["activation"] as? Activation.Result
