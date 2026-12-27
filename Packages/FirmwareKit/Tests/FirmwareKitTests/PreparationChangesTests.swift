@@ -70,6 +70,10 @@ struct PreparationChangesTests {
         #expect(betaLock.count == 1 && betaLock.first?.hasPrefix("fdfd67a4") == true, "\(betaLock)")
         #expect(Self.stale(try Self.lock("n88ap-8A248c", serial: 16)) == [], "beta 2's SpringBoard takes it")
         #expect(Self.stale(try Self.lock("n72ap-8A230m", serial: 16)) == [], "the iPod runs it_prefs at first boot")
+        // 159f73ff (serial 20): Siri's preferences, on the boards that have it
+        let siri = Self.stale(try Self.lock("n94ap-13G37", serial: 19))
+        #expect(siri.count == 1 && siri.first?.hasPrefix("159f73ff") == true, "\(siri)")
+        #expect(Self.stale(try Self.lock("n90ap-11D257", serial: 19)) == [], "the iPhone 4 has no Siri")
     }
 
     /// The 4.1 SpringBoard crash's base: prepared 2026-10-05 08:15, before the seal boots carried the modem.
