@@ -942,7 +942,7 @@
   "version": "5.1.1",
   "build": "9B206",
   "released": "2012-05-07",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -1052,7 +1052,7 @@
   "version": "6.0",
   "build": "10A403",
   "released": "2012-09-19",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -7404,7 +7404,7 @@
   "version": "9.3",
   "build": "13E233",
   "released": "2016-03-21",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -7614,7 +7614,7 @@
   "version": "9.3.1",
   "build": "13E238",
   "released": "2016-03-31",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -9108,7 +9108,7 @@
   "version": "6.0.1",
   "build": "10A523",
   "released": "2012-10-29",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -9328,7 +9328,7 @@
   "version": "6.1.2",
   "build": "10B146",
   "released": "2013-02-19",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -9774,7 +9774,7 @@
   "version": "7.0.3",
   "build": "11B511",
   "released": "2013-10-22",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -9879,7 +9879,7 @@
   "version": "7.0.4",
   "build": "11B554a",
   "released": "2013-11-15",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -10089,7 +10089,7 @@
   "version": "7.1",
   "build": "11D167",
   "released": "2014-03-10",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -10194,7 +10194,7 @@
   "version": "7.1.1",
   "build": "11D201",
   "released": "2014-04-22",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -17483,7 +17483,7 @@
   "version": "10.2",
   "build": "14C92",
   "released": "2016-12-12",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -17566,7 +17566,7 @@
   "version": "10.2.1",
   "build": "14D27",
   "released": "2017-01-23",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -26448,7 +26448,7 @@
   "version": "4.3.2",
   "build": "8H7",
   "released": "2011-04-14",
-  "status": "untested",
+  "status": "experimental",
   "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone4/041-0662.20110414.byQ84/iPhone3,1_4.3.2_8H7_Restore.ipsw", "sha1": "211e556a558ad18921c8b837db65aa20a373db77", "bytes": 698525410, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone3,1_4.3.2_8H7_Restore.ipsw", "sha1": "211e556a558ad18921c8b837db65aa20a373db77", "bytes": 698525410}]},
   "keys": {
@@ -26480,7 +26480,7 @@
   "version": "4.3.3",
   "build": "8J2",
   "released": "2011-05-04",
-  "status": "untested",
+  "status": "experimental",
   "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone4/041-1011.20110503.q7fGc/iPhone3,1_4.3.3_8J2_Restore.ipsw", "sha1": "b2e221543f24a66209c70e8465d037fe22afeefa", "bytes": 698558606, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone3,1_4.3.3_8J2_Restore.ipsw", "sha1": "b2e221543f24a66209c70e8465d037fe22afeefa", "bytes": 698558606}]},
   "keys": {
@@ -28416,7 +28416,7 @@
   "version": "5.0.1",
   "build": "9A405",
   "released": "2011-11-10",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -28526,7 +28526,7 @@
   "version": "5.1",
   "build": "9B179",
   "released": "2012-02-29",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -29648,7 +29648,7 @@
   "version": "7.0.3",
   "build": "11B511",
   "released": "2013-10-22",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -35555,7 +35555,7 @@
   "version": "9.3.1",
   "build": "13E238",
   "released": "2016-03-31",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -37500,7 +37500,7 @@
   "version": "6.1.2",
   "build": "10B146",
   "released": "2013-02-19",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -37967,7 +37967,7 @@
   "version": "7.0.2",
   "build": "11A501",
   "released": "2013-09-26",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -45784,7 +45784,7 @@
   "version": "10.1.1",
   "build": "14B100",
   "released": "2016-10-31",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -45950,7 +45950,7 @@
   "version": "10.2",
   "build": "14C92",
   "released": "2016-12-12",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
