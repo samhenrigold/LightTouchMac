@@ -95,6 +95,31 @@ final class N45Board: Board {
     }
 
     static let rootLibrary = "private/var/root/Library"
+    /// SpringBoard puts "iPhone is activated" over the Home screen of a phone that joins a network for the first time,
+    /// and keeps in lockdown that it did, until lockdownd reports "Unactivated", as it does at a start with no cached
+    /// state: this phone was activated and has been on a network.
+    static let registered: [String: any Sendable] = [
+        "-SBLockdownEverRegisteredKey": true, "com.apple.mobile.lockdown_cache-ActivationState": "Activated"
+    ]
+    /// `values` in lockdownd's store, which keeps what else is there. Returns the paths to make root-owned.
+    static func seedLockdown(_ v: any VolumeFiles, _ values: [String: Any]) throws -> [String] {
+        let directory = rootLibrary + "/Lockdown"
+        let ark = directory + "/data_ark.plist"
+        try v.makeDirectory(directory)
+        let kept = (v.plist(at: ark) as? [String: Any]) ?? [:]
+        try v.put(
+            try PropertyListSerialization.data(
+                fromPropertyList: kept.merging(values) { $1 }, format: .xml, options: 0),
+            at: ark,
+            mode: 0o600
+        )
+        return [directory, ark]
+    }
+    /// The modem version a phone's lockdownd names, and locks a modem on any other ("No Service"): 1.1.1's 04.01.13_G
+    /// and 1.1.2's 04.02.13_G. nil where it names none.
+    static func requiredModem(lockdownd: Data) -> String? {
+        String(decoding: lockdownd, as: UTF8.self).firstMatch(of: /\0(\d\d\.\d\d\.\d\d_G)\0/).map { String($0.1) }
+    }
     /// Whose Library SpringBoard reads its preferences from: mobile (501) when its launchd job says so (1.1.3 on), else root.
     static func springBoardUser(_ v: any VolumeFiles) -> (library: String, uid: UInt32) {
         let plist = (try? v.contents(at: SystemEdits.springBoardJob)).flatMap {
@@ -190,6 +215,8 @@ final class N45Board: Board {
     var ident: UnitIdentity?, volume: URL?
     var kcPath = "", kcMember = "", prefix = ""
     var derived: [String: Any] = [:]
+    /// The modem firmware lockdownd asks for (requiredModem), the machine's modem-firmware.
+    var modem: String?
 
     init(_ o: Preparer.Options) throws {
         iPhone = o.entry.board == "m68ap"
@@ -340,6 +367,7 @@ final class N45Board: Board {
             if !(Self.restoreOnly(kcMember) && v.exists(kcPath)) {
                 try v.put(member: kcMember, of: c.ipsw, at: kcPath)
             }
+            if iPhone { modem = Self.requiredModem(lockdownd: try v.contents(at: SystemEdits.lockdownd)) }
             let jobs = try v.contentsOfDirectory(at: SystemEdits.daemons)  // no link followed
                 .filter { $0.hasSuffix(".plist") }.sorted()
             try c.fit.check(Self.keptDaemonsFit(jobs), required: false, outcome: "the rest removed as planned")
@@ -357,13 +385,8 @@ final class N45Board: Board {
             // An iPod's first iTunes handshake clears BrickState independently of activation, and no iTunes ever
             // connects here: seed the same persistent boolean on its fresh data volume; lockdownd owns the rest of
             // this dictionary and preserves it on reboot.
-            let ark = Self.rootLibrary + "/Lockdown/data_ark.plist"
-            try v.put(
-                try PropertyListSerialization.data(fromPropertyList: ["-BrickState": false], format: .xml, options: 0),
-                at: ark,
-                mode: 0o600
-            )
-            owners.append((0, ark))
+            owners += try Self.seedLockdown(v, ["-BrickState": false]).map { (0, $0) }
+            if iPhone { _ = try Self.seedLockdown(v, Self.registered) }
             // Wi-Fi as a device that has joined the emulator's network before: the en0 AirPort service in the current
             // set (configd's auto-join skips an interface with none: "AirPort interface en0 not active"), carrying the
             // web proxy's PAC as on the 2G, and Wi-Fi on with qemu-ios among the known networks.
@@ -441,6 +464,7 @@ final class N45Board: Board {
                 owners.append((501, prefs))
             }
             owners += try Self.seedSystemConfiguration(v).map { (UInt32(0), $0) }
+            if iPhone { owners += try Self.seedLockdown(v, Self.registered).map { (0, $0) } }
             return report
         }
         c.activation = report["activation"] as? Activation.Result
@@ -575,6 +599,7 @@ final class N45Board: Board {
                 a,
                 _ in a
             }.merging(major >= 2 ? ["boot-args": Self.bootArgs2x] : [:]) { a, _ in a }
+                .merging(modem.map { ["modem-firmware": $0] } ?? [:]) { a, _ in a }
         ]
     }
 }
