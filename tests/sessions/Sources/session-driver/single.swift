@@ -836,36 +836,43 @@ nonisolated enum WiFiProbe {
             // launchd starts it cold (10.3.4, where the lockdown key alone switches VoiceOver). The preferences show the
             // switch seconds later (5 s after a 0.5 s return), so a read 6 s after the return missed it: read until it
             // shows, and switch again if it never does.
-            event["voiceOverSet"] = await SettingSwitch.apply(
-                set: { await set(true) }, took: { await on().contains("voiceOver") }
-            ).attempts
-            event["voiceOverOn"] = await on()
-            if (event["voiceOverOn"] as? String)?.contains("voiceOver") == true {
-                let screenChange = await systemFile(
-                    ["System/Library/CoreServices/VoiceOverTouch.app/Sounds/ScreenChange.aiff"],
-                    agent: agent
-                )
-                try? await Task.sleep(for: .seconds(8))  // past the speech VoiceOver starts with
-                let vo = await lockSound(
-                    references: [lockFile, screenChange].compactMap { $0 },
-                    wav: wav,
-                    label: "lock-sound-voiceover"
-                )
-                (
-                    event["voiceOverScale"], event["voiceOverMatch"], event["voiceOverReference"],
-                    event["voiceOverSupport"], event["voiceOverLoud"]
-                ) =
-                    (vo.scale, vo.match, vo.reference, vo.support, vo.loud)
-            }
-            // Off while locked: VoiceOver's slide to unlock is a double tap.
-            event["voiceOverOffSet"] = await SettingSwitch.apply(
-                set: { await set(false) }, took: { await !on().contains("voiceOver") }
-            ).attempts
-            event["voiceOverAfter"] = await on()
-            try? await Task.sleep(for: .seconds(3))  // VoiceOver's own exit, before the slide
-            if event["voiceOverScale"] != nil {
-                await d.wakeForShot("lock-sound-voiceover")
-                await d.slideToUnlock(1, agent: agent)
+            // Twice at most: VoiceOver's speech can cover most of the lock sound. A wrong speed is wrong both times.
+            for _ in 0..<2 {
+                event["voiceOverSet"] = await SettingSwitch.apply(
+                    set: { await set(true) }, took: { await on().contains("voiceOver") }
+                ).attempts
+                event["voiceOverOn"] = await on()
+                if (event["voiceOverOn"] as? String)?.contains("voiceOver") == true {
+                    let screenChange = await systemFile(
+                        ["System/Library/CoreServices/VoiceOverTouch.app/Sounds/ScreenChange.aiff"],
+                        agent: agent
+                    )
+                    try? await Task.sleep(for: .seconds(8))  // past the speech VoiceOver starts with
+                    let vo = await lockSound(
+                        references: [lockFile, screenChange].compactMap { $0 },
+                        wav: wav,
+                        label: "lock-sound-voiceover"
+                    )
+                    (
+                        event["voiceOverScale"], event["voiceOverMatch"], event["voiceOverReference"],
+                        event["voiceOverSupport"], event["voiceOverLoud"]
+                    ) =
+                        (vo.scale, vo.match, vo.reference, vo.support, vo.loud)
+                }
+                // Off while locked: VoiceOver's slide to unlock is a double tap.
+                event["voiceOverOffSet"] = await SettingSwitch.apply(
+                    set: { await set(false) }, took: { await !on().contains("voiceOver") }
+                ).attempts
+                event["voiceOverAfter"] = await on()
+                try? await Task.sleep(for: .seconds(3))  // VoiceOver's own exit, before the slide
+                if event["voiceOverScale"] != nil {
+                    await d.wakeForShot("lock-sound-voiceover")
+                    await d.slideToUnlock(1, agent: agent)
+                }
+                guard let scale = event["voiceOverScale"] as? Double,
+                    abs(scale - 1) >= 0.02
+                        || (event["voiceOverSupport"] as? Int ?? 0) < 2, event["voiceOverLoud"] as? Int != 0
+                else { break }
             }
         }
         emit("systemSound", event)

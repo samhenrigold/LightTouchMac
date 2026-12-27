@@ -453,9 +453,11 @@ extension String {
     /// Home, pressed and released: wakes a display that slept.
     func home() async { await gesture(HostInputAutomation.press(0), "home") }
     /// iOS 10's lock screen opens with Home, where a slide shows the widgets; the earlier ones slide.
-    private(set) lazy var homeOpensLock =
+    private(set) lazy var homeOpensLock = isAtLeast("10.0")
+    private func isAtLeast(_ version: String) -> Bool {
         (((try? DeviceLock.read(base: base)) ?? nil)?.productVersion ?? "")
-        .compare("10.0", options: .numeric) != .orderedAscending
+            .compare(version, options: .numeric) != .orderedAscending
+    }
     /// One Home press wakes the panel, then the lock screen is opened: a second Home while it is lit ("Press home to
     /// open"), or a slide.
     func wakeAndUnlock() async {
@@ -562,10 +564,11 @@ extension String {
                 await home()  // a panel that slept was woken above
             } else {
                 // The iPad's slider is shorter and lower than a phone's: iOS 5's takes no drag that starts beside it.
+                // From 7 there is no slider: the screen is a page to turn, more than halfway.
                 read =
                     profile == .k48
                     ? await drag(0.9365, 0.621, 0.9365, 0.0612)
-                    : profile.isPPN && !profile.isPhone
+                    : profile.isPPN && !profile.isPhone && !isAtLeast("7.0")
                         ? await drag(0.36, 0.935, 0.8, 0.935) : await drag(0.18, 0.9, 0.92, 0.9)
             }
             attempts += 1
