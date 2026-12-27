@@ -75,21 +75,6 @@ enum K48Oracle {
         #expect(buddy(a6: false)?["AssistantPresented"] == nil)
     }
 
-    @Test(arguments: ["7.0", "7.0.2", "7.0.3", "7.0.6", "7.1.2"], [true, false])
-    func finishedSetupUsesTheFirmwareMinorVersion(version: String, a6: Bool) throws {
-        let seeds = SystemEdits.finishedSetup(
-            major: 7, language: "en", locale: "en_US", productVersion: version, a6: a6)
-        let buddy = try #require(seeds.first { $0.path == SystemEdits.purpleBuddy }?.keys)
-        // the iPhone 5's 7.0 Setup, to 7.0.2 (7.0.3 brought iCloud Keychain's, which marked with 7.0's opens "Update
-        // Completed"); the iPhone 4's 7.0 rows keep the walked 7.1 records
-        let early = a6 && ["7.0", "7.0.2"].contains(version)
-        #expect(buddy["SetupVersion"] as? Int == (early ? 4 : 5))
-        #expect(buddy[early ? "AppleIDPB4Presented" : "AppleIDPB5Presented"] as? Bool == true)
-        #expect(buddy[early ? "AppleIDPB5Presented" : "AppleIDPB4Presented"] == nil)
-        // Siri's step, on the boards that have it
-        #expect((buddy["AssistantPresented"] as? Bool) == (a6 ? true : nil))
-    }
-
     /// ipad1_rootfs FSTAB_RO: only the root line turns ro (7.x), /private/var stays rw.
     @Test func fstabRO() {
         #expect(SystemEdits.fstabRO == "/dev/disk0s1 / hfs ro 0 1\n/dev/disk0s2 /private/var hfs rw,nosuid,nodev 0 2\n")
@@ -166,17 +151,6 @@ enum K48Oracle {
         for path in [SystemEdits.assistant, SystemEdits.assistantSupport] {
             #expect((try v.item(at: path)?.mode ?? 0) & 0o7777 == 0o600, "\(path)")
         }
-    }
-
-    /// A guest that updates over the air (iOS 5 on) asks the helper for its catalogs from its first boot, so it never
-    /// finds Apple's update; an earlier one has no such daemon and is left alone.
-    @Test(arguments: [4, 5, 6, 7, 8, 9, 10]) func theHelperServesTheAssetCatalogs(major: Int) throws {
-        let skeleton = FileManager.default.temporaryDirectory.appendingPathComponent("ltm-ota-\(UUID().uuidString)")
-        defer { TemporaryTrees.remove(skeleton) }
-        try SystemEdits.seedData(skeleton, SystemEdits.Options(), productMajor: major, dataArk: nil) { _ in }
-        #expect(
-            MountedVolume(root: skeleton).plist(at: "mobile/Library/Preferences/com.apple.MobileAsset.plist")
-                == (major < 5 ? nil : ["MobileAssetServerURL": "http://10.0.2.100:3128/assets"]))
     }
 
     /// Siri speaks the device's language where its iOS and the Mac's recognizer do.

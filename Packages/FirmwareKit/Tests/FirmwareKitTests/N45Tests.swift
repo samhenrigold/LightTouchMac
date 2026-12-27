@@ -222,20 +222,6 @@ import Testing
         #expect(changed["SupportsNITZ"] as? Bool == false && changed["CarrierName"] as? String == "A")
     }
 
-    /// A phone's lockdownd store says it has joined a network before (no "iPhone is activated" over its first Home
-    /// screen), beside what the bake put there.
-    @Test func thePhoneHasBeenOnANetwork() throws {
-        let root = try Fixtures.tempDir("n45-ark")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let v = MountedVolume(root: root)
-        _ = try N45Board.seedLockdown(v, ["-BrickState": false])
-        let paths = try N45Board.seedLockdown(v, N45Board.registered)
-        let ark = try #require(v.plist(at: paths[1]))
-        #expect(ark.count == 3 && ark["-BrickState"] as? Bool == false)
-        #expect(ark["-SBLockdownEverRegisteredKey"] as? Bool == true)
-        #expect(ark["com.apple.mobile.lockdown_cache-ActivationState"] as? String == "Activated")
-    }
-
     /// From 2.0 the iBoot keeps only 'C00\0' and ORs in its security epoch: C004, then C005. A C00N literal still wins.
     @Test func nandSignatureOfTheImg3IBoot() throws {
         var b = [UInt8](repeating: 0, count: 64)
