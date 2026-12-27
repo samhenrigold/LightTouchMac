@@ -2,10 +2,11 @@ import Foundation
 import SessionKit
 
 /// `single --media` on iPhone OS 1.x (session-driver firstgen.swift): every file imported over AFC; the iTunesDB read
-/// back lists each song and video and DCIM each photo, at every boot; and Music shows each title, every time it is
-/// opened after the import. `wrongHash`: the database was signed for another device, and Music must show none.
+/// back lists each song and video, DCIM or the Photo Database contains each photo at every boot, and Music shows
+/// each title every time it opens after import. `wrongHash`: the database was signed for another device, and Music must show none.
 func judgeFirstGenMedia(_ r: Report, _ d: String, events: Events, wrongHash: Bool) {
-    if let facts = events.find("firstGenFacts", ["device": d]).first {
+    let facts = events.find("firstGenFacts", ["device": d]).first
+    if let facts {
         let keys = ["ProductVersion", "UniqueDeviceID", "FairPlayID", "DBVersion", "FireWireGUID"]
         print("   lockdown: " + keys.map { "\($0) \(facts.string($0) ?? "?")" }.joined(separator: ", "))
         print("   afc: \(facts["afc:"] ?? []) iTunes_Control \(facts["afc:iTunes_Control"] ?? [])")
@@ -20,10 +21,14 @@ func judgeFirstGenMedia(_ r: Report, _ d: String, events: Events, wrongHash: Boo
     }
     let titles = imports.filter { $0.string("destination") != "Photos" }.compactMap { $0.string("title") }
     let photos = imports.filter { $0.string("destination") == "Photos" }.count
+    let needsLibrary = ["1.0", "1.0.1", "1.0.2"].contains(facts?.string("ProductVersion") ?? "")
     let reads = events.find("firstGenLibrary", ["device": d])
     r.check(!reads.isEmpty, "\(d): the iTunesDB was read back")
     for e in reads {
         let listed = e["titles"] as? [String] ?? []
+        if needsLibrary && photos > 0 {
+            r.check((e.int("libraryPhotos") ?? 0) >= photos, "\(d): Photo Library contains the imports on 1.0.x")
+        }
         let originals =
             (e["photos"] as? [String] ?? []).filter { $0.uppercased().hasSuffix(".JPG") }.count
             + (e.int("libraryPhotos") ?? 0)
@@ -67,11 +72,11 @@ func judgeFirstGenMedia(_ r: Report, _ d: String, events: Events, wrongHash: Boo
                 + (e.string("nowPlayingError").map { ": \($0)" } ?? "")
         )
     }
-    // the iPhone's Camera Roll is DCIM; the iPod touch's Photos lists only iTunes' Photo Database, its Photo Library
+    // On 1.0.x a colored Camera Roll thumbnail can still lead to a blurry full-screen preview.
     for e in screens where photos > 0 && e.string("stage")?.hasPrefix("photos") == true {
         let text = e["text"] as? [String] ?? []
         r.check(
-            text.contains { $0.hasPrefix("Camera Roll") || $0.hasPrefix("Photo Library") }
+            text.contains { $0.hasPrefix("Photo Library") || (!needsLibrary && $0.hasPrefix("Camera Roll")) }
                 && !text.contains("No Photos"),
             "\(d): \(e.string("stage") ?? "?"): Photos opens its Camera Roll or Photo Library (\(text.prefix(6).joined(separator: " | ")))"
         )

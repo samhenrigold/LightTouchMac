@@ -137,6 +137,8 @@ public protocol AppsHost: AnyObject {
                 if FirstGenLibrary.usesBinaryDatabase(iosVersion: host.iosVersion) {
                     return try await FirstGenLibrary(services: try services, guest: host.guest).add(
                         media,
+                        profile: host.profile,
+                        iosVersion: host.iosVersion,
                         progress: progress,
                         willCommit: willCommit
                     )
