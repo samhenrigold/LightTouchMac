@@ -452,12 +452,12 @@ extension SharedState {
             vc.menuNeedsUpdate(several)
             let severalTitles = several.items.filter { !$0.isSeparatorItem }.map(\.title)
             if severalTitles != [
-                "Start 1 Device", "Force Stop 1 Device…", "Jailbreak Devices…", "Erase 2 Devices…",
+                "Start 1 Device", "Force Stop 1 Device…", "Jailbreak 1 Device…", "Erase 2 Devices…",
                 "Delete 3 Devices…"
             ]
-                // Jailbreak is dimmed: the stopped device is iOS 4.2.1, which takes no jailbreak yet.
+                // Jailbreak is for the stopped device, an iPod touch 2G on iOS 4.2.1.
                 || several.items.filter({ !$0.isSeparatorItem }).map(vc.validateMenuItem)
-                    != [true, true, false, true, true]
+                    != [true, true, true, true, true]
             {
                 fail("several rows' context menu: \(severalTitles)")
             }

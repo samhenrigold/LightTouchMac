@@ -9218,7 +9218,7 @@
   "version": "6.1",
   "build": "10B141",
   "released": "2013-01-28",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -35345,7 +35345,7 @@
   "version": "9.3",
   "build": "13E233",
   "released": "2016-03-21",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",

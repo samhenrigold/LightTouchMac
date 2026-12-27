@@ -18,6 +18,7 @@ struct MediaSupportTests {
     static let verified: [String: Set<String>] = Dictionary(
         uniqueKeysWithValues: [
             "k48ap-7B367", "k48ap-7B405", "k48ap-7B500", "n72ap-7C145", "n72ap-7D11", "n72ap-7E18",
+            "m68ap-7C144", "n45ap-7C145", "m68ap-7D11", "n45ap-7D11", "m68ap-7E18", "n45ap-7E18",
             "n88ap-7C144", "n88ap-7D11", "n88ap-7E18", "n18ap-7C145", "n18ap-7C146", "n18ap-7D11", "n18ap-7E18",
             "k48ap-8C148", "n72ap-8A293", "n72ap-8A400", "n72ap-8B117", "n72ap-8C148", "n18ap-8A293", "n18ap-8A400",
             "n18ap-8B117", "n18ap-8C148", "n81ap-8B117", "n81ap-8B118", "n81ap-8C148", "n88ap-8A293", "n88ap-8A306",
@@ -39,12 +40,15 @@ struct MediaSupportTests {
     )
     /// iPhone OS 1.x and 2.x through FirstGenLibrary (`sessions single --media` with a song, a movie and a photo, each
     /// shown in Music, Videos or Photos: the iPhone's Camera Roll, the iPod touch's Photo Library, iTunes' Photo
-    /// Database; verified on m68ap-1A543a, n45ap-4A102 and n72ap-5H11a including cold reboot).
+    /// Database; verified on m68ap-1A543a, n45ap-4A102 and n72ap-5H11a including cold reboot, and on every
+    /// 2.x and 3.1.x release of m68ap and n45ap).
     static let firstGeneration: [String: Set<String>] = Dictionary(
         uniqueKeysWithValues: [
             "m68ap-1A543a", "m68ap-1C25", "m68ap-1C28", "m68ap-3A109a", "m68ap-3B48b", "m68ap-4A93", "m68ap-4A102",
             "n45ap-3A101a", "n45ap-3A110a", "n45ap-3B48b", "n45ap-4A93", "n45ap-4A102", "n45ap-4B1",
-            "n72ap-5F138", "n72ap-5G77a", "n72ap-5H11a"
+            "n72ap-5F138", "n72ap-5G77a", "n72ap-5H11a",
+            "m68ap-5A347", "n45ap-5A347", "m68ap-5B108", "n45ap-5B108", "m68ap-5F136", "n45ap-5F137", "m68ap-5G77",
+            "n45ap-5G77", "m68ap-5H11", "n45ap-5H11"
         ].map { ($0, all) }
     )
     static let nouns = ["Music": "music", "Videos": "videos", "Photos": "photos"]
