@@ -81,8 +81,11 @@ struct DeviceMenuStateTests {
     @Test func inputNeedsADeviceTakingInput() {
         var state = running()
         #expect(state.validate(.input).isEnabled)
+        #expect(!state.validate(.siri).isEnabled, "no Siri, dimmed (never left out)")
+        state.hasSiri = true
+        #expect(state.validate(.siri).isEnabled)
         state.acceptsInput = false
-        #expect(!state.validate(.input).isEnabled)
+        #expect(!state.validate(.input).isEnabled && !state.validate(.siri).isEnabled)
     }
 
     @Test func compassChecksItsCurrentValue() {

@@ -218,6 +218,9 @@ swift run --package-path tests/sessions sessions local-network N72_BASE
 # answering, the lock, the frontmost app, the interface's orientation, a respring), against the agent's own ops, and
 # a tap and Home made on the guest's clock reaching its digitizer driver; about half a minute after the boot
 swift run --package-path tests/sessions sessions told BASE
+# Siri on a base past Setup (an iPhone 4s or 5, iPad 3 from iOS 6, iPad 4): questions said into the guest's microphone,
+# the helper's answers read on the screen, with nothing on the network but the helper
+swift run --package-path tests/sessions sessions siri BASE
 # a built app (Releases, step 2)
 TEST_RUNNER_LTM_RELEASE_APP="path/to/Light Touch.app" xcodebuild test -skipMacroValidation -project LightTouchMac.xcodeproj \
     -scheme LightTouchMac -testPlan Release
@@ -316,6 +319,17 @@ one fits. `tests/fixtures/machines.json` is the listing the tests use without an
 
 `device.lock.json` is `DeviceLock` (HostRuntime): FirmwareKit writes it, everything else reads it through that type.
 
+### Siri
+
+The boards with `Board.hasSiri` ask the device's helper, at 10.0.2.102:80 (a guestfwd to `SiriServer`, a port of qemu-ios's
+`contrib/it-siri/ace_server.py`, whose README has the protocol by iOS version). Preparation writes the two preference files
+that send them there (FirmwareKit `SiriPreferences`), always both: a guest whose Siri is on without them asks Apple's
+server, which nothing here may do or stand in for with a token of its own. A test that boots one has `restrict=on`
+(`sessions siri BASE` does: a question into the guest's microphone, its answer read on the screen). Speech becomes text on
+the Mac alone (`SpeechRecognizer`: macOS 26's SpeechTranscriber, no permission, in the helper's sandbox); before macOS 26
+Siri says that it can't. Speex, which iOS 5 to 7 send, is decoded by the vendored FFmpeg through `qemu_ios_speex_decode`.
+The answers are canned (`SiriServer.answer`).
+
 ### Porting a board
 
 - PRs: one concern each; shared code before boards. qemu-ios lands first; the app PR pins it.
@@ -359,7 +373,7 @@ one fits. `tests/fixtures/machines.json` is the listing the tests use without an
 | `LightTouchMac/Features/` | What the app does with a device: `AppInstaller` (the per-device install and removal queue), `AppInstallPipeline`, `MediaImport` (+ `Media*`, `PreparedMedia`), `WebProxySetup`, `CaptureController` (+ recording, movie writer, canvas capture, capture preferences), `CatalogClient`/`CatalogCopy`, `DiagnosticsExport` |
 | `LightTouchMac/UI/` | Windows, views and view controllers: `MainWindowController`, the sidebar, placeholder, device and inspector view controllers, `DisplayView`, `DeviceModelView`, `DroppedFiles`, the Files, log, storage, proxy and capture panels, small controls |
 | `LightTouchMac/App/` | `main`, `AppDelegate`, `MainMenu`, `WindowRestorationPolicy`, `NetworkAccessPreference` |
-| `LightTouchDevice/` | The per-device helper: one QEMU instance, frames over IOSurface, control over the `DeviceRuntime` link, and the device's web proxy (`WebProxy` on URLSession, `WebProxyAdapters`; `GuestTLS.c`, the TLS 1.0 old guests speak, on SecureTransport) behind the 10.0.2.100:3128 guestfwd |
+| `LightTouchDevice/` | The per-device helper: one QEMU instance, frames over IOSurface, control over the `DeviceRuntime` link, and the device's web proxy (`WebProxy` on URLSession, `WebProxyAdapters`; `GuestTLS.c`, the TLS 1.0 old guests speak, on SecureTransport) behind the 10.0.2.100:3128 guestfwd; and Siri's server (`SiriServer`, `SpeechRecognizer`: below) |
 | `Packages/DeviceRuntime/` | The app–helper link (`DeviceLink`, `DeviceLinkProtocol`, `DeviceRendezvous`, the `CLink` module); `WebProxyCA`, the per-device proxy CA both sides use |
 | `Packages/LightTouchCore/` | The app's logic that needs no window, mirroring `LightTouchMac/`'s layers (Library, Device, Session, Features, Guest, Apps, Catalog, Input, Capture, UI models); the app target keeps the AppKit and SwiftUI |
 | `Packages/ReleaseChecks/` | The checks of a built app (`Release.xctestplan`): signatures, entitlements, slices and load closure, bundle hygiene, the bundled tools, boots through the bundle |

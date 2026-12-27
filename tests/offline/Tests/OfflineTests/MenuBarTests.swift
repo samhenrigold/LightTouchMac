@@ -89,6 +89,7 @@ extension SharedState {
             View/-
             View/Enter Full Screen  ⌃⌘f
             Device/Home Screen  ⇧⌘h
+            Device/Siri  ⌥⇧⌘h
             Device/Lock  ⌘l
             Device/-
             Device/Rotate Left  ⌘←

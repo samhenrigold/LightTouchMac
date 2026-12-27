@@ -174,16 +174,7 @@ final class WebProxy: @unchecked Sendable {
     /// Serves each connection QEMU passes over `fd` (guestfwd fdpass:, a sandboxed helper's: no socket path), at most
     /// 48 at once as listen(socket:)'s.
     func serve(passedOver fd: Int32) {
-        let limit = ConnectionLimit(capacity: 48)
-        let thread = Thread {
-            while true {
-                let (ok, _, connection) = BridgeSocket.receive(fd)
-                guard ok else { return }
-                if connection >= 0 { limit.start(connection) { self.serve($0) } }
-            }
-        }
-        thread.name = "web-proxy"
-        thread.start()
+        ConnectionLimit(capacity: 48).serve(passedOver: fd, name: "web-proxy") { self.serve($0) }
     }
 
     /// One thread accepting on `fd`, one more per connection (with `limit`, only as many as it admits; with `peer`, only
@@ -270,7 +261,7 @@ final class WebProxy: @unchecked Sendable {
     private func handle(_ guest: Guest, mode: Mode) throws {
         var tunnel: String?
         while true {
-            let (method, target, headers) = try readHead(guest)
+            let (method, target, headers) = try Self.readHead(guest)
             if Self.trace {
                 writeStandardError("web-proxy: \(method) \(tunnel.map { "https://" + $0 } ?? "")\(target)\n")
             }
@@ -438,7 +429,7 @@ final class WebProxy: @unchecked Sendable {
     #endif
 
     /// Request line and headers, a byte at a time (nothing past the blank line is consumed: TLS may follow a CONNECT).
-    private func readHead(_ guest: Guest) throws -> (String, String, [(String, String)]) {
+    static func readHead(_ guest: Guest) throws -> (String, String, [(String, String)]) {
         var head: [UInt8] = []
         while !head.suffix(4).elementsEqual([13, 10, 13, 10]) {
             guard head.count < Self.headMax - 1 else { throw Reply(431, "Request headers too large") }
@@ -749,7 +740,7 @@ final class WebProxy: @unchecked Sendable {
         let client = Guest(fd: fd)
         defer { client.finish() }
         do {
-            let (method, target, headers) = try readHead(client)
+            let (method, target, headers) = try Self.readHead(client)
             let offered = headers.first { $0.0.lowercased() == "proxy-authorization" }?.1 ?? ""
             guard Self.sameSecret(offered, egressAuthorization) else {
                 // URLSession sends its credential when challenged.
