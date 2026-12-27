@@ -175,6 +175,7 @@ private let declaredMachineOptions: [String: Set<String>] = [
         "memory",
         "memory-backend",
         "memory-encryption",
+        "modem-firmware",
         "nand",
         "nand-overlay",
         "panel",
