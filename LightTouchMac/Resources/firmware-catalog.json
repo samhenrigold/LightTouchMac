@@ -18127,6 +18127,7 @@
   "released": "2008-07-11",
   "status": "experimental",
   "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://invoxiplaygames.uk/ipsw/iPod1,1_2.0_5A347_Restore.ipsw", "sha1": "ae82798e85f9953b0f4798bad36187cb020c9d22", "bytes": 233409573},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "5d1c8f19b86411f032d647de174ca7cd", "key": "94bf8963c8ef945e919adb1ee38f8d74"},
@@ -18155,6 +18156,7 @@
   "released": "2008-08-04",
   "status": "experimental",
   "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_2.0.1_5B108_Restore.ipsw", "sha1": "a81b6e7af4b85ef436d047f9da57c0f694d8964a", "bytes": 258660321, "mirrors": [{"url": "https://invoxiplaygames.uk/ipsw/iPod1,1_2.0.1_5B108_Restore.ipsw", "sha1": "a81b6e7af4b85ef436d047f9da57c0f694d8964a", "bytes": 258660321}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "bf67cfba9160ad7dbdf44f2baf176458", "key": "4b69f6c9eed042cacf89fc575ff3b193"},
@@ -18184,6 +18186,7 @@
   "released": "2008-09-12",
   "status": "experimental",
   "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://invoxiplaygames.uk/ipsw/iPod1,1_2.1_5F137_Restore.ipsw", "sha1": "fc7f6d0972927df502ffca47438ca75dcccffaf3", "bytes": 251155156},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "c9721629a4d994932c802f4277a9bcee", "key": "97bfa5c532bf1cef85a147c9eb78e77a"},
@@ -18213,6 +18216,7 @@
   "released": "2008-11-21",
   "status": "experimental",
   "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_2.2_5G77_Restore.ipsw", "sha1": "081a7de363230fb38d0ce092cbbe42f2a50c8a5f", "bytes": 260186851, "mirrors": [{"url": "https://invoxiplaygames.uk/ipsw/iPod1,1_2.2_5G77_Restore.ipsw", "sha1": "081a7de363230fb38d0ce092cbbe42f2a50c8a5f", "bytes": 260186851}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "24b311c220a2d5947e45c37a24e91c90", "key": "4157f794afedbb68b6e3d40771b23fd8"},
@@ -18242,6 +18246,7 @@
   "released": "2009-01-27",
   "status": "experimental",
   "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_2.2.1_5H11_Restore.ipsw", "sha1": "fc69be9e421bc0630567184506ab771f6b7ef68b", "bytes": 260166688, "mirrors": [{"url": "https://invoxiplaygames.uk/ipsw/iPod1,1_2.2.1_5H11_Restore.ipsw", "sha1": "fc69be9e421bc0630567184506ab771f6b7ef68b", "bytes": 260166688}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "a51b9842b29d057096142a2ad79ae7f0", "key": "b10c2c9c6eb9f750564b46c83ae2d7c7"},
@@ -18541,6 +18546,7 @@
   "released": "2009-09-09",
   "status": "experimental",
   "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_3.1.1_7C145_Restore.ipsw", "sha1": "c6270780c166db4c9f4f0a7fa945754a1f9fe7e8", "bytes": 249755862, "mirrors": [{"url": "https://invoxiplaygames.uk/ipsw/iPod1,1_3.1.1_7C145_Restore.ipsw", "sha1": "c6270780c166db4c9f4f0a7fa945754a1f9fe7e8", "bytes": 249755862}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "3f7262b9304c5b2f44e213d739a50cc9", "key": "71d8c40823bfc36a621f719ba5a0db6e"},
@@ -18573,6 +18579,7 @@
   "released": "2009-10-08",
   "status": "experimental",
   "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_3.1.2_7D11_Restore.ipsw", "sha1": "7367dd9ba58a3b9777307368a0128e696fdfc9a6", "bytes": 249780497, "mirrors": [{"url": "https://invoxiplaygames.uk/ipsw/iPod1,1_3.1.2_7D11_Restore.ipsw", "sha1": "7367dd9ba58a3b9777307368a0128e696fdfc9a6", "bytes": 249780497}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "677b4c711e3cacb72505feae8e1eae5d", "key": "1fb738d6c091113d7dfdd89864a718d9"},
@@ -18605,6 +18612,7 @@
   "released": "2010-02-02",
   "status": "experimental",
   "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_3.1.3_7E18_Restore.ipsw", "sha1": "5f897990f19d2f093b35e0813d7d77806404fb1f", "bytes": 235678189, "mirrors": [{"url": "https://invoxiplaygames.uk/ipsw/iPod1,1_3.1.3_7E18_Restore.ipsw", "sha1": "5f897990f19d2f093b35e0813d7d77806404fb1f", "bytes": 235678189}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "29900b1381b112bc6ca157b8d5e533fb", "key": "f991b79dc86f1ed7d997785b4e93c0b9"},
@@ -22990,6 +22998,7 @@
   "build": "5A347",
   "released": "2008-07-11",
   "status": "experimental",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-4956.20080710.V50OI/iPhone1,1_2.0_5A347_Restore.ipsw", "sha1": "9c510a3cfce789fa5f92a8f763c231bac82ff6d4", "bytes": 228768637, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_2.0_5A347_Restore.ipsw", "sha1": "9c510a3cfce789fa5f92a8f763c231bac82ff6d4", "bytes": 228768637}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "5d1c8f19b86411f032d647de174ca7cd", "key": "94bf8963c8ef945e919adb1ee38f8d74"},
@@ -23017,6 +23026,7 @@
   "build": "5B108",
   "released": "2008-08-04",
   "status": "experimental",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-5135.20080729.Vfgtr/iPhone1,1_2.0.1_5B108_Restore.ipsw", "sha1": "61de6a2bd6ceddc9ecabad1671b91a59b3824bc4", "bytes": 254048068, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_2.0.1_5B108_Restore.ipsw", "sha1": "61de6a2bd6ceddc9ecabad1671b91a59b3824bc4", "bytes": 254048068}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "bf67cfba9160ad7dbdf44f2baf176458", "key": "4b69f6c9eed042cacf89fc575ff3b193"},
@@ -23045,6 +23055,7 @@
   "build": "5F136",
   "released": "2008-09-12",
   "status": "experimental",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-5202.20080909.gkbEj/iPhone1,1_2.1_5F136_Restore.ipsw", "sha1": "353b7745767b85932e14e262e69463620939bdf7", "bytes": 242171241, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_2.1_5F136_Restore.ipsw", "sha1": "353b7745767b85932e14e262e69463620939bdf7", "bytes": 242171241}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "c9721629a4d994932c802f4277a9bcee", "key": "97bfa5c532bf1cef85a147c9eb78e77a"},
@@ -23073,6 +23084,7 @@
   "build": "5G77",
   "released": "2008-11-21",
   "status": "experimental",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-5779.20081120.Pt5yH/iPhone1,1_2.2_5G77_Restore.ipsw", "sha1": "cbfc6ff886ce89868a55547b9fb980dbf92e6418", "bytes": 257576980, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_2.2_5G77_Restore.ipsw", "sha1": "cbfc6ff886ce89868a55547b9fb980dbf92e6418", "bytes": 257576980}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "24b311c220a2d5947e45c37a24e91c90", "key": "4157f794afedbb68b6e3d40771b23fd8"},
@@ -23101,6 +23113,7 @@
   "build": "5H11",
   "released": "2009-01-27",
   "status": "experimental",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-5830.20090127.Mmni6/iPhone1,1_2.2.1_5H11_Restore.ipsw", "sha1": "43b95ebe1e51f8d30eae916053396595c08440d3", "bytes": 257593705, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_2.2.1_5H11_Restore.ipsw", "sha1": "43b95ebe1e51f8d30eae916053396595c08440d3", "bytes": 257593705}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "a51b9842b29d057096142a2ad79ae7f0", "key": "b10c2c9c6eb9f750564b46c83ae2d7c7"},
@@ -23429,6 +23442,7 @@
   "build": "7C144",
   "released": "2009-09-09",
   "status": "experimental",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-6605.20090909.PQ3ws/iPhone1,1_3.1_7C144_Restore.ipsw", "sha1": "b7b5f436f81c6f855410e8b44a3d432ccaacd6fc", "bytes": 252536460, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_3.1_7C144_Restore.ipsw", "sha1": "b7b5f436f81c6f855410e8b44a3d432ccaacd6fc", "bytes": 252536460}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "1b8a5224f45aa94cfc02a8ceba55d6d8", "key": "d2dad0c5dc935afddd628a2c2c243c4f"},
@@ -23460,6 +23474,7 @@
   "build": "7D11",
   "released": "2009-10-08",
   "status": "experimental",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-7268.20091008.32pNe/iPhone1,1_3.1.2_7D11_Restore.ipsw", "sha1": "e4a1171542dbbd3093516d9c02047b9f7e143050", "bytes": 252515888, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_3.1.2_7D11_Restore.ipsw", "sha1": "e4a1171542dbbd3093516d9c02047b9f7e143050", "bytes": 252515888}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "677b4c711e3cacb72505feae8e1eae5d", "key": "1fb738d6c091113d7dfdd89864a718d9"},
@@ -23491,6 +23506,7 @@
   "build": "7E18",
   "released": "2010-02-02",
   "status": "experimental",
+  "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-7481.20100202.4orot/iPhone1,1_3.1.3_7E18_Restore.ipsw", "sha1": "eab23a7f8d2a17cb71046c50fc5f67ec390a3c2b", "bytes": 238319275, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_3.1.3_7E18_Restore.ipsw", "sha1": "eab23a7f8d2a17cb71046c50fc5f67ec390a3c2b", "bytes": 238319275}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "29900b1381b112bc6ca157b8d5e533fb", "key": "f991b79dc86f1ed7d997785b4e93c0b9"},
