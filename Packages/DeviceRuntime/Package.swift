@@ -16,10 +16,20 @@ var testDependencies: [Target.Dependency] = ["DeviceRuntime", "RendezvousTestPee
     targets.append(
         .executableTarget(
             name: "LightTouchDeviceHelper",
-            dependencies: ["DeviceRuntime", "HostRuntime", "LTMLinkC"]
+            dependencies: ["DeviceRuntime", "HostRuntime", "LTMLinkC"],
+            linkerSettings: [
+                .unsafeFlags(
+                    ["-Xlinker", "/SUBSYSTEM:WINDOWS", "-Xlinker", "/ENTRY:mainCRTStartup"],
+                    .when(platforms: [.windows])
+                )
+            ]
         )
     )
-    testDependencies.append("LightTouchDeviceHelper")
+    // Windows: linked into the test bundle, the helper brings its /ENTRY along and the bundle has no main. The tests
+    // start the built program instead (swift build --product LightTouchDevice first, as CI does).
+    #if !os(Windows)
+        testDependencies.append("LightTouchDeviceHelper")
+    #endif
 #endif
 
 targets.append(.testTarget(name: "DeviceRuntimeTests", dependencies: testDependencies))

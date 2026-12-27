@@ -1,0 +1,1 @@
+usbmuxd (Light Touch's fork): https://github.com/samhenrigold/usbmuxd, branch idle-poll, commit 5cb90897479b9021a69db9698fea071ef7b2eceb.

@@ -38,6 +38,11 @@ public nonisolated struct IPSWStore: Sendable {
     /// State/IPSW: user imports.
     public let imports: URL
 
+    public init(downloads: URL, imports: URL) {
+        self.downloads = downloads
+        self.imports = imports
+    }
+
     public static var shared: IPSWStore {
         IPSWStore(
             downloads: cachesDirectory.appendingPathComponent("IPSW", isDirectory: true),

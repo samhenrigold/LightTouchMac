@@ -61,7 +61,7 @@ class DevicesWindow {
         SetForegroundWindow(m_hwnd);
         UpdateWindow(m_hwnd);
 
-        SetTimer(m_hwnd, kPrepTimerId, 250, nullptr);
+        SetTimer(m_hwnd, kPrepTimerId, 33, nullptr);
         return true;
     }
 
@@ -135,6 +135,7 @@ class DevicesWindow {
         wuxc::TextBlock statusText{nullptr};
         wuxc::TextBlock prepPhaseText{nullptr};
         muxc::ProgressBar prepBar{nullptr};
+        bool prepIndeterminate = false;
         wuxc::MenuFlyoutItem shutDownMenuItem{nullptr};
     };
 
@@ -182,8 +183,18 @@ class DevicesWindow {
                     return 0;
                 case WM_TIMER:
                     if (wParam == kPrepTimerId) {
-                        if (self->m_app->HasActivePrepJobs()) {
+                        self->m_app->Bridge().Pump();
+                        bool anyPrep = self->m_app->HasActivePrepJobs();
+                        for (auto const &d : self->m_app->Devices()) {
+                            if (d.isPreparing) {
+                                anyPrep = true;
+                                break;
+                            }
+                        }
+                        if (anyPrep) {
                             self->m_app->TickPreparationJobs();
+                            self->m_app->RefreshDeviceCache();
+                            self->RefreshFromModel();
                             self->UpdateTaskbarProgress();
                         } else if (self->m_taskbarProgressActive) {
                             NativeDialogs::SetTaskbarProgress(hwnd, TBPF_NOPROGRESS);
@@ -272,21 +283,6 @@ class DevicesWindow {
         // Flat top-level NavigationView destinations (Devices / Storage / Settings) -> no Back button per Win11 HIG
         m_navView.IsBackButtonVisible(muxc::NavigationViewBackButtonVisible::Collapsed);
 
-        // Built-in AutoSuggestBox inside NavigationView pane (standard Windows 11 Settings / Gallery placement)
-        m_searchBox = wuxc::AutoSuggestBox();
-        m_searchBox.PlaceholderText(L"Search devices");
-        m_searchBox.QueryIcon(wuxc::SymbolIcon(wuxc::Symbol::Find));
-        m_searchBox.Text(Utf8ToWide(m_searchQuery));
-        m_searchBox.TextChanged([this](wuxc::AutoSuggestBox const &s, auto const &) {
-            m_searchQuery = WideToUtf8(s.Text());
-            if (m_currentPage != Page::Collection && !m_searchQuery.empty()) {
-                NavigateTo(Page::Collection);
-            } else if (m_currentPage == Page::Collection) {
-                SyncDeviceList();
-            }
-        });
-        m_navView.AutoSuggestBox(m_searchBox);
-
         // Primary sidebar navigation items
         auto makeNavItem = [](wchar_t const *label, wchar_t const *glyph, wchar_t const *tag) {
             muxc::NavigationViewItem item;
@@ -321,18 +317,12 @@ class DevicesWindow {
             }
         });
 
-        // Window-wide keyboard shortcuts: Ctrl+N (Add), Ctrl+F (Search), Ctrl+W (Close)
+        // Window-wide keyboard shortcuts: Ctrl+N (Add), Ctrl+W (Close)
         m_navView.KeyDown([this](auto const &, wuxi::KeyRoutedEventArgs const &e) {
             bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
             auto key = e.Key();
             if (ctrl && key == winrt::Windows::System::VirtualKey::N) {
                 m_app->ShowAddDeviceWindow(m_hwnd);
-                e.Handled(true);
-            } else if (ctrl && key == winrt::Windows::System::VirtualKey::F) {
-                if (m_navView)
-                    m_navView.IsPaneOpen(true);
-                if (m_searchBox)
-                    m_searchBox.Focus(wux::FocusState::Keyboard);
                 e.Handled(true);
             } else if (ctrl && key == winrt::Windows::System::VirtualKey::W) {
                 PostMessageW(m_hwnd, WM_CLOSE, 0, 0);
@@ -693,16 +683,7 @@ class DevicesWindow {
         m_emptyActionBtn = wuxc::Button();
         m_emptyActionBtn.HorizontalAlignment(wux::HorizontalAlignment::Center);
         ApplyControlStyle(m_emptyActionBtn, L"AccentButtonStyle");
-        m_emptyActionBtn.Click([this](auto const &, auto const &) {
-            if (!m_searchQuery.empty()) {
-                m_searchQuery.clear();
-                if (m_searchBox)
-                    m_searchBox.Text(L"");
-                SyncDeviceList();
-            } else {
-                m_app->ShowAddDeviceWindow(m_hwnd);
-            }
-        });
+        m_emptyActionBtn.Click([this](auto const &, auto const &) { m_app->ShowAddDeviceWindow(m_hwnd); });
         m_emptyState.Children().Append(m_emptyActionBtn);
         wuxc::Grid::SetRow(m_emptyState, 3);
         grid.Children().Append(m_emptyState);
@@ -727,29 +708,10 @@ class DevicesWindow {
         return cmp - CSTR_EQUAL;
     }
 
-    static std::wstring ToLowerWide(std::string const &s) {
-        std::wstring w = Utf8ToWide(s);
-        if (!w.empty())
-            CharLowerBuffW(w.data(), static_cast<DWORD>(w.size()));
-        return w;
-    }
-
     void SyncDeviceList() {
         if (!m_deviceList || m_currentPage != Page::Collection)
             return;
-        auto all = m_app->Devices();
-        std::vector<DeviceRecord> nextFiltered;
-
-        std::wstring qLower = ToLowerWide(m_searchQuery);
-
-        for (auto const &d : all) {
-            if (!qLower.empty()) {
-                std::wstring hay = ToLowerWide(d.displayName + " " + d.modelName + " " + d.osVersion + " " + d.board);
-                if (hay.find(qLower) == std::wstring::npos)
-                    continue;
-            }
-            nextFiltered.push_back(d);
-        }
+        std::vector<DeviceRecord> nextFiltered = m_app->Devices();
 
         std::sort(nextFiltered.begin(), nextFiltered.end(), [this](auto const &a, auto const &b) {
             int primary = 0;
@@ -769,7 +731,7 @@ class DevicesWindow {
 
         // Update live InfoBadge count on the Devices sidebar item
         int runningCount = 0;
-        for (auto const &d : all) {
+        for (auto const &d : nextFiltered) {
             if (d.status == "Running")
                 ++runningCount;
         }
@@ -804,10 +766,21 @@ class DevicesWindow {
                     rv.statusText.Foreground(
                         ThemeBrush(running ? L"TextFillColorPrimaryBrush" : L"TextFillColorSecondaryBrush"));
                 }
-                if (rv.prepPhaseText)
-                    rv.prepPhaseText.Text(Utf8ToWide(d.prepPhase));
-                if (rv.prepBar)
-                    rv.prepBar.Value(std::clamp(d.prepProgress * 100.0, 0.0, 100.0));
+                if (rv.prepPhaseText) {
+                    auto wantPhase = Utf8ToWide(d.prepPhase);
+                    if (rv.prepPhaseText.Text() != wantPhase)
+                        rv.prepPhaseText.Text(wantPhase);
+                }
+                if (rv.prepBar) {
+                    bool wantIndet = (d.prepProgress <= 0.001);
+                    if (wantIndet != rv.prepIndeterminate) {
+                        rv.prepIndeterminate = wantIndet;
+                        rv.prepBar.IsIndeterminate(wantIndet);
+                    }
+                    if (!wantIndet) {
+                        rv.prepBar.Value(std::clamp(d.prepProgress * 100.0, 0.0, 100.0));
+                    }
+                }
                 if (rv.shutDownMenuItem)
                     rv.shutDownMenuItem.IsEnabled(running);
             }
@@ -978,7 +951,8 @@ class DevicesWindow {
             textCol.Children().Append(editBox);
 
             wuxc::TextBlock subBlock;
-            subBlock.Text(Utf8ToWide(d.modelName + " · " + d.osVersion));
+            std::string subStr = (d.displayName == d.modelName) ? d.osVersion : (d.modelName + " · " + d.osVersion);
+            subBlock.Text(Utf8ToWide(subStr));
             ApplyTextStyle(subBlock, L"CaptionTextBlockStyle");
             subBlock.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
             subBlock.TextTrimming(wux::TextTrimming::CharacterEllipsis);
@@ -1004,7 +978,11 @@ class DevicesWindow {
                 muxc::ProgressBar pb;
                 pb.Minimum(0);
                 pb.Maximum(100);
-                pb.Value(std::clamp(d.prepProgress * 100.0, 0.0, 100.0));
+                bool initIndet = (d.prepProgress <= 0.001);
+                rv.prepIndeterminate = initIndet;
+                pb.IsIndeterminate(initIndet);
+                if (!initIndet)
+                    pb.Value(std::clamp(d.prepProgress * 100.0, 0.0, 100.0));
                 rv.prepBar = pb;
                 pCol.Children().Append(pb);
                 prepBox.Children().Append(pCol);
@@ -1054,13 +1032,8 @@ class DevicesWindow {
             m_deviceList.Visibility(isEmpty ? wux::Visibility::Collapsed : wux::Visibility::Visible);
             if (isEmpty) {
                 m_selectedDeviceID.clear();
-                if (!m_searchQuery.empty()) {
-                    m_emptyTitle.Text(L"No matching devices");
-                    m_emptyActionBtn.Content(winrt::box_value(L"Clear search"));
-                } else {
-                    m_emptyTitle.Text(L"No devices yet");
-                    m_emptyActionBtn.Content(winrt::box_value(L"Add device…"));
-                }
+                m_emptyTitle.Text(L"No devices yet");
+                m_emptyActionBtn.Content(winrt::box_value(L"Add device…"));
             }
         }
 
@@ -1335,6 +1308,7 @@ class DevicesWindow {
                 int idx = themeCombo.SelectedIndex();
                 if (idx >= 0 && idx <= 2) {
                     m_app->Settings().themeMode = static_cast<AppThemeMode>(idx);
+                    m_app->SaveSettings();
                     m_app->ApplyThemeToAllWindows();
                 }
             });
@@ -1394,6 +1368,7 @@ class DevicesWindow {
                     if (picked) {
                         target = *picked;
                         pathSub.Text(target);
+                        m_app->SaveSettings();
                     }
                 });
                 wuxc::Button openBtn;
@@ -1410,7 +1385,6 @@ class DevicesWindow {
 
             root.Children().Append(
                 makeFolderCard(L"\uE722", L"Screenshots folder", m_app->Settings().screenshotFolder));
-            root.Children().Append(makeFolderCard(L"\uE714", L"Recordings folder", m_app->Settings().recordingFolder));
 
             wuxc::ToggleSwitch bezelToggle;
             bezelToggle.OnContent(winrt::box_value(L"On"));
@@ -1419,6 +1393,7 @@ class DevicesWindow {
             bezelToggle.IsOn(m_app->Settings().includeBezelInCapture);
             bezelToggle.Toggled([this, bezelToggle](auto const &, auto const &) {
                 m_app->Settings().includeBezelInCapture = bezelToggle.IsOn();
+                m_app->SaveSettings();
             });
             root.Children().Append(
                 MakeSettingsCard(L"\uE8EA", L"Include device frame", L"Show bezel in captures", bezelToggle));
@@ -1431,6 +1406,7 @@ class DevicesWindow {
             clipCombo.SelectedIndex(m_app->Settings().clipboardPolicy);
             clipCombo.SelectionChanged([this, clipCombo](auto const &, auto const &) {
                 m_app->Settings().clipboardPolicy = std::max(0, clipCombo.SelectedIndex());
+                m_app->SaveSettings();
             });
             root.Children().Append(
                 MakeSettingsCard(L"\uE77F", L"Clipboard", L"Sync Windows clipboard with device", clipCombo));
@@ -1480,7 +1456,6 @@ class DevicesWindow {
     Page m_currentPage = Page::Collection;
 
     wuxc::ListView m_deviceList{nullptr};
-    wuxc::AutoSuggestBox m_searchBox{nullptr};
     wuxc::TextBlock m_sortLabel{nullptr};
     std::vector<wuxc::ToggleMenuFlyoutItem> m_sortMenuItems;
     wuxc::AppBarButton m_openBtn{nullptr};
@@ -1497,7 +1472,6 @@ class DevicesWindow {
     std::string m_lastListSignature;
     std::string m_selectedDeviceID;
     std::string m_renamingDeviceID;
-    std::string m_searchQuery;
     int m_sortMode = 0;
 
     wuxc::StackPanel m_emptyState{nullptr};

@@ -27,6 +27,7 @@ kind() {
     case "$1" in
         build-support/patches/*) ;;                                    # upstream diffs
         tests/offline/fixtures/*) ;;                                   # GPL, tests the vendored iBoot32Patcher
+        Assets/Licenses/*) ;;                                          # upstream sources beside licenses
         *.swift) echo swift ;;
         *.c | *.h | *.m | *.mm | *.cc | *.cpp | *.hpp) echo c ;;
     esac
