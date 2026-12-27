@@ -110,10 +110,12 @@ public enum N72NOR {
         put32(&nor, 8, 0)
         put32(&nor, 12, 0x200)
         try writeSysCfg(&nor, id)
-        let bank = try nvramBank([
-            ("debug-uarts", "1"), ("btaddr", (id["bt-mac"] ?? "").uppercased()),
-            ("wifiaddr", (id["wifi-mac"] ?? "").uppercased())
-        ])
+        let bank = try nvramBank(
+            [("debug-uarts", "1")]
+                + [("btaddr", "bt-mac"), ("wifiaddr", "wifi-mac")].compactMap { name, key in
+                    id[key].map { (name, $0.uppercased()) }  // the iPod touch 1G has no Bluetooth
+                }
+        )
         nor.replaceSubrange(nvram..<nvram + nvramBank, with: bank)
         put32(&nor, 0x30, crc(nor[0..<0x30]))
         return nor

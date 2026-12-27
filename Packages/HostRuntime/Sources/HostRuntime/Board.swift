@@ -310,7 +310,8 @@ public enum Board: String, Sendable, CaseIterable, Codable {
     /// older prepared iPads) direct-kernel from kboot.bin; the other kboot boards kboot only, nor.bin carrying the
     /// grafted NOR's effaceable storage. The N72 boots the machine's direct-iBoot (3.x+, no strategy or "iboot"), or
     /// with "bootrom" (2.x) the real SecureROM -> NOR LLB -> iBoot chain from nor.bin. The S5L8900's iBoot.bin
-    /// (the machine's `iboot=`) + nor.bin; no GID blobs (1.x's 8900 key is fixed).
+    /// (the machine's `iboot=`) + nor.bin; 2.x adds gid-blobs.bin, which PreparedDeviceBoot passes when present (1.x's
+    /// 8900 key is fixed).
     public func requiredFiles(strategy: String?) throws -> (boot: String, files: [String]) {
         func unknown() -> CocoaError {
             CocoaError(

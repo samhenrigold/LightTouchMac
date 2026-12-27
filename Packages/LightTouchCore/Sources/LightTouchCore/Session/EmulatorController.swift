@@ -85,7 +85,7 @@ public final class EmulatorController {
     )
     public var proxyDirectory: URL { proxy.directory }
     /// iPhone OS 1.x devices take the web proxy's CA while stopped (FirmwareTool.trustAnchor): no agent, no MCInstall.
-    public var trustsStopped: Bool { profile.trustsStopped }
+    public var trustsStopped: Bool { profile.trustsStopped && iosVersion.hasPrefix("1.") }
     public var webProxy: WebProxyConfiguration { proxy.configuration }
     public var webProxyStatus: WebProxyStatus { proxy.status }
     public var webProxyAvailable: Bool { proxy.available }

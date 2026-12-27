@@ -19,7 +19,7 @@ extension StoppedVolumeEdit {
             defer { withExtendedLifetime(owner) {} }
             let base = try VolumeExport.ResolvedSource(owner: owner).base.deletingLastPathComponent()
             let boot = ["gid-blobs.bin", "iBoot.bin"].compactMap {
-                try? Data(contentsOf: base.appendingPathComponent($0))
+                try? Data(contentsOf: base.appendingPathComponent($0))  // host file
             }
             return try (DeviceLock.read(base: base), boot)
         }()
@@ -54,15 +54,16 @@ extension StoppedVolumeEdit {
                 // its own iBoot loads the kernelcache from the volume, so the sandbox patch goes there, and iBoot no
                 // longer checks the signature that breaks
                 let caches = URL(fileURLWithPath: point).appendingPathComponent(String(N72Board.kcPrefix.dropFirst()))
-                for file in try FileManager.default.contentsOfDirectory(at: caches, includingPropertiesForKeys: nil) {
-                    guard
+                for name in try DevicePath.contents(caches) {
+                    let file = caches.appendingPathComponent(name)
+                    guard try DevicePath.kind(file) == S_IFREG,
                         let patched = try SandboxPatch.jailbrokenKernelcache(
-                            raw: Data(contentsOf: file), blobs: boot[0])
+                            raw: DevicePath.read(file), blobs: boot[0])
                     else { continue }
                     iboot = try K48IBoot.patchIBoot(
                         boot[1], patcher: K48IBoot.patcher(helper: nil), bootArgs: nil, log: log)
-                    try patched.write(to: file)  // in place: its catalog record keeps its owner
-                    log("\(file.lastPathComponent): sandbox patched")
+                    try DevicePath.write(patched, file)  // in place: its catalog record keeps its owner
+                    log("\(name): sandbox patched")
                 }
             }
             var bootFile: String?
@@ -71,7 +72,7 @@ extension StoppedVolumeEdit {
                 for (path, mode) in jb.modes { try volume.setOwner([path], uid: 0, gid: 0, mode: mode) }
                 // The N72 machine boots every device with what Substrate needs; the K48 family's boot-args say it.
                 if lock.board != "n72ap" { bootFile = try K48Board.jailbreakBootFiles(base: base) }
-                try iboot?.write(to: base.appendingPathComponent("iBoot.bin"))
+                try iboot?.write(to: base.appendingPathComponent("iBoot.bin"))  // host file
                 return ["jailbroken": true]
             }
             if let bootFile { log("\(bootFile): boot-args += \(K48Board.jailbreakBootArg)") }

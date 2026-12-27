@@ -24,6 +24,12 @@ struct DeviceRowTests {
         e.status = .comingSoon
         return e
     }
+    /// An untested entry, whatever the catalog's sweep has got to.
+    var untested: FirmwareCatalog.Entry {
+        var e = iPad
+        e.status = .untested
+        return e
+    }
     /// A beta the user must bring the IPSW for.
     var userBeta: FirmwareCatalog.Entry {
         var e = iPad
@@ -317,8 +323,7 @@ struct DeviceRowTests {
 
     /// Untested builds download and prepare like any other, with an Untested note; coming soon stays shut.
     @Test func untestedBuildsAreOffered() throws {
-        let e = entry("n45ap-3B48b")  // the only entry still untested after the 10-02 sweep
-        #expect(e.status == .untested && e.source.url?.scheme == "https")
+        let e = untested
         let r = row(e)
         guard case .notDownloaded = r.state else {
             Issue.record("\(r.state)")
@@ -365,7 +370,7 @@ struct DeviceRowTests {
     @Test func catalogNoteAndSpaceShortage() {
         #expect(
             row(beta1).catalogNote?.hasPrefix("Experimental. ") == true
-                && row(entry("n45ap-3B48b")).catalogNote?.hasPrefix("Untested") == true
+                && row(untested).catalogNote?.hasPrefix("Untested") == true
                 && row(iPad).catalogNote == nil
         )
         #expect(row(iPod4).catalogNote?.hasPrefix("Experimental.") == true)

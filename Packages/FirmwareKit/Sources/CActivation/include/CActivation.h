@@ -8,8 +8,8 @@ typedef struct {
     const char *isa;
     size_t offset;
     unsigned width;
-    uint8_t original[16];
-    uint8_t replacement[16];
+    uint8_t original[20];
+    uint8_t replacement[20];
 } LTActivationReport;
 // As lt_activate, with the recognized operation recorded for preparation provenance. a6 also recognizes the iPhone 5's
 // forms (the ShouldHactivate answer; MOV register and MOV.W #0 in the log block); off, every other board's lockdownd

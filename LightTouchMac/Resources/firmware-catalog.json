@@ -8154,7 +8154,7 @@
   "version": "9.3.2",
   "build": "13F69",
   "released": "2016-05-16",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -8683,7 +8683,7 @@
   "version": "9.3.3",
   "build": "13G34",
   "released": "2016-07-18",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -8788,7 +8788,7 @@
   "version": "9.3.4",
   "build": "13G35",
   "released": "2016-08-04",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -9669,7 +9669,7 @@
   "version": "7.0.2",
   "build": "11A501",
   "released": "2013-09-26",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -9984,7 +9984,7 @@
   "version": "7.0.6",
   "build": "11B651",
   "released": "2014-02-21",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -17733,7 +17733,7 @@
   "version": "10.3",
   "build": "14E277",
   "released": "2017-03-27",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -17753,7 +17753,7 @@
   "version": "10.3.1",
   "build": "14E304",
   "released": "2017-04-03",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -17857,7 +17857,7 @@
   "version": "10.3.2",
   "build": "14F89",
   "released": "2017-05-15",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -18125,8 +18125,8 @@
   "version": "2.0",
   "build": "5A347",
   "released": "2008-07-11",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet. Apple never hosted this paid update; the download is a third-party mirror.",
+  "status": "experimental",
+  "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
   "source": {"kind": "ipsw", "url": "https://invoxiplaygames.uk/ipsw/iPod1,1_2.0_5A347_Restore.ipsw", "sha1": "ae82798e85f9953b0f4798bad36187cb020c9d22", "bytes": 233409573},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "5d1c8f19b86411f032d647de174ca7cd", "key": "94bf8963c8ef945e919adb1ee38f8d74"},
@@ -18142,7 +18142,7 @@
    "RestoreRamDisk": {"file": "018-3783-2.dmg", "iv": "29681f625d1f61271ec3116601b8bcde", "key": "850afc271132d15ae6989565567e65bf"},
    "rootfs": {"file": "018-3787-1.dmg", "key": "2cfca55aabb22fde7746e6a034f738b7795458be9902726002a8341995558990f41e3755"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18153,8 +18153,8 @@
   "version": "2.0.1",
   "build": "5B108",
   "released": "2008-08-04",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet. Apple never hosted this paid update; the download is a third-party mirror.",
+  "status": "experimental",
+  "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_2.0.1_5B108_Restore.ipsw", "sha1": "a81b6e7af4b85ef436d047f9da57c0f694d8964a", "bytes": 258660321, "mirrors": [{"url": "https://invoxiplaygames.uk/ipsw/iPod1,1_2.0.1_5B108_Restore.ipsw", "sha1": "a81b6e7af4b85ef436d047f9da57c0f694d8964a", "bytes": 258660321}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "bf67cfba9160ad7dbdf44f2baf176458", "key": "4b69f6c9eed042cacf89fc575ff3b193"},
@@ -18171,7 +18171,7 @@
    "rootfs": {"file": "018-3796-9.dmg", "key": "2cfca55aabb22fde7746e6a034f738b7795458be9902726002a8341995558990f41e3755"},
    "UpdateRamDisk": {"file": "018-3881-4.dmg", "iv": "e33d5c7af40422bb32a9e522cb0448b0", "key": "fc0dfb4d99bfb020621f28f3d6ed774b"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18182,8 +18182,8 @@
   "version": "2.1",
   "build": "5F137",
   "released": "2008-09-12",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet. Apple never hosted this paid update; the download is a third-party mirror.",
+  "status": "experimental",
+  "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
   "source": {"kind": "ipsw", "url": "https://invoxiplaygames.uk/ipsw/iPod1,1_2.1_5F137_Restore.ipsw", "sha1": "fc7f6d0972927df502ffca47438ca75dcccffaf3", "bytes": 251155156},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "c9721629a4d994932c802f4277a9bcee", "key": "97bfa5c532bf1cef85a147c9eb78e77a"},
@@ -18200,7 +18200,7 @@
    "rootfs": {"file": "018-4116-2.dmg", "key": "9714f2cb955afa550d6287a1c7dd7bd0efb3c26cf74b948de7c43cf934913df69fc5a05f"},
    "UpdateRamDisk": {"file": "018-4146-1.dmg", "iv": "c0b45881ec3ae9578c9f0e8085f70f1c", "key": "4ffb6fe87bb370008a6f8ecd8e4a5258"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18211,8 +18211,8 @@
   "version": "2.2",
   "build": "5G77",
   "released": "2008-11-21",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet. Apple never hosted this paid update; the download is a third-party mirror.",
+  "status": "experimental",
+  "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_2.2_5G77_Restore.ipsw", "sha1": "081a7de363230fb38d0ce092cbbe42f2a50c8a5f", "bytes": 260186851, "mirrors": [{"url": "https://invoxiplaygames.uk/ipsw/iPod1,1_2.2_5G77_Restore.ipsw", "sha1": "081a7de363230fb38d0ce092cbbe42f2a50c8a5f", "bytes": 260186851}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "24b311c220a2d5947e45c37a24e91c90", "key": "4157f794afedbb68b6e3d40771b23fd8"},
@@ -18229,7 +18229,7 @@
    "rootfs": {"file": "018-4055-127.dmg", "key": "dc39d88afe4cbd8a3f36824b8fd68acf04ac72718c09100816c5cb89889b8079e96802f0"},
    "UpdateRamDisk": {"file": "018-4377-1.dmg", "iv": "93c059c2116e1957a3c414ec336b1d27", "key": "4cce03e3467e5c830f1ac8bd9cabe8ae"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18240,8 +18240,8 @@
   "version": "2.2.1",
   "build": "5H11",
   "released": "2009-01-27",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet. Apple never hosted this paid update; the download is a third-party mirror.",
+  "status": "experimental",
+  "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_2.2.1_5H11_Restore.ipsw", "sha1": "fc69be9e421bc0630567184506ab771f6b7ef68b", "bytes": 260166688, "mirrors": [{"url": "https://invoxiplaygames.uk/ipsw/iPod1,1_2.2.1_5H11_Restore.ipsw", "sha1": "fc69be9e421bc0630567184506ab771f6b7ef68b", "bytes": 260166688}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "a51b9842b29d057096142a2ad79ae7f0", "key": "b10c2c9c6eb9f750564b46c83ae2d7c7"},
@@ -18258,7 +18258,7 @@
    "rootfs": {"file": "018-4490-10.dmg", "key": "ee4eeeb62240c1378c739696dff9fef2c88834e98877f55a29c147e7d5b137967197392a"},
    "UpdateRamDisk": {"file": "018-4437-16.dmg", "iv": "4118a23cfea0b5b4e09fa2664acbf719", "key": "2d2b3f82677a71cdc7f038abc5e8c7d0"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18269,8 +18269,7 @@
   "version": "3.0",
   "build": "7A259g",
   "released": "2009-03-31",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 2,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -18293,7 +18292,7 @@
    "rootfs": {"file": "018-4874-6.dmg", "key": "8391ccb34883271fd18c1deed24fd67cab0b3dc56e167c1852c19f49d91aa7ddac1fbc7f"},
    "UpdateRamDisk": {"file": "018-4875-7.dmg", "iv": "fa01c6ecfc186a0986e2311d20d96ac4", "key": "b111bdb4f4a45eb2be94f43bdfc5796f"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18304,8 +18303,7 @@
   "version": "3.0",
   "build": "7A280f",
   "released": "2009-04-14",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 3,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -18328,7 +18326,7 @@
    "rootfs": {"file": "018-4908-4.dmg", "key": "625544bfa2ad6b454134521647aa74a897a1660527cbcbed408ae707cdb48f3e444324fb"},
    "UpdateRamDisk": {"file": "018-4909-4.dmg", "iv": "e2b0961be90220cdbf2a3005bd3fca4c", "key": "117b71d449a2f19e8cfbbed4e37a3903"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18339,8 +18337,7 @@
   "version": "3.0",
   "build": "7A300g",
   "released": "2009-04-28",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 4,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -18363,7 +18360,7 @@
    "rootfs": {"file": "018-4947-006.dmg", "key": "8bfff0b4e889f2a39ab6250b00e9dcb643e9d00211556b33035af3b8d9fec5b46e222d6f"},
    "UpdateRamDisk": {"file": "018-4948-006.dmg", "iv": "82a552f11da74d0ec78c958ebd08f90b", "key": "3341d4714b41658e4119105c1fd7e9e5"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18374,8 +18371,7 @@
   "version": "3.0",
   "build": "7A312g",
   "released": "2009-05-06",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 5,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -18398,7 +18394,7 @@
    "rootfs": {"file": "018-4969-005.dmg", "key": "52830814758d6d3b91e5fb40356c98919091c2a272ec66d9d4fd331eb33d4f60c91c15fc"},
    "UpdateRamDisk": {"file": "018-4970-005.dmg", "iv": "f89a31a33320bd33e81a6a0d6bd88c11", "key": "5e35c8ad04a0907b96bbcfc336984888"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18409,8 +18405,8 @@
   "version": "3.0",
   "build": "7A341",
   "released": "2009-06-17",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet. Apple never hosted this paid update; the download is a third-party mirror.",
+  "status": "experimental",
+  "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_3.0_7A341_Restore.ipsw", "sha1": "dff2bd14931225908a360fb8e60a336f17d2dd6d", "bytes": 242458552, "mirrors": [{"url": "https://invoxiplaygames.uk/ipsw/iPod1,1_3.0_7A341_Restore.ipsw", "sha1": "dff2bd14931225908a360fb8e60a336f17d2dd6d", "bytes": 242458552}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "30c0cb05ae49d0484392261b2c8b21a8", "key": "f9841fa3197f0bd9fd162ce170c5f6f9"},
@@ -18430,7 +18426,7 @@
    "rootfs": {"file": "018-5299-002.dmg", "key": "16fdad25424dc17008728e89f4900b887732dcc5fb48eedc9f1c9433af558db705eb0577"},
    "UpdateRamDisk": {"file": "018-5303-002.dmg", "iv": "0dc67d4f50ac62ee142b99baa569d0f4", "key": "5a0f82979f336baa58ed37926bd89dfe"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18441,8 +18437,7 @@
   "version": "3.1",
   "build": "7C97d",
   "released": "2009-06-30",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 1,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -18465,7 +18460,7 @@
    "rootfs": {"file": "018-5427-007.dmg", "key": "e4d5bd27389a46a391707a2aef9a689eed83614dfd64a55a6127e4a0d1f35f21c697f50a"},
    "UpdateRamDisk": {"file": "018-5431-007.dmg", "iv": "e2ab0e67e5da136f282f14e75e3b3d3d", "key": "3288791be4305fc751690675c0bebb56"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18476,8 +18471,7 @@
   "version": "3.1",
   "build": "7C106c",
   "released": "2009-07-14",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 2,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -18500,7 +18494,7 @@
    "rootfs": {"file": "018-5684-005.dmg", "key": "d3f01c81d69b829c66feeec9989fac57e34819224dceb91ddae6abad8459e222526d3a76"},
    "UpdateRamDisk": {"file": "018-5685-005.dmg", "iv": "44340917bd1d694baf55abf95a4f91c4", "key": "f1713d10a80bf38c2fd6d04dc4782588"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18511,8 +18505,7 @@
   "version": "3.1",
   "build": "7C116a",
   "released": "2009-07-27",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 3,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -18535,7 +18528,7 @@
    "rootfs": {"file": "018-5724-004.dmg", "key": "45dd859b3409076400916f1738422606971348d6ba3ec81846730ca58fe910d024e5f7f3"},
    "UpdateRamDisk": {"file": "018-5764-001.dmg", "iv": "c5dfeafe7d2d8295ed07623b3edcf807", "key": "18736bb7e9ed1bfd89f60a357fabbf66"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18546,8 +18539,8 @@
   "version": "3.1.1",
   "build": "7C145",
   "released": "2009-09-09",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet. Apple never hosted this paid update; the download is a third-party mirror.",
+  "status": "experimental",
+  "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_3.1.1_7C145_Restore.ipsw", "sha1": "c6270780c166db4c9f4f0a7fa945754a1f9fe7e8", "bytes": 249755862, "mirrors": [{"url": "https://invoxiplaygames.uk/ipsw/iPod1,1_3.1.1_7C145_Restore.ipsw", "sha1": "c6270780c166db4c9f4f0a7fa945754a1f9fe7e8", "bytes": 249755862}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "3f7262b9304c5b2f44e213d739a50cc9", "key": "71d8c40823bfc36a621f719ba5a0db6e"},
@@ -18567,7 +18560,7 @@
    "rootfs": {"file": "018-6026-001.dmg", "key": "b609c19727813cd4e544919fb1732acb0aebeed814dce672bafe03056a1e8e1b7d4f8f71"},
    "UpdateRamDisk": {"file": "018-6047-001.dmg", "iv": "537a4cd93e941115f1e1e6d38b50c5da", "key": "6622f23962cea346bbec44ccc24ae9a6"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18578,8 +18571,8 @@
   "version": "3.1.2",
   "build": "7D11",
   "released": "2009-10-08",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet. Apple never hosted this paid update; the download is a third-party mirror.",
+  "status": "experimental",
+  "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_3.1.2_7D11_Restore.ipsw", "sha1": "7367dd9ba58a3b9777307368a0128e696fdfc9a6", "bytes": 249780497, "mirrors": [{"url": "https://invoxiplaygames.uk/ipsw/iPod1,1_3.1.2_7D11_Restore.ipsw", "sha1": "7367dd9ba58a3b9777307368a0128e696fdfc9a6", "bytes": 249780497}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "677b4c711e3cacb72505feae8e1eae5d", "key": "1fb738d6c091113d7dfdd89864a718d9"},
@@ -18599,7 +18592,7 @@
    "rootfs": {"file": "018-6132-014.dmg", "key": "c382a5cefa91b7163ad6f80bf82f9894bc3c185bcb9138ad53c1d7414fc7c20fd95d444b"},
    "UpdateRamDisk": {"file": "018-6134-014.dmg", "iv": "dc2c487fd5ce7d89c2fcfbec5846f40f", "key": "998aa71f7816e979697b2d4b25e6a8a0"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -18610,8 +18603,8 @@
   "version": "3.1.3",
   "build": "7E18",
   "released": "2010-02-02",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet. Apple never hosted this paid update; the download is a third-party mirror.",
+  "status": "experimental",
+  "status_note": "Apple never hosted this paid update; the download is a third-party mirror.",
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_3.1.3_7E18_Restore.ipsw", "sha1": "5f897990f19d2f093b35e0813d7d77806404fb1f", "bytes": 235678189, "mirrors": [{"url": "https://invoxiplaygames.uk/ipsw/iPod1,1_3.1.3_7E18_Restore.ipsw", "sha1": "5f897990f19d2f093b35e0813d7d77806404fb1f", "bytes": 235678189}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "29900b1381b112bc6ca157b8d5e533fb", "key": "f991b79dc86f1ed7d997785b4e93c0b9"},
@@ -18631,7 +18624,7 @@
    "rootfs": {"file": "018-6539-012.dmg", "key": "467e695041d01e3f58886314bfe70c9b89a7f0c09d6622931f57d1cfa1f7abd9c307563a"},
    "UpdateRamDisk": {"file": "018-6488-015.dmg", "iv": "28f586f972f37ada68ccb1db9c0809d7", "key": "05ad3977f313f7efaf9263bb33915af0"}
   },
-  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "n45", "version": 3, "storage": "8g", "system_mib": 7168, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -22864,7 +22857,7 @@
   "version": "1.0.1",
   "build": "1C25",
   "released": "2007-07-31",
-  "status": "untested",
+  "status": "experimental",
   "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-3614.20070731.Nt6Y7/iPhone1,1_1.0.1_1C25_Restore.ipsw", "sha1": "a00b85a7a55d62a94be5fbf5effbc42fd63f3097", "bytes": 95627958, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_1.0.1_1C25_Restore.ipsw", "sha1": "a00b85a7a55d62a94be5fbf5effbc42fd63f3097", "bytes": 95627958}]},
   "keys": {
@@ -22881,7 +22874,7 @@
   "version": "1.0.2",
   "build": "1C28",
   "released": "2007-08-21",
-  "status": "untested",
+  "status": "experimental",
   "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-3823.20070821.vormd/iPhone1,1_1.0.2_1C28_Restore.ipsw", "sha1": "7f5c0ff1f84a0202b75a55c3fcb362e415334d1e", "bytes": 95627324, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_1.0.2_1C28_Restore.ipsw", "sha1": "7f5c0ff1f84a0202b75a55c3fcb362e415334d1e", "bytes": 95627324}]},
   "keys": {
@@ -22898,7 +22891,7 @@
   "version": "1.1.1",
   "build": "3A109a",
   "released": "2007-09-27",
-  "status": "untested",
+  "status": "experimental",
   "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-3883.20070927.In76t/iPhone1,1_1.1.1_3A109a_Restore.ipsw", "sha1": "d441dd1c71ce18f25d8fc4faa71c1e6eaa02d02c", "bytes": 159668150, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_1.1.1_3A109a_Restore.ipsw", "sha1": "d441dd1c71ce18f25d8fc4faa71c1e6eaa02d02c", "bytes": 159668150}]},
   "keys": {
@@ -22915,7 +22908,7 @@
   "version": "1.1.2",
   "build": "3B48b",
   "released": "2007-11-12",
-  "status": "untested",
+  "status": "experimental",
   "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-4037.20071107.5Bghn/iPhone1,1_1.1.2_3B48b_Restore.ipsw", "sha1": "797c02e7d660940e8d9a16cc7229ccf3f67dd8b1", "bytes": 167927501, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_1.1.2_3B48b_Restore.ipsw", "sha1": "797c02e7d660940e8d9a16cc7229ccf3f67dd8b1", "bytes": 167927501}]},
   "keys": {
@@ -22932,7 +22925,7 @@
   "version": "1.1.3",
   "build": "4A93",
   "released": "2008-01-15",
-  "status": "untested",
+  "status": "experimental",
   "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-4061.20080115.4Fvn7/iPhone1,1_1.1.3_4A93_Restore.ipsw", "sha1": "b3dec7580bd00dc4faf28449d9618ef40aeacc96", "bytes": 169950551, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_1.1.3_4A93_Restore.ipsw", "sha1": "b3dec7580bd00dc4faf28449d9618ef40aeacc96", "bytes": 169950551}]},
   "keys": {
@@ -22949,7 +22942,7 @@
   "version": "1.1.4",
   "build": "4A102",
   "released": "2008-02-26",
-  "status": "untested",
+  "status": "experimental",
   "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-4313.20080226.Sw39i/iPhone1,1_1.1.4_4A102_Restore.ipsw", "sha1": "000811bac096011b50ebf6ec1ec2285b62fda4cb", "bytes": 169946442, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_1.1.4_4A102_Restore.ipsw", "sha1": "000811bac096011b50ebf6ec1ec2285b62fda4cb", "bytes": 169946442}]},
   "keys": {
@@ -22966,8 +22959,7 @@
   "version": "2.0",
   "build": "5A345",
   "released": "2008-06-26",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "gm",
   "prerelease_number": 1,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -22986,7 +22978,7 @@
    "RestoreRamDisk": {"file": "018-3739-16.dmg", "iv": "9ccf44eada4b3714b3fa694d7fda1991", "key": "929e4b1bc7d4385d43d62917bc35afa5"},
    "rootfs": {"file": "018-3738-16.dmg", "key": "2cfca55aabb22fde7746e6a034f738b7795458be9902726002a8341995558990f41e3755"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -22997,8 +22989,7 @@
   "version": "2.0",
   "build": "5A347",
   "released": "2008-07-11",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-4956.20080710.V50OI/iPhone1,1_2.0_5A347_Restore.ipsw", "sha1": "9c510a3cfce789fa5f92a8f763c231bac82ff6d4", "bytes": 228768637, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_2.0_5A347_Restore.ipsw", "sha1": "9c510a3cfce789fa5f92a8f763c231bac82ff6d4", "bytes": 228768637}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "5d1c8f19b86411f032d647de174ca7cd", "key": "94bf8963c8ef945e919adb1ee38f8d74"},
@@ -23014,7 +23005,7 @@
    "RestoreRamDisk": {"file": "018-3786-2.dmg", "iv": "e0076e8068eee1f05d8a05388d3d6a92", "key": "e7004df999fcb34e14c4223ed029233b"},
    "rootfs": {"file": "018-3785-2.dmg", "key": "2cfca55aabb22fde7746e6a034f738b7795458be9902726002a8341995558990f41e3755"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23025,8 +23016,7 @@
   "version": "2.0.1",
   "build": "5B108",
   "released": "2008-08-04",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-5135.20080729.Vfgtr/iPhone1,1_2.0.1_5B108_Restore.ipsw", "sha1": "61de6a2bd6ceddc9ecabad1671b91a59b3824bc4", "bytes": 254048068, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_2.0.1_5B108_Restore.ipsw", "sha1": "61de6a2bd6ceddc9ecabad1671b91a59b3824bc4", "bytes": 254048068}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "bf67cfba9160ad7dbdf44f2baf176458", "key": "4b69f6c9eed042cacf89fc575ff3b193"},
@@ -23043,7 +23033,7 @@
    "rootfs": {"file": "018-3884-4.dmg", "key": "2cfca55aabb22fde7746e6a034f738b7795458be9902726002a8341995558990f41e3755"},
    "UpdateRamDisk": {"file": "018-3881-4.dmg", "iv": "e33d5c7af40422bb32a9e522cb0448b0", "key": "fc0dfb4d99bfb020621f28f3d6ed774b"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23054,8 +23044,7 @@
   "version": "2.1",
   "build": "5F136",
   "released": "2008-09-12",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-5202.20080909.gkbEj/iPhone1,1_2.1_5F136_Restore.ipsw", "sha1": "353b7745767b85932e14e262e69463620939bdf7", "bytes": 242171241, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_2.1_5F136_Restore.ipsw", "sha1": "353b7745767b85932e14e262e69463620939bdf7", "bytes": 242171241}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "c9721629a4d994932c802f4277a9bcee", "key": "97bfa5c532bf1cef85a147c9eb78e77a"},
@@ -23072,7 +23061,7 @@
    "rootfs": {"file": "018-3946-43.dmg", "key": "562ca0f7963eafb462da74a9c1f01a45c30a7eb5f1f493feceecae03ee6521a334f4ff68"},
    "UpdateRamDisk": {"file": "018-4118-1.dmg", "iv": "4b9a4d90965381c1fec08922f7242644", "key": "d77bd81b9d1adc01fe540eecd885547b"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23083,8 +23072,7 @@
   "version": "2.2",
   "build": "5G77",
   "released": "2008-11-21",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-5779.20081120.Pt5yH/iPhone1,1_2.2_5G77_Restore.ipsw", "sha1": "cbfc6ff886ce89868a55547b9fb980dbf92e6418", "bytes": 257576980, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_2.2_5G77_Restore.ipsw", "sha1": "cbfc6ff886ce89868a55547b9fb980dbf92e6418", "bytes": 257576980}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "24b311c220a2d5947e45c37a24e91c90", "key": "4157f794afedbb68b6e3d40771b23fd8"},
@@ -23101,7 +23089,7 @@
    "rootfs": {"file": "018-4380-1.dmg", "key": "dc39d88afe4cbd8a3f36824b8fd68acf04ac72718c09100816c5cb89889b8079e96802f0"},
    "UpdateRamDisk": {"file": "018-4377-1.dmg", "iv": "93c059c2116e1957a3c414ec336b1d27", "key": "4cce03e3467e5c830f1ac8bd9cabe8ae"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23112,8 +23100,7 @@
   "version": "2.2.1",
   "build": "5H11",
   "released": "2009-01-27",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-5830.20090127.Mmni6/iPhone1,1_2.2.1_5H11_Restore.ipsw", "sha1": "43b95ebe1e51f8d30eae916053396595c08440d3", "bytes": 257593705, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_2.2.1_5H11_Restore.ipsw", "sha1": "43b95ebe1e51f8d30eae916053396595c08440d3", "bytes": 257593705}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "a51b9842b29d057096142a2ad79ae7f0", "key": "b10c2c9c6eb9f750564b46c83ae2d7c7"},
@@ -23130,7 +23117,7 @@
    "rootfs": {"file": "018-4451-16.dmg", "key": "ee4eeeb62240c1378c739696dff9fef2c88834e98877f55a29c147e7d5b137967197392a"},
    "UpdateRamDisk": {"file": "018-4437-16.dmg", "iv": "4118a23cfea0b5b4e09fa2664acbf719", "key": "2d2b3f82677a71cdc7f038abc5e8c7d0"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23141,8 +23128,7 @@
   "version": "3.0",
   "build": "7A259g",
   "released": "2009-03-31",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 2,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -23165,7 +23151,7 @@
    "rootfs": {"file": "018-4873-6.dmg", "key": "a555264d0765ca442d5e8f9b2dec1c67dca018ce87d035ac82357b60a970171de04b4f87"},
    "UpdateRamDisk": {"file": "018-4875-7.dmg", "iv": "fa01c6ecfc186a0986e2311d20d96ac4", "key": "b111bdb4f4a45eb2be94f43bdfc5796f"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23176,8 +23162,7 @@
   "version": "3.0",
   "build": "7A280f",
   "released": "2009-04-14",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 3,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -23200,7 +23185,7 @@
    "rootfs": {"file": "018-4906-4.dmg", "key": "8cd66fe995e5902fbd268a5f5a7aa8504ab689aeb6b02c5b26a3c75a39612bb288031808"},
    "UpdateRamDisk": {"file": "018-4909-4.dmg", "iv": "e2b0961be90220cdbf2a3005bd3fca4c", "key": "117b71d449a2f19e8cfbbed4e37a3903"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23211,8 +23196,7 @@
   "version": "3.0",
   "build": "7A300g",
   "released": "2009-04-28",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 4,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -23235,7 +23219,7 @@
    "rootfs": {"file": "018-4945-006.dmg", "key": "87bb97556cabd38cc486c7f005a5097da80b60907b94f5182bb7268664ddd0b4308fb7a0"},
    "UpdateRamDisk": {"file": "018-4948-006.dmg", "iv": "82a552f11da74d0ec78c958ebd08f90b", "key": "3341d4714b41658e4119105c1fd7e9e5"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23246,8 +23230,7 @@
   "version": "3.0",
   "build": "7A312g",
   "released": "2009-05-06",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 5,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -23270,7 +23253,7 @@
    "rootfs": {"file": "018-4966-005.dmg", "key": "a33171ef12e7245f5508fb6fc245ff4c8f5483af6ca73f77e68122fd6ea3ad37907c969d"},
    "UpdateRamDisk": {"file": "018-4970-005.dmg", "iv": "f89a31a33320bd33e81a6a0d6bd88c11", "key": "5e35c8ad04a0907b96bbcfc336984888"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23281,8 +23264,7 @@
   "version": "3.0",
   "build": "7A341",
   "released": "2009-06-17",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-6580.20090617.XsP76/iPhone1,1_3.0_7A341_Restore.ipsw", "sha1": "2afd3f8ede17390737f508473ed205506a0bd23f", "bytes": 240394111, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_3.0_7A341_Restore.ipsw", "sha1": "2afd3f8ede17390737f508473ed205506a0bd23f", "bytes": 240394111}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "30c0cb05ae49d0484392261b2c8b21a8", "key": "f9841fa3197f0bd9fd162ce170c5f6f9"},
@@ -23302,7 +23284,7 @@
    "rootfs": {"file": "018-5301-002.dmg", "key": "25cce378de209d8fb6ec45ecbe7525695272b81fe38bbad76e979ac3921c3614ed162c87"},
    "UpdateRamDisk": {"file": "018-5303-002.dmg", "iv": "0dc67d4f50ac62ee142b99baa569d0f4", "key": "5a0f82979f336baa58ed37926bd89dfe"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23313,8 +23295,7 @@
   "version": "3.0.1",
   "build": "7A400",
   "released": "2009-07-31",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-6974.20090731.Cf4Tg/iPhone1,1_3.0.1_7A400_Restore.ipsw", "sha1": "34c391fbbc7b31b159372766de39ce5c9cc26ebb", "bytes": 240439502, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_3.0.1_7A400_Restore.ipsw", "sha1": "34c391fbbc7b31b159372766de39ce5c9cc26ebb", "bytes": 240439502}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "30c0cb05ae49d0484392261b2c8b21a8", "key": "f9841fa3197f0bd9fd162ce170c5f6f9"},
@@ -23334,7 +23315,7 @@
    "rootfs": {"file": "018-5798-001.dmg", "key": "b40c24a019b995593b89594fa0866e5e2a5ff2e052bb98c134025f9ab01c554056fb16a6"},
    "UpdateRamDisk": {"file": "018-5803-001.dmg", "iv": "b45759a73c69f440733a5a258a09a86f", "key": "e4d7c7f324c55f8a31e863eae539c668"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23345,8 +23326,7 @@
   "version": "3.1",
   "build": "7C97d",
   "released": "2009-06-30",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 1,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -23369,7 +23349,7 @@
    "rootfs": {"file": "018-5424-007.dmg", "key": "dd832e7ce186077bf0b4c5934c1b38b6d55c01c1f04e1ffde721792b1fe06e68e1125f29"},
    "UpdateRamDisk": {"file": "018-5431-007.dmg", "iv": "e2ab0e67e5da136f282f14e75e3b3d3d", "key": "3288791be4305fc751690675c0bebb56"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23380,8 +23360,7 @@
   "version": "3.1",
   "build": "7C106c",
   "released": "2009-07-14",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 2,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -23404,7 +23383,7 @@
    "rootfs": {"file": "018-5683-005.dmg", "key": "c02953ea2d1c99de2d59da6dddb37f6396ade34fa7ad8e1eb629fce68d51352fd1b42563"},
    "UpdateRamDisk": {"file": "018-5685-005.dmg", "iv": "44340917bd1d694baf55abf95a4f91c4", "key": "f1713d10a80bf38c2fd6d04dc4782588"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23415,8 +23394,7 @@
   "version": "3.1",
   "build": "7C116a",
   "released": "2009-07-27",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "prerelease": "beta",
   "prerelease_number": 3,
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
@@ -23439,7 +23417,7 @@
    "rootfs": {"file": "018-5721-004.dmg", "key": "1e7405496b31df679bf86c5062177c75c8c79c4e0f957cd71902a9f7b0cdebc331c8306e"},
    "UpdateRamDisk": {"file": "018-5764-001.dmg", "iv": "c5dfeafe7d2d8295ed07623b3edcf807", "key": "18736bb7e9ed1bfd89f60a357fabbf66"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23450,8 +23428,7 @@
   "version": "3.1",
   "build": "7C144",
   "released": "2009-09-09",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-6605.20090909.PQ3ws/iPhone1,1_3.1_7C144_Restore.ipsw", "sha1": "b7b5f436f81c6f855410e8b44a3d432ccaacd6fc", "bytes": 252536460, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_3.1_7C144_Restore.ipsw", "sha1": "b7b5f436f81c6f855410e8b44a3d432ccaacd6fc", "bytes": 252536460}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "1b8a5224f45aa94cfc02a8ceba55d6d8", "key": "d2dad0c5dc935afddd628a2c2c243c4f"},
@@ -23471,7 +23448,7 @@
    "rootfs": {"file": "018-5343-086.dmg", "key": "dbe476ed0d8c1ecf7cd514463f2ca5a6f71b6f244d98ebaa9203fd527c1ecbf2bb5f143f"},
    "UpdateRamDisk": {"file": "018-5348-086.dmg", "iv": "71f6eb862e503153d7cfaca2bd035077", "key": "8ab278e2094fcdfe05e6c29c778595e0"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23482,8 +23459,7 @@
   "version": "3.1.2",
   "build": "7D11",
   "released": "2009-10-08",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-7268.20091008.32pNe/iPhone1,1_3.1.2_7D11_Restore.ipsw", "sha1": "e4a1171542dbbd3093516d9c02047b9f7e143050", "bytes": 252515888, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_3.1.2_7D11_Restore.ipsw", "sha1": "e4a1171542dbbd3093516d9c02047b9f7e143050", "bytes": 252515888}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "677b4c711e3cacb72505feae8e1eae5d", "key": "1fb738d6c091113d7dfdd89864a718d9"},
@@ -23503,7 +23479,7 @@
    "rootfs": {"file": "018-6028-014.dmg", "key": "fe431a1e436e5298d3c871359768aab43189fd5e7375a2ced3405dd8a223879a4d64a28e"},
    "UpdateRamDisk": {"file": "018-6134-014.dmg", "iv": "dc2c487fd5ce7d89c2fcfbec5846f40f", "key": "998aa71f7816e979697b2d4b25e6a8a0"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -23514,8 +23490,7 @@
   "version": "3.1.3",
   "build": "7E18",
   "released": "2010-02-02",
-  "status": "coming_soon",
-  "status_note": "Light Touch can’t run iPhone OS 2 or 3 on this device yet.",
+  "status": "experimental",
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone/061-7481.20100202.4orot/iPhone1,1_3.1.3_7E18_Restore.ipsw", "sha1": "eab23a7f8d2a17cb71046c50fc5f67ec390a3c2b", "bytes": 238319275, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone1,1_3.1.3_7E18_Restore.ipsw", "sha1": "eab23a7f8d2a17cb71046c50fc5f67ec390a3c2b", "bytes": 238319275}]},
   "keys": {
    "AppleLogo": {"file": "applelogo.s5l8900x.img3", "iv": "29900b1381b112bc6ca157b8d5e533fb", "key": "f991b79dc86f1ed7d997785b4e93c0b9"},
@@ -23535,7 +23510,7 @@
    "rootfs": {"file": "018-6482-014.dmg", "key": "3c0f821663316c08a0a059c2979ecf47d13b363de3a44010d0de0b0a5cf878cfe39d00c3"},
    "UpdateRamDisk": {"file": "018-6488-015.dmg", "iv": "28f586f972f37ada68ccb1db9c0809d7", "key": "05ad3977f313f7efaf9263bb33915af0"}
   },
-  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 512, "data_size": "none", "options": {"gles_shim": true}},
+  "recipe": {"name": "m68", "version": 2, "storage": "4g", "system_mib": 3584, "data_size": "none", "options": {"gles_shim": true, "appsync": true, "web_proxy": true}},
   "emulator": {"min_protocol": 1},
   "estimates": {"prepared_bytes": 536870912, "peak_bytes": 2147483648, "seconds": 90}
  },
@@ -24360,7 +24335,7 @@
   "version": "4.2.1",
   "build": "8C148",
   "released": "2010-11-22",
-  "status": "untested",
+  "status": "experimental",
   "media": ["Music", "Photos", "Videos"],
   "status_note": "Apple no longer hosts this build; the download is the iOS Firmware Exhibit Collection's copy on archive.org (third party).",
   "source": {"kind": "ipsw", "url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone2,1_4.2.1_8C148_Restore.ipsw", "sha1": "99ca05e90989723aa439844652a3e9dd32e72e92", "bytes": 420801802},
@@ -26521,7 +26496,7 @@
   "version": "4.3.4",
   "build": "8K2",
   "released": "2011-07-15",
-  "status": "untested",
+  "status": "experimental",
   "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPhone4/041-1923.20110715.BnATg/iPhone3,1_4.3.4_8K2_Restore.ipsw", "sha1": "65eed031140b908c9f879b8f84d744d1fba2276c", "bytes": 699045659, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPhone3,1_4.3.4_8K2_Restore.ipsw", "sha1": "65eed031140b908c9f879b8f84d744d1fba2276c", "bytes": 699045659}]},
   "keys": {
@@ -27950,7 +27925,7 @@
   "version": "7.0.2",
   "build": "11A501",
   "released": "2013-09-26",
-  "status": "untested",
+  "status": "experimental",
   "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iOS7/091-9871.20130924.7imYu/iPhone3,1_7.0.2_11A501_Restore.ipsw", "sha1": "d4d085097955b64a9c2722531282e708027dd263", "bytes": 1202285197},
   "keys": {
@@ -28016,7 +27991,7 @@
   "version": "7.0.4",
   "build": "11B554a",
   "released": "2013-11-14",
-  "status": "untested",
+  "status": "experimental",
   "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iOS7/031-1831.20131114.P3wE4/iPhone3,1_7.0.4_11B554a_Restore.ipsw", "sha1": "964c2e3e152cc4ca3efe4cedbc71aa7b06350555", "bytes": 1201639929},
   "keys": {
@@ -36104,7 +36079,7 @@
   "version": "9.3.2",
   "build": "13F69",
   "released": "2016-05-16",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -36633,7 +36608,7 @@
   "version": "9.3.3",
   "build": "13G34",
   "released": "2016-07-18",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -36738,7 +36713,7 @@
   "version": "9.3.4",
   "build": "13G35",
   "released": "2016-08-04",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -36843,7 +36818,7 @@
   "version": "9.3.5",
   "build": "13G36",
   "released": "2016-08-25",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -37179,7 +37154,7 @@
   "version": "6.0.1",
   "build": "10A525",
   "released": "2012-10-29",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -37399,7 +37374,7 @@
   "version": "6.1",
   "build": "10B143",
   "released": "2013-01-28",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -46042,7 +46017,7 @@
   "version": "10.2.1",
   "build": "14D27",
   "released": "2017-01-23",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -46209,7 +46184,7 @@
   "version": "10.3",
   "build": "14E277",
   "released": "2017-03-27",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -46229,7 +46204,7 @@
   "version": "10.3.1",
   "build": "14E304",
   "released": "2017-04-03",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -46333,7 +46308,7 @@
   "version": "10.3.2",
   "build": "14F89",
   "released": "2017-05-15",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",

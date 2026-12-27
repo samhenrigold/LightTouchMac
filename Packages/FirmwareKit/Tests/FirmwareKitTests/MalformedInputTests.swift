@@ -108,6 +108,18 @@ struct MalformedInputTests {
         #expect(throws: FirmwareError.self) { try looping.cStrings(in: image, section: "__cstring") }
     }
 
+    /// 3.1 beta 1's armv6 cache: every LINKEDIT offset is short of the file's by the data region (0x200 here), and the
+    /// segment's address says by how much.
+    @Test func linkEditOffsetsShortOfTheFileAreRead() throws {
+        let linkEdit =
+            [UInt8](Self.le([1, 56])) + Array("__LINKEDIT".utf8) + [UInt8](repeating: 0, count: 6)
+            + [UInt8](Self.le([0x3000_0500, 0x1000, 0x300, 0x1000, 1, 1, 0, 0]))
+        let cache = try DyldSharedCache(
+            data: Data(Self.sharedCache(commands: linkEdit + [UInt8](Self.le([2, 24, 0x300, 2, 0x400, 0x40])))))
+        let img = try #require(cache.image("/usr/lib/libtest.dylib"))
+        #expect(try cache.symbolNames(in: img) == ["_MISValidateSignature", "_x"])
+    }
+
     // MARK: Mach-O (kernelcaches)
 
     static let le = DeviceTree.Value.le

@@ -38,7 +38,7 @@ The diagnostic CLI does not sign. FirmwareKit preserves entitlements and re-sign
   `mobileactivationd`) asks MobileGestalt for ShouldHactivate and short-circuits on yes; the restore boot has the
   system's own library make its cache and sets that one answer in it (`Activation.nativeGestaltPlan`, qemu-ios's
   `contrib/it-restore`).
-- **iPod 2.x no-record initializer:** recognizes the null-record guard and diagnostic, the state initializer, and its shared state store. Sets the local state to Activated and clears the brick flag. Runs automatically. A fresh 5F138 device reports Activated over paired USB; its home screen is not yet validated.
+- **iPod 2.x no-record initializer:** recognizes the null-record guard and diagnostic, the state initializer, and its shared state store. Sets the local state to Activated and clears the brick flag, and takes out the branch by which a phone goes past it to an initializer of its own (the original iPhone's 2.1 to 2.2.1: one lockdownd serves both). Runs automatically. A fresh 5F138 device reports Activated over paired USB; its home screen is not yet validated.
 - **1.x no-record initializer:** recognizes the `determine_activation_state` context, the guarded
   no-record initializer and its state/brick stores. Reuses the existing `Activated` CFString and clears
   the brick boolean; 1.1.2's sets the boolean first and stores the state and the empty record together. Runs

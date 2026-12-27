@@ -179,6 +179,17 @@ int main(void) {
     snprintf(p, sizeof(p), "%s/binary", dir);
     snprintf(link, sizeof(link), "%s/link", dir);
     uint8_t d[2048];
+    /* 3.1's betas: a branch into the shortcut's block right before the guard that falls through to it. The guard goes.
+     */
+    fixture(d, 0);
+    memset(d + 0x100, 0, 0x300);
+    put32(d + 0x138, 0xe3500000);
+    put32(d + 0x13c, 0x0a000001);
+    block(d, 0x140, 0);
+    save(p, d, sizeof d);
+    assert(!run(p, false));
+    put32(d + 0x144, 0xe1a00000);
+    same(p, d, sizeof d);
     /* The established iOS4-6 answer override, in both instruction schedules.
      * No firmware offsets are part of recognition: the CFString argument and
      * paired flag stores must establish the actual ShouldHactivate answer. */
@@ -287,6 +298,8 @@ int main(void) {
         assert(!run(p, false));
         put32(d + 0x200, 0xe59f208c);
         put32(d + 0x20c, kind ? 0xe3a06000 : 0xe3a04000);
+        if (kind)
+            put32(d + 0x1fc, 0xe1a00000); // the phone's way past it
         same(p, d, sizeof(d));
         assert(runx(p, false, true, false));
         same(p, d, sizeof(d));

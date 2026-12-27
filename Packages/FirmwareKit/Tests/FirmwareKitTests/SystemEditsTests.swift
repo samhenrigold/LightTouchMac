@@ -75,13 +75,14 @@ enum K48Oracle {
         #expect(buddy(a6: false)?["AssistantPresented"] == nil)
     }
 
-    @Test(arguments: ["7.0", "7.0.6", "7.1.2"], [true, false])
+    @Test(arguments: ["7.0", "7.0.2", "7.0.3", "7.0.6", "7.1.2"], [true, false])
     func finishedSetupUsesTheFirmwareMinorVersion(version: String, a6: Bool) throws {
         let seeds = SystemEdits.finishedSetup(
             major: 7, language: "en", locale: "en_US", productVersion: version, a6: a6)
         let buddy = try #require(seeds.first { $0.path == SystemEdits.purpleBuddy }?.keys)
-        // the iPhone 5's 7.0 Setup; the iPhone 4's 7.0 rows keep the walked 7.1 records
-        let early = a6 && version.hasPrefix("7.0")
+        // the iPhone 5's 7.0 Setup, to 7.0.2 (7.0.3 brought iCloud Keychain's, which marked with 7.0's opens "Update
+        // Completed"); the iPhone 4's 7.0 rows keep the walked 7.1 records
+        let early = a6 && ["7.0", "7.0.2"].contains(version)
         #expect(buddy["SetupVersion"] as? Int == (early ? 4 : 5))
         #expect(buddy[early ? "AppleIDPB4Presented" : "AppleIDPB5Presented"] as? Bool == true)
         #expect(buddy[early ? "AppleIDPB5Presented" : "AppleIDPB4Presented"] == nil)

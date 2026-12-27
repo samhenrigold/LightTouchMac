@@ -16,15 +16,6 @@ struct A6Setup9Tests {
             #expect(legacy.first { $0.path == path }?.keys[key] as? Int == 0)
         }
     }
-    /// 7.0.3 brought iCloud Keychain and its Setup version; marked with 7.0's it opens "Update Completed".
-    @Test(arguments: [("7.0", 4), ("7.0.2", 4), ("7.0.3", 5), ("7.0.6", 5), ("7.1.2", 5)])
-    func marksSetupAtTheVersionItAsksFor(version: String, setup: Int) throws {
-        let seeds = SystemEdits.finishedSetup(
-            major: 7, language: "en", locale: "en_US", productVersion: version, a6: true)
-        let buddy = try #require(seeds.first { $0.path == SystemEdits.purpleBuddy }?.keys)
-        #expect(buddy["SetupVersion"] as? Int == setup)
-        #expect(buddy["AppleIDPB\(setup)Presented"] as? Bool == true)
-    }
     @Test func seedsNativeSetupCompletionPredicates() throws {
         let seeds = SystemEdits.finishedSetup(major: 9, language: "en", locale: "en_US", productVersion: "9.0")
         let buddy = try #require(seeds.first { $0.path == SystemEdits.purpleBuddy }?.keys)

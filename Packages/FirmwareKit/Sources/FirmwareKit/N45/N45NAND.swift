@@ -166,16 +166,16 @@ public enum N45NAND {
     /// The NAND signature WMR_Init wants: the driver's own version, the word it prints as "Apple NAND Driver (AND)
     /// 0x%X" and then looks for as the first word of one of bank 0's first pages ("no signature or no production
     /// format" without it). 'C00N' little-endian; the one such literal in the iBoot (the kernel's FTL carries the
-    /// same one): C002 in 3A101a-3B48b, C003 in 4A93-4B1.
-    public static func filID(iBoot: Data) throws -> UInt32 {
-        let ids = Set(
-            stride(from: iBoot.startIndex, to: iBoot.endIndex - 3, by: 4).compactMap { o -> UInt32? in
-                let w =
-                    UInt32(iBoot[o]) | UInt32(iBoot[o + 1]) << 8 | UInt32(iBoot[o + 2]) << 16 | UInt32(iBoot[o + 3])
-                    << 24
-                return w & 0xFFFF_FFF0 == 0x4330_3030 && w & 0xF <= 9 ? w : nil
-            }
-        )
+    /// same one): C002 in 3A101a-3B48b, C003 in 4A93-4B1. From 2.0 the iBoot has only 'C00\0' and ORs in the digit of
+    /// its security epoch, `epoch` (Restore.plist's DeviceMap SCEP): C004 on 2.x, C005 on 3.x.
+    public static func filID(iBoot: Data, epoch: Int? = nil) throws -> UInt32 {
+        let words = stride(from: iBoot.startIndex, to: iBoot.endIndex - 3, by: 4).map { o -> UInt32 in
+            UInt32(iBoot[o]) | UInt32(iBoot[o + 1]) << 8 | UInt32(iBoot[o + 2]) << 16 | UInt32(iBoot[o + 3]) << 24
+        }
+        var ids = Set(words.filter { $0 & 0xFFFF_FFF0 == 0x4330_3030 && $0 & 0xF <= 9 })
+        if ids.isEmpty, let epoch, (0...9).contains(epoch), words.contains(0x4330_3000) {
+            ids = [0x4330_3030 | UInt32(epoch)]
+        }
         guard ids.count == 1, let id = ids.first else {
             throw FirmwareError(.unsupported, "iBoot: \(ids.count) NAND driver versions ('C00N' literals), wanted one")
         }
@@ -186,7 +186,7 @@ public enum N45NAND {
     /// the FTL context block, and LBA 0-2.
     /// `bbtMap`: the factory table carries its good-block bitmap (length at 0x34, one bit per block from 0x38, LSB first,
     /// set = good; the BBT's own block 4095 bad). iBoot-159 (C000) scans for the VFL context only in blocks the bitmap
-    /// marks good; the C002/C003 iBoots read no bitmap, and devos50's table has none.
+    /// marks good, and so does iBoot-320 (2.x, C004); the C002/C003 iBoots read no bitmap, and devos50's table has none.
     public static func metadataPages(fsPages: Int, filID: UInt32, banks: Int = banks, bbtMap: Bool = false) -> [Page:
         [UInt8]]
     {
@@ -226,11 +226,17 @@ public enum N45NAND {
     /// The image store (PageNANDImage.s5l8900) for a flat HFS+ volume: metadata pages, then every page of every logical block the
     /// volume spans, zeros included, as a restore writes the whole image. The model reads a page never
     /// programmed as erased, and the FTL fails the read of an erased page it maps (the kernel probes the
-    /// volume's last pages, zeros in a fresh image).
+    /// volume's last pages, zeros in a fresh image). `allocatedOnly` writes the blocks the volume uses and leaves the
+    /// free ones never programmed, as a format does: a volume of the whole disk then costs what its files do.
     @discardableResult
-    public static func write(volume: URL, out: URL, filID: UInt32, banks: Int = banks, bbtMap: Bool = false) throws -> (
-        volume: Int, metadata: Int
-    ) {
+    public static func write(
+        volume: URL,
+        out: URL,
+        filID: UInt32,
+        banks: Int = banks,
+        bbtMap: Bool = false,
+        allocatedOnly: Bool = false
+    ) throws -> (volume: Int, metadata: Int) {
         let fm = FileManager.default
         let pagesPerSuperblock = superblock(banks)
         let size = try fm.attributesOfItem(atPath: volume.path)[.size] as? Int ?? 0
@@ -239,6 +245,9 @@ public enum N45NAND {
         guard blocks <= mappedLBNs else {
             throw FirmwareError(.unsupported, "a \(size)-byte volume is larger than the NAND's mapped logical blocks")
         }
+        let hfs = allocatedOnly ? try HFSPlusVolume(volume) : nil
+        let used = try hfs?.allocation()
+        let blockPages = (hfs?.blockSize ?? page) / page
         let store = try PageNANDImage.Store(create: out, .s5l8900(banks: banks))
         let meta = metadataPages(fsPages: fsPages, filID: filID, banks: banks, bbtMap: bbtMap)
         for (p, d) in meta { try store.write(p, d) }
@@ -254,6 +263,8 @@ public enum N45NAND {
             let bytes = [UInt8](data)
             for i in 0..<pagesPerSuperblock - skip {
                 let lpn = first + skip + i
+                let block = (lpn - firstLBA) / blockPages
+                if let used, block / 8 >= used.count || used[block / 8] & 0x80 >> UInt8(block % 8) == 0 { continue }
                 try store.write(
                     location(lpn: lpn, banks: banks),
                     Array(bytes[i * page..<(i + 1) * page]) + dataSpare(lpn)

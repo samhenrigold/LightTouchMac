@@ -193,10 +193,11 @@ public nonisolated enum BootRecipe {
         }
     }
 
-    /// The iPod touch 1G (qemu-ios `-M iPod-Touch-1G`): the S5L8900 bootrom and the base's iBoot-204 (IMG2 payload),
-    /// the device's NAND (an image store's live clone, or the base's page directory under a page overlay), and the NOR as a pflash drive on the private writable copy (iBoot and
-    /// the kernel write it). Wi-Fi is the machine's Marvell 88W8686 (default on; `wifi: false` removes the card).
-    /// No GID blobs on this machine. The original iPhone is the same machine (qemu-ios `-M iPhone-2G`, its subtype).
+    /// The iPod touch 1G (qemu-ios `-M iPod-Touch-1G`): the S5L8900 bootrom and the base's iBoot (1.x's IMG2 payload,
+    /// or 2.0 and later's img3 one, which also takes the KBAGs' GID blobs), the device's NAND (an image store's live
+    /// clone, or the base's page directory under a page overlay), and the NOR as a pflash drive on the private writable
+    /// copy (iBoot and the kernel write it). Wi-Fi is the machine's Marvell 88W8686 (default on; `wifi: false` removes
+    /// the card). The original iPhone is the same machine (qemu-ios `-M iPhone-2G`, its subtype).
     public struct IPod1G {
         public init(
             bootrom: String,
@@ -207,8 +208,10 @@ public nonisolated enum BootRecipe {
             usbAddress: String? = nil,
             wifi: Bool = true,
             guestPackage: String? = nil,
+            gidBlobs: String? = nil,
             machineOptions: [String: String] = [:]
         ) {
+            self.gidBlobs = gidBlobs
             self.bootrom = bootrom
             self.iBoot = iBoot
             self.nand = nand
@@ -229,6 +232,8 @@ public nonisolated enum BootRecipe {
         public var wifi = true
         /// This boot's guest-package offer directory (GuestPackage; n45-ios1 has it_boot since qemu-ios ff2f139cf9).
         public var guestPackage: String? = nil
+        /// 2.x's KBAG table (gid-blobs.bin): iBoot-320 decrypts its img3s with the GID key; 1.x has none.
+        public var gidBlobs: String? = nil
         public var machineOptions: [String: String] = [:]
     }
 
@@ -333,7 +338,8 @@ public nonisolated enum BootRecipe {
             "\(hardware.machine),bootrom=\(escape(d.bootrom)),iboot=\(escape(d.iBoot))"
             + ",nand=\(escape(d.nand))" + (d.overlay.isEmpty ? "" : ",nand-overlay=\(escape(d.overlay))")
             + (d.usbAddress.map { ",usb-tcp-addr=\($0)" } ?? "") + (d.wifi ? "" : ",wifi=off")
-            + (d.guestPackage.map { ",guest-package=\(escape($0))" } ?? "") + options(d.machineOptions)
+            + (d.guestPackage.map { ",guest-package=\(escape($0))" } ?? "")
+            + (d.gidBlobs.map { ",gid-blobs=\(escape($0))" } ?? "") + options(d.machineOptions)
         var argv: [String] = [
             "LightTouchMac", "-M", machine, "-drive", "if=pflash,format=raw,file=\(escape(d.writableNOR))",
             "-display", "none", "-no-shutdown"

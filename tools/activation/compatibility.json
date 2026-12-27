@@ -27,16 +27,16 @@
       "version": "2.1.1",
       "build": "5F138",
       "input_sha256": "c4acbeba934585bc38e8f7cbd285ee29f4f2e55f847b8cac943a7bcc1753d2fb",
-      "patched_unsigned_sha256": "1557902e1bae197052d8c36b281eb620b827de234b07da9237307b53310de979",
+      "patched_unsigned_sha256": "1555082153bce57638ef66fc0a05ad360f20a0632aa2d30bfe54661ed9252577",
       "recognition": {
         "mode": "probe",
         "strategy": "ipod-no-record-initializer",
         "isa": "arm",
-        "file_offset": 41512,
-        "virtual_address": 45608,
-        "size": 16,
-        "old": "24299fe510608de514608de5016086e2",
-        "new": "40299fe510608de514608de50060a0e3"
+        "file_offset": 41508,
+        "virtual_address": 45604,
+        "size": 20,
+        "old": "0400001a24299fe510608de514608de5016086e2",
+        "new": "0000a0e140299fe510608de514608de50060a0e3"
       },
       "validation": "fresh-device-paired-lockdown-Activated; status-bar-only UI; home not validated",
       "prior_ui_validation": false

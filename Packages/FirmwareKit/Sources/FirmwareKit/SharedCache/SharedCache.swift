@@ -99,15 +99,31 @@ public struct DyldSharedCache: @unchecked Sendable {
         }
     }
 
-    /// LC_SYMTAB's symoff, nsyms and stroff (after cmd and cmdsize).
-    func symbolTable(_ img: Image) throws -> (symoff: UInt32, nsyms: UInt32, stroff: UInt32)? {
-        var tab: (UInt32, UInt32, UInt32)?
+    /// What an image's __LINKEDIT offsets are short of the cache file's by, as its dyld reads them (from the segment's
+    /// address): 0, but for 3.1 beta 1's armv6 cache, whose offsets leave out the data region.
+    func linkEditShift(_ img: Image) throws -> Int {
+        var shift = 0
+        try loadCommands(img) { cmd, c in
+            guard cmd == 1 else { return }  // LC_SEGMENT: segname at 8, vmaddr at 24, fileoff at 32
+            var name = try c.seeking(toRelativeOffset: 8)
+            guard try [UInt8](parsing: &name, byteCount: 10) == Array("__LINKEDIT".utf8),
+                let at = fileOffset(of: UInt64(try c.le32(at: 24)))
+            else { return }
+            shift = at - Int(try c.le32(at: 32))
+        }
+        return shift
+    }
+
+    /// LC_SYMTAB's symoff, nsyms and stroff (after cmd and cmdsize), the offsets the cache file's.
+    func symbolTable(_ img: Image) throws -> (symoff: Int, nsyms: UInt32, stroff: Int)? {
+        let shift = try linkEditShift(img)
+        var tab: (Int, UInt32, Int)?
         try loadCommands(img) { cmd, c in
             guard cmd == 2 else { return }
             try c.seek(toRelativeOffset: 8)
             tab = (
-                try UInt32(parsingLittleEndian: &c), try UInt32(parsingLittleEndian: &c),
-                try UInt32(parsingLittleEndian: &c)
+                Int(try UInt32(parsingLittleEndian: &c)) + shift, try UInt32(parsingLittleEndian: &c),
+                Int(try UInt32(parsingLittleEndian: &c)) + shift
             )
         }
         return tab

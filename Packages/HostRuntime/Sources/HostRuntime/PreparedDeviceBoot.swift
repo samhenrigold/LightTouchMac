@@ -66,6 +66,8 @@ public struct PreparedDeviceBoot {
             nand = try liveNAND(base: files.nand, overlay: overlay)
             nandOverlay = nil
         }
+        // the S5L8900's 2.x bases carry one (1.x's 8900 key is fixed)
+        let blobs = base.appendingPathComponent("gid-blobs.bin")
         let identityURL = base.appendingPathComponent("identity.json")
         let identity = (try? Data(contentsOf: identityURL))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
@@ -80,7 +82,7 @@ public struct PreparedDeviceBoot {
             overlay: overlay,
             bootrom: bootrom,
             strategy: strategy,
-            gidBlobs: board.soc == .s5l8900 ? nil : base.appendingPathComponent("gid-blobs.bin").path,
+            gidBlobs: board.soc == .s5l8900 && !FileManager.default.fileExists(atPath: blobs.path) ? nil : blobs.path,
             dieID: unitDieID,
             machine: (lock?.machineOptions(base: base) ?? [:]).merging(
                 (panel.map { ["panel": $0] } ?? [:])
@@ -354,6 +356,7 @@ public struct PreparedDeviceBoot {
                     usbAddress: usbAddress,
                     wifi: wifi,
                     guestPackage: guestPackage,
+                    gidBlobs: gidBlobs,
                     machineOptions: machine
                 ),
                 hardware: hardware,

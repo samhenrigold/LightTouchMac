@@ -1955,6 +1955,8 @@ nonisolated enum CydiaSources {
         ),
         let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
         let app = (plist["User"] as? [String: Any])?[id] as? [String: Any]
+            ?? (plist["User"] as? [[String: Any]])?  // 2.0's is a list
+            .first(where: { $0["CFBundleIdentifier"] as? String == id })
     else { return nil }
     return (app["Container"] as? String) ?? (app["Path"] as? String).map { ($0 as NSString).deletingLastPathComponent }
 }

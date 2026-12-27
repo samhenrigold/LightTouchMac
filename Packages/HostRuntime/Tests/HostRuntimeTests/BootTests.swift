@@ -324,7 +324,8 @@ extension BootTests {
                     writableNOR: f.nor.path,
                     overlay: f.overlay.path,
                     usbAddress: "127.0.0.1:1234",
-                    guestPackage: "offer"
+                    guestPackage: "offer",
+                    gidBlobs: f.base.appendingPathComponent("gid-blobs.bin").path
                 ),
                 hardware: board.hardware!,
                 serial: "null",

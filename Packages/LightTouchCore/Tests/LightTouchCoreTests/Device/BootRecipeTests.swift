@@ -197,6 +197,14 @@ struct BootRecipeTests {
             panelMaxPixels: 0
         )
         let phone = BootRecipe.IPod1G(bootrom: "b", iBoot: "i", nand: "n", writableNOR: "w", overlay: "o")
+        // a 2.x base's KBAG table reaches the machine; a 1.x base has none
+        let machine = { (d: BootRecipe.IPod1G) in
+            BootRecipe.iPod1G(d, hardware: m68, serial: "null", audio: [], netdev: nil).argv[2]
+        }
+        var img3 = phone
+        img3.gidBlobs = "/base/gid,blobs.bin"
+        #expect(machine(img3).hasSuffix(",gid-blobs=/base/gid,,blobs.bin"))
+        #expect(!machine(phone).contains("gid-blobs"))
         func cell(_ netdev: String?) -> String? {
             let a = BootRecipe.iPod1G(phone, hardware: m68, serial: "null", audio: [], netdev: netdev).argv
             return zip(a, a.dropFirst()).first { $0 == "-netdev" && $1.hasPrefix("user,id=cell0") }?.1
