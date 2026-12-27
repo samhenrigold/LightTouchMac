@@ -428,8 +428,8 @@ extension SharedState {
                 }
             }
 
-            // The ⓘ popover: a real size and the build's words, for experimental, untested and beta builds.
-            for e in [entry("k48ap-7B405"), entry("n45ap-3B48b"), beta, entry("n72ap-8C5091e"), entry("n72ap-7E18")] {
+            // The ⓘ popover: a real size and the build's words, for builds that have a note.
+            for e in [beta, entry("n72ap-8C5091e"), entry("n45ap-5A347")] {
                 let row = DeviceRow(entry: e, instanceID: nil, session: nil, job: nil)
                 guard let content = DevicePlaceholderViewController.infoContent(for: row) else {
                     failures.append("\(e.id): no popover")
@@ -443,11 +443,6 @@ extension SharedState {
                 let text = words.map(\.stringValue).joined(separator: "\n")
                 if size.width < 100 || size.height < 40 || content.view.frame.size != size {
                     failures.append("\(e.id): popover size \(size), view \(content.view.frame.size)")
-                }
-                if let tag = row.supportNote,
-                    !words.contains(where: { $0.stringValue == tag }) || !text.contains(row.supportExplanation ?? "?")
-                {
-                    failures.append("\(e.id): no \(tag) and its explanation: \(text)")
                 }
                 if !text.contains("Released ") { failures.append("\(e.id): no release date: \(text)") }
                 if let note = e.statusNote, !text.contains(note) { failures.append("\(e.id): no source note: \(text)") }

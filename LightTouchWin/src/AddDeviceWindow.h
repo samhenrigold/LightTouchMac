@@ -327,15 +327,15 @@ class AddDeviceWindow {
         });
         form.Children().Append(m_ipswBar);
 
-        wuxc::CheckBox expCheck;
-        expCheck.Content(winrt::box_value(L"Show experimental builds"));
-        SetAccessKey(expCheck, L"E");
-        expCheck.IsChecked(m_showExperimental);
-        expCheck.Click([this, expCheck](auto const &, auto const &) {
-            m_showExperimental = expCheck.IsChecked() && expCheck.IsChecked().Value();
+        wuxc::CheckBox betaCheck;
+        betaCheck.Content(winrt::box_value(L"Show betas"));
+        SetAccessKey(betaCheck, L"E");
+        betaCheck.IsChecked(m_showBetas);
+        betaCheck.Click([this, betaCheck](auto const &, auto const &) {
+            m_showBetas = betaCheck.IsChecked() && betaCheck.IsChecked().Value();
             RefreshCatalogInPlace();
         });
-        form.Children().Append(expCheck);
+        form.Children().Append(betaCheck);
 
         detailScroll.Content(form);
         m_detailPane.Child(detailScroll);
@@ -398,7 +398,7 @@ class AddDeviceWindow {
     }
 
     void RefreshCatalogInPlace() {
-        m_catalogGroups = m_app->Bridge().GetCatalog(m_showExperimental);
+        m_catalogGroups = m_app->Bridge().GetCatalog(m_showBetas);
         if (m_catalogGroups.empty()) {
             CatalogGroupRecord g1{"n90ap",
                                   "iPhone 4",
@@ -445,7 +445,7 @@ class AddDeviceWindow {
             m_modelList.Items().Append(item);
         }
 
-        // Preserve selection by stable group ID (not index!) when toggling experimental builds
+        // Preserve selection by stable group ID (not index!) when toggling betas
         int idx = FindSelectedGroupIndex();
         if (idx >= 0) {
             m_selectedGroupID = m_catalogGroups[idx].id;
@@ -481,8 +481,8 @@ class AddDeviceWindow {
                 targetVerIdx = static_cast<int>(i);
             }
             std::string label = e.version + " (" + e.build + ")";
-            if (e.isExperimental)
-                label += " · Experimental";
+            if (e.isBeta)
+                label += " · Beta";
             m_verCombo.Items().Append(winrt::box_value(Utf8ToWide(label)));
         }
         if (!g.entries.empty()) {
@@ -558,7 +558,7 @@ class AddDeviceWindow {
     std::vector<CatalogGroupRecord> m_catalogGroups;
     std::string m_selectedGroupID;
     std::string m_selectedEntryID;
-    bool m_showExperimental = false;
+    bool m_showBetas = false;
     bool m_userEditedName = false;
     bool m_suppressNameEdit = false;
     bool m_suppressModelSync = false;

@@ -1,5 +1,5 @@
 // Shared observable presentation model for the Add Device workflow: groups the firmware catalog by device,
-// filters stable vs. experimental builds, tracks multi-device selection, and computes download/status metadata.
+// filters betas, tracks multi-device selection, and computes download/status metadata.
 
 import FirmwareSchema
 import Foundation
@@ -30,7 +30,7 @@ import Observation
 
     public var selection: Set<String>
     public var selectedDeviceID: String?
-    public var showsExperimental: Bool
+    public var showsBetas: Bool
 
     public init(
         catalog: FirmwareCatalog,
@@ -39,7 +39,7 @@ import Observation
         guestPackaged: Set<String> = [],
         selection: Set<String> = [],
         device: String? = nil,
-        showsExperimental: Bool = false
+        showsBetas: Bool = false
     ) {
         var boards: [String] = []
         for entry in catalog.entries where !boards.contains(entry.board) { boards.append(entry.board) }
@@ -58,20 +58,15 @@ import Observation
         self.guestPackaged = guestPackaged
         self.selection = selection
         self.selectedDeviceID = device ?? catalog.entries.first { selection.contains($0.id) }?.board
-        self.showsExperimental = showsExperimental
+        self.showsBetas = showsBetas
     }
 
-    /// Stable: supported (`available`), or a release supported from the user's own IPSW (not a beta or GM).
-    public nonisolated static func isStable(_ entry: FirmwareCatalog.Entry) -> Bool {
-        entry.status == .available || (entry.status == .userIPSW && entry.prerelease == nil)
-    }
-
-    /// `groups` with only their stable builds unless `experimental`; a device left with none goes.
-    public nonisolated static func shown(_ groups: [Group], experimental: Bool) -> [Group] {
-        experimental
+    /// `groups` without their betas and GMs unless `betas`; a device left with none goes.
+    public nonisolated static func shown(_ groups: [Group], betas: Bool) -> [Group] {
+        betas
             ? groups
             : groups.compactMap { group in
-                let entries = group.entries.filter(isStable)
+                let entries = group.entries.filter { $0.prerelease == nil }
                 return entries.isEmpty
                     ? nil
                     : Group(id: group.id, name: group.name, productType: group.productType, entries: entries)
@@ -93,8 +88,6 @@ import Observation
     public nonisolated static func statusText(_ status: FirmwareCatalog.Entry.Status) -> String? {
         switch status {
         case .available: nil
-        case .experimental: "Experimental"
-        case .untested: "Untested"
         case .comingSoon: "Coming Soon"
         case .userIPSW: "Requires an IPSW"
         }
@@ -119,7 +112,7 @@ import Observation
         return host.hasSuffix("apple.com") ? "Apple" : host
     }
 
-    public var shownGroups: [Group] { Self.shown(groups, experimental: showsExperimental) }
+    public var shownGroups: [Group] { Self.shown(groups, betas: showsBetas) }
 
     public var picked: [String] { Self.picked(shownGroups, selection: selection, added: added) }
 

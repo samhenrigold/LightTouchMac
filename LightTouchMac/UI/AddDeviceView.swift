@@ -1,7 +1,7 @@
 // The Add Device sheet: the firmware catalog split by device. Devices on the left, with their artwork and how many of
-// their versions are picked; the chosen device's versions on the right, in version order, each with its support
-// status and whether its IPSW is here (else its download size), and below them the picks (AddDeviceSummary). Versions
-// already in the sidebar are checked and can't be picked again; Coming Soon versions show dimmed and can't be picked. Only stable builds show until Show experimental is on
+// their versions are picked; the chosen device's versions on the right, in version order, each with
+// whether its IPSW is here (else its download size), and below them the picks (AddDeviceSummary). Versions
+// already in the sidebar are checked and can't be picked again; Coming Soon versions show dimmed and can't be picked. Betas show once Show betas is on
 // (remembered). Picks survive switching devices; Add adds them all. The versions list has the keyboard focus when the
 // sheet opens, so the arrow keys move through versions; Tab and Shift-Tab go between it and the devices.
 // A sheet, not a window: it belongs to the one main window and is done before the user goes on (HIG, Sheets).
@@ -18,7 +18,7 @@ struct AddDeviceView: View {
     @State private var model: DeviceCreationModel
     let onAdd: ([String]) -> Void
     let onCancel: () -> Void
-    @AppStorage("addDeviceShowsExperimental") private var showsExperimental = false
+    @AppStorage("addDeviceShowsBetas") private var showsBetas = false
 
     init(
         catalog: FirmwareCatalog,
@@ -30,7 +30,7 @@ struct AddDeviceView: View {
         onAdd: @escaping ([String]) -> Void,
         onCancel: @escaping () -> Void
     ) {
-        let initialExperimental = UserDefaults.standard.bool(forKey: "addDeviceShowsExperimental")
+        let initialBetas = UserDefaults.standard.bool(forKey: "addDeviceShowsBetas")
         _model = State(
             initialValue: DeviceCreationModel(
                 catalog: catalog,
@@ -39,7 +39,7 @@ struct AddDeviceView: View {
                 guestPackaged: guestPackaged,
                 selection: selection,
                 device: device,
-                showsExperimental: initialExperimental
+                showsBetas: initialBetas
             )
         )
         self.onAdd = onAdd
@@ -48,12 +48,8 @@ struct AddDeviceView: View {
 
     var groups: [Group] { model.groups }
 
-    static func isStable(_ entry: FirmwareCatalog.Entry) -> Bool {
-        DeviceCreationModel.isStable(entry)
-    }
-
-    static func shown(_ groups: [Group], experimental: Bool) -> [Group] {
-        DeviceCreationModel.shown(groups, experimental: experimental)
+    static func shown(_ groups: [Group], betas: Bool) -> [Group] {
+        DeviceCreationModel.shown(groups, betas: betas)
     }
 
     static func picked(_ groups: [Group], selection: Set<String>, added: Set<String>) -> [String] {
@@ -92,7 +88,7 @@ struct AddDeviceView: View {
             }
             Divider()
             HStack {
-                Toggle("Show experimental", isOn: $showsExperimental)
+                Toggle("Show betas", isOn: $showsBetas)
                     .toggleStyle(.checkbox)
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel)
@@ -104,8 +100,8 @@ struct AddDeviceView: View {
             .padding(16)
         }
         .frame(minWidth: 700, idealWidth: 800, minHeight: 500, idealHeight: 620)
-        .onChange(of: showsExperimental) { _, newValue in
-            model.showsExperimental = newValue
+        .onChange(of: showsBetas) { _, newValue in
+            model.showsBetas = newValue
         }
     }
 

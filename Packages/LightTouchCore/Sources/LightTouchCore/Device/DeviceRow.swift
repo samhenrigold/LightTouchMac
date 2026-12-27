@@ -250,11 +250,8 @@ public nonisolated struct DeviceRow: Equatable, Sendable {
     }
 
     public var title: String { "iOS \(entry.version)" }
-    public var isExperimental: Bool { entry.status == .experimental }
-    /// The tag beside the title, in secondary text: a developer build's "beta 3"/"GM 1". How well a build is
-    /// tested isn't the row's to shout: that is `supportNote`, in the tooltip, VoiceOver and the placeholder's popover.
+    /// The tag beside the title, in secondary text: a developer build's "beta 3"/"GM 1".
     public var badge: String? { entry.prereleaseBadge }
-    public var supportNote: String? { entry.status == .untested ? "Untested" : isExperimental ? "Experimental" : nil }
     public var isStartable: Bool { instanceID != nil }
     public var isDimmed: Bool { if case .unavailable = state { true } else { false } }
     public var isError: Bool { if case .error = state { true } else { false } }
@@ -337,22 +334,8 @@ public nonisolated struct DeviceRow: Equatable, Sendable {
         }
     }
 
-    /// "Untested." or "Experimental." and the catalog's note (source); the placeholder shows its ⓘ when there is one.
-    public var catalogNote: String? {
-        let tag = entry.status == .untested ? "Untested." : isExperimental ? "Experimental." : nil
-        let text = [tag, entry.statusNote].compactMap { $0 }.joined(separator: " ")
-        return text.isEmpty ? nil : text
-    }
-
-    /// What `supportNote` means, the line under it in the ⓘ popover.
-    public var supportExplanation: String? {
-        switch entry.status {
-        case .untested: "Light Touch hasn’t run this build yet. It may not prepare or start."
-        case .experimental:
-            "This build prepares and starts, but it hasn’t been through every check. Some features may not work."
-        default: nil
-        }
-    }
+    /// The catalog's note (where a build comes from); the placeholder shows its ⓘ when there is one.
+    public var catalogNote: String? { entry.statusNote }
 
     /// "Released June 7, 2011", from the catalog's `released` date.
     public var releaseLine: String? {
