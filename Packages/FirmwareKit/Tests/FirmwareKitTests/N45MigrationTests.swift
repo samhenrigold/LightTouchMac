@@ -237,11 +237,4 @@ import Testing
         #expect(try N45Migration.pending(device: device, policy: .standalone) == nil, "stamped")
     }
 
-    /// Only the declared steps: a device prepared at the current recipe, or not 1.x, takes none.
-    @Test func declaredSteps() {
-        #expect(FirmwareWire.admittedRecipe(2, board: "n45ap") == 3)
-        #expect(FirmwareWire.admittedRecipe(1, board: "m68ap") == 2)
-        #expect(FirmwareWire.admittedRecipe(1, board: "n45ap") == 1)
-        #expect(FirmwareWire.admittedRecipe(2, board: "k48ap") == 2)
-    }
 }

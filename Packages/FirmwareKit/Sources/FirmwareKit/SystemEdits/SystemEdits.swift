@@ -147,7 +147,6 @@ public enum SystemEdits {
         (daemons + "/com.apple.device-o-matic.plist", "com.apple.device-o-matic")
     ]
     static let btJob = daemons + "/com.apple.BTServer.plist"
-    static let installdJob = daemons + "/com.apple.mobile.installd.plist"
     static let appsyncPath = "usr/lib/libappsync.dylib", appsyncLauncherPath = "usr/libexec/appsync-launch"
     static func dyldCache(_ arch: String) -> String { "System/Library/Caches/com.apple.dyld/dyld_shared_cache_" + arch }
     /// The A5's and A6's shared cache: each has one, for its own architecture.

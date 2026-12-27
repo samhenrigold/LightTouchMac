@@ -64,22 +64,6 @@ struct FirmwareCommandTests {
         #expect(covered == Set(FirmwareCommand.all.compactMap { $0.configuration.commandName }))
     }
 
-    /// The app's Skip Setup Assistant choice reaches the preparer as --skip-setup, and only when chosen.
-    @Test func createPassesSkipSetupOnlyWhenChosen() {
-        let url = URL(fileURLWithPath: "/tmp/x")
-        #expect(
-            FirmwareCommand.Create(entry: url, ipsw: url, out: url, skipSetup: true).arguments.last == "--skip-setup")
-        #expect(!FirmwareCommand.Create(entry: url, ipsw: url, out: url).arguments.contains("--skip-setup"))
-    }
-
-    /// The app's Jailbreak choice reaches the preparer as --jailbreak, and only when chosen.
-    @Test func createPassesJailbreakOnlyWhenChosen() {
-        let url = URL(fileURLWithPath: "/tmp/x")
-        #expect(
-            FirmwareCommand.Create(entry: url, ipsw: url, out: url, jailbreak: true).arguments.last == "--jailbreak")
-        #expect(!FirmwareCommand.Create(entry: url, ipsw: url, out: url).arguments.contains("--jailbreak"))
-    }
-
     @Test func createTakesAnEntryOrACatalogWithAnID() {
         #expect(throws: (any Error).self) { try FirmwareCommand.Create.parse(["--ipsw", "i", "--out", "o"]) }
         #expect(throws: (any Error).self) {

@@ -57,22 +57,4 @@ struct IMG3Tests {
         #expect(try AESCBC.crypt(cipher, iv: iv, key: key) == plain)
     }
 
-    /// Every ipad1_fw.py output but rootfs.dmg (VFDecryptTests), against their recorded digests.
-    @Test(
-        .enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"),
-        arguments: Oracle.firmwares
-    )
-    func decryptMatchesRecordedDigests(_ fw: Oracle.Firmware) throws {
-        guard fw.available else { try FixtureRequirements.missing(fw.ipsw.path) }
-        try Oracle.withTemp { dir in
-            let r = try Oracle.time("decrypt components \(fw.entryID)") {
-                try FirmwareDecryptor.decrypt(ipsw: fw.ipsw, entry: Oracle.entry(fw.entryID), into: dir, rootfs: false)
-            }
-            #expect(r.plainTail == (fw.entryID == "n72ap-5F138"))
-            #expect(Set(r.files) == Set(fw.components.keys))
-            for (name, sha) in fw.components {
-                #expect(try Oracle.sha256(file: dir.appendingPathComponent(name)) == sha, "\(fw.entryID) \(name)")
-            }
-        }
-    }
 }

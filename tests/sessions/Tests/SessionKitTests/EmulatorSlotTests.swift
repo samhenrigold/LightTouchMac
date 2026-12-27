@@ -13,7 +13,12 @@ struct EmulatorSlotTests {
         #expect(first.slot != second.slot)
         #expect(EmulatorSlot.take(directory: dir, count: 2) == nil)
         close(first.fd)
-        let again = try #require(EmulatorSlot.take(directory: dir, count: 2))
+        var next = EmulatorSlot.take(directory: dir, count: 2)
+        for _ in 0..<40 where next == nil {  // a program another test starts holds the lock until it execs
+            usleep(50_000)
+            next = EmulatorSlot.take(directory: dir, count: 2)
+        }
+        let again = try #require(next)
         #expect(again.slot == first.slot)
         close(again.fd)
         close(second.fd)

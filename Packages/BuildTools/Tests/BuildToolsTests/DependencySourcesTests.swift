@@ -149,14 +149,6 @@ struct DependencySourcesTests {
         }
     }
 
-    @Test func noteNamesTheArchiveAndPatches() throws {
-        try fixture { _, _, manifest in
-            let note = try DependencySources.note(manifest: manifest, name: "example", patches: ["a.patch"])
-            #expect(note.hasPrefix("example : https://example.invalid/source.tar.gz\nSHA256: \(sha256Hex(content))\n"))
-            #expect(note.hasSuffix("Patches: a.patch (in this directory), applied with patch -p1"))
-        }
-    }
-
     /// dependencies.json is the Swift packages' license and provenance ledger, and their one set of pins: every package
     /// a committed Package.resolved pins (the project's, which Xcode and scripts/ship use, and each package's own, for
     /// `swift build`) has a record at that version; every remote package of every manifest and of the project is

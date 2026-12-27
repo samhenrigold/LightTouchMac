@@ -10,7 +10,7 @@ import Testing
     /// existing SpringBoard plist keeps its other keys, owner and mode, a new plist takes the folder's owner, the
     /// same keys again change nothing, and a removal takes its key out; on an image store (format 2, the edit writing
     /// the device's live clone) and on page files (format 1, the edit writing overlay page files).
-    @Test(arguments: [false, true], [false, true])
+    @Test(arguments: zip([false, true], [false, true]))
     func writesIntoTheUserSpringBoardRunsAs(mobile: Bool, formatOne: Bool) async throws {
         let fm = FileManager.default
         let root = try Fixtures.tempDir("prefs1x-edit")

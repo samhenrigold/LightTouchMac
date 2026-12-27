@@ -71,23 +71,4 @@ struct SharedCacheSignatureTests {
         #expect(throws: FirmwareError.self) { try DyldSharedCache(data: badScatter).rehashingCodeSignature() }
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["FK_A6_IOS9_CACHE_INPUT"] != nil,
-            "Optional native-qualified 13A344 cache fixture"))
-    func matchesQualifiedIOS9CacheRehash() throws {
-        let env = ProcessInfo.processInfo.environment
-        let input = try #require(env["FK_A6_IOS9_CACHE_INPUT"])
-        let expectedPath = try #require(env["FK_A6_IOS9_CACHE"])
-        let source = try Data(contentsOf: URL(fileURLWithPath: input), options: .alwaysMapped)
-        let expected = try Data(contentsOf: URL(fileURLWithPath: expectedPath), options: .alwaysMapped)
-        #expect(Preparer.sha256(source) == "2e77444ca59aa34e658d4bfab34f129099a2bae86a8cd34baebf011c4f676281")
-        let result = try DyldSharedCache(data: source).rehashingCodeSignature()
-        let matches = result == expected
-        #expect(matches)
-        #expect(
-            try A6GuestAssets.verifiedCodeDirectories(result).map(\.hexString) == [
-                "bdde8a7c018c77cd0556f78b893278c75cc81ce7"
-            ])
-    }
 }

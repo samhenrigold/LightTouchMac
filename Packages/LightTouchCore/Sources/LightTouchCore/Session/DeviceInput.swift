@@ -98,6 +98,4 @@ public protocol InputHost: AnyObject {
             }
         }
     }
-    /// The text being typed now, for whoever must wait for it.
-    var currentTyping: Task<Void, Never>? { typing }
 }

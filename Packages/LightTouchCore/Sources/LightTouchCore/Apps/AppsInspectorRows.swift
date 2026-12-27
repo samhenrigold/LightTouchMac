@@ -198,8 +198,6 @@ public struct AppsInspectorRows {
         }
     }
 
-    public var rowCount: Int { searching ? catalogResults.count : pending.count + visibleApps.count }
-
     /// The installed app on this row. Catalog mode: the rows are CatalogApps, and every installed-list
     /// interaction that resolves a row through here (uninstall, reorder, context menu) must come up empty.
     public func app(at row: Int) -> InstalledApp? {

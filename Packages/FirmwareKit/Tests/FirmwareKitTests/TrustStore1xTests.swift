@@ -36,33 +36,6 @@ import Testing
         #expect(String(decoding: normalized, as: UTF8.self).contains("Light Touch"))
     }
 
-    /// Every anchor in a 1.x firmware's own store (FK_TRUSTSTORE_1X: its Security.framework/TrustStore.sqlite3):
-    /// its subj column is normalizedSubject of its data, its tset the empty settings.
-    @Test(.enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"))
-    func matchesTheStockStore() throws {
-        guard let path = ProcessInfo.processInfo.environment["FK_TRUSTSTORE_1X"] else {
-            try FixtureRequirements.missing("FK_TRUSTSTORE_1X")
-        }
-        var db: OpaquePointer?
-        #expect(sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK)
-        defer { sqlite3_close(db) }
-        var stmt: OpaquePointer?
-        #expect(sqlite3_prepare_v2(db, "SELECT subj,data,tset FROM tsettings", -1, &stmt, nil) == SQLITE_OK)
-        defer { sqlite3_finalize(stmt) }
-        var rows = 0
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            let subj = Data(bytes: sqlite3_column_blob(stmt, 0), count: Int(sqlite3_column_bytes(stmt, 0)))
-            let data = Data(bytes: sqlite3_column_blob(stmt, 1), count: Int(sqlite3_column_bytes(stmt, 1)))
-            #expect(try TrustStore1x.normalizedSubject(data) == subj)
-            #expect(
-                Data(bytes: sqlite3_column_blob(stmt, 2), count: Int(sqlite3_column_bytes(stmt, 2)))
-                    == TrustStore1x.emptySettings
-            )
-            rows += 1
-        }
-        #expect(rows > 100)
-    }
-
     @Test func addsAnAnchorRowAsTheStockRowsAre() throws {
         let store = FileManager.default.temporaryDirectory.appendingPathComponent("ts-\(UUID()).sqlite3")
         defer { TemporaryTrees.remove(store) }

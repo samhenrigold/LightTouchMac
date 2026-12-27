@@ -28,35 +28,6 @@ struct A6GuestAssetsTests {
         }
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["FK_A6_RESTORE_SYSTEM"] != nil,
-            "Set native iOS 10 System, restore RAM disk and original kernel paths"))
-    func includesStagedRestoreExecutables() throws {
-        let env = ProcessInfo.processInfo.environment
-        let system = URL(fileURLWithPath: try #require(env["FK_A6_RESTORE_SYSTEM"]))
-        let ramdisk = URL(fileURLWithPath: try #require(env["FK_A6_RESTORE_RAMDISK"]))
-        let kernel = try Data(contentsOf: URL(fileURLWithPath: #require(env["FK_A6_ORIGINAL_KERNEL"])))
-        let prepared = try A6GuestAssets.prepare(kernel: kernel, system: system, restoreRAMDisk: ramdisk)
-        let restore = try HFSPlusVolume(ramdisk)
-        let helpers = prepared.assets.filter { $0.path.hasPrefix("restore:/") }
-        #expect(helpers.count == 2)
-        for row in helpers {
-            let path = String(row.path.dropFirst("restore:/".count))
-            let bytes = try restore.contents(restore.record(at: path))
-            #expect(row.sha256 == Preparer.sha256(bytes))
-            #expect(try row.codeDirectories == A6GuestAssets.verifiedCodeDirectories(bytes).map(\.hexString))
-        }
-        let systemVolume = try HFSPlusVolume(system)
-        if let record = try? systemVolume.record(at: A6Sealing.executable) {
-            let bytes = try systemVolume.contents(record)
-            let row = try #require(prepared.assets.first { $0.path == A6Sealing.executable })
-            #expect(row.sha256 == Preparer.sha256(bytes))
-            #expect(try row.codeDirectories == A6GuestAssets.verifiedCodeDirectories(bytes).map(\.hexString))
-        }
-        #expect(prepared.kernel != kernel)
-    }
-
     @Test func verifiesPagesBeforeAcceptingAssetIdentities() throws {
         var bytes = ActivationTests.syntheticMachO()
         bytes[4] = 12

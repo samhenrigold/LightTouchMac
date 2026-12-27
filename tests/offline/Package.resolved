@@ -1,24 +1,6 @@
 {
-  "originHash" : "df52048932fd46412408afbcd803c84eb56181bc59a4b36cc3cbbaec9d7a4567",
+  "originHash" : "ef60cf188a898632d096cad0dac123b5664e71c61801885333072d033520575f",
   "pins" : [
-    {
-      "identity" : "swift-argument-parser",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-argument-parser.git",
-      "state" : {
-        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
-        "version" : "1.8.2"
-      }
-    },
-    {
-      "identity" : "swift-binary-parsing",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-binary-parsing.git",
-      "state" : {
-        "revision" : "8f0f56a795e36eff6d532b01e8e94f640e3443dd",
-        "version" : "0.0.4"
-      }
-    },
     {
       "identity" : "swift-subprocess",
       "kind" : "remoteSourceControl",
@@ -29,30 +11,12 @@
       }
     },
     {
-      "identity" : "swift-syntax",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-syntax.git",
-      "state" : {
-        "revision" : "79e4b74a295b6eb74a8b585e3a39d29e70c1dbd1",
-        "version" : "603.0.2"
-      }
-    },
-    {
       "identity" : "swift-system",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-system",
       "state" : {
         "revision" : "869129b7bf4ecc57b97d0193ad29690ca2134750",
         "version" : "1.8.1"
-      }
-    },
-    {
-      "identity" : "unrar.swift",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/mtgto/Unrar.swift.git",
-      "state" : {
-        "revision" : "7216007a38ac122dbdeae26cfdaf7f10775c868f",
-        "version" : "0.5.4"
       }
     }
   ],

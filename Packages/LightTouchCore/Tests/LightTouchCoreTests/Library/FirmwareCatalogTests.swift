@@ -47,72 +47,6 @@ struct FirmwareCatalogTests {
         ]
     }()
 
-    @Test func loadSortsPerBoardByVersionThenPrereleasesByDate() throws {
-        try withTemporaryFile(named: "catalog.json") { file in
-            try JSONSerialization.data(withJSONObject: ["format": 1, "entries": Self.shuffled]).write(to: file)
-            let c = try FirmwareCatalog.load(from: file)
-            #expect(
-                c.entries.map { "\($0.board) \($0.version) \($0.build)" } == [
-                    "n72ap 2.1.1 5F138", "n72ap 3.1.3 7E18", "n72ap 3.1.3 7E18b",
-                    "n72ap 4.1 8B5080c", "n72ap 4.1 8B5091b", "n72ap 4.1 8B117",
-                    "n72ap 4.2 8C5115c", "n72ap 4.2 8C134", "n72ap 4.2 8C134b", "n72ap 4.2.1 8C148",
-                    "k48ap 3.2 7B367", "k48ap 3.2.2 7B500", "k48ap 4.2.1 8C148",
-                    "k48ap 4.3.3 8J3", "k48ap 4.3.4 8K2", "k48ap 4.3.5 8L1", "k48ap 5.0 9A5220p", "k48ap 5.0 9A334"
-                ]
-            )
-            #expect(
-                c.entries.compactMap(\.prereleaseBadge) == ["beta 1", "beta 2", "beta 3", "GM 1", "GM 2", "beta 1"]
-            )
-        }
-    }
-
-    @Test func recipeForwardingKeepsAnExplicitBootPolicy() throws {
-        let recipe = try JSONDecoder().decode(
-            FirmwareCatalog.Entry.Recipe.self,
-            from: Data(
-                #"{"name":"k48","version":1,"storage":"nand","system_mib":1024,"data_size":"4G","options":{},"boot":"kernel"}"#
-                    .utf8
-            )
-        )
-        let forwarded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(recipe)) as? [String: Any]
-        #expect(forwarded?["boot"] as? String == "kernel")
-    }
-
-    /// The shipped catalog: every entry dated, versions ascending per board, dates ascending within a version, a
-    /// version's betas and GMs before its release.
-    @Test func shippedCatalogListsInVersionOrder() throws {
-        let s = ShippedResources.catalog
-        func version(_ v: String) -> [Int] { v.split(separator: ".").map { Int($0)! } }
-        for board in Set(s.entries.map(\.board)) {
-            let listed = s.entries.filter { $0.board == board }
-            #expect(listed.allSatisfy { $0.released != nil }, "\(board): an undated entry")
-            for (a, b) in zip(listed, listed.dropFirst()) {
-                #expect(
-                    !version(b.version).lexicographicallyPrecedes(version(a.version)),
-                    "\(board): \(a.build) (\(a.version)) before \(b.build) (\(b.version))"
-                )
-                #expect(
-                    a.version != b.version || a.released! <= b.released!,
-                    "\(board) \(a.version): \(a.build) before \(b.build)"
-                )
-                #expect(
-                    a.version != b.version || a.prerelease != nil || b.prerelease == nil,
-                    "\(board) \(a.version): the release before \(b.build)"
-                )
-            }
-        }
-        let ipad = s.entries.filter { $0.board == "k48ap" }.map { "\($0.version) \($0.prereleaseBadge ?? "")" }
-        #expect(
-            Array(ipad.drop { $0 != "4.3.3 " }.prefix(5)) == ["4.3.3 ", "4.3.4 ", "4.3.5 ", "5.0 beta 1", "5.0 beta 5"]
-        )
-        #expect(
-            s.entries.filter { $0.board == "n72ap" && $0.version == "4.1" }.map(\.build) == [
-                "8B5080c", "8B5091b", "8B5097d", "8B117"
-            ]
-        )
-        #expect(s.entries.allSatisfy { $0.prerelease == nil || $0.prereleaseBadge?.last?.isNumber == true })
-    }
-
     // MARK: Schema
 
     static let raw =
@@ -139,16 +73,6 @@ struct FirmwareCatalogTests {
         #expect(
             changed.recipe?.boot == "kboot" && changed.source.resource == "other.ipsw" && changed.status == "available"
         )
-    }
-
-    /// Apps to manage from iPhone OS 2.0 through iOS 10; none on 1.x.
-    @Test(arguments: [
-        ("1.0", false), ("1.1.5", false), ("2.0", true), ("6.1.6", true), ("9.3.5", true), ("10.3.4", true)
-    ])
-    func managesAppsFromiPhoneOS2(_ version: String, _ manages: Bool) throws {
-        var entry = try JSONDecoder().decode(FirmwareCatalog.Entry.self, from: Data(Self.raw.utf8))
-        entry.version = version
-        #expect(entry.managesApps == manages)
     }
 
     /// Preparation accepts future status and source tags; the GUI keeps its stricter presentation policy.

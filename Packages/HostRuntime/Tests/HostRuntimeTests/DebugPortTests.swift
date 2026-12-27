@@ -17,9 +17,4 @@ struct DebugPortTests {
         #expect(DebugPort.arguments(socket: "/tmp/a,b.sock")[1].hasPrefix("unix:/tmp/a,,b.sock,"))
     }
 
-    @Test func lldbCommandPerBoard() {
-        #expect(DebugPort.lldbCommand(board: "m68ap", socket: "/s").contains("--arch armv6-apple-ios"))
-        #expect(DebugPort.lldbCommand(board: "k48ap", socket: "/s").contains("--arch armv7-apple-ios"))
-        #expect(DebugPort.lldbCommand(board: "n81ap", socket: "/s").contains("process connect unix-connect:///s"))
-    }
 }

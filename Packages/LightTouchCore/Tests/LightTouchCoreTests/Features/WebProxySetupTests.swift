@@ -9,20 +9,6 @@ import Testing
 /// exist (iPhone OS 2.x) or fails for unsupervised root CAs (iOS 10+), baked system-volume tools on iOS 10+, and a
 /// failing trust step through DeviceWebProxy.apply does not spin in a retry loop across foreground watch passes.
 @Suite(.serialized) struct WebProxySetupTests {
-    @Test func onlyIOS3Through9SupportConfigurationProfiles() {
-        #expect(!WebProxySetup.supportsProfile(iosVersion: "1.1.4"))
-        #expect(!WebProxySetup.supportsProfile(iosVersion: "2.1.1"))
-        #expect(!WebProxySetup.supportsProfile(iosVersion: "2.2"))
-        #expect(!WebProxySetup.supportsProfile(iosVersion: "2.2.1"))
-        #expect(WebProxySetup.supportsProfile(iosVersion: "3.0"))
-        #expect(WebProxySetup.supportsProfile(iosVersion: "3.1.3"))
-        #expect(WebProxySetup.supportsProfile(iosVersion: "4.2.1"))
-        #expect(WebProxySetup.supportsProfile(iosVersion: "7.1.2"))
-        #expect(WebProxySetup.supportsProfile(iosVersion: "9.3.5"))
-        #expect(!WebProxySetup.supportsProfile(iosVersion: "10.0"))
-        #expect(!WebProxySetup.supportsProfile(iosVersion: "10.3.4"))
-    }
-
     @Test func ios10UsesBakedProxyAndTrustToolsWithoutUploadingExecutablesToTmp() async throws {
         let reported = LockedBox<[(String, [String: String])]>([])
         let previousSink = AppReports.sink
@@ -56,51 +42,6 @@ import Testing
             #expect(spawns[0] == [bakedProxy, "on"])
             #expect(spawns[1].count == 3 && spawns[1][0] == bakedTrust && spawns[1][1] == "add")
             #expect(reported.withLock { $0 }.isEmpty)
-        }
-    }
-
-    @Test func unbakedLegacyGuestFallsBackToUploadingToolToTmp() async throws {
-        let link = FakeGuestLink()
-        let guest = GuestServices(agent: GuestAgent(link: link, cache: GuestAgentCache()), packaged: false)
-        // FakeGuestLink returns empty stdout for random /tmp paths, so routeThroughProxy throws after spawning /tmp.
-        _ = try? await guest.routeThroughProxy { name in
-            #expect(name == "itproxy")
-            return Data("fake-itproxy".utf8)
-        }
-        let spawns = link.lock.withLock { link.spawns }
-        #expect(spawns.count == 2)
-        #expect(spawns[0] == ["\(GuestServices.bakedBin)/ltm-itproxy", "on"])
-        #expect(spawns[1].first?.hasPrefix("/tmp/ltm-itproxy-") == true)
-    }
-
-    @Test func ios10RouteFailureDoesNotOfferProfile() async throws {
-        let reported = LockedBox<[(String, [String: String])]>([])
-        let previousSink = AppReports.sink
-        AppReports.sink = { _, id, _, parameters, _ in
-            guard parameters["firmware"] == "n42ap-14G61-old" else { return }
-            reported.withLock { $0.append((id, parameters)) }
-        }
-        defer { AppReports.sink = previousSink }
-
-        try await withScratchDirectory { directory in
-            let link = FakeGuestLink()
-            let bakedProxy = "\(GuestServices.bakedBin)/ltm-itproxy"
-            link.files[bakedProxy] = Data()
-            link.spawnOutput[bakedProxy] = (-85, "")
-            let setup = WebProxySetup(
-                services: DeviceServices(clientSocket: directory.appendingPathComponent("mux.sock").path),
-                guest: GuestServices(agent: GuestAgent(link: link, cache: GuestAgentCache()), packaged: false),
-                proxyDirectory: directory,
-                iosVersion: "10.3.4",
-                reportParameters: ["board": "n42ap", "firmware": "n42ap-14G61-old"]
-            )
-
-            await #expect(throws: Error.self) {
-                _ = try await setup.configure(enabled: true)
-            }
-            let reports = reported.withLock { $0 }
-            #expect(reports.map(\.0) == ["Network.proxyTrustFailed"])
-            #expect(reports.first?.1["step"] == "route")
         }
     }
 

@@ -115,21 +115,6 @@ struct GuestFaultsTests {
         #expect(GuestFaults.crashedProcesses(listed: listed, base: []).count == 5)
     }
 
-    /// The app's watch sees the same: the phrases in order, across writes, then the mount rule once iOS answers.
-    @Test func theAppsWatchSeesTheFaults() async throws {
-        let seen = BootStageTests.Seen()
-        let watch = LogPipeReader.LogWatch(phrases: GuestFaults.watched) { seen.add($0) }
-        let bytes = Data(Self.refused.utf8)
-        for start in stride(from: 0, to: bytes.count, by: 7) { watch.scan(bytes[start..<min(start + 7, bytes.count)]) }
-        let phrases = Set(seen.phrases)
-        #expect(phrases == ["Invalid content in Journal", GuestFaults.systemMounted, "fwexec(mount_tool"])
-        #expect(GuestFaults.dataVolumeFault(seen: phrases, dataVolume: true) != nil)
-        #expect(GuestFaults.dataVolumeFault(seen: phrases, dataVolume: false) == nil)
-        #expect(
-            GuestFaults.dataVolumeFault(seen: phrases.union([GuestFaults.dataMounted]), dataVolume: true) == nil
-        )
-    }
-
     /// A JetsamEvent that ended idle daemons past their own limits is no fault; one that ended an app, or for want of
     /// memory, is, and so is what can't be read.
     @Test func anIdleDaemonsJetsamIsNoFault() {

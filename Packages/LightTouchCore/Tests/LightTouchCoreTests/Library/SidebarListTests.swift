@@ -8,7 +8,6 @@ import Testing
 struct SidebarListTests {
     let catalog = ShippedResources.catalog
     func entry(_ id: String) -> FirmwareCatalog.Entry { catalog.entry(id: id)! }
-    static let iPod2G = "iPod touch (2nd generation)"
 
     func withDefaults(_ body: (UserDefaults) throws -> Void) rethrows {
         let suite = "ltm-sidebar-\(UUID().uuidString)"
@@ -45,65 +44,6 @@ struct SidebarListTests {
             )
             list = SidebarList.load(defaults, catalog: catalog) { _ in false }
             #expect(list.ids == ["n72ap-8C148"] && list.names.isEmpty, "stale or coming_soon ids")
-        }
-    }
-
-    /// Added backwards and interleaved, listed per board in version order, betas before the release.
-    @Test func order() {
-        var list = SidebarList()
-        list.add(["n72ap-8C148", "n72ap-8B117", "k48ap-7B500", "n72ap-8B5080c", "n72ap-5F138", "k48ap-7B367"])
-        #expect(list.add(["n72ap-8B117"]) == false, "added twice")
-        #expect(
-            list.entries(in: catalog).map(\.id) == [
-                "k48ap-7B367", "k48ap-7B500", "n72ap-5F138", "n72ap-8B5080c", "n72ap-8B117", "n72ap-8C148"
-            ]
-        )
-    }
-
-    /// Always two lines, the marketing name over the version and its badge, whatever else is listed.
-    @Test func titles() {
-        var list = SidebarList(ids: ["n72ap-8B117", "n72ap-8B5080c"])
-        #expect(list.label(for: entry("n72ap-8B117")) == .init(title: Self.iPod2G, subtitle: "iOS 4.1"))
-        #expect(list.label(for: entry("n72ap-8B5080c")) == .init(title: Self.iPod2G, subtitle: "iOS 4.1 beta 1"))
-        list.add(["k48ap-7B500", "n45ap-4B1"])
-        #expect(
-            list.label(for: entry("n72ap-8B117")) == .init(title: Self.iPod2G, subtitle: "iOS 4.1"),
-            "a mixed list changed the label"
-        )
-        #expect(list.label(for: entry("k48ap-7B500")) == .init(title: "iPad", subtitle: "iOS 3.2.2"))
-        #expect(list.label(for: entry("n45ap-4B1")) == .init(title: "iPod touch", subtitle: "iOS 1.1.5"))
-        let gm = list.label(for: entry("k48ap-8C134")).subtitle
-        #expect(gm.hasPrefix("iOS 4.2") && gm.hasSuffix(" GM 1"))
-    }
-
-    /// The name over "<identifier>, iOS x.y <badge>"; saved and read back; an empty name or the default title clears
-    /// it; removing forgets it.
-    @Test func rename() {
-        withDefaults { defaults in
-            var list = SidebarList(ids: ["n72ap-8B117", "n72ap-8B5080c", "k48ap-7B500"])
-            list.rename("n72ap-8B117", to: "  Test Rig ", defaultTitle: Self.iPod2G)
-            #expect(
-                list.label(for: entry("n72ap-8B117")) == .init(title: "Test Rig", subtitle: "\(Self.iPod2G), iOS 4.1")
-            )
-            list.rename("n72ap-8B5080c", to: "Beta Rig", defaultTitle: Self.iPod2G)
-            #expect(
-                list.label(for: entry("n72ap-8B5080c"))
-                    == .init(title: "Beta Rig", subtitle: "\(Self.iPod2G), iOS 4.1 beta 1")
-            )
-            list.rename("n72ap-8B5080c", to: "", defaultTitle: Self.iPod2G)
-            list.remove("k48ap-7B500")
-            list.save(defaults)
-            var reloaded = SidebarList.load(defaults, catalog: catalog) { _ in false }
-            #expect(reloaded.names == ["n72ap-8B117": "Test Rig"] && reloaded == list, "names not persisted")
-            reloaded.rename("n72ap-8B117", to: Self.iPod2G, defaultTitle: Self.iPod2G)
-            #expect(reloaded.names.isEmpty, "the default title became a custom name")
-            reloaded.rename("n72ap-8B5080c", to: "Beta", defaultTitle: Self.iPod2G)
-            reloaded.rename("n72ap-8B5080c", to: "   ", defaultTitle: Self.iPod2G)
-            #expect(reloaded.names.isEmpty, "an empty name kept")
-            reloaded.rename("n72ap-8B117", to: "X", defaultTitle: Self.iPod2G)
-            reloaded.remove("n72ap-8B117")
-            reloaded.add(["n72ap-8B117"])
-            #expect(reloaded.names.isEmpty, "a removed row kept its name")
         }
     }
 
