@@ -11,14 +11,9 @@
 // key schedule (OpenSSL AES_set_decrypt_key + AES_cbc_encrypt(..., AES_ENCRYPT)), so a standard AES cannot do it
 // and S5L8900UID below carries a small AES core.
 
-import Crypto
+import CryptoKit
 import Foundation
-
-#if canImport(zlib)
-    import zlib
-#else
-    import CFirmwareZlib
-#endif
+import zlib
 
 public enum N45NOR {
     static let size = 0x100000, block = 0x40, directory = 0x8400, firstBlock = 1040, nvram = 0xFC000

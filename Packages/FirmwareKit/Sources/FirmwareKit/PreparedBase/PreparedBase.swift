@@ -25,22 +25,11 @@
 // create's output. seedLanguage then gives its volume the language, region and keyboards create seeds from the Mac: the
 // release packs a base prepared in en-US whatever the building Mac's.
 
-import Crypto
+import CryptoKit
+import Darwin
 import Foundation
 import HostRuntime
-
-#if canImport(Darwin)
-    import Darwin
-#elseif canImport(Glibc)
-    import Glibc
-#elseif canImport(ucrt)
-    import ucrt
-#endif
-#if canImport(zlib)
-    import zlib
-#else
-    import CFirmwareZlib
-#endif
+import zlib
 
 public enum PreparedBase {
     static let chunk = 1 << 20

@@ -2,11 +2,8 @@
 // contrib/ios-app/qemu-ios-ui.h). The helper reports it in its hello and lists every machine with
 // `LightTouchDevice '{"mode":{"machines":{}}}'`; nothing on this side keeps a copy.
 
+import CoreGraphics
 import Foundation
-
-#if canImport(CoreGraphics)
-    import CoreGraphics
-#endif
 
 public struct DeviceInfo: Codable, Sendable, Equatable {
     /// The -M name.

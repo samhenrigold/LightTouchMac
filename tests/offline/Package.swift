@@ -21,7 +21,6 @@ let package = Package(
     platforms: [.macOS("14.4")],
     dependencies: [
         .package(path: "../../Packages/LightTouchCore"),
-        .package(path: "../../Packages/LightTouchPresentation"),
         .package(path: "../../Packages/HostRuntime"),
         .package(path: "../../Packages/DeviceRuntime"),
         .package(path: "../../Packages/DeviceServices"),
@@ -33,7 +32,6 @@ let package = Package(
             name: "AppViews",
             dependencies: [
                 .product(name: "LightTouchCore", package: "LightTouchCore"),
-                .product(name: "LightTouchPresentation", package: "LightTouchPresentation"),
                 .product(name: "HostRuntime", package: "HostRuntime"),
                 .product(name: "HostServiceClient", package: "DeviceServices"),
                 .product(name: "HostServiceWire", package: "DeviceServices")
@@ -45,7 +43,6 @@ let package = Package(
             name: "Sidebar",
             dependencies: [
                 .product(name: "LightTouchCore", package: "LightTouchCore"),
-                .product(name: "LightTouchPresentation", package: "LightTouchPresentation"),
                 .product(name: "FirmwareSchema", package: "FirmwareKit"),
                 .product(name: "HostRuntime", package: "HostRuntime")
             ],
@@ -102,7 +99,6 @@ let package = Package(
                 .swiftLanguageMode(.v6), .unsafeFlags(["-Xfrontend", "-import-module", "-Xfrontend", "CGuestTLS"])
             ]
         ),
-        .target(name: "CZlib", linkerSettings: [.linkedLibrary("z")]),
         // The services helper's engine (LightTouchServices/Engine) over a libimobiledevice of the tests' own
         // (tests/fixtures/imobiledevice-fake.swift), with the vendored libimobiledevice's headers.
         .target(
@@ -121,10 +117,9 @@ let package = Package(
         .testTarget(
             name: "OfflineTests",
             dependencies: [
-                "AppViews", "CZlib", "Display", "Engine", "Helper", "HelperProxy", "Menus", "Model", "Sidebar",
+                "AppViews", "Display", "Engine", "Helper", "HelperProxy", "Menus", "Model", "Sidebar",
                 "OfflineIsolation",
-                .product(name: "DeviceRuntime", package: "DeviceRuntime"),
-                .product(name: "LightTouchPresentation", package: "LightTouchPresentation")
+                .product(name: "DeviceRuntime", package: "DeviceRuntime")
             ],
             swiftSettings: settings + [.unsafeFlags(imobiledevice)]
         )

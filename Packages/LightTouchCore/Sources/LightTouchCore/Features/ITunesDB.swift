@@ -6,7 +6,7 @@
 // com.apple.mobile.iTunes FairPlayID).
 
 import BinaryParsing
-import Crypto
+import CryptoKit
 import Foundation
 
 public nonisolated enum ITunesDB {

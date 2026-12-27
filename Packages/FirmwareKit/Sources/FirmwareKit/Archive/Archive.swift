@@ -13,9 +13,6 @@
 import Foundation
 import ZipArchive
 
-#if !os(Windows)
-#endif
-
 public struct FirmwareError: Error, CustomStringConvertible, Sendable {
     public enum Code: String, Sendable {
         case keyMissing = "key_missing"
@@ -74,13 +71,9 @@ public struct IPSWArchive: Sendable {
         let archive = try archive()
         let entry = try entry(member, in: archive)
         let pipe = Pipe()
-        #if os(macOS)
-            // When body stops reading early, the writer must get EPIPE, not a SIGPIPE that kills the process before
-            // body's error is reported (nothing in firmwarekit ignores SIGPIPE).
-            _ = fcntl(pipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
-        #elseif os(Linux)
-            _ = signal(SIGPIPE, SIG_IGN)
-        #endif
+        // When body stops reading early, the writer must get EPIPE, not a SIGPIPE that kills the process before
+        // body's error is reported (nothing in firmwarekit ignores SIGPIPE).
+        _ = fcntl(pipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         let failure = StreamFailure()
         let done = DispatchSemaphore(value: 0)
         Thread.detachNewThread {

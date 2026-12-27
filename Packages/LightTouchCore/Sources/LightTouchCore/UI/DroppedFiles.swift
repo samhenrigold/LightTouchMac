@@ -12,9 +12,7 @@ public nonisolated enum DroppedFiles: Equatable {
         switch url.pathExtension.lowercased() {
         case "ipsw": self = .ipsw
         case "ipa": self = .ipa
-        #if os(macOS)
-            case let suffix where PreparedMedia.extensions.contains(suffix): self = .media
-        #endif
+        case let suffix where PreparedMedia.extensions.contains(suffix): self = .media
         default: self = Self.isFolder(url) ? .ipsw : .unsupported
         }
     }

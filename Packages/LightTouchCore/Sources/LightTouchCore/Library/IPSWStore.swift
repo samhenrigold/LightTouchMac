@@ -4,7 +4,7 @@
 // An import from another volume isn't copied: State/IPSW holds a symbolic
 // link to the user's file instead, read in place.
 
-import Crypto
+import CryptoKit
 import FirmwareSchema
 import Foundation
 
@@ -92,13 +92,9 @@ public nonisolated struct IPSWStore: Sendable {
     }
 
     private static func recordedStamp(_ link: URL) -> String? {
-        #if os(macOS)
-            var buffer = [UInt8](repeating: 0, count: 128)
-            let count = getxattr(link.path, stampAttribute, &buffer, buffer.count, 0, XATTR_NOFOLLOW)
-            return count > 0 ? String(decoding: buffer.prefix(count), as: UTF8.self) : nil
-        #else
-            return nil
-        #endif
+        var buffer = [UInt8](repeating: 0, count: 128)
+        let count = getxattr(link.path, stampAttribute, &buffer, buffer.count, 0, XATTR_NOFOLLOW)
+        return count > 0 ? String(decoding: buffer.prefix(count), as: UTF8.self) : nil
     }
 
     // MARK: - Checks
@@ -265,19 +261,17 @@ public nonisolated struct IPSWStore: Sendable {
         try StorageLocations.privateDirectory(imports)
         StorageLocations.excludeFromBackup(imports)
         let destination = imported(sha1)
-        #if os(macOS)
-            if !Self.sameVolume(url, imports), let stamp {
+        if !Self.sameVolume(url, imports), let stamp {
+            try? FileManager.default.removeItem(at: destination)
+            try FileManager.default.createSymbolicLink(at: destination, withDestinationURL: url.absoluteURL)
+            guard setxattr(destination.path, Self.stampAttribute, stamp, stamp.utf8.count, 0, XATTR_NOFOLLOW) == 0
+            else {
+                let reason = String(cString: strerror(errno))
                 try? FileManager.default.removeItem(at: destination)
-                try FileManager.default.createSymbolicLink(at: destination, withDestinationURL: url.absoluteURL)
-                guard setxattr(destination.path, Self.stampAttribute, stamp, stamp.utf8.count, 0, XATTR_NOFOLLOW) == 0
-                else {
-                    let reason = String(cString: strerror(errno))
-                    try? FileManager.default.removeItem(at: destination)
-                    throw FirmwareError.failed(reason)
-                }
-                return (entry, destination)
+                throw FirmwareError.failed(reason)
             }
-        #endif
+            return (entry, destination)
+        }
         let temporary = imports.appendingPathComponent(".\(sha1).importing")
         try? FileManager.default.removeItem(at: temporary)
         try FileManager.default.copyItem(at: url, to: temporary)

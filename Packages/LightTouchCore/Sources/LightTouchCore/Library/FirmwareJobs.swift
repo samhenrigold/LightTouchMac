@@ -15,10 +15,6 @@ import FirmwareSchema
 import Foundation
 import HostRuntime
 
-#if canImport(FoundationNetworking)
-    import FoundationNetworking
-#endif
-
 /// The app's instance is FirmwareJobs.shared (FirmwareJobs+App.swift); tests make their own over temporary roots.
 @MainActor public final class FirmwareJobs {
     /// Posted on the main actor after `jobs` changes.
@@ -218,11 +214,7 @@ import HostRuntime
                 return FileManager.default.isExecutableFile(atPath: path) ? URL(fileURLWithPath: path) : nil
             }
         #endif
-        #if os(Windows)
-            let name = "firmwarekit.exe"
-        #else
-            let name = "firmwarekit"
-        #endif
+        let name = "firmwarekit"
         let exeDir =
             Bundle.main.executableURL?.deletingLastPathComponent()
             ?? URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.deletingLastPathComponent()
@@ -232,19 +224,7 @@ import HostRuntime
 
     /// Contents/MacOS/LightTouchDevice on macOS, or LightTouchDevice(.exe) beside the executable.
     public static var helper: URL {
-        #if os(macOS)
-            Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/LightTouchDevice")
-        #elseif os(Windows)
-            let exeDir =
-                Bundle.main.executableURL?.deletingLastPathComponent()
-                ?? URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.deletingLastPathComponent()
-            return exeDir.appendingPathComponent("LightTouchDevice.exe")
-        #else
-            let exeDir =
-                Bundle.main.executableURL?.deletingLastPathComponent()
-                ?? URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.deletingLastPathComponent()
-            return exeDir.appendingPathComponent("LightTouchDevice")
-        #endif
+        Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/LightTouchDevice")
     }
 
     /// True once a download and preparation can run: the preparer is present.

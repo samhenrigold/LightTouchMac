@@ -9,7 +9,6 @@
 import FirmwareSchema
 import HostRuntime
 import LightTouchCore
-import LightTouchPresentation
 import SwiftUI
 
 struct AddDeviceView: View {

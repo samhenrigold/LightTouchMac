@@ -17,10 +17,6 @@
 import FirmwareSchema
 import Foundation
 
-#if canImport(FoundationNetworking)
-    import FoundationNetworking
-#endif
-
 public nonisolated struct FirmwareJobTable: Equatable, Sendable {
     public enum Phase: Equatable, Sendable {
         /// Hashing and copying an IPSW imported onto this entry's row.

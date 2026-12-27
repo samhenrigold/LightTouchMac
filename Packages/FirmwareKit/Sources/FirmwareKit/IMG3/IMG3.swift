@@ -11,14 +11,9 @@
 // checksum): see FirmwareDecryptor.
 
 import BinaryParsing
-import Crypto
+import CommonCrypto
+import CryptoKit
 import Foundation
-
-#if canImport(CommonCrypto)
-    import CommonCrypto
-#else
-    import CryptoExtras
-#endif
 
 public enum IMG3 {
     public struct Tag: Equatable, Sendable {
@@ -108,32 +103,24 @@ public enum AESCBC {
             throw FirmwareError(.unsupported, "AES: key \(key.count) B, iv \(iv.count) B, data \(buf.count) B")
         }
         guard !buf.isEmpty else { return Data() }
-        #if canImport(CommonCrypto)
-            var out = Data(count: buf.count)
-            var moved = 0
-            let status = out.withUnsafeMutableBytes { o in
-                buf.withUnsafeBytes { i in
-                    key.withUnsafeBytes { k in
-                        iv.withUnsafeBytes { v in
-                            CCCrypt(
-                                CCOperation(decrypt ? kCCDecrypt : kCCEncrypt), CCAlgorithm(kCCAlgorithmAES), 0,
-                                k.baseAddress, key.count, v.baseAddress, i.baseAddress, buf.count, o.baseAddress,
-                                buf.count, &moved)
-                        }
+        var out = Data(count: buf.count)
+        var moved = 0
+        let status = out.withUnsafeMutableBytes { o in
+            buf.withUnsafeBytes { i in
+                key.withUnsafeBytes { k in
+                    iv.withUnsafeBytes { v in
+                        CCCrypt(
+                            CCOperation(decrypt ? kCCDecrypt : kCCEncrypt), CCAlgorithm(kCCAlgorithmAES), 0,
+                            k.baseAddress, key.count, v.baseAddress, i.baseAddress, buf.count, o.baseAddress,
+                            buf.count, &moved)
                     }
                 }
             }
-            guard status == kCCSuccess, moved == buf.count else {
-                throw FirmwareError(.internal, "CCCrypt failed (\(status))")
-            }
-            return out
-        #else
-            let key = SymmetricKey(data: key)
-            let iv = try AES._CBC.IV(ivBytes: iv)
-            return decrypt
-                ? try AES._CBC.decrypt(buf, using: key, iv: iv, noPadding: true)
-                : try AES._CBC.encrypt(buf, using: key, iv: iv, noPadding: true)
-        #endif
+        }
+        guard status == kCCSuccess, moved == buf.count else {
+            throw FirmwareError(.internal, "CCCrypt failed (\(status))")
+        }
+        return out
     }
 }
 

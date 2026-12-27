@@ -1,4 +1,4 @@
-import Crypto
+import CryptoKit
 import Foundation
 
 /// Bounded System-image updates consumed by the existing native A6 restore

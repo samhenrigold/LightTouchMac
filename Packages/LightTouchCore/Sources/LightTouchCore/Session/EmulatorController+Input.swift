@@ -47,7 +47,6 @@ extension EmulatorController {
     public var rotationDegrees: Int { rotation.degrees }
     public var isLandscape: Bool { rotation.isLandscape }
     public var heldDegrees: Int { rotation.heldDegrees }
-    public func toggleRotation() { rotation.toggle() }
     public func rotate(clockwise: Bool) { rotation.rotate(clockwise: clockwise) }
     public var autoRotateEnabled: Bool { rotation.autoRotateEnabled }
     public func toggleAutoRotate() { rotation.toggleAutoRotate() }

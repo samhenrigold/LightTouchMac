@@ -1,4 +1,4 @@
-import Crypto
+import CryptoKit
 import Foundation
 
 public nonisolated struct CatalogCopy: Decodable, Sendable {

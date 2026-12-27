@@ -10,12 +10,7 @@ import HostRuntime
 import HostServiceClient
 import HostServiceWire
 import Subprocess
-
-#if canImport(System)
-    import System
-#else
-    import SystemPackage
-#endif
+import System
 
 /// The device services an install uses (DeviceServices'), so the pipeline's policy can be exercised alone.
 public protocol AppInstallServices: Sendable {

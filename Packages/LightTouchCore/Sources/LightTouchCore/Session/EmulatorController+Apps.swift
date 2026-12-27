@@ -36,15 +36,13 @@ extension EmulatorController {
     ) async throws -> String {
         try await apps.install(ipa, placeholderRaised: placeholderRaised, progress: progress)
     }
-    #if os(macOS)
-        public func importMedia(
-            _ media: PreparedMedia,
-            progress: @escaping @Sendable (Double) -> Void,
-            willCommit: () -> Void
-        ) async throws {
-            try await apps.importMedia(media, progress: progress, willCommit: willCommit)
-        }
-    #endif
+    public func importMedia(
+        _ media: PreparedMedia,
+        progress: @escaping @Sendable (Double) -> Void,
+        willCommit: () -> Void
+    ) async throws {
+        try await apps.importMedia(media, progress: progress, willCommit: willCommit)
+    }
 
     /// The guest's orientation in degrees; nil when this image has no agent.
     /// Failures must not start a second transport.
@@ -118,11 +116,9 @@ extension EmulatorController {
 }
 
 extension EmulatorController: InstallDevice {
-    #if os(macOS)
-        public func prepareMedia(_ source: URL) async throws -> PreparedMedia {
-            try await PreparedMedia.prepare(source, profile: profile)
-        }
-    #endif
+    public func prepareMedia(_ source: URL) async throws -> PreparedMedia {
+        try await PreparedMedia.prepare(source, profile: profile)
+    }
 
     public func installPlaceholder(_ action: String, bundleID: String, after previous: Task<Void, Never>?) -> Task<
         Void, Never

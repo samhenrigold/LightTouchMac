@@ -1,13 +1,8 @@
 import Foundation
+import SQLite3
 import Testing
 
 @testable import FirmwareKit
-
-#if canImport(SQLite3)
-    import SQLite3
-#else
-    import CSQLiteDefense
-#endif
 
 /// Files on a device's volume are opened without following links (DevicePath): a link the device planted where an
 /// edit reads or writes, absolute or relative, on the file or on a folder above it, dangling or a hard link, leaves

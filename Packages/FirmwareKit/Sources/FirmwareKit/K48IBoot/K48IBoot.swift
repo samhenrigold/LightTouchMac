@@ -12,12 +12,7 @@
 
 import BinaryParsing
 import Foundation
-
-#if canImport(zlib)
-    import zlib
-#else
-    import CFirmwareZlib
-#endif
+import zlib
 
 public enum K48IBoot {
     /// The UID the emulated S5L8930 (iPad 1) reports: cdma_uid_key in hw/arm/s5l8930_cdma.c, an AES-256 key.

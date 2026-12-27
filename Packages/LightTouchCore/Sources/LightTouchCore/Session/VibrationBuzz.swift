@@ -5,10 +5,7 @@
 
 import Foundation
 import HostRuntime
-
-#if canImport(os)
-    import os
-#endif
+import os
 
 nonisolated public final class VibrationBuzz: Sendable {
     public static let sampleRate = 44_100.0

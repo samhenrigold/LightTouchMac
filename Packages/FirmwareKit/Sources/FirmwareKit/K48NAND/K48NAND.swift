@@ -251,7 +251,7 @@ public enum K48NAND {
         }
 
         func close() {
-            for fd in fds { POSIXFD.close(fd) }
+            for fd in fds { Darwin.close(fd) }
             fds = []
         }
         deinit { close() }

@@ -18,18 +18,11 @@
 // next start tries again. An interrupted run is recovered from the intent at the next admission: before the record
 // swap the renames are reversed, after it they are finished.
 
-import Crypto
+import CryptoKit
+import Darwin
 import FirmwareSchema
 import Foundation
 import HostRuntime
-
-#if canImport(Darwin)
-    import Darwin
-#elseif canImport(Glibc)
-    import Glibc
-#elseif canImport(ucrt)
-    import ucrt
-#endif
 
 public enum K48NANDMigration {
     /// The record format of a device whose NAND is an image store.
@@ -422,11 +415,7 @@ public enum K48NANDMigration {
     static func allocated(_ url: URL) -> Int64 {
         var st = stat()
         guard lstat(url.path, &st) == 0 else { return 0 }
-        #if os(Windows)
-            guard st.st_mode & S_IFMT == S_IFDIR else { return Int64(st.st_size) }
-        #else
-            guard st.st_mode & S_IFMT == S_IFDIR else { return Int64(st.st_blocks) * 512 }
-        #endif
+        guard st.st_mode & S_IFMT == S_IFDIR else { return Int64(st.st_blocks) * 512 }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
         return names.reduce(0) { $0 + allocated(url.appendingPathComponent($1)) }
     }

@@ -229,19 +229,6 @@
       "checksum_source": "SHA-256 calculated from this GitHub archive of ANGLE's main on 2026-10-21, which records the source; build-support/recipes/build-angle.sh builds from gclient's checkout of the same commit (repository, with depot_tools at depot_tools and the rest from ANGLE's DEPS), Metal only and static, linking in Abseil (Apache-2.0), zlib (Zlib) and zstd (BSD-3-Clause). The emulator opens its libEGL and libGLESv2 for the experimental ANGLE renderer (Settings ▸ General); the CGL renderer runs without them."
     },
     {
-      "name": "ZIPFoundation",
-      "version": "0.9.20",
-      "groups": [
-        "swiftpm"
-      ],
-      "archive": "ZIPFoundation-0.9.20.tar.gz",
-      "directory": "ZIPFoundation-0.9.20",
-      "url": "https://github.com/weichsel/ZIPFoundation/archive/refs/tags/0.9.20.tar.gz",
-      "sha256": "3ddad93f81480d141f15d9b8bdc276a21c5242446c179672c2e787799a423b5e",
-      "license": "MIT",
-      "checksum_source": "SHA-256 calculated from this GitHub archive on 2026-09-28. Pinned exact in Packages/FirmwareKit/Package.swift and Packages/LightTouchCore/Package.swift, and by the app through Xcode (SwiftPM fetches it; this record is the license and provenance ledger). FirmwareKit's IPSWArchive reads IPSW members through it, and LightTouchCore an IPA's and writes a diagnostics archive."
-    },
-    {
       "name": "swift-subprocess",
       "version": "1.0.2",
       "groups": [
@@ -331,32 +318,6 @@
       "sha256": "4858b54834fae301e36ea63529302d51ce0b4de9da48a465ebab6f6f3d096cf2",
       "license": "Apache-2.0 WITH Swift-exception",
       "checksum_source": "SHA-256 calculated from this GitHub archive on 2026-10-21. Build time only: swift-binary-parsing's macro target takes it (from 603.0.0, so SwiftPM resolves the 603 releases, not 604; Package.resolved pins the version), and SwiftPM uses its prebuilt MacroSupport where the toolchain has one. The macro runs in the compiler; nothing of swift-syntax is linked or ships, so scripts/vendor (SwiftPackageLinks) copies no license of it and records it in build-inputs.json's swift_packages_unlinked."
-    },
-    {
-      "name": "swift-crypto",
-      "version": "5.0.3",
-      "groups": [
-        "swiftpm"
-      ],
-      "archive": "swift-crypto-5.0.3.tar.gz",
-      "directory": "swift-crypto-5.0.3",
-      "url": "https://github.com/apple/swift-crypto/archive/refs/tags/5.0.3.tar.gz",
-      "sha256": "ab84654f5e7746b67bcaa44562ff442882e31bab573f0a1fed4c69bc54849443",
-      "license": "Apache-2.0",
-      "checksum_source": "SHA-256 calculated from this GitHub archive on 2026-10-20. Pinned exact in Packages/FirmwareKit/Package.swift, Packages/LegacyStore/Package.swift and Packages/LightTouchCore/Package.swift. Crypto (CryptoKit itself on Apple platforms) for digests and HMAC; CryptoExtras (BoringSSL) for FirmwareKit's AES-CBC only off Apple platforms, where there is no CommonCrypto: BoringSSL's error macros put each C source's absolute build path into the binary, which the release check refuses. Never in LightTouchDevice, which loads the GPL-2.0-only emulator: DeviceRuntime and HostRuntime keep Security and CryptoKit."
-    },
-    {
-      "name": "swift-asn1",
-      "version": "1.7.3",
-      "groups": [
-        "swiftpm"
-      ],
-      "archive": "swift-asn1-1.7.3.tar.gz",
-      "directory": "swift-asn1-1.7.3",
-      "url": "https://github.com/apple/swift-asn1/archive/refs/tags/1.7.3.tar.gz",
-      "sha256": "77add3684fd75a586529893288af51ed092c565ec0c154d2b4eedb3a6bdc294c",
-      "license": "Apache-2.0",
-      "checksum_source": "SHA-256 calculated from this GitHub archive on 2026-10-20. Not pinned by any manifest: swift-crypto's CryptoExtras depends on it, so it is linked wherever CryptoExtras is (FirmwareKit off Apple platforms); resolved, and its license carried, on a Mac too."
     },
     {
       "name": "swift-system",

@@ -428,17 +428,8 @@ public enum AppsInspector {
         guard let date else { return "not yet refreshed" }
         let elapsed = now.timeIntervalSince(date)
         guard elapsed >= 60 else { return "last updated just now" }
-        #if os(macOS)
-            let relative = RelativeDateTimeFormatter().localizedString(for: date, relativeTo: now)
-            return "last updated \(relative)"
-        #else
-            let minutes = Int(elapsed / 60)
-            if minutes < 60 { return "last updated \(minutes) \(minutes == 1 ? "minute" : "minutes") ago" }
-            let hours = minutes / 60
-            if hours < 24 { return "last updated \(hours) \(hours == 1 ? "hour" : "hours") ago" }
-            let days = hours / 24
-            return "last updated \(days) \(days == 1 ? "day" : "days") ago"
-        #endif
+        let relative = RelativeDateTimeFormatter().localizedString(for: date, relativeTo: now)
+        return "last updated \(relative)"
     }
 
     /// The Store's placeholder while a search for `query` starts: iPhone OS 1 predates the App Store (Legacy

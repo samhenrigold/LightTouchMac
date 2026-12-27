@@ -2,12 +2,7 @@ import Foundation
 import HostRuntime
 import HostServiceWire
 import Subprocess
-
-#if canImport(System)
-    import System
-#else
-    import SystemPackage
-#endif
+import System
 
 /// One command owner per endpoint. Blocking library calls never enter the GUI.
 /// A deadline kills and reaps its process before a replacement accepts work.

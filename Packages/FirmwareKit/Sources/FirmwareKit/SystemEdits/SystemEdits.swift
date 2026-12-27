@@ -686,23 +686,6 @@ public enum SystemEdits {
         }
     }
 
-    /// The same checked launchd-environment preparation used by the board
-    /// recipes, exposed for diagnostic configurations without other edits.
-    public static func setLaunchEnvironment(
-        _ v: any VolumeFiles, path: String, label: String, values: [String: String]
-    ) throws {
-        guard path.hasPrefix("System/Library/LaunchDaemons/"),
-            !path.split(separator: "/").contains(".."), !label.isEmpty,
-            values.keys.allSatisfy({ !$0.isEmpty && !$0.contains("=") && !$0.contains("\0") }),
-            values.values.allSatisfy({ !$0.contains("\0") })
-        else {
-            throw FirmwareError(.unsupported, "Invalid launch environment configuration")
-        }
-        try editLaunchJob(v, path: path, label: label) { env, _ in
-            env.addEntries(from: values)
-        }
-    }
-
     static func editLaunchJob(
         _ v: any VolumeFiles, path: String, label: String,
         _ edit: (NSMutableDictionary, NSMutableDictionary) throws -> Void
@@ -937,53 +920,6 @@ public enum SystemEdits {
         }
     }
 
-    /// Apply the same local activation and finished-Setup preparation to separate
-    /// System/Data volumes, including a provisioned native NAND's extracted Data.
-    /// All callers retain the original images and record the returned provenance.
-    public static func prepareLocalSetup(
-        system: any VolumeFiles, data: any VolumeFiles, major: Int,
-        language: String = "en", locale: String = "en_US", dated: Bool = false,
-        log: (String) -> Void
-    ) throws -> Activation.Result {
-        let result: Activation.Result
-        // the iPhone 5's local preparation (FirmwareKitPrepare): its lockdownd forms and Setup records
-        let a6 = system.exists("System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s")
-        do {
-            result = try activate(system, a6: a6, log: log)
-        } catch let error as ActivationFailure {
-            let original = try system.contents(at: lockdownd)
-            let daemon = "System/Library/PrivateFrameworks/MobileActivation.framework/Support/mobactivationd"
-            let component = major == 8 && system.exists(daemon) ? daemon : lockdownd
-            let nativeActivation = component == lockdownd ? original : try system.contents(at: component)
-            let cachePath = "mobile/Library/Caches/com.apple.MobileGestalt.plist"
-            if (7...8).contains(major), let cache = try? data.contents(at: cachePath),
-                let build = system.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"]
-                    as? String,
-                let route = Activation.gestaltRoute(lockdownd: nativeActivation, cache: cache, build: build),
-                let overrides = route.gestaltOverrides
-            {
-                try rewritePlist(data, cachePath) { d in
-                    dict(d, "CacheExtra").addEntries(from: overrides)
-                }
-                var qualified = route
-                qualified.component = component
-                result = qualified
-                log("\(component): local activation through the existing MobileGestalt development flag")
-            } else if let route = Activation.dataArkRoute(lockdownd: original) {
-                result = route
-                log("lockdownd: activation by the existing data-ark route")
-            } else {
-                throw error
-            }
-        }
-        if let ark = result.dataArk { try seedActivationArk(data, dataArk: ark, dated: dated) }
-        let version = system.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductVersion"] as? String
-        try seedFinishedSetup(
-            data, "", major: major, language: language, locale: locale, productVersion: version, a6: a6, dated: dated)
-        log("Setup Assistant: seeded as finished (iOS \(major))")
-        return result
-    }
-
     static func wifiProxyPrefs(_ d: NSMutableDictionary) {
         let svc = dict(
             dict(d, "NetworkServices"),
@@ -1102,58 +1038,33 @@ public enum SystemEdits {
     /// `keepingExisting` (tar -k): whatever is at a name already, a link included, stays as it is; only into a folder
     /// that is there does the copy go on.
     static func copyTree(_ src: URL, _ dst: URL, keepingExisting: Bool = false) throws {
-        #if os(macOS)
-            guard let st = try DevicePath.status(src) else { throw DevicePath.failure("copy", src, ENOENT) }
-            if keepingExisting, let there = try DevicePath.kind(dst) {
-                guard there == S_IFDIR, st.st_mode & S_IFMT == S_IFDIR else { return }
-                for n in try DevicePath.contents(src) {
-                    try copyTree(src.appendingPathComponent(n), dst.appendingPathComponent(n), keepingExisting: true)
-                }
-                return
+        guard let st = try DevicePath.status(src) else { throw DevicePath.failure("copy", src, ENOENT) }
+        if keepingExisting, let there = try DevicePath.kind(dst) {
+            guard there == S_IFDIR, st.st_mode & S_IFMT == S_IFDIR else { return }
+            for n in try DevicePath.contents(src) {
+                try copyTree(src.appendingPathComponent(n), dst.appendingPathComponent(n), keepingExisting: true)
             }
-            switch st.st_mode & S_IFMT {
-            case S_IFLNK:
-                try DevicePath.symlink(dst, to: DevicePath.linkTarget(src))
-                return
-            case S_IFDIR:
-                if !DevicePath.exists(dst) {
-                    try DevicePath.mkdirs(dst)
-                }
-                for n in try DevicePath.contents(src) {
-                    try copyTree(
-                        src.appendingPathComponent(n),
-                        dst.appendingPathComponent(n),
-                        keepingExisting: keepingExisting
-                    )
-                }
-            default:
-                try put(DevicePath.read(src), dst)
+            return
+        }
+        switch st.st_mode & S_IFMT {
+        case S_IFLNK:
+            try DevicePath.symlink(dst, to: DevicePath.linkTarget(src))
+            return
+        case S_IFDIR:
+            if !DevicePath.exists(dst) {
+                try DevicePath.mkdirs(dst)
             }
-            try DevicePath.setPermissions(dst, st.st_mode & 0o7777)
-            try DevicePath.setModified(dst, st.st_mtimespec)
-        #else
-            guard let kind = try DevicePath.kind(src) else {
-                throw FirmwareError(.internal, "copy \(src.path): missing")
+            for n in try DevicePath.contents(src) {
+                try copyTree(
+                    src.appendingPathComponent(n),
+                    dst.appendingPathComponent(n),
+                    keepingExisting: keepingExisting
+                )
             }
-            if keepingExisting, let there = try DevicePath.kind(dst) {
-                guard there == S_IFDIR, kind == S_IFDIR else { return }
-                for n in try DevicePath.contents(src) {
-                    try copyTree(src.appendingPathComponent(n), dst.appendingPathComponent(n), keepingExisting: true)
-                }
-                return
-            }
-            if kind == S_IFDIR {
-                if !DevicePath.exists(dst) { try DevicePath.mkdirs(dst) }
-                for n in try DevicePath.contents(src) {
-                    try copyTree(
-                        src.appendingPathComponent(n),
-                        dst.appendingPathComponent(n),
-                        keepingExisting: keepingExisting
-                    )
-                }
-            } else {
-                try put(DevicePath.read(src), dst)
-            }
-        #endif
+        default:
+            try put(DevicePath.read(src), dst)
+        }
+        try DevicePath.setPermissions(dst, st.st_mode & 0o7777)
+        try DevicePath.setModified(dst, st.st_mtimespec)
     }
 }

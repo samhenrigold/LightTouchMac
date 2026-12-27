@@ -16,15 +16,8 @@
 //   try store.write(chip, page, record); try store.sync()
 //   let read = try image.reader(base: nand, overlay: overlay)     // either format, as the guest reads it
 
+import Darwin
 import Foundation
-
-#if canImport(Darwin)
-    import Darwin
-#elseif canImport(Glibc)
-    import Glibc
-#elseif canImport(ucrt)
-    import ucrt
-#endif
 
 public struct PageNANDImage: Sendable, Equatable {
     public static let format = "nand-xor-blank-v2"
@@ -163,24 +156,24 @@ public struct PageNANDImage: Sendable, Equatable {
             var fds: [Int32] = []
             for chip in 0..<image.chips {
                 let path = dir.appendingPathComponent(PageNANDImage.name(chip)).path
-                let fd = POSIXFD.open(path, writable ? O_RDWR | (create ? O_CREAT | O_EXCL : 0) : O_RDONLY, 0o644)
+                let fd = Darwin.open(path, writable ? O_RDWR | (create ? O_CREAT | O_EXCL : 0) : O_RDONLY, 0o644)
                 var st = stat()
                 guard fd >= 0, !create || ftruncate(fd, off_t(image.chipBytes)) == 0, fstat(fd, &st) == 0 else {
                     let why = String(cString: strerror(errno))
-                    if fd >= 0 { POSIXFD.close(fd) }
-                    for fd in fds { POSIXFD.close(fd) }
+                    if fd >= 0 { Darwin.close(fd) }
+                    for fd in fds { Darwin.close(fd) }
                     throw FirmwareError(.internal, "\(path): \(why)")
                 }
                 fds.append(fd)
                 guard Int(st.st_size) == image.chipBytes else {
-                    for fd in fds { POSIXFD.close(fd) }
+                    for fd in fds { Darwin.close(fd) }
                     throw FirmwareError(.unsupported, "\(path): NAND file size differs from geometry")
                 }
             }
             self.fds = fds
         }
 
-        deinit { for fd in fds { POSIXFD.close(fd) } }
+        deinit { for fd in fds { Darwin.close(fd) } }
 
         /// The page's record as the emulator reads it.
         func read(_ chip: Int, _ page: Int) throws -> [UInt8] {
@@ -281,9 +274,9 @@ public struct PageNANDImage: Sendable, Equatable {
         func read(_ a: Address) throws -> [UInt8] {
             guard let url = file(a) else { return image.blankRecord }
             var record = [UInt8](repeating: 0, count: image.stride)
-            let fd = POSIXFD.open(url.path, O_RDONLY)
+            let fd = Darwin.open(url.path, O_RDONLY)
             guard fd >= 0 else { throw FirmwareError(.internal, "\(url.path): \(String(cString: strerror(errno)))") }
-            defer { POSIXFD.close(fd) }
+            defer { Darwin.close(fd) }
             let got = record.withUnsafeMutableBytes { pread(fd, $0.baseAddress, $0.count, 0) }
             guard got >= 0 else { throw FirmwareError(.internal, "\(url.path): \(String(cString: strerror(errno)))") }
             return record

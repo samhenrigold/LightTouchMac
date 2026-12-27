@@ -42,7 +42,6 @@ public enum CydiaFixture {
             Name: Light Touch Fixture
             Description: the harness's package, installed through Cydia
 
-
             """
         for dist in dists {
             try put(

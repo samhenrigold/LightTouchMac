@@ -1,5 +1,5 @@
 import BinaryParsing
-import Crypto
+import CryptoKit
 import Foundation
 import HostServiceWire
 

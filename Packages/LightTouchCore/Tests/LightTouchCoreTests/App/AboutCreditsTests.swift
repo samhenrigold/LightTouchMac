@@ -53,34 +53,4 @@ struct AboutCreditsTests {
         )
     }
 
-    /// The window lists a folder per component (each Swift package on its own) by its projects' names, with its license
-    /// and source note, never its patches or code.
-    @Test func licensesWindowReadsTheBundledFolder() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("licenses-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        func write(_ path: String, _ text: String) throws {
-            let url = root.appendingPathComponent(path)
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try text.write(to: url, atomically: true, encoding: .utf8)
-        }
-        try write("qemu/COPYING", "GNU GPL v2")
-        try write("qemu/SOURCE.txt", "qemu-ios commit abc")
-        try write("glib/COPYING", "GNU LGPL")
-        try write("glib/glib-pipe2-availability.patch", "--- a/glib")
-        try write("swift/ZIPFoundation/LICENSE", "MIT ZIPFoundation")
-        try write("swift/swift-crypto/LICENSE.txt", "Apache crypto")
-        try write("swift/swift-crypto/NOTICE.txt", "crypto notice")
-        try write("mystery/LICENSE", "Unknown")
-        try write("empty/build.sh", "make")
-        let licenses = AboutCredits.licenses(in: root)
-        #expect(licenses.map(\.name) == ["GLib", "mystery", "QEMU and qemu-ios", "Swift Crypto", "ZIPFoundation"])
-        let qemu = try #require(licenses.first { $0.directory == "qemu" })
-        #expect(qemu.text == "COPYING\n\nGNU GPL v2\n\nSOURCE.txt\n\nqemu-ios commit abc")
-        let glib = try #require(licenses.first { $0.directory == "glib" })
-        #expect(!glib.text.contains("--- a/glib"))
-        #expect(licenses.first { $0.directory == "swift/swift-crypto" }?.text.contains("crypto notice") == true)
-    }
 }

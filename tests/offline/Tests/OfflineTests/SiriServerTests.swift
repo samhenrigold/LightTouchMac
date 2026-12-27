@@ -1,7 +1,7 @@
-import CZlib
 import Foundation
 import Speech
 import Testing
+import zlib
 
 @testable import HelperProxy
 
@@ -361,7 +361,7 @@ extension SharedState {
                             inflater.avail_in = UInt32(size)
                             inflater.next_out = output.baseAddress
                             inflater.avail_out = UInt32(output.count)
-                            #expect(CZlib.inflate(&inflater, Z_SYNC_FLUSH) == Z_OK)
+                            #expect(zlib.inflate(&inflater, Z_SYNC_FLUSH) == Z_OK)
                             return output.count - Int(inflater.avail_out)
                         }
                     }

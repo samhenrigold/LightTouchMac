@@ -5,16 +5,7 @@
 
 import Foundation
 import Subprocess
-
-#if !os(macOS)
-    import ZipArchive
-#endif
-
-#if canImport(System)
-    import System
-#else
-    import SystemPackage
-#endif
+import System
 
 // MARK: - Diagnostics storage
 
@@ -26,44 +17,26 @@ public nonisolated enum DiagnosticsExport {
         let info = bundle.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "?"
         let build = info["CFBundleVersion"] as? String ?? "?"
-        #if os(macOS)
-            func sysctl(_ name: String) -> String? {
-                var size = 0
-                guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
-                var value = [CChar](repeating: 0, count: size)
-                guard sysctlbyname(name, &value, &size, nil, 0) == 0 else { return nil }
-                return String(decoding: value.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-            }
-            var translated: Int32 = 0
-            var size = MemoryLayout<Int32>.size
-            let rosetta = sysctlbyname("sysctl.proc_translated", &translated, &size, nil, 0) == 0 && translated == 1
-            #if arch(arm64)
-                let arch = "arm64"
-            #else
-                let arch = rosetta ? "x86_64 (Rosetta)" : "x86_64"
-            #endif
-            return """
-                Light Touch \(version) (\(build))
-                macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
-                \(arch) on \(sysctl("hw.model") ?? "?")\(sysctl("machdep.cpu.brand_string").map { ", \($0)" } ?? "")
-                """
+        func sysctl(_ name: String) -> String? {
+            var size = 0
+            guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
+            var value = [CChar](repeating: 0, count: size)
+            guard sysctlbyname(name, &value, &size, nil, 0) == 0 else { return nil }
+            return String(decoding: value.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        }
+        var translated: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        let rosetta = sysctlbyname("sysctl.proc_translated", &translated, &size, nil, 0) == 0 && translated == 1
+        #if arch(arm64)
+            let arch = "arm64"
         #else
-            #if arch(arm64)
-                let arch = "arm64"
-            #else
-                let arch = "x86_64"
-            #endif
-            #if os(Windows)
-                let osName = "Windows"
-            #else
-                let osName = "Linux"
-            #endif
-            return """
-                Light Touch \(version) (\(build))
-                \(osName) \(ProcessInfo.processInfo.operatingSystemVersionString)
-                \(arch)
-                """
+            let arch = rosetta ? "x86_64 (Rosetta)" : "x86_64"
         #endif
+        return """
+            Light Touch \(version) (\(build))
+            macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
+            \(arch) on \(sysctl("hw.model") ?? "?")\(sysctl("machdep.cpu.brand_string").map { ", \($0)" } ?? "")
+            """
     }
 
     /// The newest crash reports (.ips) of the app's own executables (Contents/MacOS: the app, its helper,
@@ -166,56 +139,29 @@ public nonisolated enum DiagnosticsExport {
             throw CocoaError(.fileReadCorruptFile)
         }
         try Task.checkCancellation()
-        #if os(Windows)
-            if fm.fileExists(atPath: destination.path) {
-                try fm.removeItem(at: destination)
-            }
-            try fm.moveItem(at: archive, to: destination)
-        #else
-            guard rename(archive.path, destination.path) == 0 else {
-                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-            }
-        #endif
+        guard rename(archive.path, destination.path) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
     }
 
     private static func runArchiver(_ executable: URL, staging: URL, archive: URL) async throws {
-        #if os(macOS)
-            // Cancelling the task stops ditto (Subprocess's teardown).
-            let result = try await Subprocess.run(
-                .path(FilePath(executable.path)),
-                arguments: ["-c", "-k", "--sequesterRsrc", "--keepParent", staging.path, archive.path],
-                output: .discarded,
-                error: .discarded
+        // Cancelling the task stops ditto (Subprocess's teardown).
+        let result = try await Subprocess.run(
+            .path(FilePath(executable.path)),
+            arguments: ["-c", "-k", "--sequesterRsrc", "--keepParent", staging.path, archive.path],
+            output: .discarded,
+            error: .discarded
+        )
+        try Task.checkCancellation()
+        guard result.terminationStatus.isSuccess else {
+            throw NSError(
+                domain: "LightTouch.Diagnostics",
+                code: 1,
+                userInfo: [
+                    NSLocalizedDescriptionKey: "Couldn’t create the diagnostics file."
+                ]
             )
-            try Task.checkCancellation()
-            guard result.terminationStatus.isSuccess else {
-                throw NSError(
-                    domain: "LightTouch.Diagnostics",
-                    code: 1,
-                    userInfo: [
-                        NSLocalizedDescriptionKey: "Couldn’t create the diagnostics file."
-                    ]
-                )
-            }
-        #else
-            let zip = try Archive(url: archive, accessMode: .create)
-            let fm = FileManager.default
-            let baseDir = staging.deletingLastPathComponent()
-            let basePath = baseDir.path.hasSuffix("/") ? baseDir.path : baseDir.path + "/"
-            if let en = fm.enumerator(at: staging, includingPropertiesForKeys: [.isRegularFileKey]) {
-                while let url = en.nextObject() as? URL {
-                    try Task.checkCancellation()
-                    let isFile = (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
-                    guard isFile else { continue }
-                    let rel =
-                        url.path.hasPrefix(basePath)
-                        ? String(url.path.dropFirst(basePath.count))
-                        : url.lastPathComponent
-                    let normalized = rel.replacingOccurrences(of: "\\", with: "/")
-                    try zip.addEntry(with: normalized, fileURL: url)
-                }
-            }
-        #endif
+        }
     }
 }
 
@@ -232,15 +178,11 @@ nonisolated extension DiagnosticsExport {
         }
         public static var current: HostIdentity {
             // gethostname, not ProcessInfo.hostName: that one resolves the name (mDNS), which asks for Local Network
-            #if os(Windows)
-                let host = ProcessInfo.processInfo.hostName
-            #else
-                var buffer = [CChar](repeating: 0, count: 256)
-                let host =
-                    gethostname(&buffer, buffer.count) == 0
-                    ? String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-                    : ""
-            #endif
+            var buffer = [CChar](repeating: 0, count: 256)
+            let host =
+                gethostname(&buffer, buffer.count) == 0
+                ? String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+                : ""
             return HostIdentity(
                 home: NSHomeDirectory(),
                 names: [NSUserName(), NSFullUserName(), host, host.replacingOccurrences(of: ".local", with: "")]

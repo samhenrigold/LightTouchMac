@@ -9,10 +9,6 @@ import Foundation
 import HostServiceClient
 import HostServiceWire
 
-#if canImport(FoundationNetworking)
-    import FoundationNetworking
-#endif
-
 /// What the install queue needs of one running device: its identity and firmware, the steps it runs on the
 /// guest, and how it tells the user about a failure. `window` is whatever window started the work (an
 /// NSWindow in the app), for a sheet.
@@ -22,12 +18,10 @@ import HostServiceWire
     var productType: String? { get }
     var iosVersion: String { get }
     var guestArch: String { get }
-    #if os(macOS)
-        /// The dropped file converted for this device (PreparedMedia.prepare with its board).
-        func prepareMedia(_ source: URL) async throws -> PreparedMedia
-        func importMedia(_ media: PreparedMedia, progress: @escaping @Sendable (Double) -> Void, willCommit: () -> Void)
-            async throws
-    #endif
+    /// The dropped file converted for this device (PreparedMedia.prepare with its board).
+    func prepareMedia(_ source: URL) async throws -> PreparedMedia
+    func importMedia(_ media: PreparedMedia, progress: @escaping @Sendable (Double) -> Void, willCommit: () -> Void)
+        async throws
     func install(_ ipa: URL, placeholderRaised: Bool, progress: @escaping @Sendable (String) -> Void) async throws
         -> String
     /// The home-screen placeholder a Legacy Store download raises at its first byte (AppInstallPipeline's).
@@ -214,87 +208,85 @@ public enum AppInstaller {
         return job
     }
 
-    #if os(macOS)
-        /// Media shares the ready queue and progress rows with app installation,
-        /// so AFC uploads cannot race installs or device lifecycle operations.
-        @discardableResult
-        public static func startMedia(
-            _ source: URL,
-            with emulator: any InstallDevice,
-            presenting window: AnyObject?
-        ) -> InstallJob {
-            let job = InstallJob(name: source.deletingPathExtension().lastPathComponent, device: emulator.instance.id)
-            // Refused before anything is read, staged or run in the guest: its helpers can't add this here.
-            let refusal = MediaSupport.refusal(
-                PreparedMedia.destination(forExtension: source.pathExtension),
-                on: emulator.mediaFirmware
-            )
-            if refusal == nil {
-                job.retry = { [weak job, weak emulator, weak window] in
-                    guard let emulator else { return }
-                    job?.dismiss()
-                    startMedia(source, with: emulator, presenting: window)
-                }
+    /// Media shares the ready queue and progress rows with app installation,
+    /// so AFC uploads cannot race installs or device lifecycle operations.
+    @discardableResult
+    public static func startMedia(
+        _ source: URL,
+        with emulator: any InstallDevice,
+        presenting window: AnyObject?
+    ) -> InstallJob {
+        let job = InstallJob(name: source.deletingPathExtension().lastPathComponent, device: emulator.instance.id)
+        // Refused before anything is read, staged or run in the guest: its helpers can't add this here.
+        let refusal = MediaSupport.refusal(
+            PreparedMedia.destination(forExtension: source.pathExtension),
+            on: emulator.mediaFirmware
+        )
+        if refusal == nil {
+            job.retry = { [weak job, weak emulator, weak window] in
+                guard let emulator else { return }
+                job?.dismiss()
+                startMedia(source, with: emulator, presenting: window)
             }
-            job.status = refusal ?? "Preparing media…"
-            jobs.append(job)
-            trackRow(job)
-            NotificationCenter.default.post(name: .ltmInstallStarted, object: job)
-            if let refusal {
-                log("install: \(job.name) refused: \(refusal)")
-                job.failed = true
-                finish(job)
-                return job
-            }
-            let readyQueue = queue(for: emulator.instance.id)
-            job.task = Task {
-                var acquired = false
-                defer {
-                    if acquired { readyQueue.release() }
-                    finish(job)
-                }
-                let scoped = source.startAccessingSecurityScopedResource()
-                defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-                do {
-                    let media = try await emulator.prepareMedia(source)
-                    defer { try? FileManager.default.removeItem(at: media.directory) }
-                    job.name = media.title
-                    job.status = readyQueue.isPaused ? "Paused" : "Waiting for other transfers…"
-                    NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
-                    try await readyQueue.acquire()
-                    acquired = true
-                    try Task.checkCancellation()
-                    job.status = "Copying media…"
-                    job.downloadProgress = 0
-                    NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
-                    try await emulator.importMedia(media) { fraction in
-                        Task { @MainActor in
-                            guard !job.isFinished, job.isCancellable else { return }
-                            job.downloadProgress = fraction
-                            job.status = "Copying media… \(Int(fraction * 100))%"
-                            NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
-                        }
-                    } willCommit: {
-                        job.isCancellable = false
-                        job.downloadProgress = nil
-                        job.status = "Adding to \(media.destination)…"
-                        NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
-                    }
-                    job.status = "Added to \(media.destination)"
-                    AppReports.used("Media.imported", reportParameters(job, ["destination": media.destination]))
-                } catch is CancellationError {
-                    // The uploader removes incomplete files. A completed staged
-                    // file is retained if the library outcome could be uncertain.
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    job.failed = true
-                    pauseIfNeeded(error, with: emulator, excluding: job)
-                    job.status = failureText(error, job, report: "Media.importFailed")
-                }
-            }
+        }
+        job.status = refusal ?? "Preparing media…"
+        jobs.append(job)
+        trackRow(job)
+        NotificationCenter.default.post(name: .ltmInstallStarted, object: job)
+        if let refusal {
+            log("install: \(job.name) refused: \(refusal)")
+            job.failed = true
+            finish(job)
             return job
         }
-    #endif
+        let readyQueue = queue(for: emulator.instance.id)
+        job.task = Task {
+            var acquired = false
+            defer {
+                if acquired { readyQueue.release() }
+                finish(job)
+            }
+            let scoped = source.startAccessingSecurityScopedResource()
+            defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+            do {
+                let media = try await emulator.prepareMedia(source)
+                defer { try? FileManager.default.removeItem(at: media.directory) }
+                job.name = media.title
+                job.status = readyQueue.isPaused ? "Paused" : "Waiting for other transfers…"
+                NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
+                try await readyQueue.acquire()
+                acquired = true
+                try Task.checkCancellation()
+                job.status = "Copying media…"
+                job.downloadProgress = 0
+                NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
+                try await emulator.importMedia(media) { fraction in
+                    Task { @MainActor in
+                        guard !job.isFinished, job.isCancellable else { return }
+                        job.downloadProgress = fraction
+                        job.status = "Copying media… \(Int(fraction * 100))%"
+                        NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
+                    }
+                } willCommit: {
+                    job.isCancellable = false
+                    job.downloadProgress = nil
+                    job.status = "Adding to \(media.destination)…"
+                    NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
+                }
+                job.status = "Added to \(media.destination)"
+                AppReports.used("Media.imported", reportParameters(job, ["destination": media.destination]))
+            } catch is CancellationError {
+                // The uploader removes incomplete files. A completed staged
+                // file is retained if the library outcome could be uncertain.
+            } catch {
+                guard !Task.isCancelled else { return }
+                job.failed = true
+                pauseIfNeeded(error, with: emulator, excluding: job)
+                job.status = failureText(error, job, report: "Media.importFailed")
+            }
+        }
+        return job
+    }
 
     /// A failed job's row text, with the whole error in app.log first: the row's words alone
     /// ("isn't in the correct format") left diagnostics with nothing to go on. A decoding error

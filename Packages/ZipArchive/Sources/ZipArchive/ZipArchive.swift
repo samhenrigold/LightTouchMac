@@ -1,13 +1,7 @@
 import Foundation
+import zlib
 
-#if canImport(zlib)
-    import zlib
-#else
-    import CZipZlib
-#endif
-
-/// Unified cross-platform ZIP / ZIP64 archive reader and writer backed by zlib
-/// across macOS, Linux, and Windows.
+/// A ZIP / ZIP64 archive reader and writer on zlib.
 public typealias Entry = Archive.Entry
 
 public final class Archive: Sequence, @unchecked Sendable {
@@ -435,11 +429,7 @@ public final class Archive: Sequence, @unchecked Sendable {
 
 @inline(__always)
 private func zipCRC32(_ crc: uLong, _ ptr: UnsafePointer<Bytef>?, _ len: uInt) -> uLong {
-    #if canImport(zlib)
-        return zlib.crc32(crc, ptr, len)
-    #else
-        return CZipZlib.crc32(crc, ptr, len)
-    #endif
+    return zlib.crc32(crc, ptr, len)
 }
 
 extension Data {
@@ -485,67 +475,4 @@ extension Data {
         return out
     }
 
-    /// Inflates a raw DEFLATE stream (no zlib header/trailer), e.g. Apple CgBI PNG IDAT data.
-    public func rawInflated() throws -> Data {
-        var stream = z_stream()
-        guard inflateInit2_(&stream, -MAX_WBITS, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else {
-            throw Archive.ArchiveError.ioError
-        }
-        defer { inflateEnd(&stream) }
-        var out = Data()
-        var chunk = [UInt8](repeating: 0, count: 65536)
-        try withUnsafeBytes { inRaw in
-            stream.next_in = UnsafeMutablePointer(mutating: inRaw.bindMemory(to: Bytef.self).baseAddress)
-            stream.avail_in = uInt(count)
-            var status: Int32 = Z_OK
-            while status != Z_STREAM_END {
-                chunk.withUnsafeMutableBufferPointer { outBuf in
-                    stream.next_out = outBuf.baseAddress
-                    stream.avail_out = uInt(outBuf.count)
-                    status = inflate(&stream, Z_NO_FLUSH)
-                    let produced = outBuf.count - Int(stream.avail_out)
-                    if produced > 0 { out.append(outBuf.baseAddress!, count: produced) }
-                }
-                if status == Z_BUF_ERROR && stream.avail_in == 0 { break }
-                if status != Z_OK && status != Z_STREAM_END && status != Z_BUF_ERROR {
-                    throw Archive.ArchiveError.ioError
-                }
-            }
-        }
-        return out
-    }
-
-    /// Standard zlib-wrapped DEFLATE stream (with zlib header and Adler-32 trailer), e.g. standard PNG IDAT data.
-    public func zlibDeflated() throws -> Data {
-        var stream = z_stream()
-        guard
-            deflateInit2_(
-                &stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, MAX_WBITS, 8, Z_DEFAULT_STRATEGY,
-                ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)
-            ) == Z_OK
-        else {
-            throw Archive.ArchiveError.ioError
-        }
-        defer { deflateEnd(&stream) }
-        var out = Data()
-        var chunk = [UInt8](repeating: 0, count: 65536)
-        try withUnsafeBytes { inRaw in
-            stream.next_in = UnsafeMutablePointer(mutating: inRaw.bindMemory(to: Bytef.self).baseAddress)
-            stream.avail_in = uInt(count)
-            var status: Int32 = Z_OK
-            while status != Z_STREAM_END {
-                chunk.withUnsafeMutableBufferPointer { outBuf in
-                    stream.next_out = outBuf.baseAddress
-                    stream.avail_out = uInt(outBuf.count)
-                    status = deflate(&stream, Z_FINISH)
-                    let produced = outBuf.count - Int(stream.avail_out)
-                    if produced > 0 { out.append(outBuf.baseAddress!, count: produced) }
-                }
-                if status != Z_OK && status != Z_STREAM_END && status != Z_BUF_ERROR {
-                    throw Archive.ArchiveError.ioError
-                }
-            }
-        }
-        return out
-    }
 }

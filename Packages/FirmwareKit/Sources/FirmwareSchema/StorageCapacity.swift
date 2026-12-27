@@ -9,12 +9,8 @@ public enum StorageCapacity {
     nonisolated public static func available(at directory: URL) throws -> Int64 {
         try available(
             important: {
-                #if os(macOS)
-                    try? directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-                        .volumeAvailableCapacityForImportantUsage
-                #else
-                    nil
-                #endif
+                try? directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+                    .volumeAvailableCapacityForImportantUsage
             },
             physical: {
                 let values = try FileManager.default.attributesOfFileSystem(forPath: directory.path)
