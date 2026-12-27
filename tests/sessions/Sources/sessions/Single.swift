@@ -399,15 +399,13 @@ func single(_ args: SingleCheck) -> Never {
             },
             "\(d): Cydia refreshed its sources (\(lists.filter { $0.hasSuffix("_Packages") }.joined(separator: ", ")))"
         )
-        if base.board != "k48ap" {
-            let package = cydia.string("package") ?? ""
-            r.check(
-                (cydia.string("packageStatus") ?? "").hasPrefix("install ok installed") && cydia.string("ran") == "42",
-                "\(d): Cydia installs \(package) from Cydia/Telesphoreo"
-                    + (args.network ? "" : " (local)")
-                    + " (\((cydia["taps"] as? [String] ?? []).joined(separator: ", "))) and it runs: 6*7 = \(cydia.string("ran") ?? "")"
-            )
-        }
+        let package = cydia.string("package") ?? ""
+        r.check(
+            (cydia.string("packageStatus") ?? "").hasPrefix("install ok installed") && cydia.string("ran") == "42",
+            "\(d): Cydia installs \(package) from Cydia/Telesphoreo"
+                + (args.network ? "" : " (local)")
+                + " (\((cydia["taps"] as? [String] ?? []).joined(separator: ", "))) and it runs: 6*7 = \(cydia.string("ran") ?? "")"
+        )
         if (3...6).contains(base.major) {  // Substrate where FirmwareKit's jailbreak installs it
             let ms = events.one("substrate", ["device": d])
             let loaded = ms["loaded"] as? [String] ?? []

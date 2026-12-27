@@ -1659,7 +1659,7 @@ nonisolated enum CydiaSources {
 /// Cydia on a jailbroken device: in SpringBoard's icon state, then launched through the guest agent and frontmost,
 /// and Home again. With `proxyCA` (the web proxy on, as the app turns it on: this CA trusted through the agent first)
 /// Cydia is online: its front page comes through the proxy (the CLI reads the proxy's trace), it refreshes its sources
-/// (the lists in its cache), and on a phone it installs a small package from Cydia's own repository through its own
+/// (the lists in its cache), and it installs a small package from Cydia's own repository through its own
 /// pages, which then runs. Emits `cydia`.
 @MainActor func cydia(_ d: Device, proxyCA: Data? = nil, itpack: String? = nil, network: Bool = false) async {
     // Online, bc from Cydia/Telesphoreo; else the fixture's package (CydiaFixture).
@@ -1667,6 +1667,22 @@ nonisolated enum CydiaSources {
     let command = network ? ["/bin/sh", "-c", "echo 6*7 | /usr/bin/bc"] : CydiaFixture.command
     let id = "com.saurik.Cydia"
     var event: [String: Any] = ["device": d.name]
+    // The original iPad's panel lies on its side: its screenshot is turned upright to be read, and a tap turned back.
+    let sideways = d.profile == .k48
+    func labels(_ shot: String) -> [(text: String, x: Double, y: Double)] {
+        guard sideways else { return CydiaSources.labels(shot) }
+        let upright = shot.replacingOccurrences(of: ".png", with: "-upright.png")
+        let turn = Process()
+        turn.executableURL = URL(fileURLWithPath: "/usr/bin/sips")
+        turn.arguments = ["-r", "90", shot, "--out", upright]
+        turn.standardOutput = FileHandle.nullDevice
+        guard (try? turn.run()) != nil else { return [] }
+        turn.waitUntilExit()
+        return CydiaSources.labels(upright)
+    }
+    func tap(_ x: Double, _ y: Double) async {
+        await sideways ? d.tap(y, 1 - x) : d.tap(x, y)
+    }
     do { event["onHome"] = try await d.services.homeScreenOrder().contains(id) } catch {
         event["homeError"] = "\(error)"
     }
@@ -1709,7 +1725,7 @@ nonisolated enum CydiaSources {
             event["frontmost\(i + 1)"] = (try? await agent.frontmost())?.bundleID ?? ""
         }
         if proxyCA != nil {
-            // Cydia's refresh: its first launch's own, else (a phone) Changes, then Refresh, as a user asks for one.
+            // Cydia's refresh: its first launch's own, else Changes, then Refresh, as a user asks for one.
             // Done when each source (its cache's sources.list, which /etc/apt/sources.list.d/cydia.list links to)
             // has a Packages list in its cache.
             let cache = "/var/mobile/Library/Caches/com.saurik.Cydia"
@@ -1722,10 +1738,10 @@ nonisolated enum CydiaSources {
                 }) {
                     break
                 }
-                if n == 6 || n == 7, d.profile != .k48, let shot = d.screenshot("cydia-refresh-\(n)") {
+                if n == 6 || n == 7, let shot = d.screenshot("cydia-refresh-\(n)") {
                     let label = n == 6 ? "Changes" : "Refresh"
-                    if let at = SetupPhone.labels(shot)[label] {
-                        await d.tap(at.x, at.y)
+                    if let at = labels(shot).first(where: { $0.text == label }) {
+                        await tap(at.x, at.y)
                         asked.append(label)
                     }
                 }
@@ -1737,57 +1753,54 @@ nonisolated enum CydiaSources {
             if let path = d.screenshot("cydia-refreshed") { event["shotRefreshed"] = path }
             event["sources"] = await run(["/bin/cat", cache + "/sources.list"])
             // A package installed the way a user does it: Cydia's page for it (no dependencies, Cydia/Telesphoreo),
-            // Install, Confirm (each button found by Vision on a screenshot), then it runs. The phones' portrait
-            // Cydia only; the iPad's turns with SpringBoard.
-            if d.profile != .k48 {
-                event["package"] = package
-                event["open"] = await run(["/usr/bin/uiopen", "cydia://package/\(package)"])
-                var taps: [String] = []
-                for (n, label) in ["Install", "Confirm"].enumerated() {
-                    for _ in 0..<12 {
-                        try? await Task.sleep(for: .seconds(5))
-                        guard let shot = d.screenshot("cydia-install-\(n)") else { continue }
-                        let labels = CydiaSources.labels(shot)
-                        // After its first refresh Cydia offers the bootstrap's essential upgrades; a user can
-                        // put them off.
-                        if let later = labels.first(where: { $0.text.hasPrefix("Ignore") }) {
-                            await d.tap(later.x, later.y)
-                            taps.append("Ignore")
-                            continue
-                        }
-                        // The navigation bar's button, right of a title of the same word ("Confirm").
-                        guard let at = labels.filter({ $0.text == label }).max(by: { $0.x < $1.x }) else { continue }
-                        await d.tap(at.x, at.y)
-                        taps.append(label)
-                        break
-                    }
-                }
-                event["taps"] = taps
-                var status = ""
-                for _ in 0..<36 where !status.hasPrefix("install ok installed") {
+            // Install, Confirm (each button found by Vision on a screenshot), then it runs.
+            event["package"] = package
+            event["open"] = await run(["/usr/bin/uiopen", "cydia://package/\(package)"])
+            var taps: [String] = []
+            for (n, label) in ["Install", "Confirm"].enumerated() {
+                for _ in 0..<12 {
                     try? await Task.sleep(for: .seconds(5))
-                    status = await run(["/usr/bin/dpkg-query", "-W", "-f", "${Status}", package])
-                }
-                event["packageStatus"] = status
-                // Cydia finishes after dpkg (its online progress page's "Return to Cydia", else the bar's Close, then
-                // a reload that writes its metadata); Home before that suspends it holding the metadata's lock, and
-                // iOS kills it (0xdead10cc).
-                for _ in 0..<24 {
-                    guard let shot = d.screenshot("cydia-return") else { break }
-                    let labels = CydiaSources.labels(shot)
-                    if let back = labels.first(where: { $0.text.hasPrefix("Return to") || $0.text == "Close" }) {
-                        await d.tap(back.x, back.y)
-                        taps.append(back.text)
-                        try? await Task.sleep(for: .seconds(10))
-                        break
+                    guard let shot = d.screenshot("cydia-install-\(n)") else { continue }
+                    let labels = labels(shot)
+                    // After its first refresh Cydia offers the bootstrap's essential upgrades; a user can
+                    // put them off.
+                    if let later = labels.first(where: { $0.text.hasPrefix("Ignore") }) {
+                        await tap(later.x, later.y)
+                        taps.append("Ignore")
+                        continue
                     }
-                    try? await Task.sleep(for: .seconds(5))
+                    // The navigation bar's button, right of a title of the same word ("Confirm").
+                    guard let at = labels.filter({ $0.text == label }).max(by: { $0.x < $1.x }) else { continue }
+                    await tap(at.x, at.y)
+                    taps.append(label)
+                    break
                 }
-                event["taps"] = taps
-                if let path = d.screenshot("cydia-installed") { event["shotInstalled"] = path }
-                event["ran"] = (await run(command))
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
             }
+            event["taps"] = taps
+            var status = ""
+            for _ in 0..<36 where !status.hasPrefix("install ok installed") {
+                try? await Task.sleep(for: .seconds(5))
+                status = await run(["/usr/bin/dpkg-query", "-W", "-f", "${Status}", package])
+            }
+            event["packageStatus"] = status
+            // Cydia finishes after dpkg (its online progress page's "Return to Cydia", else the bar's Close, then
+            // a reload that writes its metadata); Home before that suspends it holding the metadata's lock, and
+            // iOS kills it (0xdead10cc).
+            for _ in 0..<24 {
+                guard let shot = d.screenshot("cydia-return") else { break }
+                let labels = labels(shot)
+                if let back = labels.first(where: { $0.text.hasPrefix("Return to") || $0.text == "Close" }) {
+                    await tap(back.x, back.y)
+                    taps.append(back.text)
+                    try? await Task.sleep(for: .seconds(10))
+                    break
+                }
+                try? await Task.sleep(for: .seconds(5))
+            }
+            event["taps"] = taps
+            if let path = d.screenshot("cydia-installed") { event["shotInstalled"] = path }
+            event["ran"] = (await run(command))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
         }
     } else {
         event["launchError"] = "no guest agent"
