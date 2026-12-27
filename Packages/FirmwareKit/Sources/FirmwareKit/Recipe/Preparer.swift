@@ -153,13 +153,16 @@ public enum Preparer {
         var exited: Bool
         var exitCode: Int32
         var marker: Bool
+        /// The Home screen came up (`powerdownAtHome`).
+        var home: Bool
         var seconds: Double
     }
 
     static func esc(_ p: URL) -> String { p.path.replacingOccurrences(of: ",", with: ",,") }
 
     /// One `LightTouchDevice` oneshot boot of `argv` (which routes -serial to `serial`). `powerdown`: the guest is asked
-    /// to shut down `delay` s after the serial log shows `marker`, and the boot ends at its halt. `during` runs on its own
+    /// to shut down `delay` s after the serial log shows `marker` (`powerdownAtHome`: or once the guest agent has SpringBoard's answer), and the boot
+    /// ends at its halt. `during` runs on its own
     /// thread once the helper is started (the iPod keybag's gdbstub handoff); if it throws, the helper is stopped
     /// and the error rethrown. `grants`: what argv opens outside `work`, by role, for a sandboxed helper.
     static func oneshot(
@@ -170,6 +173,7 @@ public enum Preparer {
         stop: String?,
         stopPattern: String? = nil,
         powerdown: (marker: String, delay: Double)? = nil,
+        powerdownAtHome: Bool = false,
         timeout: Double,
         work: URL,
         grants: [SandboxExtension.Grant],
@@ -186,6 +190,7 @@ public enum Preparer {
         if let powerdown {
             config["powerdownMarker"] = powerdown.marker
             config["powerdownDelay"] = powerdown.delay
+            config["powerdownAtHome"] = powerdownAtHome
         }
         let cfg = work.appendingPathComponent("oneshot.json")
         try JSONSerialization.data(withJSONObject: config).write(to: cfg)
