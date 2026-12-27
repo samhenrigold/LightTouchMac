@@ -413,7 +413,8 @@ import os
     @Test func jailbreakWorksOn1xAndWhereTheSandboxPatchResolves() throws {
         let catalog = try FirmwareCatalog.load(from: LibraryFixtures.shippedCatalog)
         for (id, works) in [
-            ("m68ap-1A543a", true), ("n45ap-4B1", true), ("n72ap-5F138", false), ("n90ap-8C148", true)
+            ("m68ap-1A543a", true), ("n45ap-4B1", true), ("n72ap-5F138", false), ("n90ap-8C148", true),
+            ("n72ap-8C148", true)
         ] {
             #expect(FirmwareJobs.jailbreakWorks(try #require(catalog.entry(id: id))) == works, "\(id)")
         }

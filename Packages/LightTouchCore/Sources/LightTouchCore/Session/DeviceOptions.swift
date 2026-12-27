@@ -1,5 +1,5 @@
-// The device's options outside the machine's controls: Attach to Local Network and the debug port (per device,
-// DeviceSettings), and the boot arguments Settings ▸ verbose boot and kernel console add (app-wide, UserDefaults).
+// The device's options outside the machine's controls: Attach to Local Network, the microphone and the debug port (per
+// device, DeviceSettings), and the boot arguments Settings ▸ verbose boot and kernel console add (app-wide, UserDefaults).
 
 import DeviceRuntime
 import Foundation
@@ -34,6 +34,21 @@ import Observation
         if enabled { requestLocalNetworkAccess() }
         link()?.send(.netLocalNetwork(enabled))
     }
+
+    /// Whether the guest may record from the Mac's default input, per device (DeviceSettings.microphone). The helper
+    /// opens it only while the guest records, and macOS asks the first time. On unless the device needs a headset for
+    /// it, which takes the sound away from the speaker.
+    public var microphoneEnabled: Bool { settings.value.microphone ?? (microphone == .builtIn) }
+    public func toggleMicrophone() {
+        let enabled = !microphoneEnabled
+        settings.change { $0.microphone = enabled }
+        link()?.send(.microphone(enabled))
+    }
+    /// Each boot starts with it off (qemu_ios_ui_microphone).
+    public func applyMicrophone() {
+        if microphoneEnabled { link()?.send(.microphone(true)) }
+    }
+    private var microphone: Board.Microphone { Board(rawValue: board)?.microphone ?? .none }
 
     /// Debug port, per device (DeviceSettings.debugPort), off by default; read at each start. QEMU's gdbstub on a
     /// Unix socket only this user reaches, `debugSocket` while this boot has one (qemu-ios docs/guest-debug.md).

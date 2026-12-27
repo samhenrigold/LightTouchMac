@@ -89,6 +89,7 @@ enum WindowRestorationPolicy { static func configure(_ window: NSWindow) {} }
     func shake() { shakeGeneration &+= 1 }
     func setTilt(angle: CGFloat, pitch: CGFloat) { attitude = (angle, pitch) }
     func pressHome() { homeCount += 1 }
+    func pressHome(down: Bool) { log.append("home \(down ? "v" : "^")") }
     /// The user's touches and keys on the screen (what lets a device's copy reach the Mac's pasteboard).
     var interactions = 0
     func userInteracted() { interactions += 1 }

@@ -38,8 +38,8 @@ public enum SourceFetch {
                     if let bytes = alternative.bytes, bytes != size {
                         throw FirmwareError(.shaMismatch, "\(size) bytes, not \(bytes)")
                     }
-                    let got = try Preparer.digest(file, Insecure.SHA1())
-                    guard got == want else { throw FirmwareError(.shaMismatch, "SHA-1 \(got), not \(want)") }
+                    let got = try Preparer.checksum(file, like: want)
+                    guard got == want else { throw FirmwareError(.shaMismatch, "checksum \(got), not \(want)") }
                     try? FileManager.default.removeItem(at: out)
                     try FileManager.default.moveItem(at: file, to: out)
                 }

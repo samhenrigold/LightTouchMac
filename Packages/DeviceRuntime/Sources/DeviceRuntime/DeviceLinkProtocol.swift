@@ -66,6 +66,9 @@ nonisolated public enum LinkCommand: Codable, Sendable, Equatable {
     case netRestrict(Bool)
     /// qemu_ios_ui_net_lan on every user netdev (wifi0, an iPhone's cell0): allow (true) or refuse the guest's traffic to the Mac's local networks.
     case netLocalNetwork(Bool)
+    /// qemu_ios_ui_microphone (API 2.7): whether the guest may record from the Mac's default input, which is open only
+    /// while it records; off until the first one. On an iPod whose microphone is a headset's, plugs one in or out.
+    case microphone(Bool)
     /// Whether the app shows this device's screen (its window on screen: not occluded, minimized or hidden).
     /// Hidden, or with the guest's display asleep, the helper publishes frames at a few Hz and lets the Mac
     /// idle-sleep; shown again, the next frame goes at once. Until the first one, shown.

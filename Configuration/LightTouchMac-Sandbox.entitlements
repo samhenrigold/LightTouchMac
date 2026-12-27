@@ -4,8 +4,11 @@
 <!-- The app with sandboxed helpers (LTM_HELPER_SANDBOX = YES): the device helper's app group and the services' (the
      usbmuxd sockets), so the app makes the groups' containers and the sockets in them as its own (HostRuntime
      HelperSandbox, ServicesSandbox). Location as ENABLE_RESOURCE_ACCESS_LOCATION
-     gives the app without this file. The app itself is not sandboxed. -->
+     gives the app without this file, and audio input as ENABLE_RESOURCE_ACCESS_AUDIO_INPUT does: macOS asks about the
+     microphone, which the device helper opens, in the app's name. The app itself is not sandboxed. -->
 <dict>
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
     <key>com.apple.security.personal-information.location</key>
     <true/>
     <key>com.apple.security.application-groups</key>

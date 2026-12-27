@@ -21,12 +21,10 @@ public nonisolated struct FirmwareCatalog: Codable, Sendable {
     }
 
     public struct Entry: Codable, Sendable, Identifiable, Equatable {
-        /// `untested`: enumerated from Apple's list with public keys, never run through the pipeline.
         public enum Status: String, Codable, Sendable {
-            case available, experimental
+            case available
             case comingSoon = "coming_soon"
             case userIPSW = "user_ipsw"
-            case untested
         }
 
         public typealias Source = FirmwareWire.Entry.Source

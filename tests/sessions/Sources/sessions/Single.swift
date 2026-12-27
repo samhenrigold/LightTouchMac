@@ -78,6 +78,7 @@ func single(_ args: SingleCheck) -> Never {
     }
     if args.skipSetup { single["skipSetup"] = true }
     if args.jailbreak { single["jailbreak"] = true }
+    if base.board == "n72ap" && base.major == 3 { single["firstLaunch"] = "com.apple.mobileipod-AudioPlayer" }
     if args.network { single["network"] = true }
     if let panel = args.panel { single["panel"] = panel }
     if args.angle { single["angle"] = true }
@@ -268,7 +269,8 @@ func single(_ args: SingleCheck) -> Never {
         // afc2 at the container's path on a jailbroken base.
         let files = events.one("appFiles", ["device": d])
         let steps = ["listed", "same", "renamed", "folder", "deleted"]
-        let inside = files.bool("agent") ? ["agentRead", "agentRenamed", "agentDeleted"] : []
+        // The agent finds the container in installd's own list, which iOS 8 no longer keeps where it looks.
+        let inside = files.bool("agent") && base.major < 8 ? ["agentRead", "agentRenamed", "agentDeleted"] : []
         let failed = (steps + inside + (args.jailbreak ? ["afc2"] : [])).filter { !files.bool($0) }
         // From 5.0 installd makes Documents in every container it populates; a container without one is an
         // install that failed part-way (issue 23: no protection classes on the data volume).
@@ -276,7 +278,8 @@ func single(_ args: SingleCheck) -> Never {
         r.check(
             !files.has("error") && failed.isEmpty && !documentsMissing,
             "\(d): Files edits the app's container (\((files["top"] as? [String] ?? []).joined(separator: ", ")))"
-                + (files.bool("agent") ? ", the app reads the changes" : ", no guest agent")
+                + (!inside.isEmpty
+                    ? ", the app reads the changes" : files.bool("agent") ? "" : ", no guest agent")
                 + (files.bool("madeDocuments") ? ", Documents made" : "")
                 + (failed.isEmpty ? "" : "; failed: \(failed.joined(separator: ", "))")
                 + (files.string("error").map { ": \($0)" } ?? "")
@@ -350,6 +353,15 @@ func single(_ args: SingleCheck) -> Never {
             "\(d): both boots reached Home, activation and identity"
         )
     }
+    for e in events.find("firstLaunch", ["device": d]) {
+        let (app, fronts) = (e.string("app") ?? "", e["fronts"] as? [String] ?? [])
+        r.check(
+            fronts.last == app,
+            "\(d): \(app) is still in front 10 s after its first launch"
+                + (e.string("error").map { ": \($0)" } ?? "")
+                + (fronts.last == app ? "" : " (\(fronts.joined(separator: ", ")))")
+        )
+    }
     if args.jailbreak {
         let afc2 = events.one("afc2", ["device": d])
         let top = Set(afc2["top"] as? [String] ?? [])
@@ -369,6 +381,10 @@ func single(_ args: SingleCheck) -> Never {
             cydia.bool("onHome"),
             "\(d): Cydia on the Home screen" + (cydia.string("homeError").map { ": \($0)" } ?? "")
         )
+        if base.major >= 4 {  // where the jailbreak is offered (FirmwareJobs.jailbreakWorks)
+            let safari = cydia.string("safari") ?? ""
+            r.check(safari == "com.apple.mobilesafari", "\(d): Safari opens on a jailbroken device (\(safari))")
+        }
         let fronts = (1...3).map { cydia.string("frontmost\($0)") ?? "" }
         r.check(
             fronts.allSatisfy { $0 == "com.saurik.Cydia" },
@@ -393,15 +409,13 @@ func single(_ args: SingleCheck) -> Never {
             },
             "\(d): Cydia refreshed its sources (\(lists.filter { $0.hasSuffix("_Packages") }.joined(separator: ", ")))"
         )
-        if base.board != "k48ap" {
-            let package = cydia.string("package") ?? ""
-            r.check(
-                (cydia.string("packageStatus") ?? "").hasPrefix("install ok installed") && cydia.string("ran") == "42",
-                "\(d): Cydia installs \(package) from Cydia/Telesphoreo"
-                    + (args.network ? "" : " (local)")
-                    + " (\((cydia["taps"] as? [String] ?? []).joined(separator: ", "))) and it runs: 6*7 = \(cydia.string("ran") ?? "")"
-            )
-        }
+        let package = cydia.string("package") ?? ""
+        r.check(
+            (cydia.string("packageStatus") ?? "").hasPrefix("install ok installed") && cydia.string("ran") == "42",
+            "\(d): Cydia installs \(package) from Cydia/Telesphoreo"
+                + (args.network ? "" : " (local)")
+                + " (\((cydia["taps"] as? [String] ?? []).joined(separator: ", "))) and it runs: 6*7 = \(cydia.string("ran") ?? "")"
+        )
         if (3...6).contains(base.major) {  // Substrate where FirmwareKit's jailbreak installs it
             let ms = events.one("substrate", ["device": d])
             let loaded = ms["loaded"] as? [String] ?? []
@@ -558,10 +572,18 @@ func single(_ args: SingleCheck) -> Never {
     // A report counts if the base didn't carry it, whatever its age (GuestFaults.crashedProcesses(listed:base:)).
     let listed = listings.filter { !$0.has("error") }
     let baseRead = listed.allSatisfy { $0.has("base") }
+    let copies = work.appendingPathComponent(d)
+    let housekeeping = { (path: String) in
+        (1...3).contains {
+            FileManager.default.contents(
+                atPath: copies.appendingPathComponent("crash-\($0)/\((path as NSString).lastPathComponent)").path
+            ).map(GuestFaults.isIdleJetsam) == true
+        }
+    }
     let crashed = Set(
         listed.flatMap {
             GuestFaults.crashedProcesses(
-                listed: ($0["ages"] as? [String: Double] ?? [:]).keys,
+                listed: ($0["ages"] as? [String: Double] ?? [:]).keys.filter { !housekeeping($0) },
                 base: $0["base"] as? [String] ?? []
             )
         }

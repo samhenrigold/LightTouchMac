@@ -34,11 +34,9 @@ public protocol ForegroundHost: AnyObject {
 
     /// The guest's front app; the window's subtitle while it runs.
     public private(set) var appName: String?
-    /// Set when this boot shows Setup (5.x, Setup not yet done on this overlay): the watch feeds it frontmost and,
-    /// once Setup is over, writes the overlay's mark and, with `liftsRestrict`, lifts slirp's restrict in place.
-    @ObservationIgnored public var setupGate: BootRecipe.SetupNetworkGate?
-    /// This boot came up with slirp restrict=on until Setup is over.
-    @ObservationIgnored public var liftsRestrict = true
+    /// Set when this boot shows Setup (iOS 5 on, Setup not yet done on this overlay): the watch feeds it frontmost and
+    /// writes the overlay's mark once Setup is over.
+    @ObservationIgnored public var setupGate: BootRecipe.SetupGate?
     /// Between polls (shorter in tests).
     @ObservationIgnored var interval: Duration = .seconds(3)
 
@@ -74,17 +72,11 @@ public protocol ForegroundHost: AnyObject {
                         try Task.checkCancellation()
                         guard generation == host.bootScope.generation else { return }
                         appName = fg?.name
-                        // Setup over (unlocked, purplebuddy gone): open networking once, in
-                        // place -- the Wi-Fi association and DHCP lease stay (no reboot, no re-join).
-                        if var gate = setupGate, let link = host.helperLink {
+                        // Setup over: unlocked, purplebuddy gone.
+                        if var gate = setupGate {
                             if gate.observe(bundleID: fg?.bundleID, name: fg?.name) {
                                 setupGate = nil
-                                if liftsRestrict {
-                                    link.send(.netRestrict(false))
-                                    logEvent("networking: Setup finished, lifting slirp restrict on wifi0")
-                                } else {
-                                    logEvent("boot: Setup finished")
-                                }
+                                logEvent("boot: Setup finished")
                                 try? Data().write(to: BootRecipe.setupDoneMark(overlay: host.overlay))
                                 host.setupFinished(generation: generation)
                             } else {

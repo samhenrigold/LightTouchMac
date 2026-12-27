@@ -183,6 +183,11 @@ final class Qemu: @unchecked Sendable {
         (@convention(c) (UnsafePointer<CChar>, Bool) -> Void).self
     )
     lazy var netLAN = optionalSym("qemu_ios_ui_net_lan", (@convention(c) (UnsafePointer<CChar>, Bool) -> Void).self)
+    lazy var microphone = optionalSym("qemu_ios_ui_microphone", (@convention(c) (Bool) -> Void).self)  // API 2.7
+    lazy var speexDecode = optionalSym(
+        "qemu_ios_speex_decode",
+        (@convention(c) (Int32, UnsafePointer<UInt8>?, Int32, UnsafeMutablePointer<Int16>, Int32) -> Int32).self
+    )  // API 2.8
     lazy var snapshotSave2 = sym("qemu_ios_snapshot_save2", (@convention(c) (UnsafePointer<CChar>) -> Void).self)
     lazy var snapshotStatus = sym(
         "qemu_ios_snapshot_status",

@@ -279,23 +279,8 @@ final class K48Board: Board {
                 throw FirmwareError(.unsupported, "\(c.e.id): the IPSW names no KernelCache")
             }
             let raw = try c.ipsw.read(kc)
-            // A jailbroken iBoot-chain device boots a sandbox-patched kernelcache: patch the plaintext and put it back
-            // in the IMG3 iBoot loads, re-encrypted with the component's key so iBoot decrypts it as it does the stock
-            // one. Unresolved kernels keep the stock kernelcache; bootFiles' sandbox-patch fit records it.
-            if c.cydia != nil {
-                let k = try c.e.key(forPath: kc)
-                if let ivHex = k.iv, let iv = Data(hex: ivHex), let key = Data(hex: k.key),
-                    let plain = try? Data(contentsOf: c.decFile("kernelcache.mach")),
-                    let patched = try? SandboxPatch.rewrapKernelcache(
-                        original: raw, plaintextKernel: [UInt8](plain), iv: iv, key: key)
-                {
-                    c.log(
-                        "[sandbox] kernelcache re-wrapped with sb_evaluate patched at 0x\(String(patched.found.address, radix: 16))"
-                    )
-                    kernelcacheImg3 = patched.img3
-                }
-            }
-            kernelcacheImg3 = kernelcacheImg3 ?? raw
+            kernelcacheImg3 =
+                try c.cydia == nil ? raw : SandboxPatch.jailbrokenKernelcache(c, member: kc, raw: raw) ?? raw
         }
         var options = systemOptions
         options.cydia = c.cydia

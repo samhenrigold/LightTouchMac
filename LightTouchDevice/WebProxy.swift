@@ -23,7 +23,8 @@
 //          (a 128 MiB per-device URLCache beside CONFIG).
 // off      Pass-through while the guest switches its proxy off: CONNECT is a raw
 //          tunnel (the origin's own certificate), HTTP forwarded.
-// The location answer (origin-form /clls/wloc) is served in every mode.
+// Served in every mode, to a guest that asks this address itself: the location answer (/clls/wloc) and the asset
+// catalogs (/assets/, AssetServer). No mode lets a guest fetch a software update.
 
 import DeviceRuntime
 import Foundation
@@ -45,7 +46,7 @@ final class WebProxy: @unchecked Sendable {
     /// One archive fetch at a time, a second apart, none while the archive asked us to wait.
     private let archiveGate = NSLock()
     private var archiveNext = Date.distantPast, cooldownUntil = Date.distantPast
-    /// Follows wifi0's slirp restrict (5.x Setup runs offline, smoke #54): the image's PAC routes every
+    /// Follows wifi0's slirp restrict: the image's PAC routes every
     /// public host here, and slirp's restrict lets guestfwd traffic through, so while this is set each
     /// connection is closed without a byte. Any reply, even a 503, answers iOS's captive-network probe
     /// and Setup shows a "Log In" sheet; a dead proxy reads as no internet, as a real unit offline.
@@ -174,16 +175,7 @@ final class WebProxy: @unchecked Sendable {
     /// Serves each connection QEMU passes over `fd` (guestfwd fdpass:, a sandboxed helper's: no socket path), at most
     /// 48 at once as listen(socket:)'s.
     func serve(passedOver fd: Int32) {
-        let limit = ConnectionLimit(capacity: 48)
-        let thread = Thread {
-            while true {
-                let (ok, _, connection) = BridgeSocket.receive(fd)
-                guard ok else { return }
-                if connection >= 0 { limit.start(connection) { self.serve($0) } }
-            }
-        }
-        thread.name = "web-proxy"
-        thread.start()
+        ConnectionLimit(capacity: 48).serve(passedOver: fd, name: "web-proxy") { self.serve($0) }
     }
 
     /// One thread accepting on `fd`, one more per connection (with `limit`, only as many as it admits; with `peer`, only
@@ -270,7 +262,7 @@ final class WebProxy: @unchecked Sendable {
     private func handle(_ guest: Guest, mode: Mode) throws {
         var tunnel: String?
         while true {
-            let (method, target, headers) = try readHead(guest)
+            let (method, target, headers) = try Self.readHead(guest)
             if Self.trace {
                 writeStandardError("web-proxy: \(method) \(tunnel.map { "https://" + $0 } ?? "")\(target)\n")
             }
@@ -298,10 +290,15 @@ final class WebProxy: @unchecked Sendable {
                 return
             }
             // iOS 3.2's locationd, pointed straight at the proxy's address, sends an origin-form request;
-            // it is answered in every mode (location is not browsing, and the guest's preference is baked).
-            let localLocation = tunnel == nil && target == "/clls/wloc"
+            // it is answered in every mode (location is not browsing, and the guest's preference is baked). So is
+            // mobileassetd's, whose server is this proxy (AssetServer).
+            let local =
+                tunnel != nil
+                ? nil
+                : target == "/clls/wloc"
+                    ? "http://iphone-services.apple.com/clls/wloc" : WebProxyAdapters.assetCatalog(target: target)
             var url = target
-            if case .archive = mode, !localLocation, method != "GET", method != "HEAD" {
+            if case .archive = mode, local == nil, method != "GET", method != "HEAD" {
                 throw Reply(405, "Archive browsing supports HTTP GET and HEAD")
             }
             if let tunnel {
@@ -309,12 +306,16 @@ final class WebProxy: @unchecked Sendable {
                 url = "https://\(tunnel)\(target)"
             }
             guard method.allSatisfy({ $0.isASCII && $0.isUppercase }) else { throw Reply(400, "Invalid method") }
-            if localLocation { url = "http://iphone-services.apple.com/clls/wloc" }
-            guard tunnel != nil || url.hasPrefix("http://") else {
+            if let local { url = local }
+            guard tunnel != nil || local != nil || url.hasPrefix("http://") else {
                 throw Reply(400, "An absolute HTTP URL is required")
             }
             guard let components = URLComponents(string: url), let host = components.host, components.url != nil else {
                 throw Reply(400, "Invalid URL")
+            }
+            // An update's own download, begun before its catalog was the HomePod's, or that catalog asked of Apple.
+            if local == nil, components.path.contains(WebProxyAdapters.softwareUpdate) {
+                throw Reply(410, "Software updates are off")
             }
             #if DEBUG
                 if let fixture = Self.fixture(config, url: components) {
@@ -326,8 +327,8 @@ final class WebProxy: @unchecked Sendable {
                 throw Reply(410, "This online service has been retired")
             }
             // URLSession goes past its proxy to a loopback or link-local literal, so those are refused here.
-            if !localLocation { try screen(host) }
-            if case .archive(let date) = mode, !localLocation {
+            if local == nil { try screen(host) }
+            if case .archive(let date) = mode, local == nil {
                 guard components.user == nil, components.password == nil else {
                     throw Reply(400, "Archive URLs cannot contain credentials")
                 }
@@ -359,7 +360,7 @@ final class WebProxy: @unchecked Sendable {
                 guard !part.isEmpty else { throw Reply(400, "Incomplete body") }
                 body += part
             }
-            if localLocation || mode == .direct,
+            if local != nil || mode == .direct,
                 let (status, answer) = WebProxyAdapters.location(
                     target: url,
                     method: method,
@@ -438,7 +439,7 @@ final class WebProxy: @unchecked Sendable {
     #endif
 
     /// Request line and headers, a byte at a time (nothing past the blank line is consumed: TLS may follow a CONNECT).
-    private func readHead(_ guest: Guest) throws -> (String, String, [(String, String)]) {
+    static func readHead(_ guest: Guest) throws -> (String, String, [(String, String)]) {
         var head: [UInt8] = []
         while !head.suffix(4).elementsEqual([13, 10, 13, 10]) {
             guard head.count < Self.headMax - 1 else { throw Reply(431, "Request headers too large") }
@@ -749,7 +750,7 @@ final class WebProxy: @unchecked Sendable {
         let client = Guest(fd: fd)
         defer { client.finish() }
         do {
-            let (method, target, headers) = try readHead(client)
+            let (method, target, headers) = try Self.readHead(client)
             let offered = headers.first { $0.0.lowercased() == "proxy-authorization" }?.1 ?? ""
             guard Self.sameSecret(offered, egressAuthorization) else {
                 // URLSession sends its credential when challenged.

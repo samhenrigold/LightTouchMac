@@ -32,6 +32,52 @@ extension SharedState {
                     == true)
         }
 
+        /// mobileassetd's server is the proxy itself (AssetServer), in every mode and in both forms a guest asks it:
+        /// Software Update's catalog is the HomePod's, which names no device this app has, and the others are Apple's own.
+        @Test(arguments: ["direct", "off", "archive\n20120615"], ["", "http://10.0.2.100:3128"])
+        func softwareUpdateGetsTheHomePodsCatalog(mode: String, form: String) throws {
+            let work = FileManager.default.temporaryDirectory.appendingPathComponent(
+                "ltm-web-proxy-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: work) }
+            let config = work.appendingPathComponent("web-proxy.conf")
+            let types = ["SoftwareUpdate": "audio/", "Font3": ""]
+            for (type, folder) in types {
+                let catalog = "assets/\(folder)com_apple_MobileAsset_\(type)/com_apple_MobileAsset_\(type).xml"
+                let file = URL(fileURLWithPath: config.path + ".fixture/mesu.apple.com/" + catalog)
+                try FileManager.default.createDirectory(
+                    at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(type.utf8).write(to: file)
+            }
+            try Data(mode.utf8).write(to: config)
+            let proxy = WebProxy(config: config)
+            for type in types.keys {
+                let target = form + "/assets/com_apple_MobileAsset_\(type)/com_apple_MobileAsset_\(type).xml"
+                let reply = try serve(proxy, "GET \(target) HTTP/1.1\r\nHost: 10.0.2.100:3128\r\n\r\n")
+                #expect(reply.hasPrefix("HTTP/1.0 200 OK\r\n") && reply.hasSuffix("\r\n\r\n" + type), "\(reply)")
+            }
+        }
+
+        /// A guest that found an update before its server was the proxy goes on downloading it, and one not told yet asks
+        /// Apple for the catalog: neither gets past the proxy, whatever its mode.
+        @Test(arguments: ["direct", "off", "archive\n20120615"]) func anUpdateIsNeverDownloaded(mode: String) throws {
+            let work = FileManager.default.temporaryDirectory.appendingPathComponent(
+                "ltm-web-proxy-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: work) }
+            let config = work.appendingPathComponent("web-proxy.conf")
+            // An empty fixture: what gets past the proxy finds a 404 there, not the internet.
+            try FileManager.default.createDirectory(
+                atPath: config.path + ".fixture", withIntermediateDirectories: true)
+            try Data(mode.utf8).write(to: config)
+            let proxy = WebProxy(config: config)
+            for url in [
+                "http://appldnld.apple.com/ios8.4.1/031-31215/com_apple_MobileAsset_SoftwareUpdate/811881b1.zip",
+                "http://mesu.apple.com/assets/com_apple_MobileAsset_SoftwareUpdate/com_apple_MobileAsset_SoftwareUpdate.xml"
+            ] {
+                let reply = try serve(proxy, "GET \(url) HTTP/1.1\r\n\r\n")
+                #expect(reply.hasPrefix("HTTP/1.0 410 "), "\(reply)")
+            }
+        }
+
         /// The egress is loopback TCP any local process reaches, and each connection waits for its CONNECT (and the
         /// secret) on a thread of its own: past egressConnections at once, one is closed unanswered.
         @Test func theEgressServesNoMoreThanItsLimitAtOnce() throws {
@@ -66,6 +112,16 @@ extension SharedState {
             defer { close(extra) }
             var byte: UInt8 = 0
             #expect(read(extra, &byte, 1) == 0, "the connection past the limit was kept open")
+        }
+
+        /// The proxy's whole reply to `request`, sent as the guest sends it.
+        private func serve(_ proxy: WebProxy, _ request: String) throws -> String {
+            var pair: [Int32] = [-1, -1]
+            try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0)
+            defer { close(pair[1]) }
+            try #require(Guest.writeAll(pair[1], Data(request.utf8)))
+            proxy.serve(pair[0])
+            return String(decoding: try FileHandle(fileDescriptor: pair[1]).readToEnd() ?? Data(), as: UTF8.self)
         }
 
         /// What the guest's end of a socket pair reads once the proxy has streamed `request` to the other.

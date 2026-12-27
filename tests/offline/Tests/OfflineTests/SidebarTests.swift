@@ -452,12 +452,12 @@ extension SharedState {
             vc.menuNeedsUpdate(several)
             let severalTitles = several.items.filter { !$0.isSeparatorItem }.map(\.title)
             if severalTitles != [
-                "Start 1 Device", "Force Stop 1 Device…", "Jailbreak Devices…", "Erase 2 Devices…",
+                "Start 1 Device", "Force Stop 1 Device…", "Jailbreak 1 Device…", "Erase 2 Devices…",
                 "Delete 3 Devices…"
             ]
-                // Jailbreak is dimmed: the stopped device is iOS 4.2.1, which takes no jailbreak yet.
+                // Jailbreak is for the stopped device, an iPod touch 2G on iOS 4.2.1.
                 || several.items.filter({ !$0.isSeparatorItem }).map(vc.validateMenuItem)
-                    != [true, true, false, true, true]
+                    != [true, true, true, true, true]
             {
                 fail("several rows' context menu: \(severalTitles)")
             }
@@ -605,9 +605,10 @@ extension SharedState {
                 fail("the sheet's entries aren't the catalog's, in its order")
             }
             if sheet.groups.map(\.name) != [
-                "iPad", "iPod touch", "iPod touch (2nd generation)", "iPod touch (3rd generation)",
+                "iPad", "iPad (3rd generation)", "iPad (4th generation)", "iPod touch", "iPod touch (2nd generation)",
+                "iPod touch (3rd generation)",
                 "iPod touch (4th generation)", "iPhone", "iPhone 3GS",
-                "iPhone 4", "iPhone 5"
+                "iPhone 4", "iPhone 4s", "iPhone 5"
             ] {
                 fail("sheet groups: \(sheet.groups.map(\.name))")
             }
@@ -619,20 +620,18 @@ extension SharedState {
             {
                 fail("the sheet's headers don't show each device's artwork")
             }
-            // Only stable builds by default; Show experimental brings back the rest, every device with its own.
-            let stable = AddDeviceView.shown(sheet.groups, experimental: false).flatMap(\.entries)
-            let releases = catalog.entries.filter {
-                $0.status == .available || ($0.status == .userIPSW && $0.prerelease == nil)
-            }
+            // Only releases by default; Show betas brings back the rest, every device with its own.
+            let stable = AddDeviceView.shown(sheet.groups, betas: false).flatMap(\.entries)
+            let releases = catalog.entries.filter { $0.prerelease == nil }
             if stable.isEmpty || stable.map(\.id) != releases.map(\.id) || releases.count == catalog.entries.count
-                || AddDeviceView.shown(sheet.groups, experimental: true).flatMap(\.entries).map(\.id)
+                || AddDeviceView.shown(sheet.groups, betas: true).flatMap(\.entries).map(\.id)
                     != catalog.entries.map(\.id)
             {
-                fail("Show experimental: \(stable.map(\.id))")
+                fail("Show betas: \(stable.map(\.id))")
             }
             // A supported build says nothing; the others keep their tag.
             let tags = FirmwareCatalog.Entry.Status.allCasesForCheck.map { AddDeviceRow.statusText($0) }
-            if tags != [nil, "Experimental", "Untested", "Coming Soon", "Requires an IPSW"] {
+            if tags != [nil, "Coming Soon", "Requires an IPSW"] {
                 fail("the sheet's tags: \(tags)")
             }
             #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
@@ -640,7 +639,7 @@ extension SharedState {
 
         /// The Add Device sheet's split, in its own window never ordered in: devices on the left (only those with a
         /// shown build), the chosen device's versions on the right. Add, and Return in the versions list, hand over
-        /// the picks across devices in catalog order, never an entry already added or one hidden by Show experimental;
+        /// the picks across devices in catalog order, never an entry already added or one hidden by Show betas;
         /// an added row can be selected but adds nothing; letters type-select a device; the sheet resizes, autosaves its
         /// size and grows no toolbar. Renders (light and dark) go to the temporary directory.
         @Test func addDeviceSheetSplitsByDevice() throws {
@@ -661,9 +660,9 @@ extension SharedState {
                     )
                 )
             )
-            let experimentalKey = "addDeviceShowsExperimental"
+            let betasKey = "addDeviceShowsBetas"
             defer {
-                UserDefaults.standard.removeObject(forKey: experimentalKey)
+                UserDefaults.standard.removeObject(forKey: betasKey)
                 NSApp.appearance = nil
             }
             var failures: [String] = []
@@ -690,14 +689,14 @@ extension SharedState {
             }
             var addedIDs: [[String]] = []
             func sheet(
-                experimental: Bool,
+                betas: Bool,
                 selection: Set<String> = [],
                 device: String? = nil,
                 added: Set<String> = ["k48ap-7B500", "n72ap-8C148"],
                 appearance: NSAppearance.Name = .aqua,
                 size: NSSize = NSSize(width: 800, height: 620)
             ) -> (NSWindow, [NSTableView]) {
-                UserDefaults.standard.set(experimental, forKey: experimentalKey)
+                UserDefaults.standard.set(betas, forKey: betasKey)
                 // Before the view is made: SwiftUI outside the lists takes the appearance it starts with.
                 NSApp.appearance = NSAppearance(named: appearance)
                 let view = AddDeviceView(
@@ -794,8 +793,8 @@ extension SharedState {
                 _ = window.performKeyEquivalent(with: key("\r", 36, in: window))
             }
 
-            // Stable only: two devices, the first chosen; nothing picked, Add dims.
-            var (window, tables) = sheet(experimental: false)
+            // Releases only: every device, the first chosen; nothing picked, Add dims.
+            var (window, tables) = sheet(betas: false)
             if window.styleMask.contains(.resizable) == false || window.toolbar != nil
                 || makeSheetAutosaveName(catalog) != "AddDeviceSheet"
             {
@@ -804,12 +803,12 @@ extension SharedState {
             if window.contentMinSize.width < 600 || window.contentMinSize.width > 800 {
                 fail("sheet minimum: \(window.contentMinSize)")
             }
-            if tables.count != 2 || tables.first?.numberOfRows != 2 {
-                fail("stable split: \(tables.count) lists, \(tables.first?.numberOfRows ?? -1) devices")
+            if tables.count != 2 || tables.first?.numberOfRows != 12 {
+                fail("releases split: \(tables.count) lists, \(tables.first?.numberOfRows ?? -1) devices")
             }
             pressAdd(window)
             if !addedIDs.isEmpty { fail("Add with nothing picked handed over \(addedIDs)") }
-            try render(window, "stable-light")
+            try render(window, "releases-light")
 
             // An added iPad version: the arrow selects it like any row, and Return on it adds nothing.
             if let versions = tables.last {
@@ -817,11 +816,12 @@ extension SharedState {
                     AddDeviceView(
                         catalog: catalog, added: [], downloaded: [], selection: [],
                         onAdd: { _ in }, onCancel: {}
-                    ).groups, experimental: false
+                    ).groups, betas: false
                 ).first { $0.id == "k48ap" }
                 window.makeFirstResponder(versions)
-                versions.keyDown(with: key(String(UnicodeScalar(NSDownArrowFunctionKey)!), 125, in: window))
-                versions.keyDown(with: key(String(UnicodeScalar(NSDownArrowFunctionKey)!), 125, in: window))
+                for _ in 0..<3 {  // 3.2, 3.2.1, then the added 3.2.2
+                    versions.keyDown(with: key(String(UnicodeScalar(NSDownArrowFunctionKey)!), 125, in: window))
+                }
                 if versions.selectedRow != ipad?.entries.firstIndex(where: { $0.id == "k48ap-7B500" }) {
                     fail("the arrow didn't select the added version: row \(versions.selectedRow)")
                 }
@@ -832,14 +832,14 @@ extension SharedState {
             }
             // Only an added version selected: it shows selected, and Add hands over nothing.
             addedIDs = []
-            (window, tables) = sheet(experimental: false, selection: ["k48ap-7B500"], device: "k48ap")
+            (window, tables) = sheet(betas: false, selection: ["k48ap-7B500"], device: "k48ap")
             if tables.last?.selectedRow == -1 { fail("an added version can't be selected") }
             pressAdd(window)
             if !addedIDs.isEmpty { fail("Add with only an added version selected handed over \(addedIDs)") }
 
             // The sheet opens with the versions list focused, not the devices: its selection is the active one and
             // the arrow keys move through the versions and leave the device.
-            (window, tables) = sheet(experimental: false, selection: ["k48ap-7B367"], device: "k48ap")
+            (window, tables) = sheet(betas: false, selection: ["k48ap-7B367"], device: "k48ap")
             if tables.count == 2, let devices = tables.first, let versions = tables.last {
                 func focused() -> String {
                     let responder = window.firstResponder
@@ -872,10 +872,10 @@ extension SharedState {
                 fail("focus: \(tables.count) lists")
             }
 
-            // Picks across devices, an added one and a hidden experimental one: Add hands over the rest in order.
+            // Picks across devices, an added one and a hidden beta: Add hands over the rest in order.
             addedIDs = []
             (window, tables) = sheet(
-                experimental: false,
+                betas: false,
                 selection: ["n72ap-5H11a", "k48ap-7B367", "k48ap-7B500", "n72ap-8C134"],
                 device: "n72ap",
                 appearance: .darkAqua
@@ -890,10 +890,10 @@ extension SharedState {
             }
             if addedIDs != [["k48ap-7B367", "n72ap-5H11a"]] { fail("Return handed over \(addedIDs)") }
 
-            // Experimental shown: every device. One pick on each device below, and several, in light and dark;
+            // Betas shown: every device. One pick on each device below, and several, in light and dark;
             // type-select reaches the iPhone 3GS.
-            (window, tables) = sheet(experimental: true, selection: ["n88ap-10B500"], device: "n88ap")
-            if tables.first?.numberOfRows != 9 { fail("experimental devices: \(tables.first?.numberOfRows ?? -1)") }
+            (window, tables) = sheet(betas: true, selection: ["n88ap-10B500"], device: "n88ap")
+            if tables.first?.numberOfRows != 12 { fail("devices: \(tables.first?.numberOfRows ?? -1)") }
             let picks: [(String, Set<String>, String)] = [
                 ("iphone3gs-6.1.6", ["n88ap-10B500"], "n88ap"),
                 ("iphone4-7.1.2", ["n90ap-11D257"], "n90ap"),
@@ -904,7 +904,7 @@ extension SharedState {
             for (name, selection, device) in picks {
                 for appearance in [NSAppearance.Name.aqua, .darkAqua] {
                     (window, tables) = sheet(
-                        experimental: true,
+                        betas: true,
                         selection: selection,
                         device: device,
                         appearance: appearance
@@ -914,9 +914,9 @@ extension SharedState {
             }
             // Not key (another window is): the device list's selection gray.
             emphasized = false
-            (window, tables) = sheet(experimental: true, selection: ["n90ap-11D257"], device: "n90ap")
+            (window, tables) = sheet(betas: true, selection: ["n90ap-11D257"], device: "n90ap")
             try render(window, "iphone4-7.1.2-inactive-light")
-            (window, tables) = sheet(experimental: true, device: "k48ap", size: NSSize(width: 700, height: 500))
+            (window, tables) = sheet(betas: true, device: "k48ap", size: NSSize(width: 700, height: 500))
             try render(window, "ipad-minimum-inactive-light")
             emphasized = true
             if let devices = tables.first {
@@ -924,7 +924,7 @@ extension SharedState {
                 devices.selectRowIndexes([0], byExtendingSelection: false)
                 for c in "iphone 3" { devices.keyDown(with: key(String(c), 0, in: window)) }
                 RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-                if devices.selectedRow != 6 { fail("type-select: row \(devices.selectedRow)") }
+                if devices.selectedRow != 8 { fail("type-select: row \(devices.selectedRow)") }
             }
             #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
         }

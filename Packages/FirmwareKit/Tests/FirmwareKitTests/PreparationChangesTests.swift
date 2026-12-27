@@ -60,7 +60,8 @@ struct PreparationChangesTests {
         // 44b92c0b (serial 15): 1.1.3 and later's SystemConfiguration preferences in /private/var/preferences
         let wifi = Self.stale(try Self.lock("n45ap-4A102", serial: 14))
         #expect(wifi.count == 1 && wifi.first?.hasPrefix("44b92c0b") == true, "\(wifi)")
-        #expect(Self.stale(try Self.lock("m68ap-1A543a", serial: 14)) == [], "1.0 reads root's home")
+        let phone10 = Self.stale(try Self.lock("m68ap-1A543a", serial: 14))
+        #expect(phone10.map { String($0.prefix(8)) } == ["5dc3f0c0"], "1.0 reads root's home: \(phone10)")
         // e50c6d02 (serial 16): the 7.x read-only root's it_prefs, from the guest package it was prepared with
         let sevenPrefs = Self.stale(try Self.lock("n90ap-11D257", serial: 15))
         #expect(sevenPrefs.count == 1 && sevenPrefs.first?.hasPrefix("e50c6d02") == true, "\(sevenPrefs)")
@@ -70,6 +71,14 @@ struct PreparationChangesTests {
         #expect(betaLock.count == 1 && betaLock.first?.hasPrefix("fdfd67a4") == true, "\(betaLock)")
         #expect(Self.stale(try Self.lock("n88ap-8A248c", serial: 16)) == [], "beta 2's SpringBoard takes it")
         #expect(Self.stale(try Self.lock("n72ap-8A230m", serial: 16)) == [], "the iPod runs it_prefs at first boot")
+        // 159f73ff (serial 20): Siri's preferences, on the boards that have it
+        let siri = Self.stale(try Self.lock("n94ap-13G37", serial: 19))
+        #expect(siri.count == 1 && siri.first?.hasPrefix("159f73ff") == true, "\(siri)")
+        #expect(Self.stale(try Self.lock("n90ap-11D257", serial: 19)) == [], "the iPhone 4 has no Siri")
+        // 5dc3f0c0 (serial 21): the original iPhone's 1.x has been activated and on a network before
+        let phone = Self.stale(try Self.lock("m68ap-4A102", serial: 20))
+        #expect(phone.count == 1 && phone.first?.hasPrefix("5dc3f0c0") == true, "\(phone)")
+        #expect(Self.stale(try Self.lock("n45ap-4A102", serial: 20)) == [], "the iPod has no modem")
     }
 
     /// The 4.1 SpringBoard crash's base: prepared 2026-10-05 08:15, before the seal boots carried the modem.

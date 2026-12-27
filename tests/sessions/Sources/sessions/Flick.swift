@@ -24,7 +24,7 @@ func flickCheck(_ args: FlickCheck) -> Never {
     } else if base.bootsIntoSetup {
         die("a \(base.version) base is in Setup on its first boot: prepare it with --skip-setup or pass --overlay")
     }
-    let iPad = base.board == "k48ap"
+    let iPad = ["k48ap", "j1ap", "p101ap"].contains(base.board)
     let slide = iPad ? "dragshown 0.36 0.935 0.8 0.935" : "dragshown 0.18 0.9 0.92 0.9"
     // The swipe starts mid-screen; the window shows the screen about 576 points wide (iPad) or 400 (iPhone, iPod).
     let at = iPad ? "0.5 0.45 576" : "0.5 0.45 400"

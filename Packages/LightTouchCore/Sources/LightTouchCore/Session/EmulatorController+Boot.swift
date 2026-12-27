@@ -142,7 +142,7 @@ extension EmulatorController {
     /// recorded); for older kboot iPhones prepared before their identity carried an IMEI (n90/n88 recipe 1), the one
     /// their seed-derived IMEI makes; otherwise the record's.
     public var guestUDID: String? {
-        if profile == .n42,
+        if profile.isPPN,
             let data = try? Data(contentsOf: instance.paths.base.appendingPathComponent("identity.json")),
             let identity = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             let udid = IPhoneIdentity.ecidUDID(from: identity)
@@ -186,15 +186,12 @@ extension EmulatorController {
         openSerialLog()
         let netdev: String?
         readSetupExpectation()
-        foreground.liftsRestrict = false
         if profile.isKBoot {
-            let restrict = network && expectsSetup
             netdev =
                 network
                 ? proxy.forward().map {
-                    BootRecipe.wifiNetdev(guestForward: $0, restricted: restrict, localNetwork: localNetworkEnabled)
+                    BootRecipe.wifiNetdev(guestForward: $0, restricted: false, localNetwork: localNetworkEnabled)
                 } : nil
-            foreground.liftsRestrict = netdev != nil && restrict
         } else {
             netdev =
                 network
@@ -243,8 +240,8 @@ extension EmulatorController {
     /// every boot that shows it (the mark, the readiness text), networked or not.
     public func readSetupExpectation() {
         let setupDone = FileManager.default.fileExists(atPath: BootRecipe.setupDoneMark(overlay: overlayURL).path)
-        expectsSetup = BootRecipe.setupPhonesHome(iosVersion: iosVersion) && !setupDone && lock?.skippedSetup != true
-        foreground.setupGate = expectsSetup ? BootRecipe.SetupNetworkGate() : nil
+        expectsSetup = BootRecipe.hasSetupAssistant(iosVersion: iosVersion) && !setupDone && lock?.skippedSetup != true
+        foreground.setupGate = expectsSetup ? BootRecipe.SetupGate() : nil
     }
 
     private func openSerialLog() {

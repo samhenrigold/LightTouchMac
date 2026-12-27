@@ -34,19 +34,21 @@ public protocol InputHost: AnyObject {
         case power, volumeUp, volumeDown
     }
 
-    static let holdInterval: TimeInterval = 0.10
+    public static let holdInterval: TimeInterval = 0.10
 
-    public func tap(_ button: Button) {
+    public func tap(_ button: Button, for seconds: TimeInterval = holdInterval) {
         guard let link = host.helperLink else { return }
         link.send(.button(button.rawValue, down: true))
         // Release off the main queue (send is thread-safe and ordered), so a
         // stalled main runloop must not be what holds a hardware button down.
         // nonisolated(unsafe): the link's send is thread-safe and ordered (DeviceLink writes on its own queue).
         nonisolated(unsafe) let release = link
-        DispatchQueue.global().asyncAfter(deadline: .now() + Self.holdInterval) {
+        DispatchQueue.global().asyncAfter(deadline: .now() + seconds) {
             release.send(.button(button.rawValue, down: false))
         }
     }
+    /// As a finger does it: down until it lets go.
+    public func press(_ button: Button, down: Bool) { host.helperLink?.send(.button(button.rawValue, down: down)) }
 
     /// Counts shakes, so the shell can wobble once per shake.
     public private(set) var shakeGeneration: UInt64 = 0

@@ -26,7 +26,7 @@ struct CatalogEntryRecord {
     std::string build;
     std::string version;
     int64_t downloadBytes = 0;
-    bool isExperimental = false;
+    bool isBeta = false;
     bool isAdded = false;
     std::string statusText;
 };
@@ -233,11 +233,11 @@ class SwiftBridgeClient {
         return out;
     }
 
-    std::vector<CatalogGroupRecord> GetCatalog(bool showExperimental) const {
+    std::vector<CatalogGroupRecord> GetCatalog(bool showBetas) const {
         std::vector<CatalogGroupRecord> out;
         if (!m_handle || !m_getCatalog)
             return out;
-        char *raw = m_getCatalog(m_handle, showExperimental ? 1 : 0);
+        char *raw = m_getCatalog(m_handle, showBetas ? 1 : 0);
         if (!raw)
             return out;
         std::wstring wjson = Utf8ToWide(raw);
@@ -262,7 +262,7 @@ class SwiftBridgeClient {
                 e.build = WideToUtf8(eo.GetNamedString(L"build", L""));
                 e.version = WideToUtf8(eo.GetNamedString(L"version", L""));
                 e.downloadBytes = static_cast<int64_t>(eo.GetNamedNumber(L"downloadBytes", 0));
-                e.isExperimental = eo.GetNamedBoolean(L"isExperimental", false);
+                e.isBeta = eo.GetNamedBoolean(L"isBeta", false);
                 e.isAdded = eo.GetNamedBoolean(L"isAdded", false);
                 e.statusText = WideToUtf8(eo.GetNamedString(L"statusText", L""));
                 g.entries.push_back(std::move(e));

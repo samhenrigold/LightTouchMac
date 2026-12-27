@@ -14,10 +14,14 @@ extension StoppedVolumeEdit {
         policy: StorageRecordPolicy = .standalone,
         log: (String) -> Void = { _ in }
     ) async throws {
-        let lock = try {
+        let (lock, boot) = try {
             let owner = try OwnedStorageRecord.acquire(device: device, policy: policy)
             defer { withExtendedLifetime(owner) {} }
-            return try DeviceLock.read(base: VolumeExport.ResolvedSource(owner: owner).base.deletingLastPathComponent())
+            let base = try VolumeExport.ResolvedSource(owner: owner).base.deletingLastPathComponent()
+            let boot = ["gid-blobs.bin", "iBoot.bin"].compactMap {
+                try? Data(contentsOf: base.appendingPathComponent($0))  // host file
+            }
+            return try (DeviceLock.read(base: base), boot)
         }()
         guard let lock, let major = Int(lock.productVersion?.split(separator: ".").first ?? "") else {
             throw FirmwareError(.unsupported, "the jailbreak: no iPhone OS version in the device's lock")
@@ -45,12 +49,30 @@ extension StoppedVolumeEdit {
             )
             log(jb.afc2)
             log(jb.cydia)
+            var iboot: Data?
+            if lock.board == "n72ap", boot.count == 2 {
+                // its own iBoot loads the kernelcache from the volume, so the sandbox patch goes there, and iBoot no
+                // longer checks the signature that breaks
+                let caches = URL(fileURLWithPath: point).appendingPathComponent(String(N72Board.kcPrefix.dropFirst()))
+                for name in try DevicePath.contents(caches) {
+                    let file = caches.appendingPathComponent(name)
+                    guard try DevicePath.kind(file) == S_IFREG,
+                        let patched = try SandboxPatch.jailbrokenKernelcache(
+                            raw: DevicePath.read(file), blobs: boot[0])
+                    else { continue }
+                    iboot = try K48IBoot.patchIBoot(
+                        boot[1], patcher: K48IBoot.patcher(helper: nil), bootArgs: nil, log: log)
+                    try DevicePath.write(patched, file)  // in place: its catalog record keeps its owner
+                    log("\(name): sandbox patched")
+                }
+            }
             var bootFile: String?
             try await commit(device: device, id: session.id, policy: policy, log: log) { system, base in
                 let volume = try HFSPlusVolume(system, writable: true)
                 for (path, mode) in jb.modes { try volume.setOwner([path], uid: 0, gid: 0, mode: mode) }
                 // The N72 machine boots every device with what Substrate needs; the K48 family's boot-args say it.
                 if lock.board != "n72ap" { bootFile = try K48Board.jailbreakBootFiles(base: base) }
+                try iboot?.write(to: base.appendingPathComponent("iBoot.bin"))  // host file
                 return ["jailbroken": true]
             }
             if let bootFile { log("\(bootFile): boot-args += \(K48Board.jailbreakBootArg)") }

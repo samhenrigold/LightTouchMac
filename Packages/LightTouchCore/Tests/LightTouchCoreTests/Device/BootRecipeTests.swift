@@ -6,7 +6,7 @@ import Testing
 @testable import LightTouchCore
 
 /// HostRuntime's boot recipe as the app uses it: the iPad's boot strategies and their inputs, the machine options a
-/// unit's identity provisions, and 5.x Setup offline (slirp restrict until Setup is over, then networking in place).
+/// unit's identity provisions, and the Setup Assistant a boot of iOS 5 or later shows until it is over.
 struct BootRecipeTests {
     static func info(_ machine: String, _ board: String) -> DeviceInfo {
         DeviceInfo(
@@ -137,15 +137,6 @@ struct BootRecipeTests {
         }
     }
 
-    @Test func onlyFiveXRunsSetupOffline() {
-        for v in ["5.0", "5.0.1", "5.1", "5.1.1"] {
-            #expect(BootRecipe.setupPhonesHome(iosVersion: v), "\(v) boots restricted")
-        }
-        for v in ["3.2", "3.2.2", "4.2.1", "4.3", "4.3.5", "3.1.3"] {
-            #expect(!BootRecipe.setupPhonesHome(iosVersion: v), "\(v) boots unrestricted")
-        }
-    }
-
     @Test func theWifiNetdevBothWaysAndWhatTheHelperReadsFromIt() {
         let fwd = ",guestfwd=tcp:10.0.2.100:3128-unix-connect:/tmp/p.sock"
         #expect(
@@ -197,6 +188,14 @@ struct BootRecipeTests {
             panelMaxPixels: 0
         )
         let phone = BootRecipe.IPod1G(bootrom: "b", iBoot: "i", nand: "n", writableNOR: "w", overlay: "o")
+        // a 2.x base's KBAG table reaches the machine; a 1.x base has none
+        let machine = { (d: BootRecipe.IPod1G) in
+            BootRecipe.iPod1G(d, hardware: m68, serial: "null", audio: [], netdev: nil).argv[2]
+        }
+        var img3 = phone
+        img3.gidBlobs = "/base/gid,blobs.bin"
+        #expect(machine(img3).hasSuffix(",gid-blobs=/base/gid,,blobs.bin"))
+        #expect(!machine(phone).contains("gid-blobs"))
         func cell(_ netdev: String?) -> String? {
             let a = BootRecipe.iPod1G(phone, hardware: m68, serial: "null", audio: [], netdev: netdev).argv
             return zip(a, a.dropFirst()).first { $0 == "-netdev" && $1.hasPrefix("user,id=cell0") }?.1
@@ -212,7 +211,7 @@ struct BootRecipeTests {
     typealias Poll = (String?, String?)
     static let springBoard = "com.apple.springboard", purpleBuddy = "com.apple.purplebuddy"
     func lifts(_ seq: [Poll]) -> Int? {
-        var gate = BootRecipe.SetupNetworkGate()
+        var gate = BootRecipe.SetupGate()
         for (i, p) in seq.enumerated() where gate.observe(bundleID: p.0, name: p.1) { return i }
         return nil
     }
@@ -246,7 +245,7 @@ struct BootRecipeTests {
             ("com.apple.mobilesafari", "Safari")
         ]
         #expect(lifts(reused) == 3, "a device past Setup with no mark lifts at its first unlocked screen")
-        var once = BootRecipe.SetupNetworkGate()
+        var once = BootRecipe.SetupGate()
         _ = once.observe(bundleID: springBoard, name: "Home Screen")
         let first = once.observe(bundleID: springBoard, name: "Home Screen")
         let again = once.observe(bundleID: springBoard, name: "Home Screen")

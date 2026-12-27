@@ -24,6 +24,7 @@
 
 public import FirmwareSchema
 import Foundation
+import HostRuntime
 
 public enum SystemEdits {
     /// The recipe options SystemEdits reads (FirmwareEntry.Recipe.options), plus bake's switches.
@@ -149,6 +150,8 @@ public enum SystemEdits {
     static let installdJob = daemons + "/com.apple.mobile.installd.plist"
     static let appsyncPath = "usr/lib/libappsync.dylib", appsyncLauncherPath = "usr/libexec/appsync-launch"
     static func dyldCache(_ arch: String) -> String { "System/Library/Caches/com.apple.dyld/dyld_shared_cache_" + arch }
+    /// The A5's and A6's shared cache: each has one, for its own architecture.
+    static let nativeCaches = ["armv7s", "armv7"].map(dyldCache)
     static let dyldOverride = "System/Library/Caches/com.apple.dyld/enable-dylibs-to-override-cache"
     static let lockdownd = "usr/libexec/lockdownd"
     static let retired = ["usr/local/bin/it_notip", daemons + "/com.qemu.it-notip.plist"]
@@ -250,8 +253,10 @@ public enum SystemEdits {
         var rootModes: [(path: String, mode: UInt16)] = []
         var mobileOwned: [String] = []
         var productMajor = 0
+        var hasTypeIn = false
         var productVersion: String?
         var keyboards: KeyboardCatalog?
+        var lastActivated: String?
         var formats: Set<String>?
         try await VolumeMount.withVolume(system, at: work.appendingPathComponent("mnt-system"), date: newest) { v in
             keyboards = KeyboardCatalog(v)
@@ -280,8 +285,9 @@ public enum SystemEdits {
             if !quiet { tools.removeAll { $0.name == msm.name } }
             let typeIn = Helpers.typeIn
             let typeInURL = helpers.appendingPathComponent(pick(typeIn.name))
-            let hasTypeIn =
-                o.guestTools && fm.fileExists(atPath: typeInURL.path) && v.exists(springBoardJob)  // host file
+            hasTypeIn =
+                (o.guestTools || o.nativeGestaltActivation)
+                && fm.fileExists(atPath: typeInURL.path) && v.exists(springBoardJob)  // host file
             if hasTypeIn {
                 let springBoard = try stockProgram(v, springBoardJob, label: "com.apple.SpringBoard")
                 let typeInData = try Data(contentsOf: typeInURL)  // host file
@@ -344,13 +350,7 @@ public enum SystemEdits {
                 outcome: "kept: a switch nothing reads is inert"
             )
             try configureGraphicsJob(v, accelerated: o.caOGL)
-            if hasTypeIn {
-                try editSpringBoardJob(v) { env, _ in
-                    let old = (env["DYLD_INSERT_LIBRARIES"] as? String ?? "").split(separator: ":").map(String.init)
-                    let libs = old.filter { $0 != "/" + typeIn.path } + ["/" + typeIn.path]
-                    env["DYLD_INSERT_LIBRARIES"] = libs.joined(separator: ":")
-                }
-            }
+            if hasTypeIn, productMajor < 9 { try insertTypeIn(v) }
             if o.appsync {
                 _ = try installAppSync(
                     v,
@@ -386,19 +386,26 @@ public enum SystemEdits {
             }
             if !o.bluetooth { try rewritePlist(v, btJob) { $0["Disabled"] = true } }
             do {
-                result.activation = try activate(v, a6: firmwareArch == "armv7s", log: log)
+                result.activation = try activate(v, a6: o.nativeGestaltActivation, log: log)
             } catch let e as ActivationFailure {
-                let build =
-                    v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"] as? String
-                let daemon =
-                    build == "14G61"
-                    ? "usr/libexec/mobileactivationd"
-                    : "System/Library/PrivateFrameworks/MobileActivation.framework/Support/mobactivationd"
-                if o.nativeGestaltActivation, let build, let component = try? v.contents(at: daemon),
-                    let plan = Activation.nativeGestaltPlan(component: component, build: build)
+                if o.nativeGestaltActivation, let daemon = Activation.activationDaemons.first(where: v.exists),
+                    let plan = Activation.nativeGestaltPlan(component: try v.contents(at: daemon), path: daemon)
                 {
                     result.activation = plan
                     log("Activation requires native MobileGestalt cache initialization before normal boot")
+                } else if o.nativeGestaltActivation, let daemon = Activation.activationDaemons.first(where: v.exists),
+                    let (after, plan) = try Activation.betaPlan(component: v.contents(at: daemon), path: daemon)
+                {
+                    if after.range(of: Data("\0check_build_needs_reactivation\0".utf8)) != nil {
+                        lastActivated =
+                            v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"]
+                            as? String
+                    }
+                    try A6GuestAssets.keepStock(daemon, on: v)
+                    try v.put(after, at: daemon, mode: 0o755)
+                    rootOwned.append(daemon)
+                    result.activation = plan
+                    log("\((daemon as NSString).lastPathComponent): \(plan.patch?.strategy ?? "")")
                 } else {
                     guard let r = Activation.dataArkRoute(lockdownd: try v.contents(at: lockdownd)) else { throw e }
                     log(
@@ -448,8 +455,10 @@ public enum SystemEdits {
             o,
             productMajor: productMajor,
             productVersion: productVersion,
-            a6: firmwareArch == "armv7s",
+            a6: o.nativeGestaltActivation,
+            typeIn: hasTypeIn && productMajor < 9,
             dataArk: result.activation?.dataArk,
+            lastActivated: lastActivated,
             keyboards: keyboards,
             formats: formats,
             log: log
@@ -528,6 +537,7 @@ public enum SystemEdits {
             if major >= 10 {
                 // The environment reaches neither dyld nor, there, amfid, which the kernel asks about every app.
                 for path in [installd, amfid] {
+                    try A6GuestAssets.keepStock(path, on: v)
                     try edit(path) { try SideloadTools.installationServiceLinking($0, library: "/" + appsyncPath) }
                 }
             } else {
@@ -636,6 +646,27 @@ public enum SystemEdits {
     ) throws {
         try editLaunchJob(v, path: springBoardJob, label: "com.apple.SpringBoard", edit)
     }
+
+    /// it_typein (Helpers.typeIn, on the volume by then) in SpringBoard, by its job, and where the apps look for it.
+    /// An app isn't launched with SpringBoard's environment, but its launcher has a debugging default that puts
+    /// libgmalloc.dylib in every app, which no iOS ships: that name is ours, and typeInDefaults turn it on.
+    /// Not from iOS 9, whose launchd takes DYLD_INSERT_LIBRARIES out of every job: our OpenGLES opens the file there.
+    static func insertTypeIn(_ v: any VolumeFiles) throws {
+        let library = "/" + Helpers.typeIn.path
+        try editSpringBoardJob(v) { env, _ in
+            let old = (env["DYLD_INSERT_LIBRARIES"] as? String ?? "").split(separator: ":").map(String.init)
+            env["DYLD_INSERT_LIBRARIES"] = (old.filter { $0 != library } + [library]).joined(separator: ":")
+        }
+        if !v.exists(guardMalloc) { try v.makeSymlink(guardMalloc, to: library) }
+    }
+    static let guardMalloc = "usr/lib/libgmalloc.dylib"
+    /// The default by the domain its launcher reads: SpringBoard through 5.x, backboardd in 6 and 7, FrontBoard from
+    /// 8. One nothing reads is inert.
+    static let typeInDefaults = [
+        "com.apple.springboard": "SBGuardMallocAlways",
+        "com.apple.backboardd": "BKGuardMallocAlways",
+        "com.apple.frontboard": "FBGuardMallocAlways"
+    ]
 
     public static func configureGraphicsJob(_ v: any VolumeFiles, accelerated: Bool) throws {
         let version = v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductVersion"] as? String
@@ -841,13 +872,19 @@ public enum SystemEdits {
         productMajor: Int,
         productVersion: String? = nil,
         a6: Bool = false,
+        typeIn: Bool = false,
         dataArk: [String: String]?,
+        lastActivated: String? = nil,
         keyboards: KeyboardCatalog? = nil,
         formats: Set<String>? = nil,
         log: (String) -> Void
     ) throws {
         let sc = skeleton.appendingPathComponent("preferences/SystemConfiguration")
         if o.webProxy { try seedPlist(sc.appendingPathComponent("preferences.plist"), wifiProxyPrefs) }
+        for (domain, key) in typeInDefaults where typeIn {
+            let prefs = skeleton.appendingPathComponent("mobile/Library/Preferences/\(domain).plist")
+            try seedPlist(prefs) { $0[key] = true }
+        }
         let language = try seedLanguage(
             MountedVolume(root: skeleton),
             "",
@@ -864,14 +901,32 @@ public enum SystemEdits {
             try seedFinishedSetup(
                 MountedVolume(root: skeleton), "", major: productMajor, language: l, locale: locale,
                 productVersion: productVersion, locationServicesEnabled: o.locationServicesEnabled,
-                a6: a6, now: o.setupFinished ?? Date())
+                a6: a6, now: o.setupFinished ?? Date(), dated: o.dated)
             log("Setup Assistant: seeded as finished (iOS \(productMajor))")
+        }
+        if productMajor >= AssetServer.firstMajor {
+            try seedPlist(
+                skeleton.appendingPathComponent("mobile/Library/Preferences/\(AssetServer.domain).plist")
+            ) { $0[AssetServer.key] = AssetServer.url }
+        }
+        if a6 {
+            try seedSiri(
+                MountedVolume(root: skeleton),
+                language: siriLanguage(language?.language, locale: language?.locale, major: productMajor)
+            )
         }
         if let dataArk {
             // 7.0 beta 1's lockdownd turns the brick state on for an ark without one and lifts it only for a valid
             // activation record, which this route has none of (Setup then insists on activating online). A dated
             // build says unbricked, as lockdownd's own "factoryactivation unbricks by default".
             try seedActivationArk(MountedVolume(root: skeleton), dataArk: dataArk, dated: o.dated)
+        }
+        if let lastActivated {
+            // 8.0 beta 1's activation daemon drops any activation made on another build, or on none it knows of
+            // ("pre Sochi - reactivate"): its own ark says this one.
+            try seedPlist(skeleton.appendingPathComponent("mobile/Library/mad/data_ark.plist")) {
+                $0["-LastActivated"] = lastActivated
+            }
         }
     }
 
@@ -924,7 +979,7 @@ public enum SystemEdits {
         if let ark = result.dataArk { try seedActivationArk(data, dataArk: ark, dated: dated) }
         let version = system.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductVersion"] as? String
         try seedFinishedSetup(
-            data, "", major: major, language: language, locale: locale, productVersion: version, a6: a6)
+            data, "", major: major, language: language, locale: locale, productVersion: version, a6: a6, dated: dated)
         log("Setup Assistant: seeded as finished (iOS \(major))")
         return result
     }

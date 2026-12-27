@@ -756,7 +756,6 @@ final class DeviceRowCell: NSTableCellView {
         toolTip =
             ([
                 "iOS \(row.entry.version) (\(row.entry.build))",
-                row.supportNote,
                 row.accessory == .notDownloaded ? size.map { "Not downloaded, \($0)" } ?? "Not downloaded" : nil
             ]
             + [row.progressHeadline] + row.progressDetail + [row.progressLine]).compactMap { $0 }.joined(
@@ -777,11 +776,11 @@ final class DeviceRowCell: NSTableCellView {
         case .text(let text): show(text)
         }
         if let note = row.note, detail.isHidden { show(note) }
-        // One element per row for VoiceOver: "iPad1,1, iOS 4.2 beta 1, Running, Untested".
+        // One element per row for VoiceOver: "iPad1,1, iOS 4.2 beta 1, Running".
         setAccessibilityElement(true)
         setAccessibilityRole(.cell)
         setAccessibilityLabel(
-            ([label.title, label.subtitle, row.stateDescription] + [row.note, row.supportNote].compactMap { $0 })
+            ([label.title, label.subtitle, row.stateDescription] + [row.note].compactMap { $0 })
                 .joined(separator: ", ")
         )
         if case .error(let reason) = row.state { setAccessibilityHelp(reason) } else { setAccessibilityHelp(nil) }

@@ -97,6 +97,12 @@ public nonisolated enum BootRecipe {
         }
     }
 
+    /// `argv` with 10.0.2.102:80 on each of the guest's networks (Wi-Fi's and the modem's) handed over `fd`, as the
+    /// web proxy's connections are: the helper's Siri server, reached restricted or not.
+    public static func addingSiri(to argv: [String], socket fd: Int32) -> [String] {
+        argv.map { $0.hasPrefix("user,id=") ? $0 + ",guestfwd=tcp:10.0.2.102:80-fdpass:\(fd)" : $0 }
+    }
+
     /// `argv` with its usb-tcp-addr's value replaced by `address` (a sandboxed helper's USB bridge).
     public static func replacingUSBAddress(in argv: [String], with address: String) -> [String] {
         argv.map { value in
@@ -187,10 +193,11 @@ public nonisolated enum BootRecipe {
         }
     }
 
-    /// The iPod touch 1G (qemu-ios `-M iPod-Touch-1G`): the S5L8900 bootrom and the base's iBoot-204 (IMG2 payload),
-    /// the device's NAND (an image store's live clone, or the base's page directory under a page overlay), and the NOR as a pflash drive on the private writable copy (iBoot and
-    /// the kernel write it). Wi-Fi is the machine's Marvell 88W8686 (default on; `wifi: false` removes the card).
-    /// No GID blobs on this machine. The original iPhone is the same machine (qemu-ios `-M iPhone-2G`, its subtype).
+    /// The iPod touch 1G (qemu-ios `-M iPod-Touch-1G`): the S5L8900 bootrom and the base's iBoot (1.x's IMG2 payload,
+    /// or 2.0 and later's img3 one, which also takes the KBAGs' GID blobs), the device's NAND (an image store's live
+    /// clone, or the base's page directory under a page overlay), and the NOR as a pflash drive on the private writable
+    /// copy (iBoot and the kernel write it). Wi-Fi is the machine's Marvell 88W8686 (default on; `wifi: false` removes
+    /// the card). The original iPhone is the same machine (qemu-ios `-M iPhone-2G`, its subtype).
     public struct IPod1G {
         public init(
             bootrom: String,
@@ -201,8 +208,10 @@ public nonisolated enum BootRecipe {
             usbAddress: String? = nil,
             wifi: Bool = true,
             guestPackage: String? = nil,
+            gidBlobs: String? = nil,
             machineOptions: [String: String] = [:]
         ) {
+            self.gidBlobs = gidBlobs
             self.bootrom = bootrom
             self.iBoot = iBoot
             self.nand = nand
@@ -223,6 +232,8 @@ public nonisolated enum BootRecipe {
         public var wifi = true
         /// This boot's guest-package offer directory (GuestPackage; n45-ios1 has it_boot since qemu-ios ff2f139cf9).
         public var guestPackage: String? = nil
+        /// 2.x's KBAG table (gid-blobs.bin): iBoot-320 decrypts its img3s with the GID key; 1.x has none.
+        public var gidBlobs: String? = nil
         public var machineOptions: [String: String] = [:]
     }
 
@@ -234,17 +245,15 @@ public nonisolated enum BootRecipe {
         return !FileManager.default.fileExists(atPath: flat) && FileManager.default.fileExists(atPath: set) ? set : flat
     }
 
-    /// 5.x Setup phones home: with live internet it fetches the software-update catalog and then its
-    /// Apple-ID page ignores "Skip This Step" for minutes (smoke #54). Such a boot runs Setup with slirp
-    /// restrict=on (its no-network path) and opens networking once Setup finishes. 3.x/4.x Setup has
-    /// no Apple-ID page and boots unrestricted.
-
-    public static func setupPhonesHome(iosVersion: String) -> Bool {
+    /// iOS 5 on starts in Setup Assistant. It has the internet, as on a real unit: it used to be kept from it, as 5.x's
+    /// fetched the software-update catalog and then ignored "Skip This Step" for minutes, and on 6.x said there was no
+    /// Wi-Fi (issue 161); the catalog is the helper's now (AssetServer).
+    public static func hasSetupAssistant(iosVersion: String) -> Bool {
         iosVersion.compare("5.0", options: .numeric) != .orderedAscending
     }
 
     /// The wifi0 user netdev: the web proxy's guestfwd (a host-side chardev, reachable restricted or
-    /// not) and restrict=on while Setup runs offline.
+    /// not); `restricted`, nothing else (checks that must stay off the internet).
     /// `localNetwork` false (the default, the device's "Attach to Local Network" off): slirp refuses the guest's
     /// traffic to private, link-local and multicast addresses, so the guest can't make macOS ask for Local
     /// Network access on its own. DNS still works (the emulator asks the system resolver, never a LAN DNS server)
@@ -253,12 +262,12 @@ public nonisolated enum BootRecipe {
         "user,id=wifi0" + guestForward + (restricted ? ",restrict=on" : "") + (localNetwork ? "" : ",lan=off")
     }
 
-    /// When a restricted boot's Setup is over, from it_agent's frontmost polls: an unlocked screen that
+    /// When a boot's Setup is over, from it_agent's frontmost polls: an unlocked screen that
     /// isn't purplebuddy. Locked reads "com.apple.springboard" / "Lock Screen" (agent-sbs.h), and a fresh
     /// 5.x shows exactly that before Setup starts, so SpringBoard alone is not the signal. Two polls in a
     /// row, so a transient unlocked state while the slide hands over to purplebuddy can't lift it early.
-    /// `observe` answers true once: the moment to call qemu_ios_ui_net_restrict(off).
-    public struct SetupNetworkGate {
+    /// `observe` answers true once.
+    public struct SetupGate {
         public init() {}
         private var streak = 0
         public private(set) var lifted = false
@@ -273,8 +282,8 @@ public nonisolated enum BootRecipe {
         }
     }
 
-    /// The overlay has been through Setup (the app lifted restrict after it). Erase deletes the
-    /// overlay and the mark with it, so the next boot runs Setup offline again.
+    /// The overlay has been through Setup. Erase deletes the overlay and the mark with it, so the next boot expects
+    /// Setup again.
     public static func setupDoneMark(overlay: URL) -> URL { overlay.appendingPathComponent(".setup-done") }
 
     /// A prepared iPod base's direct-iBoot, or empty for a bootrom lock. Invalid present locks propagate.
@@ -329,7 +338,8 @@ public nonisolated enum BootRecipe {
             "\(hardware.machine),bootrom=\(escape(d.bootrom)),iboot=\(escape(d.iBoot))"
             + ",nand=\(escape(d.nand))" + (d.overlay.isEmpty ? "" : ",nand-overlay=\(escape(d.overlay))")
             + (d.usbAddress.map { ",usb-tcp-addr=\($0)" } ?? "") + (d.wifi ? "" : ",wifi=off")
-            + (d.guestPackage.map { ",guest-package=\(escape($0))" } ?? "") + options(d.machineOptions)
+            + (d.guestPackage.map { ",guest-package=\(escape($0))" } ?? "")
+            + (d.gidBlobs.map { ",gid-blobs=\(escape($0))" } ?? "") + options(d.machineOptions)
         var argv: [String] = [
             "LightTouchMac", "-M", machine, "-drive", "if=pflash,format=raw,file=\(escape(d.writableNOR))",
             "-display", "none", "-no-shutdown"
@@ -425,7 +435,12 @@ public nonisolated enum BootRecipe {
         machine += ",baseband=on" + options(d.machineOptions)
         let wifi =
             d.wifi
-            ? ["-device", "usb-bcm-hsic,bus=usb-bus.0,port=4" + (d.wifiMAC.map { ",mac=\($0)" } ?? "")] : []
+            ? [
+                "-device",
+                // the root port the board's device tree has its wlan node on
+                "usb-bcm-hsic,bus=usb-bus.0,port=\(["n94ap": 3, "j1ap": 2, "p101ap": 2][hardware.board] ?? 4)"
+                    + (d.wifiMAC.map { ",mac=\($0)" } ?? "")
+            ] : []
         // Without an explicit wifi0 the machine makes none (the iPad's makes its own): one off the LAN, as theirs.
         let wifi0 = netdev ?? "user,id=wifi0,lan=off"
         let cellular =

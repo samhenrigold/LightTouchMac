@@ -82,9 +82,9 @@ nonisolated extension Board {
 
     /// iPhone OS 1's SpringBoard keeps its icons and dock at 320x480 whatever the panel (its machines take panel=);
     /// the iPhone 5's machine takes no panel=.
-    public var supportsFreeForm: Bool { soc != .s5l8900 && soc != .s5l8950 }
+    public var supportsFreeForm: Bool { soc != .s5l8900 && !isPPN }
     public var freeFormUnavailableReason: String? {
-        if soc == .s5l8950 { return "The \(preferredName)’s screen has one size." }
+        if isPPN { return "The \(preferredName)’s screen has one size." }
         return supportsFreeForm ? nil : "iPhone OS 1 keeps its Home screen at 320 × 480, whatever size the screen is."
     }
 

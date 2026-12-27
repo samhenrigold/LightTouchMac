@@ -38,16 +38,20 @@ struct CatalogTests {
     }
 
     /// Every row of a recipe has the recipe's options: the per-row flags left (appsync, web_proxy, ca_ogl, gles_shim)
-    /// are facts of the recipe's board and preparation, so a row copied from a sibling can't quietly differ.
+    /// are facts of the recipe's board and preparation, so a row copied from a sibling can't quietly differ. The first
+    /// iPod touch's and iPhone's recipes prepare two ways: 1.x, and N72Board's bake from 2.0 on.
     /// The exceptions, each with its reason (none today):
     static let optionExceptions: [String: [String: Bool]] = [:]
     @Test func rowsOfARecipeShareItsOptions() throws {
         struct Catalog: Decodable { var entries: [FirmwareEntry] }
         let entries = try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: Oracle.catalog)).entries
+        func route(_ e: FirmwareEntry) -> String? {
+            e.recipe.map { $0.name + (e.version.hasPrefix("1.") ? " 1.x" : "") }
+        }
         var recipes: [String: [String: Bool]] = [:]
         var differ: [String] = []
         for e in entries where Self.optionExceptions[e.id] == nil {
-            let name = try #require(e.recipe?.name)
+            let name = try #require(route(e))
             recipes[name] = recipes[name] ?? e.recipe?.options
         }
         for e in entries {
@@ -56,11 +60,11 @@ struct CatalogTests {
                 #expect(e.recipe?.options[k] == v, "\(e.id): the exception \(k) \(v) no longer holds")
             }
             let mine = (e.recipe?.options ?? [:]).filter { excepted[$0.key] == nil }
-            let shared = (recipes[e.recipe?.name ?? ""] ?? [:]).filter { excepted[$0.key] == nil }
+            let shared = (recipes[route(e) ?? ""] ?? [:]).filter { excepted[$0.key] == nil }
             if mine != shared { differ.append("\(e.id) \(mine) vs \(shared)") }
         }
         #expect(differ.isEmpty, "\(differ)")
-        #expect(recipes.count == 9)
+        #expect(recipes.count == 14)
     }
 
     /// Whether a device keeps BTServer is the board's machine's, never a row's: BTServer is kept where the machine
@@ -75,8 +79,9 @@ struct CatalogTests {
         #expect(flagged.isEmpty, "\(flagged)")
         var judged = 0
         try Oracle.withTemp { dir in
-            // the k48 recipe's boards (the iPhone 5's A6Preparation keeps its qualified options)
-            for e in entries where e.recipe?.dataSize == "partition" && e.recipe?.name != "n42" {
+            // the k48 recipe's boards (the A5's and A6's A6Preparation keeps its qualified options)
+            let ppn = ["n42", "n94", "j1", "p101"]
+            for e in entries where e.recipe?.dataSize == "partition" && !ppn.contains(e.recipe?.name ?? "") {
                 let o = Preparer.Options(entry: e, ipsw: dir, out: dir, helper: nil, guestTools: dir)
                 let expected = try #require(Self.machineAnswersHCI[e.board], "\(e.id): no board fact")
                 #expect(try K48Board(o).systemOptions.bluetooth == expected, "\(e.id)")

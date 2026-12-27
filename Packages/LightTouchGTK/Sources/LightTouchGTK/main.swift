@@ -334,7 +334,7 @@
                 catalog: loadedCatalog,
                 added: Set(model.entries.map(\.id)),
                 downloaded: [],
-                showsExperimental: false
+                showsBetas: false
             )
             self.creationModel = creator
 

@@ -1,4 +1,5 @@
-// N42Board: the iPhone 5's (n42ap, recipe "n42", -M iPhone-5) side of Recipe.create. Its store isn't written on
+// N42Board: the iPhone 5's (n42ap, recipe "n42", -M iPhone-5) side of Recipe.create, and those of the iPhone 4s (n94ap,
+// "n94"), iPad 3 (j1ap, "j1") and iPad 4 (p101ap, "p101"), whose flash and restore are the same. Its store isn't written on
 // the Mac: the volumes step is A6Preparation's bake, and the store step formats new PPN media and restores it in
 // the guest, as a restore does: a factory NAND (A6NAND), the volumes as an allocated-block restore stream
 // (A6RestoreStream), and one LightTouchDevice one-shot of the IPSW's own restore ramdisk with qemu-ios's
@@ -13,15 +14,18 @@ import HostRuntime
 
 final class N42Board: Board {
     let arch = "armv7"
-    let seedPrefix = "iphone5"
+    var seedPrefix: String { [.n94: "iphone4s", .j1: "ipad3", .p101: "ipad4"][phone] ?? "iphone5" }
+    var kboot: KBoot.Board { [.n94: .n94, .j1: .j1, .p101: .p101][phone] ?? .n42 }
     let bootStep = "Writing the identity"
     let volumesStep = "Building the system and data volumes"
     let storeStep = restoreStep
     let keybagStep = "Creating the data-protection keybag"
     let dataProtection = false
     /// The first normal boot, run here: iOS's data migration (a progress bar under the logo) takes minutes in the
-    /// emulator, past the app's boot budget, so the device's first Start would read as a failed boot.
-    let needsSeal = true
+    /// emulator, past the app's boot budget, so the device's first Start would read as a failed boot; on 7 to 9 one to
+    /// two and a half, and on 9.3 iOS's own watchdog could end backboardd, which waits for it (a Home screen that never
+    /// came). iOS 5 and 6 are at their Home screen within half a minute of their first boot.
+    let needsSeal: Bool
     let shipped = ["kboot.bin"]
     static let restoreStep = "Restoring the flash"
     /// What check() requires in --guest-tools besides the volumes' helpers.
@@ -29,14 +33,21 @@ final class N42Board: Board {
     static let restoreDone = "A6RESTORE DONE"
     /// What the normal boot passes: guest support, root on the LwVM System partition.
     static let bootArgs = A6Preparation.defaultBootArgs + " rd=disk0s1"
+    /// A beta's: 8.0 beta 1's cc_fips_test finds its corecrypto altered, which no release's does, and launchd shuts the
+    /// device down for it. The test's own switch skips it.
+    /// shortcut: why the beta's hash differs isn't known; look at libcorecrypto's integrity check if a release fails it.
+    var bootArgs: String { Self.bootArgs + (recipe.rtcEpoch == nil ? "" : " fips_mode=0") }
     /// What every boot of the device carries (the lock's machine): the PPN store, the cameras, no verbose handoff,
-    /// and the modem's IMEI (the identity's; BootRecipe.iPhone5 gives it to the modem).
+    /// the modem's IMEI (the identity's; BootRecipe.iPhone5 gives it to the modem), and a beta's pinned clock.
     var machineOptions: [String: String] {
         var options = ["ppn": "on", "camera": "on", "quiet-boot": "on"]
         options["imei"] = ident?["imei"]
+        // a developer beta stops activating past its expiry date
+        options["rtc-epoch"] = recipe.rtcEpoch.map(String.init)
         return options
     }
 
+    let phone: HostRuntime.Board
     let recipe: FirmwareEntry.Recipe
     var helper: URL?, hardware: DeviceInfo?, ident: UnitIdentity?
     var vols: SystemEdits.Result?, records: URL?
@@ -46,9 +57,15 @@ final class N42Board: Board {
     /// The first boot's limit: 14G61's migration lit SpringBoard after 380-430 s at a host load of 5, 800 s at 30.
     var firstBootTimeout: Double = 2400
 
-    init(_ o: Preparer.Options) throws {
+    init(_ o: Preparer.Options, _ phone: HostRuntime.Board) throws {
+        self.phone = phone
         guard let recipe = o.entry.recipe else { throw FirmwareError(.unsupported, "\(o.entry.id): no recipe") }
         self.recipe = recipe
+        needsSeal = Self.needsSeal(version: o.entry.version)
+    }
+
+    static func needsSeal(version: String) -> Bool {
+        (version.split(separator: ".").first.flatMap { Int($0) } ?? 0) >= 7
     }
 
     func check(_ c: Recipe.Context) throws {
@@ -63,8 +80,9 @@ final class N42Board: Board {
         }
         self.helper = helper
         Machines.helper = helper
-        guard let hardware = HostRuntime.Board.n42.hardware else {
-            throw FirmwareError(.internal, "\(helper.lastPathComponent)'s emulator library has no machine for n42ap")
+        guard let hardware = phone.hardware else {
+            throw FirmwareError(
+                .internal, "\(helper.lastPathComponent)'s emulator library has no machine for \(phone.rawValue)")
         }
         self.hardware = hardware
         let missing = [
@@ -79,9 +97,10 @@ final class N42Board: Board {
     }
 
     func identity(seed: String) throws -> UnitIdentity {
-        let ident = try UnitIdentity.synthesize(
-            seed: seed, storage: recipe.storage, modelNumber: KBoot.Board.n42.modelNumber
+        var ident = try UnitIdentity.synthesize(
+            seed: seed, storage: recipe.storage, modelNumber: kboot.modelNumber
         ).addingIMEI(seed: seed, usesECIDForUDID: true)
+        if !phone.isPhone { ident = UnitIdentity(fields: ident.fields.filter { $0.key != "imei" }) }
         self.ident = ident
         return ident
     }
@@ -108,6 +127,8 @@ final class N42Board: Board {
             // the same seed and build, the same files: Setup finished on the build's release day
             seed: c.seed,
             setupFinished: c.e.released.flatMap { ISO8601DateFormatter().date(from: $0 + "T12:00:00Z") },
+            dated: recipe.rtcEpoch != nil,
+            phone: phone,
             log: c.log
         )
         let fm = FileManager.default
@@ -131,7 +152,7 @@ final class N42Board: Board {
         let work = c.work
         let stream = work.appendingPathComponent("initial.a6di")
         try A6RestoreStream.writeInitial(system: vols.system, data: vols.data, output: stream)
-        try A6NAND.create(at: c.nand)
+        try A6NAND.create(at: c.nand, major: c.e.version.hasPrefix("5.") ? 0 : 1)
         var inputs = A6RestoreBundle.Inputs(
             decrypted: try c.decrypted(),
             initializer: c.o.guestTools.appendingPathComponent(Self.initializer)
@@ -151,7 +172,7 @@ final class N42Board: Board {
             system: vols.system
         )
         try KBoot.write(
-            decrypted: c.decrypted(), to: c.file("kboot.bin"), identity: ident, bootArgs: Self.bootArgs,
+            decrypted: c.decrypted(), to: c.file("kboot.bin"), identity: ident, bootArgs: bootArgs,
             kernelOverride: assets.kernel, rootDevice: "disk0s1"
         )
         try? fm.removeItem(at: vols.system)
@@ -211,7 +232,8 @@ final class N42Board: Board {
         }
     }
 
-    /// What the first boot shows once its migration is done and the Home screen is up (SpringBoard's start).
+    /// What iOS 10's first boot shows once its migration is done and the Home screen is up (SpringBoard's start); before
+    /// it, the guest agent's word is taken.
     static let firstBootDone = "Process SpringBoard ("
 
     /// The first normal boot (needsSeal; the other boards' seal boot): kboot.bin on the restored store until
@@ -246,16 +268,16 @@ final class N42Board: Board {
             serial: serial,
             stop: nil,
             powerdown: (Self.firstBootDone, 30),
+            powerdownAtHome: true,
             timeout: firstBootTimeout,
             work: c.work,
             grants: [.init(c.o.out, .readWrite)],
             log: c.log
         )
-        guard r.exited, text.contains(Self.firstBootDone) else {
+        let home = r.home || text.contains(Self.firstBootDone)
+        guard r.exited, home else {
             throw FirmwareError(
-                .oneshotFailed,
-                "first boot: \(text.contains(Self.firstBootDone) ? "no clean halt" : "no Home screen") after \(Int(r.seconds)) s"
-            )
+                .oneshotFailed, "first boot: \(home ? "no clean halt" : "no Home screen") after \(Int(r.seconds)) s")
         }
     }
 

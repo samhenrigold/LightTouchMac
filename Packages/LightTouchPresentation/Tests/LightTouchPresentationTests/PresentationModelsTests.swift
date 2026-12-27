@@ -22,16 +22,16 @@ private func loadShippedCatalog() throws -> FirmwareCatalog {
 
 @MainActor
 struct PresentationModelsTests {
-    @Test func deviceCreationFiltersExperimentalAndPicked() throws {
+    @Test func deviceCreationFiltersBetasAndPicked() throws {
         let catalog = try loadShippedCatalog()
         let model = DeviceCreationModel(
             catalog: catalog,
             added: [],
             downloaded: [],
-            showsExperimental: false
+            showsBetas: false
         )
         #expect(!model.groups.isEmpty)
-        #expect(model.shownGroups.allSatisfy { group in group.entries.allSatisfy(DeviceCreationModel.isStable) })
+        #expect(model.shownGroups.allSatisfy { group in group.entries.allSatisfy { $0.prerelease == nil } })
         #expect(!model.canAdd)
 
         if let first = model.shownGroups.first?.entries.first {
@@ -44,13 +44,13 @@ struct PresentationModelsTests {
 
     @Test func deviceCreationExcludesAddedFromPicked() throws {
         let catalog = try loadShippedCatalog()
-        guard let first = catalog.entries.first(where: DeviceCreationModel.isStable) else { return }
+        guard let first = catalog.entries.first(where: { $0.prerelease == nil }) else { return }
         let model = DeviceCreationModel(
             catalog: catalog,
             added: [first.id],
             downloaded: [],
             selection: [first.id],
-            showsExperimental: false
+            showsBetas: false
         )
         #expect(model.picked.isEmpty)
         #expect(!model.canAdd)
@@ -114,7 +114,7 @@ struct PresentationModelsTests {
 
     @Test func deviceLibraryModelAddsRenamesAndRemovesEntries() throws {
         let catalog = try loadShippedCatalog()
-        guard let entry = catalog.entries.first(where: DeviceCreationModel.isStable) else { return }
+        guard let entry = catalog.entries.first(where: { $0.prerelease == nil }) else { return }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
             "ltm-library-model-\(UUID().uuidString)",
             isDirectory: true

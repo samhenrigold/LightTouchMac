@@ -1,9 +1,33 @@
+import Crypto
 import Foundation
 import Testing
 
 @testable import FirmwareKit
 
 struct A6GuestAssetsTests {
+    /// Below iOS 9 the kernel is left alone (any kernel: 6.x's has no table we know); from 9 an unknown one is refused.
+    @Test(arguments: [("6.1.4", false), ("8.0", false), ("9.0", true), ("10.3.4", true)])
+    func onlyIOS9AndLaterNeedTheTrustTable(version: String, needed: Bool) throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let system = folder.appendingPathComponent("system.img")
+        try HFSPlusWriter.makeHFS(system, size: 8 << 20, name: "System", journaled: false)
+        let writer = try HFSPlusWriter(system)
+        try writer.makeDirectory("System/Library/CoreServices", mode: 0o755)
+        try writer.put(
+            PropertyListSerialization.data(fromPropertyList: ["ProductVersion": version], format: .xml, options: 0),
+            at: "System/Library/CoreServices/SystemVersion.plist", mode: 0o644)
+        try writer.close()
+        let kernel = Data("a kernel".utf8)
+        if needed {
+            #expect(throws: (any Error).self) { try A6GuestAssets.prepare(kernel: kernel, system: system) }
+        } else {
+            let result = try A6GuestAssets.prepare(kernel: kernel, system: system)
+            #expect(result.kernel == kernel && result.assets.isEmpty)
+        }
+    }
+
     @Test(
         .enabled(
             if: ProcessInfo.processInfo.environment["FK_A6_RESTORE_SYSTEM"] != nil,
@@ -31,53 +55,6 @@ struct A6GuestAssetsTests {
             #expect(try row.codeDirectories == A6GuestAssets.verifiedCodeDirectories(bytes).map(\.hexString))
         }
         #expect(prepared.kernel != kernel)
-        // The original kernel's native set and lookup instructions are checked
-        // inside registering(); only its two metadata allocations may change.
-        #expect(prepared.kernel.prefix(0x790000) == kernel.prefix(0x790000))
-        #expect(prepared.kernel.suffix(from: 0x7b6000) == kernel.suffix(from: 0x7b6000))
-    }
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["FK_A6_IOS9_KERNEL"] != nil,
-            "Optional native-qualified 13A344 cache preparation fixture"))
-    func matchesQualifiedIOS9CachePreparation() throws {
-        let env = ProcessInfo.processInfo.environment
-        let kernelPath = try #require(env["FK_A6_IOS9_KERNEL"])
-        let cachePath = try #require(env["FK_A6_IOS9_CACHE"])
-        let kbootPath = try #require(env["FK_A6_IOS9_KBOOT"])
-        let kernel = try Data(contentsOf: URL(fileURLWithPath: kernelPath), options: .alwaysMapped)
-        let cache = try Data(contentsOf: URL(fileURLWithPath: cachePath), options: .alwaysMapped)
-        let expected = try Data(contentsOf: URL(fileURLWithPath: kbootPath), options: .alwaysMapped)
-        #expect(Preparer.sha256(cache) == "d4357d9ce3eac673900f20eda1ae949175725c37d685be1bf19033fc4e88d8dc")
-        #expect(Preparer.sha256(expected) == "aec03fecec31e16c57e11416fbdf964abb669ed6e414bdccc8cdbc7a7bb96b48")
-        let hashes = try A6GuestAssets.verifiedCodeDirectories(cache)
-        #expect(hashes.map(\.hexString) == ["bdde8a7c018c77cd0556f78b893278c75cc81ce7"])
-        let prepared = try A6GuestAssets.registering(Set(hashes), in: kernel)
-        func word(_ b: Data, _ at: Int, count: Int = 4) -> Int {
-            (0..<count).reduce(0) { $0 | Int(b[at + $1]) << (8 * $1) }
-        }
-        let file = 0x70c000
-        let size = 0x22000
-        let load = word(expected, expected.count - 16)
-        let at = 0x8075_5000 - load
-        try #require(at >= 0 && at <= expected.count - size)
-        #expect(prepared.subdata(in: file..<(file + size)) == expected.subdata(in: at..<(at + size)))
-        #expect(prepared.prefix(file) == kernel.prefix(file))
-        #expect(prepared.suffix(from: file + size) == kernel.suffix(from: file + size))
-        // An identity already present in the stock table needs no extension.
-        for first in 0..<256 {
-            let header = file + 0x6eb0 + first * 4
-            if word(kernel, header, count: 2) > 0 {
-                let index = word(kernel, header + 2, count: 2)
-                let suffix = file + 0x72b0 + index * 19
-                let native = Data([UInt8(first)]) + kernel.subdata(in: suffix..<(suffix + 19))
-                #expect(try A6GuestAssets.registering([native], in: kernel) == kernel)
-                break
-            }
-        }
-        var unsupported = kernel
-        unsupported[0] ^= 1
-        #expect(throws: FirmwareError.self) { try A6GuestAssets.registering(Set(hashes), in: unsupported) }
     }
 
     @Test func verifiesPagesBeforeAcceptingAssetIdentities() throws {
@@ -89,82 +66,103 @@ struct A6GuestAssetsTests {
         var corrupt = signed
         corrupt[44] ^= 1
         #expect(throws: FirmwareError.self) { try A6GuestAssets.verifiedCodeDirectories(corrupt) }
-        #expect(throws: FirmwareError.self) {
-            try A6GuestAssets.registering([Data(repeating: 0, count: 20)], in: signed)
-        }
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["FK_A6_ASSET_INVENTORY"] != nil,
-            "Optional qualified 14G61 native preparation fixture"))
-    func matchesQualifiedNativePreparation() throws {
-        let env = ProcessInfo.processInfo.environment
-        let inventory = try #require(env["FK_A6_ASSET_INVENTORY"])
-        let kernelPath = try #require(env["FK_A6_ORIGINAL_KERNEL"])
-        let expectedPath = try #require(env["FK_A6_EXPECTED_KERNEL"])
-        let rows = try #require(
-            JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: inventory))) as? [[String: Any]])
-        var hashes = Set<Data>()
-        for row in rows {
-            let path = try #require(row["path"] as? String)
-            let expected = try #require(row["directories"] as? [[String: Any]])
-            let bytes = try Data(contentsOf: URL(fileURLWithPath: path), options: .alwaysMapped)
-            let verified = try A6GuestAssets.verifiedCodeDirectories(bytes)
-            #expect(verified.map(\.hexString) == expected.compactMap { $0["cdhash"] as? String })
-            hashes.formUnion(verified)
+    /// A kernel with a trust table of `count` made-up hashes in its second page's kext, `spare` zeros after the load
+    /// commands and the lookup's two references.
+    static func trustedKernel(count: Int = 1100, spare: Int = 1400) -> (kernel: Data, hashes: Set<Data>) {
+        let (kext, commands, directory) = (0x1000, 28 + 100, 0x1000)
+        var b = [UInt8](repeating: 0, count: 0xa000)
+        func put(_ at: Int, _ value: Int, _ size: Int = 4) {
+            for i in 0..<size { b[at + i] = UInt8(truncatingIfNeeded: value >> (8 * i)) }
         }
-        #expect(hashes.count == 7)
-        let kernel = try Data(contentsOf: URL(fileURLWithPath: kernelPath), options: .alwaysMapped)
-        let expected = try Data(contentsOf: URL(fileURLWithPath: expectedPath), options: .alwaysMapped)
-        #expect(try A6GuestAssets.registering(hashes, in: kernel) == expected)
-        // Exercise an inventory whose expanded buckets cannot fit separately.
-        // The complete stock set must survive compaction, with lookup code
-        // and all bytes outside the two metadata allocations unchanged.
-        var extra = Set<Data>()
-        for first in 0..<32 { extra.insert(Data([UInt8(first)]) + Data(repeating: 0, count: 19)) }
-        let compact = try A6GuestAssets.registering(extra, in: kernel)
-        let old = kernel.subdata(in: 0x790000..<0x7b6000)
-        let new = compact.subdata(in: 0x790000..<0x7b6000)
-        func word(_ b: Data, _ off: Int, _ size: Int) -> Int {
-            (0..<size).reduce(0) { $0 | Int(b[off + $1]) << (8 * $1) }
-        }
-        func catalog(_ b: Data, header: Int, base: Int) -> Set<Data> {
-            var entries = Set<Data>()
-            for first in 0..<256 {
-                let count = word(b, header + first * 4, 2)
-                let index = word(b, header + first * 4 + 2, 2)
-                for i in 0..<count {
-                    let start = base + (index + i) * 19
-                    entries.insert(Data([UInt8(first)]) + b.subdata(in: start..<(start + 19)))
-                }
+        let hashes = Set((0..<count).map { Data(Insecure.SHA1.hash(data: Data("\($0)".utf8))) })
+        for at in [0, kext, 0x9000] { put(at, 0xfeed_face) }
+        put(kext + 20, 100)
+        b[kext + commands - 1] = 1
+        let code = commands + spare
+        put(kext + code, 0x4478, 2)  // add r0, pc
+        put(kext + code + 2, 0x4479, 2)  // add r1, pc
+        put(kext + code + 8, directory - (code + 4))
+        put(kext + code + 12, directory + 1024 - (code + 6))
+        var (index, at) = (0, kext + directory + 1024)
+        for first in 0..<256 {
+            let bucket = hashes.filter { Int($0[0]) == first }.sorted { $0.lexicographicallyPrecedes($1) }
+            put(kext + directory + 4 * first, bucket.count, 2)
+            put(kext + directory + 4 * first + 2, index, 2)
+            for hash in bucket {
+                b.replaceSubrange(at..<(at + 19), with: hash.dropFirst())
+                at += 19
             }
-            return entries
+            index += bucket.count
         }
-        #expect((word(new, 0x23b0, 4) + 0x2360) & 0xffff_ffff == 0x484)
-        #expect((word(new, 0x23b4, 4) + 0x236e) & 0xffff_ffff == 0x6fd4)
-        #expect(catalog(new, header: 0x484, base: 0x6fd4) == catalog(old, header: 0x6fd4, base: 0x73d4).union(extra))
-        #expect(new[0x234c..<0x23b0] == old[0x234c..<0x23b0])
-        for i in old.indices where old[i] != new[i] {
-            #expect((0x484..<0x884).contains(i) || (0x6fd4..<0x2160d).contains(i) || (0x23b0..<0x23b8).contains(i))
+        b[at] = 0xee  // what follows the table stays
+        return (Data(b), hashes)
+    }
+
+    @Test func addsToTheTrustTableOrSwapsInIt() throws {
+        let (kernel, hashes) = Self.trustedKernel()
+        let table = try A6TrustTable(kernel: kernel)
+        #expect(table.hashes == hashes)
+        let ours = Data(repeating: 0x5a, count: 20)
+        let stock = try #require(hashes.first)
+        // longer: the directory moves, and the lookup's literals with it
+        let longer = try table.adding([ours], to: kernel)
+        func word(_ at: Int, _ size: Int = 4) -> Int {
+            (0..<size).reduce(0) { $0 | Int(longer[0x1000 + at + $1]) << (8 * $1) }
         }
+        func target(_ literal: (at: Int, pc: Int)) -> Int { (word(literal.at) + literal.pc) & 0xffff_ffff }
+        let (pairs, catalog) = (target(table.directoryLiteral), target(table.catalogLiteral))
+        #expect(pairs == table.padding.lowerBound && catalog == table.directory)
+        var read = Set<Data>()
+        for first in 0..<256 {
+            for i in 0..<word(pairs + 4 * first, 2) {
+                let at = 0x1000 + catalog + 19 * (word(pairs + 4 * first + 2, 2) + i)
+                read.insert(Data([UInt8(first)]) + longer[at..<(at + 19)])
+            }
+        }
+        #expect(read == hashes.union([ours]))
+        #expect(longer.count == kernel.count && longer[0x9000...] == kernel[0x9000...])
+        // no longer: nothing moves, and a kernel without the room for that will do
+        let (tight, _) = Self.trustedKernel(spare: 200)
+        #expect(throws: FirmwareError.self) { try A6TrustTable(kernel: tight).adding([ours], to: tight) }
+        // unless there is room past its data: a __DATA whose one section ends early
+        var roomy = tight
+        for (at, value) in [
+            (0x1000 + 20, 56 + 124), (0x1000 + 28, 1), (0x1000 + 32, 56), (0x1000 + 52, 0x8000_0000),
+            (0x1000 + 84, 1), (0x1000 + 88, 124), (0x1000 + 108, 0x8000_7000), (0x1000 + 112, 0x1000),
+            (0x1000 + 116, 0x7000), (0x1000 + 120, 0x1000), (0x1000 + 132, 1), (0x1000 + 172, 0x8000_7000),
+            (0x1000 + 176, 0x100)
+        ] {
+            for i in 0..<4 { roomy[at + i] = UInt8(truncatingIfNeeded: value >> (8 * i)) }
+        }
+        roomy.replaceSubrange((0x1000 + 92)..<(0x1000 + 98), with: "__DATA".utf8)
+        let slack = try A6TrustTable(kernel: roomy)
+        #expect(slack.padding == 0x7100..<0x8000)
+        #expect(try slack.adding([ours], to: roomy)[0x8100..<0x8500] != Data(count: 0x400))
+        let swapped = try A6TrustTable(kernel: tight).adding([ours], replacing: [stock], to: tight)
+        #expect(try A6TrustTable(kernel: swapped).hashes == hashes.subtracting([stock]).union([ours]))
+        #expect(swapped.prefix(0x2000) == tight.prefix(0x2000))
+        #expect(try table.adding([stock], to: kernel) == kernel)
+        // more than the directory's old place holds, no table, and a bucket out of order
+        let many = Set((0..<54).map { Data(repeating: UInt8($0), count: 20) })
+        #expect(throws: FirmwareError.self) { try table.adding(many, to: kernel) }
+        #expect(throws: FirmwareError.self) { try A6TrustTable(kernel: Data(count: 0x4000)) }
+        var broken = kernel
+        broken[0x2000 + 1024] ^= 0xff
+        #expect(throws: FirmwareError.self) { try A6TrustTable(kernel: broken) }
     }
 
     /// AMFI takes amfid's answers only from the amfid whose code directory hash it pins: the staged amfid's replaces
-    /// the stock one there, and only where the stock one is.
+    /// the stock one there; a kernel without it has no pin.
     @Test func pinsTheStagedAMFID() throws {
-        let pin = 0x7b_1ec6
-        var kernel = Data(count: pin + 64)
-        kernel.replaceSubrange(
-            pin..<(pin + 20),
-            with: Data([
-                0x0b, 0x6d, 0x92, 0xf2, 0xae, 0xfd, 0x26, 0xb0, 0xe6, 0x56, 0xbb, 0xd8, 0xda, 0x52, 0xcc, 0x6a,
-                0xf9, 0x19, 0x74, 0x70
-            ]))
-        let staged = Data(repeating: 0xa5, count: 20)
-        let pinned = try A6GuestAssets.pinningAMFID(staged, in: kernel)
-        #expect(pinned.subdata(in: pin..<(pin + 20)) == staged)
-        #expect(pinned.prefix(pin) == kernel.prefix(pin) && pinned.suffix(44) == kernel.suffix(44))
-        #expect(throws: FirmwareError.self) { try A6GuestAssets.pinningAMFID(staged, in: pinned) }
+        let (stock, staged) = (Data(1...20), Data(repeating: 0xa5, count: 20))
+        let kernel = Data(count: 100) + stock + Data(count: 44)
+        let pinned = try A6GuestAssets.pinningAMFID(staged, over: stock, in: kernel)
+        #expect(pinned == Data(count: 100) + staged + Data(count: 44))
+        #expect(try A6GuestAssets.pinningAMFID(staged, over: stock, in: pinned) == pinned)
+        #expect(throws: FirmwareError.self) {
+            try A6GuestAssets.pinningAMFID(staged, over: stock, in: kernel + stock)
+        }
     }
 }

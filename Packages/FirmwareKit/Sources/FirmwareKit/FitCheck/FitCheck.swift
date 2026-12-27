@@ -220,12 +220,13 @@ public enum FitCheck {
                         if MachO32.isExport(s.type) { out.insert(s.name) }
                         return true
                     }
+                    let shift = try cache.linkEditShift(img)
                     var tries: [(at: Int, size: Int)] = []
                     try cache.loadCommands(img) { cmd, c in
                         if cmd == MachO32.lcReexportDylib { reexports.append(try MachO32.dylibName(c)) }
                         // a cache image's export trie offset is a cache file offset
                         if cmd == MachO32.lcDyldInfo || cmd == MachO32.lcDyldInfoOnly {
-                            tries.append((Int(try c.le32(at: 40)), Int(try c.le32(at: 44))))
+                            tries.append((Int(try c.le32(at: 40)) + shift, Int(try c.le32(at: 44))))
                         }
                     }
                     for t in tries { out.formUnion(MachO32.trieReexports(cache.data, at: t.at, size: t.size)) }

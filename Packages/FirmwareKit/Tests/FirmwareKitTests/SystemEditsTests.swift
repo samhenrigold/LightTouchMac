@@ -75,22 +75,37 @@ enum K48Oracle {
         #expect(buddy(a6: false)?["AssistantPresented"] == nil)
     }
 
-    @Test(arguments: ["7.0", "7.0.6", "7.1.2"], [true, false])
-    func finishedSetupUsesTheFirmwareMinorVersion(version: String, a6: Bool) throws {
-        let seeds = SystemEdits.finishedSetup(
-            major: 7, language: "en", locale: "en_US", productVersion: version, a6: a6)
-        let buddy = try #require(seeds.first { $0.path == SystemEdits.purpleBuddy }?.keys)
-        // the iPhone 5's 7.0 Setup; the iPhone 4's 7.0 rows keep the walked 7.1 records
-        let early = a6 && version.hasPrefix("7.0")
-        #expect(buddy["SetupVersion"] as? Int == (early ? 4 : 5))
-        #expect(buddy[early ? "AppleIDPB4Presented" : "AppleIDPB5Presented"] as? Bool == true)
-        #expect(buddy[early ? "AppleIDPB5Presented" : "AppleIDPB4Presented"] == nil)
-        #expect((buddy["AssistantPresented"] as? Bool) == (early ? true : nil))
-    }
-
     /// ipad1_rootfs FSTAB_RO: only the root line turns ro (7.x), /private/var stays rw.
     @Test func fstabRO() {
         #expect(SystemEdits.fstabRO == "/dev/disk0s1 / hfs ro 0 1\n/dev/disk0s2 /private/var hfs rw,nosuid,nodev 0 2\n")
+    }
+
+    /// it_typein reaches the apps by their launcher's guard-malloc default, which must never be on without the file
+    /// it loads: every app would fail to launch.
+    @Test(arguments: [false, true]) func typeInByTheLaunchersDefault(installed: Bool) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ltm-typein-\(UUID().uuidString)")
+        defer { TemporaryTrees.remove(root) }
+        let v = MountedVolume(root: root)
+        try v.makeDirectory("usr/lib")
+        try SystemEdits.seedPlist(v, SystemEdits.springBoardJob) { $0["Label"] = "com.apple.SpringBoard" }
+        if installed {
+            try SystemEdits.insertTypeIn(v)
+            try SystemEdits.insertTypeIn(v)  // again, as an update would: still once
+        }
+        try SystemEdits.seedData(root, SystemEdits.Options(), productMajor: 7, typeIn: installed, dataArk: nil) { _ in }
+        let job = v.plist(at: SystemEdits.springBoardJob)
+        let library = (job?["EnvironmentVariables"] as? [String: String])?["DYLD_INSERT_LIBRARIES"]
+        #expect(library == (installed ? "/usr/lib/it_typein.dylib" : nil))
+        let link = try? FileManager.default.destinationOfSymbolicLink(
+            atPath: root.appendingPathComponent("usr/lib/libgmalloc.dylib").path)
+        #expect(link == (installed ? "/usr/lib/it_typein.dylib" : nil))
+        for (domain, key) in [
+            ("springboard", "SBGuardMallocAlways"), ("backboardd", "BKGuardMallocAlways"),
+            ("frontboard", "FBGuardMallocAlways")
+        ] {
+            let set = v.plist(at: "mobile/Library/Preferences/com.apple.\(domain).plist")?[key] as? Bool
+            #expect(set == (installed ? true : nil), "\(key)")
+        }
     }
 
     /// A dated build's data volume leaves timed alone (its network answers NTP in the device's time): no
@@ -109,6 +124,60 @@ enum K48Oracle {
                 format: nil
             ) as? [String: Any]
         #expect(ark?["-BrickState"] as? Bool == false)
+    }
+
+    /// A guest's Siri asks Apple's server when its preferences name no other: on every iOS of a board that has Siri,
+    /// Skip Setup or not, both files are there, with the server in both of its forms wherever Siri is on, the
+    /// authentication off, and the keys the firmware had; on the other boards neither is.
+    @Test(arguments: [5, 6, 7, 8, 9, 10], [false, true]) func siriAsksTheHelperAlone(major: Int, skipSetup: Bool) throws
+    {
+        let skeleton = FileManager.default.temporaryDirectory.appendingPathComponent("ltm-siri-\(UUID().uuidString)")
+        defer { TemporaryTrees.remove(skeleton) }
+        let v = MountedVolume(root: skeleton)
+        try SystemEdits.seedPlist(v, SystemEdits.assistant) { $0["Kept"] = 1 }
+        var o = SystemEdits.Options()
+        o.skipSetup = skipSetup
+        try SystemEdits.seedData(skeleton, o, productMajor: major, dataArk: nil) { _ in }
+        #expect(v.plist(at: SystemEdits.assistant) == ["Kept": 1] && !v.exists(SystemEdits.assistantSupport))
+
+        try SystemEdits.seedData(skeleton, o, productMajor: major, a6: true, dataArk: nil) { _ in }
+        #expect(
+            v.plist(at: SystemEdits.assistant) == [
+                "Kept": 1, "Authentication Disabled": true, "Session Language": "en-US",
+                "Server Override": "http://apple.com:@10.0.2.102", "Active Account": "light-touch",
+                "Accounts": ["light-touch": ["Hostname": "http://10.0.2.102"]]
+            ])
+        #expect(v.plist(at: SystemEdits.assistantSupport) == ["Assistant Enabled": true, "Dictation Enabled": true])
+        for path in [SystemEdits.assistant, SystemEdits.assistantSupport] {
+            #expect((try v.item(at: path)?.mode ?? 0) & 0o7777 == 0o600, "\(path)")
+        }
+    }
+
+    /// Siri speaks the device's language where its iOS and the Mac's recognizer do.
+    @Test func siriSpeaksTheDevicesLanguage() {
+        func pick(_ language: String?, _ locale: String?, _ major: Int = 6) -> String {
+            SystemEdits.siriLanguage(language, locale: locale, major: major)
+        }
+        #expect(pick("en", "en_US") == "en-US" && pick("en-GB", "en_GB") == "en-GB" && pick(nil, nil) == "en-US")
+        #expect(pick("de", "de_AT") == "de-DE" && pick("de", "de_CH") == "de-CH" && pick("de", "de_CH", 5) == "de-DE")
+        #expect(
+            pick("zh-Hant", "zh_TW") == "zh-TW" && pick("zh-Hans", "zh_US") == "zh-CN" && pick("ja", "ja_JP") == "ja-JP"
+        )
+        #expect(pick("uk", "uk_UA") == "en-US" && pick("it", "it_IT", 5) == "en-US")
+    }
+
+    /// 8.0 beta 1's activation daemon reads the last build it activated from its own ark, not lockdownd's.
+    @Test func lastActivatedIsTheDaemonsOwn() throws {
+        let skeleton = FileManager.default.temporaryDirectory.appendingPathComponent("ltm-last-\(UUID().uuidString)")
+        defer { TemporaryTrees.remove(skeleton) }
+        let ark = skeleton.appendingPathComponent("mobile/Library/mad/data_ark.plist")
+        try SystemEdits.seedData(skeleton, SystemEdits.Options(), productMajor: 8, dataArk: nil) { _ in }
+        #expect(!FileManager.default.fileExists(atPath: ark.path))
+        try SystemEdits.seedData(
+            skeleton, SystemEdits.Options(), productMajor: 8, dataArk: nil, lastActivated: "12A4265u"
+        ) { _ in }
+        let seeded = try PropertyListSerialization.propertyList(from: Data(contentsOf: ark), format: nil)
+        #expect((seeded as? [String: String]) == ["-LastActivated": "12A4265u"])
     }
 
     /// A pinned clock (recipe rtc_epoch, a developer beta) makes the build dated.

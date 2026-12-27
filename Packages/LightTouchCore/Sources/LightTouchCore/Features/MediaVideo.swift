@@ -209,7 +209,7 @@
 
         /// The A4 devices (iPad, iPhone 4, iPod touch 4th generation) and the iPhone 5 play H.264 up to 720p.
         public nonisolated static func playsHD(_ profile: Board) -> Bool {
-            profile.soc == .s5l8930 || profile.soc == .s5l8950
+            profile.soc == .s5l8930 || profile.isPPN
         }
 
         public init(source: URL, destination: URL, profile: Board) {

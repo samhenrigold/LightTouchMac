@@ -35,22 +35,6 @@ import Testing
         )
     }
 
-    /// 2.0 and later (IMG3 firmware) are refused by the board check, naming the piece, before the IPSW is read; 1.x passes.
-    @Test func refusesIMG3Firmware() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { TemporaryTrees.remove(dir) }
-        func check(_ id: String) throws {
-            let o = Preparer.Options(entry: try Oracle.entry(id), ipsw: dir, out: dir, helper: nil, guestTools: dir)
-            try N45Board(o).check(Recipe.Context(o, recipe: o.entry.recipe!, emit: { _ in }))
-        }
-        for id in ["m68ap-5A345", "m68ap-7E18", "n45ap-5A347", "n45ap-7E18"] {
-            let error = #expect(throws: FirmwareError.self, "\(id)") { try check(id) }
-            #expect(error?.piece == N45Board.onePiece, "\(id)")
-        }
-        for id in ["m68ap-1A543a", "m68ap-4A102", "n45ap-4A102"] { try check(id) }
-    }
-
     /// iBoot-204 fills arm-io/sdio's local-mac-address only from nvram wifiaddr (its SysCfg fallback returns 0):
     /// the NOR's nvram carries the identity's Wi-Fi MAC, and none when the identity has none (devos50's set).
     @Test func nvramCarriesTheWiFiMAC() throws {
@@ -214,6 +198,39 @@ import Testing
         guard Self.available, Oracle.exists(b4B1) else { try FixtureRequirements.missing("N45 3A101a and 4B1 IPSWs") }
         #expect(try N45NAND.filID(iBoot: iboot(Self.ipsw)) == 0x4330_3032)
         #expect(try N45NAND.filID(iBoot: iboot(b4B1)) == 0x4330_3033)
+    }
+
+    @Test func theModemIsTheOneLockdowndAsksFor() {
+        let text = Data(("\0Zero length IMSI\0" + "04.02.13_G\0lookup_baseband_info\0").utf8)
+        #expect(N45Board.requiredModem(lockdownd: Data([0xff, 0xfe]) + text) == "04.02.13_G")
+        #expect(N45Board.requiredModem(lockdownd: Data("\0A 04.02.13_G modem\0".utf8)) == nil)
+    }
+
+    @Test func everyCarrierSaysTheNetworkSendsNoTime() throws {
+        let root = try Fixtures.tempDir("n45-nitz")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let v = MountedVolume(root: root)
+        #expect(try N45Board.networkSendsNoTime(v).isEmpty)
+        func carrier(_ name: String) -> String { "System/Library/Carrier Bundles/\(name).bundle/carrier.plist" }
+        for (name, says) in [("A", true), ("B", false)] {
+            try SystemEdits.seedPlist(v, carrier(name)) {
+                $0.addEntries(from: ["SupportsNITZ": says, "CarrierName": name])
+            }
+        }
+        #expect(try N45Board.networkSendsNoTime(v) == [carrier("A")])
+        let changed = try #require(v.plist(at: carrier("A")))
+        #expect(changed["SupportsNITZ"] as? Bool == false && changed["CarrierName"] as? String == "A")
+    }
+
+    /// From 2.0 the iBoot keeps only 'C00\0' and ORs in its security epoch: C004, then C005. A C00N literal still wins.
+    @Test func nandSignatureOfTheImg3IBoot() throws {
+        var b = [UInt8](repeating: 0, count: 64)
+        b.replaceSubrange(16..<20, with: [0x00, 0x30, 0x30, 0x43])
+        #expect(try N45NAND.filID(iBoot: Data(b), epoch: 4) == 0x4330_3034)
+        #expect(try N45NAND.filID(iBoot: Data(b), epoch: 5) == 0x4330_3035)
+        #expect(throws: FirmwareError.self) { try N45NAND.filID(iBoot: Data(b)) }
+        b.replaceSubrange(32..<36, with: [0x33, 0x30, 0x30, 0x43])
+        #expect(try N45NAND.filID(iBoot: Data(b), epoch: 4) == 0x4330_3033)
     }
 
     @Test func nandSignatureMetadataAndRejection() throws {

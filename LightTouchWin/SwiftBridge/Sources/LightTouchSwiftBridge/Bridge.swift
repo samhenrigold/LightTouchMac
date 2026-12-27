@@ -35,7 +35,7 @@ private struct CatalogEntryDTO: Codable {
     let build: String
     let version: String
     let downloadBytes: Int64
-    let isExperimental: Bool
+    let isBeta: Bool
     let isAdded: Bool
     let statusText: String
 }
@@ -417,12 +417,12 @@ private final class BridgeContext {
         return "[]"
     }
 
-    func catalogJSON(showExperimental: Bool) -> String {
+    func catalogJSON(showBetas: Bool) -> String {
         let creator = DeviceCreationModel(
             catalog: catalog,
             added: Set(model.entries.map(\.id)),
             downloaded: [],
-            showsExperimental: showExperimental
+            showsBetas: showBetas
         )
         let addedSet = Set(model.entries.map(\.id))
         let groups: [CatalogGroupDTO] = creator.shownGroups.map { g in
@@ -437,7 +437,7 @@ private final class BridgeContext {
                         build: e.build,
                         version: e.version,
                         downloadBytes: DeviceCreationModel.downloadBytes(e),
-                        isExperimental: !DeviceCreationModel.isStable(e),
+                        isBeta: e.prerelease != nil,
                         isAdded: addedSet.contains(e.id),
                         statusText: DeviceCreationModel.statusText(e.status) ?? ""
                     )
@@ -1131,13 +1131,13 @@ public func ltBridgeGetDevicesJson(_ raw: UnsafeMutableRawPointer?) -> UnsafeMut
 }
 
 @_cdecl("lt_bridge_get_catalog_json")
-public func ltBridgeGetCatalogJson(_ raw: UnsafeMutableRawPointer?, _ showExperimental: Int32)
+public func ltBridgeGetCatalogJson(_ raw: UnsafeMutableRawPointer?, _ showBetas: Int32)
     -> UnsafeMutablePointer<CChar>?
 {
     guard let raw else { return dupCString("[]") }
     return MainActor.assumeIsolated {
         let ctx = Unmanaged<BridgeContext>.fromOpaque(raw).takeUnretainedValue()
-        return dupCString(ctx.catalogJSON(showExperimental: showExperimental != 0))
+        return dupCString(ctx.catalogJSON(showBetas: showBetas != 0))
     }
 }
 

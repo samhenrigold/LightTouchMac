@@ -108,7 +108,10 @@ public enum Preparer {
                 try K48Board(o)
             case ("n72ap", "n72"): try N72Board(o)
             case ("n45ap", "n45"), ("m68ap", "m68"): try N45Board(o)
-            case ("n42ap", "n42"): try N42Board(o)
+            case ("n42ap", "n42"): try N42Board(o, .n42)
+            case ("n94ap", "n94"): try N42Board(o, .n94)
+            case ("j1ap", "j1"): try N42Board(o, .j1)
+            case ("p101ap", "p101"): try N42Board(o, .p101)
             default:
                 throw FirmwareError(
                     .unsupported,
@@ -150,13 +153,16 @@ public enum Preparer {
         var exited: Bool
         var exitCode: Int32
         var marker: Bool
+        /// The Home screen came up (`powerdownAtHome`).
+        var home: Bool
         var seconds: Double
     }
 
     static func esc(_ p: URL) -> String { p.path.replacingOccurrences(of: ",", with: ",,") }
 
     /// One `LightTouchDevice` oneshot boot of `argv` (which routes -serial to `serial`). `powerdown`: the guest is asked
-    /// to shut down `delay` s after the serial log shows `marker`, and the boot ends at its halt. `during` runs on its own
+    /// to shut down `delay` s after the serial log shows `marker` (`powerdownAtHome`: or once the guest agent has SpringBoard's answer), and the boot
+    /// ends at its halt. `during` runs on its own
     /// thread once the helper is started (the iPod keybag's gdbstub handoff); if it throws, the helper is stopped
     /// and the error rethrown. `grants`: what argv opens outside `work`, by role, for a sandboxed helper.
     static func oneshot(
@@ -167,6 +173,7 @@ public enum Preparer {
         stop: String?,
         stopPattern: String? = nil,
         powerdown: (marker: String, delay: Double)? = nil,
+        powerdownAtHome: Bool = false,
         timeout: Double,
         work: URL,
         grants: [SandboxExtension.Grant],
@@ -183,6 +190,7 @@ public enum Preparer {
         if let powerdown {
             config["powerdownMarker"] = powerdown.marker
             config["powerdownDelay"] = powerdown.delay
+            config["powerdownAtHome"] = powerdownAtHome
         }
         let cfg = work.appendingPathComponent("oneshot.json")
         try JSONSerialization.data(withJSONObject: config).write(to: cfg)
@@ -465,6 +473,11 @@ public enum Preparer {
         return h.finalize().hexString
     }
 
+    /// `file`'s SHA-1, or its SHA-256 where that is what an entry's `pin` is (FirmwareWire.Entry.Source.sha1).
+    static func checksum(_ file: URL, like pin: String, count: ((Int) -> Void)? = nil) throws -> String {
+        pin.count == 64 ? try digest(file, SHA256(), count: count) : try digest(file, Insecure.SHA1(), count: count)
+    }
+
     /// A private copy of an IPSW in `work`, checked against the sha1 its entry pins, and the only file read after:
     /// the bytes hashed are the bytes parsed, whatever happens to the user's file (on another volume, or changed
     /// after the check). On the same APFS volume the copy is a clone, which takes no space and which a later write
@@ -481,10 +494,10 @@ public enum Preparer {
         let copy = work.appendingPathComponent("\(sha1.lowercased()).ipsw")
         try? fm.removeItem(at: copy)
         try fm.copyItem(at: ipsw.resolvingSymlinksInPath(), to: copy)
-        let actual = try digest(copy, Insecure.SHA1(), count: count)
+        let actual = try checksum(copy, like: sha1, count: count)
         guard actual == sha1.lowercased() else {
             try? fm.removeItem(at: copy)
-            throw FirmwareError(.shaMismatch, "\(ipsw.lastPathComponent): sha1 \(actual), \(entry) pins \(sha1)")
+            throw FirmwareError(.shaMismatch, "\(ipsw.lastPathComponent): checksum \(actual), \(entry) pins \(sha1)")
         }
         return copy
     }

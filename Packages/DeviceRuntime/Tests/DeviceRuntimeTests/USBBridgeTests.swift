@@ -110,6 +110,17 @@
             #expect(BootRecipe.usbAddress(in: ["x", "ipad1,nand=/n"]) == nil)
         }
 
+        /// Siri's server is on each of the guest's networks and nothing else changes, on the boards that have Siri.
+        @Test func siriIsHandedOverOnEachOfTheGuestsNetworks() {
+            let argv = ["LightTouchMac", "-netdev", "user,id=wifi0,lan=off", "-netdev", "user,id=cell0", "-S"]
+            let siri = ",guestfwd=tcp:10.0.2.102:80-fdpass:7"
+            #expect(
+                BootRecipe.addingSiri(to: argv, socket: 7) == [
+                    "LightTouchMac", "-netdev", "user,id=wifi0,lan=off" + siri, "-netdev", "user,id=cell0" + siri, "-S"
+                ])
+            #expect(Board.allCases.filter(\.hasSiri) == [.n94, .n42, .j1, .p101])
+        }
+
         /// A sandboxed helper names neither its web proxy's socket nor its Debug Port's: QEMU hands the proxy each guest
         /// connection over a socket pair (fdpass:), and the gdbstub accepts on the listener the app bound.
         @Test func argvsWebProxyAndDebugPortAreHandedOver() {

@@ -57,6 +57,10 @@ struct Scenario: Decodable {
         var debugPort: String?
         /// A snapshot ("snapshot PATH") the boot resumes from (QEMU's -incoming), on the overlay as it was saved.
         var restore: String?
+        /// The guest's networks reach nothing but the helper's own servers (slirp's restrict).
+        var restricted: Bool?
+        /// The guest's sound to this WAV; default none.
+        var audioWAV: String?
         /// A usbmuxd the guest's USB reaches (USBMux's flags), for the `lockdown` step.
         var usbmuxd: String?
         /// The saving boot's command line (SnapshotKey.normalized): a restore whose own differs is refused, stale.
@@ -106,8 +110,8 @@ func preparedBoot(_ p: Scenario.Prepared, hardware: DeviceInfo?) throws -> BootC
             return offer == nil ? nil : dir.path
         },
         serial: "file:\(p.serial)",
-        audio: ["-audio", "driver=none"],
-        netdev: "user,id=wifi0",
+        audio: ["-audio", p.audioWAV.map { "driver=wav,path=\($0)" } ?? "driver=none"],
+        netdev: "user,id=wifi0" + (p.restricted == true ? ",restrict=on" : ""),
         restore: p.restore.map { ["-incoming", "file:" + $0] } ?? [],
         carrier: p.carrier,
         refreshHz: p.refreshHz ?? 60,
@@ -116,16 +120,68 @@ func preparedBoot(_ p: Scenario.Prepared, hardware: DeviceInfo?) throws -> BootC
     if let restore = p.restore {
         config.files?.readOnly.append(URL(fileURLWithPath: restore).deletingLastPathComponent().path)
     }
+    let sounds = scenario.steps.filter { $0.hasPrefix("mic ") }.map { String($0.dropFirst(4)) }
+    if !sounds.isEmpty {
+        config.argv += ["-qmp", "tcp:127.0.0.1:\(qmpPort),server=on,wait=off"]
+        config.files?.readOnly += sounds
+    }
     if let socket = p.debugPort { config.argv += DebugPort.arguments(socket: socket) }
     return config
 }
 
-/// The usbmuxd `prepared.usbmuxd` starts, as session-driver's Mux (both ends Unix sockets in the temporary directory).
+/// QEMU's monitor, for the `mic` step alone: a loopback port that was free, as a sandboxed helper binds no path.
+let qmpPort: UInt16 = {
+    let fd = socket(AF_INET, SOCK_STREAM, 0)
+    defer { close(fd) }
+    var address = loopback(0)
+    var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+    _ = withUnsafeMutablePointer(to: &address) {
+        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            bind(fd, $0, size) == 0 && getsockname(fd, $0, &size) == 0
+        }
+    }
+    return UInt16(bigEndian: address.sin_port)
+}()
+func loopback(_ port: UInt16) -> sockaddr_in {
+    var address = sockaddr_in()
+    address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    address.sin_family = sa_family_t(AF_INET)
+    address.sin_port = port.bigEndian
+    address.sin_addr.s_addr = inet_addr("127.0.0.1")
+    return address
+}
+/// The guest's microphone hears `path` (a 16-bit PCM WAV) once, from now: the machine's mic-file. QEMU's answer.
+func setMicrophone(_ path: String) -> String {
+    let fd = socket(AF_INET, SOCK_STREAM, 0)
+    let monitor = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    var address = loopback(qmpPort)
+    let connected = withUnsafePointer(to: &address) {
+        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
+        }
+    }
+    guard connected else { return "no monitor" }
+    let file: [String: Any] = ["path": "/machine", "property": "mic-file", "value": path]
+    var answer = ""
+    for command: [String: Any] in [
+        ["execute": "qmp_capabilities"], ["execute": "qom-set", "arguments": file, "id": "mic"]
+    ] {
+        try? monitor.write(contentsOf: JSONSerialization.data(withJSONObject: command) + Data("\n".utf8))
+    }
+    while !answer.contains("\"mic\""), case let part = monitor.availableData, !part.isEmpty {
+        answer += String(decoding: part, as: UTF8.self)
+    }
+    return answer.split(separator: "\n").last.map(String.init) ?? ""
+}
+
+/// The usbmuxd `prepared.usbmuxd` starts, with session-driver's sockets (Mux): in the services worker's
+/// group container where it is sandboxed, as it reaches no others.
 var muxClient: String?
-func startMux(_ usbmuxd: String) -> String {
-    let base = NSTemporaryDirectory() + "ltm-mux-" + UUID().uuidString.prefix(8)
-    let client = base + "-c.sock"
-    let guest = base + "-g.sock"
+@MainActor func startMux(_ usbmuxd: String) -> String {
+    let sandboxed = HostServiceResources.executable.map(ServicesSandbox.isSandboxed) ?? false
+    let session = USBMux.Session.make(sandboxed: sandboxed).session
+    let client = String(session.clientSocket.dropFirst("UNIX:".count))
+    let guest = session.guestAddress
     let process = Process()
     process.executableURL = URL(fileURLWithPath: usbmuxd)
     process.arguments = ["-f", "-v", "-S", client, "-P", "NONE", "-C", "\(dumpDir)/usbmuxd-conf"]
@@ -557,9 +613,12 @@ Thread.detachNewThread {
                     "seconds": Date().timeIntervalSince(start)
                 ]
             )
-        case "button":
+        case "mic":  // mic WAV: the guest's microphone hears it, once, from now
+            let answer = setMicrophone(String(step.dropFirst(4)))
+            emit("mic", ["ok": answer.contains("\"return\""), "answer": answer])
+        case "button":  // button N [S]: pressed for S (0.15) seconds
             link.send(.button(Int(v[0]), down: true))
-            usleep(150_000)
+            usleep(UInt32((v.count > 1 ? v[1] : 0.15) * 1e6))
             link.send(.button(Int(v[0]), down: false))
         case "battery":
             emit("reply", ["reply": "\(request(.battery(level: Int(v[0]), charging: Int(v[1]))))"])
@@ -920,12 +979,21 @@ Thread.detachNewThread {
             guard let client = muxClient else { fail("lockdown needs prepared.usbmuxd") }
             let start = Date()
             var type: String?
+            var error = ""
             while type == nil, Date().timeIntervalSince(start) < v[0] {
-                type = try? blocking({ try await DeviceServices(clientSocket: client).lockdownValue("ProductType") })
-                    .get()
+                do {
+                    type = try blocking({ try await DeviceServices(clientSocket: client).lockdownValue("ProductType") })
+                        .get()
+                } catch let failure { error = "\(failure)" }
                 if type == nil { usleep(1_000_000) }
             }
-            emit("usb", ["productType": type ?? "", "seconds": Date().timeIntervalSince(start)])
+            emit(
+                "usb",
+                [
+                    "productType": type ?? "", "error": type == nil ? error : "",
+                    "seconds": Date().timeIntervalSince(start)
+                ]
+            )
         case "waitagent":  // waitagent SECONDS: until the agent is alive
             let start = Date()
             while link.status?.agentStatus != 1, Date().timeIntervalSince(start) < v[0] { usleep(250_000) }

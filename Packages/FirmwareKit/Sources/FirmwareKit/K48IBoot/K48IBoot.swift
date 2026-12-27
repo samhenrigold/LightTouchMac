@@ -247,8 +247,8 @@ public enum K48IBoot {
 
     /// A pattern-patched iBoot (RSA/personalization bypass, debug boot, the boot-args string), byte-for-byte what
     /// `iBoot32Patcher --rsa --debug -b <boot-args>` produces. `-a` (environment boot args) crashes 817.29, so `-b`.
-    /// The patcher returns status 1 even on success; the output existing, keeping its size and differing is the check.
-    public static func patchIBoot(_ iboot: Data, patcher tool: URL, bootArgs: String, log: (String) -> Void) throws
+    /// Without `bootArgs`, `--rsa` alone. The patcher returns status 1 even on success; the output existing, keeping its size and differing is the check.
+    public static func patchIBoot(_ iboot: Data, patcher tool: URL, bootArgs: String?, log: (String) -> Void) throws
         -> Data
     {
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("k48-iboot-\(UUID().uuidString)")
@@ -260,7 +260,7 @@ public enum K48IBoot {
         let p = Process()
         let out = Pipe()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        p.arguments = [tool.path, src.path, dst.path, "--rsa", "--debug", "-b", bootArgs]
+        p.arguments = [tool.path, src.path, dst.path, "--rsa"] + (bootArgs.map { ["--debug", "-b", $0] } ?? [])
         p.standardOutput = out
         p.standardError = out
         do { try p.run() } catch {
@@ -276,10 +276,10 @@ public enum K48IBoot {
         guard patched.count == iboot.count, patched != iboot else {
             throw FirmwareError(
                 .internal,
-                "iBoot32Patcher produced \(patched.count) bytes (input \(iboot.count)), or no change; boot-args bypass not applied"
+                "iBoot32Patcher produced \(patched.count) bytes (input \(iboot.count)), or no change; not patched"
             )
         }
-        log("iBoot patched (\(tool.lastPathComponent)): --rsa --debug -b")
+        log("iBoot patched (\(tool.lastPathComponent)): --rsa" + (bootArgs == nil ? "" : " --debug -b"))
         return patched
     }
 

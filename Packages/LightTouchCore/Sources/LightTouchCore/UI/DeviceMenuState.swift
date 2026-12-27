@@ -17,6 +17,7 @@ public struct DeviceMenuState {
     public var acceptsInput = false
     public var hasCompass = false
     public var hasCellular = false
+    public var hasSiri = false
     public var compassHeading: Int?
     /// Text is being edited in the window (an NSTextView is first responder): its arrow keys aren't rotation.
     public var editingText = false
@@ -35,6 +36,7 @@ public struct DeviceMenuState {
         case carrier
         /// Home, Shake, Volume Up and Down: plain input.
         case input
+        case siri
         case pause
         /// Restart: in place (a paused guest is resumed first: BootCycle.reset), or Power On when powered off.
         case restart
@@ -76,6 +78,8 @@ public struct DeviceMenuState {
             Validation(isEnabled: hasCellular && (isRunning || isPaused))
         case .input:
             Validation(isEnabled: acceptsInput)
+        case .siri:
+            Validation(isEnabled: acceptsInput && hasSiri)
         case .pause:
             Validation(
                 isEnabled: (isRunning || isPaused) && !isInstalling && !hasPendingInstalls,

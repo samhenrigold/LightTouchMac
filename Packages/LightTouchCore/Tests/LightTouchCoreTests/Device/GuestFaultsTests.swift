@@ -129,4 +129,23 @@ struct GuestFaultsTests {
             GuestFaults.dataVolumeFault(seen: phrases.union([GuestFaults.dataMounted]), dataVolume: true) == nil
         )
     }
+
+    /// A JetsamEvent that ended idle daemons past their own limits is no fault; one that ended an app, or for want of
+    /// memory, is, and so is what can't be read.
+    @Test func anIdleDaemonsJetsamIsNoFault() {
+        func report(_ processes: String) -> Data {
+            Data(#"{"bug_type":"298"}\#n{"processes":[{"name":"SpringBoard","states":["active"]},\#(processes)]}"#.utf8)
+        }
+        let idle = #"{"name":"languageassetd","reason":"per-process-limit","states":["daemon","idle"]}"#
+        #expect(GuestFaults.isIdleJetsam(report(idle)))
+        for other in [
+            #"{"name":"Maps","reason":"per-process-limit","states":["frontmost"]}"#,
+            #"{"name":"suggestd","reason":"vm-pageshortage","states":["daemon","idle"]}"#,
+            #"{"name":"suggestd","states":["daemon","idle"]}"#
+        ] {
+            #expect(!GuestFaults.isIdleJetsam(report(other)), "\(other)")
+        }
+        #expect(!GuestFaults.isIdleJetsam(report(idle + "," + #"{"name":"a","reason":"highwater","states":["idle"]}"#)))
+        #expect(!GuestFaults.isIdleJetsam(Data("not a report".utf8)))
+    }
 }
