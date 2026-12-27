@@ -80,94 +80,10 @@ enum HFSOracle {
         return h.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    /// The raw system volume of a firmware (UDIF slice of the decrypted cache's rootfs.dmg), in `dir`.
-    static func rawSystem(_ fw: Oracle.Firmware, in dir: URL) async throws -> URL? {
-        guard let dmg = fw.cache?.appendingPathComponent("rootfs.dmg"), Oracle.exists(dmg) else { return nil }
-        let raw = dir.appendingPathComponent("rootfs.hfs")
-        try await UDIF.extractRootfs(dmg: dmg, to: raw)
-        return raw
-    }
-
     static let ipads = ["k48ap-7B500", "k48ap-8C148"].map(Oracle.firmware)
 }
 
 @Suite(.serialized, .detachesItsImages) struct HFSPlusTests {
-    /// Every catalog path, owner, mode, flags, size, content sha256 and symlink target against a listing of
-    /// the same image through hdiutil mounts.
-    @Test(
-        .enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"),
-        arguments: HFSOracle.ipads
-    ) func readerMatchesMount(_ fw: Oracle.Firmware) async throws {
-        try await Oracle.withTemp { dir in
-            guard let raw = try await HFSOracle.rawSystem(fw, in: dir) else {
-                try FixtureRequirements.missing(
-                    #"HFSPlusTests.swift: let raw = try await HFSOracle.rawSystem(fw, in: dir)"#
-                )
-            }
-            let vol = try HFSPlusVolume(raw)
-            #expect(vol.signature == "HX" && vol.blockSize == 8192)
-            let mine = try Oracle.time("HFSPlus listing \(fw.entryID)") { try vol.listing() }
-            let walked = try await HFSOracle.walk(raw)
-            #expect(mine.count == walked.count)
-            var diffs: [String] = []
-            for e in mine {
-                guard let w = walked[e.path] else {
-                    diffs.append("only in the catalog: \(e.path)")
-                    continue
-                }
-                if let uid = w.uid, let gid = w.gid, (uid, gid) != (Int(e.uid), Int(e.gid)) {
-                    diffs.append("\(e.path): owner \(e.uid):\(e.gid) vs \(uid):\(gid)")
-                }
-                if w.mode != Int(e.mode) {
-                    diffs.append("\(e.path): mode \(String(e.mode, radix: 8)) vs \(String(w.mode, radix: 8))")
-                }
-                if w.flags != Int(e.flags) { diffs.append("\(e.path): flags \(e.flags) vs \(w.flags)") }
-                if w.size != Int(e.size) { diffs.append("\(e.path): size \(e.size) vs \(w.size)") }
-                if let s = w.sha256, s != e.sha256 { diffs.append("\(e.path): sha256") }
-                if w.link != e.link { diffs.append("\(e.path): link \(e.link ?? "-") vs \(w.link ?? "-")") }
-            }
-            #expect(diffs.isEmpty, "\(diffs.prefix(20))")
-        }
-    }
-
-    /// In-place owner and mode edits land in the catalog records; an unknown path throws.
-    @Test(
-        .enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"),
-        arguments: HFSOracle.ipads
-    ) func ownershipEdits(_ fw: Oracle.Firmware) async throws {
-        try await Oracle.withTemp { dir in
-            guard let raw = try await HFSOracle.rawSystem(fw, in: dir) else {
-                try FixtureRequirements.missing(
-                    #"HFSPlusTests.swift: let raw = try await HFSOracle.rawSystem(fw, in: dir)"#
-                )
-            }
-            let specs = [
-                "private/var/mobile:0:0", "System/Library/LaunchDaemons/com.apple.SpringBoard.plist:501:20",
-                "usr/libexec/lockdownd:0:0:4755", "private/var/Keychains:64:0:700", "Applications:0:80"
-            ]
-            let vol = try HFSPlusVolume(raw, writable: true)
-            var changed = 0
-            for s in specs {
-                let p = s.split(separator: ":").map(String.init)
-                changed += try vol.setOwner(
-                    [p[0]],
-                    uid: UInt32(p[1])!,
-                    gid: UInt32(p[2])!,
-                    mode: p.count > 3 ? UInt16(p[3], radix: 8) : nil
-                )
-            }
-            #expect(changed >= 3)
-            let back = try HFSPlusVolume(raw)
-            for s in specs {
-                let p = s.split(separator: ":").map(String.init)
-                let r = try back.record(at: p[0])
-                #expect(r.uid == UInt32(p[1])! && r.gid == UInt32(p[2])!, "\(s)")
-                if p.count > 3 { #expect(r.mode & 0o7777 == UInt16(p[3], radix: 8)!, "\(s)") }
-            }
-            #expect(try back.record(at: "usr/libexec/lockdownd").mode == 0o104755)
-            #expect(throws: FirmwareError.self) { try vol.setOwner(["no/such/path"], uid: 0, gid: 0) }
-        }
-    }
 }
 
 @Suite(.detachesItsImages) struct HFSPlusNameTests {

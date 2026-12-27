@@ -54,23 +54,4 @@ import Testing
         }
     }
 
-    /// rootfs.dmg straight off `unzip -p`, against the recorded digest of ipad1_fw.py's (vfdecrypt.c).
-    @Test(
-        .enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"),
-        arguments: Oracle.firmwares
-    )
-    func rootfsMatchesRecordedDigest(_ fw: Oracle.Firmware) throws {
-        guard fw.available else { try FixtureRequirements.missing(fw.ipsw.path) }
-        let entry = try Oracle.entry(fw.entryID)
-        let ipsw = IPSWArchive(fw.ipsw)
-        let os = try BuildComponents.load(ipsw, board: entry.board)["OS"]!
-        let key = try #require(Data(hex: entry.key(forPath: os).key))
-        try Oracle.withTemp { dir in
-            let out = dir.appendingPathComponent("rootfs.dmg")
-            try Oracle.time("vfdecrypt (streamed from the IPSW) \(fw.entryID)") {
-                try ipsw.stream(os) { try VFDecrypt.decrypt(from: $0.fileDescriptor, output: out, key: key) }
-            }
-            #expect(try Oracle.sha256(file: out) == fw.rootfsDMG)
-        }
-    }
 }

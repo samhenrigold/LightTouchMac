@@ -54,40 +54,6 @@ struct SideloadInsertionTests {
         }
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["FK_SIDELOAD_INSTALLD"] != nil,
-            "Optional original installd fixture"))
-    func nativeInstallationServicePreservesItsEntitlements() throws {
-        let path = try #require(ProcessInfo.processInfo.environment["FK_SIDELOAD_INSTALLD"])
-        let before = try Data(contentsOf: URL(fileURLWithPath: path))
-        let after = try SideloadTools.installationServiceAllowingHelper(before)
-        #expect(before.count == after.count && before != after)
-        #expect(try SideloadTools.installationServiceAllowingHelper(after) == after)
-        func entitlementBlob(_ bytes: Data) throws -> Data {
-            let signature = try #require(MachOSignature.codeSignature(in: bytes))
-            func be(_ offset: Int) -> Int {
-                (0..<4).reduce(0) { $0 | Int(bytes[offset + $1]) << (24 - 8 * $1) }
-            }
-            for index in 0..<be(signature.offset + 8) {
-                let entry = signature.offset + 12 + index * 8
-                if be(entry) == 5 {
-                    let blob = signature.offset + be(entry + 4)
-                    return bytes.subdata(in: blob..<(blob + be(blob + 4)))
-                }
-            }
-            Issue.record("Original installation service has no entitlement blob")
-            return Data()
-        }
-        #expect(try entitlementBlob(before) == entitlementBlob(after))
-        let linked = try SideloadTools.installationServiceLinking(after, library: "/" + SystemEdits.appsyncPath)
-        #expect(linked.count == after.count && linked != after)
-        #expect(try entitlementBlob(linked) == entitlementBlob(after))
-        if let path = ProcessInfo.processInfo.environment["FK_SIDELOAD_INSTALLD_OUTPUT"] {
-            try linked.write(to: URL(fileURLWithPath: path), options: .withoutOverwriting)
-        }
-    }
-
     @Test func linksTheHelperInTheHeaderPaddingAndSignsAgain() throws {
         var bytes = ActivationTests.syntheticMachO()
         bytes[4] = 12  // CPU_TYPE_ARM

@@ -257,25 +257,4 @@ struct Package1xTests {
         #expect(package.warnings.contains { $0.contains("has no ARM code") }, "\(package.warnings)")
     }
 
-    /// LTM_PACKAGE_ARCHIVE=DIR: every package in DIR loaded (read only), the accepted and refused counted.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["LTM_PACKAGE_ARCHIVE"] != nil))
-    func archiveCoverage() throws {
-        let dir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["LTM_PACKAGE_ARCHIVE"]!)
-        var accepted = 0
-        var refused: [String: Int] = [:]
-        let names = try fm.contentsOfDirectory(atPath: dir.path).filter { !$0.hasPrefix(".") }.sorted()
-        for name in names {
-            do {
-                _ = try Package1x.load(dir.appendingPathComponent(name))
-                accepted += 1
-            } catch {
-                let why = "\(error)".replacingOccurrences(
-                    of: #"[^ ]*(\.app|/)[^ ]*"#, with: "…", options: .regularExpression)
-                refused[String(why.prefix(90)), default: 0] += 1
-                print("refused \(name): \(error)")
-            }
-        }
-        print("coverage \(dir.lastPathComponent): \(accepted)/\(names.count) accepted")
-        for (why, n) in refused.sorted(by: { $0.value > $1.value }) { print("  \(n) \(why)") }
-    }
 }

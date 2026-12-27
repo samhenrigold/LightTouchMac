@@ -138,20 +138,4 @@ struct A6RestoreStreamTests {
         }
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["FK_A6_DELTA_BASE"] != nil,
-            "Optional real System delta, already restored natively"))
-    func matchesTheQualifiedNativeRestoreExactly() throws {
-        let env = ProcessInfo.processInfo.environment
-        let base = URL(fileURLWithPath: try #require(env["FK_A6_DELTA_BASE"]))
-        let image = URL(fileURLWithPath: try #require(env["FK_A6_DELTA_IMAGE"]))
-        let reference = URL(fileURLWithPath: try #require(env["FK_A6_DELTA_REFERENCE"]))
-        try temporary { root in
-            let output = root.appendingPathComponent("native.a6di")
-            let result = try A6RestoreStream.writeDelta(base: base, image: image, output: output)
-            #expect(try Data(contentsOf: output) == Data(contentsOf: reference))
-            #expect(result.records == 58 && result.payloadBytes == 1_658_880)
-        }
-    }
 }

@@ -244,12 +244,4 @@ struct N72NANDMigrationTests {
         }
     }
 
-    @Test func progressClimbsThroughTheRun() async throws {
-        try await withDevice { d in
-            var reported: [Double] = []
-            _ = try K48NANDMigration.admit(d.owner(), progress: { reported.append($0) })
-            // 0, a step for each of the 4 chip selects converted (base, live) and checked, the 2 volume sets, then 1
-            #expect(reported.count == 1 + 14 + 1 && reported == reported.sorted(), "\(reported)")
-        }
-    }
 }

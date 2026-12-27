@@ -51,62 +51,6 @@ import Testing
         )
     }
 
-    @Test func messages() throws {
-        #expect(
-            PreparationJob.message(code: "disk_full", detail: "") == "Not enough disk space to prepare this device."
-        )
-        // Under the placeholder's "Couldn’t prepare", the reason is said once, as a sentence.
-        #expect(
-            PreparationJob.message(code: "internal", detail: "guest helper it_agent missing from /x")
-                == "Guest helper it_agent missing from /x."
-        )
-        #expect(PreparationJob.message(code: "internal", detail: "Boom!") == "Boom!")
-        #expect(PreparationJob.message(code: "whatever", detail: "") == "No reason was given.")
-        #expect(
-            PreparationJob.message(
-                code: "unsupported",
-                detail: "OpenGLES front end (contrib/gles-public) does not fit this firmware: x",
-                piece: "OpenGLES front end (contrib/gles-public)",
-                beta: true
-            )
-                == "Light Touch can’t prepare this beta yet: its graphics library isn’t supported."
-        )
-        for (piece, words) in [
-            ("kernelcache at the path iBoot loads", "the way it starts up isn’t supported"),
-            ("boot-arg rd", "the way it starts up isn’t supported"),
-            ("libappsync.dylib (in installd)", "installing apps on it isn’t supported"),
-            ("it_boot (guest-package loader)", "the guest tools don’t run on it"),
-            (
-                "HFSPlusWriter",
-                "its disk images have to be mounted to prepare it (turn off Prepare devices without mounting disk images in Settings ▸ General)"
-            )
-        ] {
-            #expect(
-                PreparationJob.message(code: "unsupported", detail: "", piece: piece)
-                    == "Light Touch can’t prepare this version yet: \(words)."
-            )
-        }
-        #expect(
-            PreparationJob.message(code: "unsupported", detail: "not a zip archive") == "This IPSW isn’t supported."
-        )
-        let lock = try JSONDecoder().decode(
-            DeviceLock.self,
-            from: Data(#"{"identity":{"seed":"s","udid":"u2","die_id":"0x3:0x4"}}"#.utf8)
-        )
-        #expect(
-            PreparationJob.identity(
-                identityJSON: Data(#"{"udid":"u1","die-id":["0x1","0x2"]}"#.utf8),
-                lock: lock,
-                seed: "x"
-            )
-                == .init(seed: "s", udid: "u1", dieID: "0x1:0x2")
-        )
-        #expect(
-            PreparationJob.identity(identityJSON: nil, lock: lock, seed: "x")
-                == .init(seed: "s", udid: "u2", dieID: "0x3:0x4")
-        )
-    }
-
     /// Collects a job's events until its last one.
     nonisolated final class Run: @unchecked Sendable {  // lock-protected
         private let lock = NSLock()

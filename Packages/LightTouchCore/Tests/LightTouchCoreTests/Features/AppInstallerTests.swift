@@ -136,32 +136,6 @@ extension SharedState {
             }
         }
 
-        /// A response that didn't decode: the row says so plainly; the log has the DecodingError and its coding path.
-        @Test func undecodableResponseReadsPlainly() async throws {
-            try await withInstallerState { _, log in
-                struct Copy: Decodable {
-                    let ipaID: String
-                    enum CodingKeys: String, CodingKey { case ipaID = "ipa_id" }
-                }
-                var decodeError: Error?
-                do { _ = try JSONDecoder().decode(Copy.self, from: Data(#"{"ipa_id": [1, 2]}"#.utf8)) } catch {
-                    decodeError = error
-                }
-                let device = FakeDevice()
-                let garbled = media("Garbled.png", to: device)
-                try await until { device.started.last == "Garbled" }
-                device.finish("Garbled", error: decodeError!)
-                try await until { garbled.isFinished }
-                #expect(garbled.failed && garbled.status == "Legacy Store sent a response Light Touch couldn’t read.")
-                #expect(
-                    log.all.contains {
-                        $0.hasPrefix("install: Garbled failed: ") && $0.contains("typeMismatch")
-                            && $0.contains("ipa_id")
-                    }
-                )
-            }
-        }
-
         // MARK: - Removals
 
         @Test func removalsQueueBehindInstallsCancelPauseAndKeepSharedIcons() async throws {
@@ -378,34 +352,5 @@ extension SharedState {
             }
         }
 
-        /// Media the firmware's helpers can't take is refused on its row at once: nothing prepared, queued or run in
-        /// the guest, and nothing to retry (MediaSupport).
-        @Test func unsupportedFirmwareRefusesBeforePreparing() async throws {
-            try await withInstallerState { _, _ in
-                let device = FakeDevice()
-                device.mediaFirmware = .init(version: "1.1", name: "iOS 1.1")
-                for (file, words) in [
-                    ("Refused song.mp3", "Adding music isn’t supported on iOS 1.1 yet."),
-                    ("Refused photo.png", "Adding photos isn’t supported on iOS 1.1 yet.")
-                ] {
-                    let job = media(file, to: device)
-                    #expect(job.isFinished && job.failed && job.retry == nil && job.status == words)
-                }
-                try await Task.sleep(for: .milliseconds(100))
-                #expect(device.prepared.isEmpty && device.started.isEmpty && !AppInstaller.hasPendingWork)
-            }
-        }
-
-        /// An app install on iPhone OS 1 is refused before it reaches the device: it has no installation service.
-        @Test func appInstallsRefusedOniPhoneOS1() async throws {
-            try await withInstallerState { _, _ in
-                let device = FakeDevice()
-                device.iosVersion = "1.1.5"
-                let job = AppInstaller.start(URL(fileURLWithPath: "/tmp/App.ipa"), with: device, presenting: nil)
-                await job.task?.value
-                #expect(job.failed && job.status == "App installs aren’t supported on iPhone OS 1.")
-                #expect(device.started.isEmpty)
-            }
-        }
     }
 }

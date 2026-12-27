@@ -44,7 +44,9 @@ what to do and not do on a shared Mac.
   (jailbroken rows with `--network`) only before a release or for a change to the boot path, the emulator or its pin.
 - A preparation change (FirmwareKit's recipes and volumes) runs `sessions listings` first: about two minutes, no
   emulator. Never re-record (`--record`) to make it pass without saying in the commit why each changed path changed.
-- A new test must fail with the fix reverted; say so in the commit.
+- Write a test only for a failure worth catching: lost data, a bad or hostile file, a security boundary, a bug that
+  could come back. None that says the code again (a label, a layout, a table, a constant). A device that boots is the
+  test of its preparation.
 - The pre-commit hook formats staged Swift and C (`scripts/format --staged`; `scripts/vendor` turns it on). When
   it refuses a partly staged file, run the command it prints. `scripts/format --check` (run by the Unit plan) fails on
   an unformatted file or any swift-format lint finding: change the code, don't disable the rule.

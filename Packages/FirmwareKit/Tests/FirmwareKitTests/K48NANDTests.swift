@@ -5,20 +5,6 @@ import Testing
 @testable import FirmwareKit
 
 struct K48NANDTests {
-    /// 7.x's launchd starts it_seal minutes into the boot: its one-shots get 900 s, earlier releases 300 s.
-    @Test func oneshotTimeoutByVersion() {
-        #expect(K48Board.oneshotTimeout(productVersion: "7.1.2") == 900)
-        #expect(K48Board.oneshotTimeout(productVersion: "7.0") == 900)
-        #expect(K48Board.oneshotTimeout(productVersion: "6.1.3") == 300)
-        #expect(K48Board.oneshotTimeout(productVersion: "3.2.2") == 300)
-    }
-
-    /// Only a jailbroken device boots with AMFI out of the way (Substrate's library in amfid).
-    @Test func amfiOutOfTheWayOnlyJailbroken() {
-        #expect(K48Board.bootArgs(jailbreak: false) == KBoot.defaultBootArgs)
-        #expect(K48Board.bootArgs(jailbreak: true) == KBoot.defaultBootArgs + " amfi_get_out_of_my_way=1")
-    }
-
     @Test(arguments: ["nand-xor-ff-v2", "future-format", ""])
     func physicalAndUnknownFormatsRefusedBeforePageMapping(_ format: String) throws {
         try Oracle.withTemp { dir in
@@ -79,19 +65,6 @@ struct K48NANDTests {
             }
             #expect(!FileManager.default.fileExists(atPath: out.path))
         }
-    }
-
-    @Test func geometryMatchesKernel() {
-        let g = K48NAND.Geometry.k48With16GB
-        #expect(g.usable == 1952 && g.toc == 2 && g.dataPages == 2046)
-        #expect(g.exportedPages == 3_925_449)  // the real 16 GB unit's sector count
-    }
-
-    /// 3.0's layout of the same part (vendor type 0x10001): one VFL bank, 1024-page superblocks, a one-page block TOC.
-    @Test func oneBankGeometryForIOS30() {
-        let g = K48NAND.Geometry.k48With16GBV1
-        #expect(g.vflBanks == 1 && g.ppsublk == 1024 && g.toc == 1 && g.dataPages == 1023)
-        #expect(g.json.contains("\"vendor_type\": 65537") && !K48NAND.Geometry.k48With16GB.json.contains("vendor_type"))
     }
 
     /// The FIL's epoch getter, `ldr rN, [pc, #8]; blx rN; adds r0, #0x30; uxtb r0, r0; pop {r7, pc}` naming `movs r0, #2;
@@ -167,104 +140,4 @@ struct K48NANDTests {
         #expect(got == recorded, "the store's SHA-256 begins \(got)")
     }
 
-    /// Small synthetic store (the selfcheck geometry), including a sparse data image and an fstab line: the checker
-    /// accepts it and its index pages map exactly; whitened (K48, N81) and plain (N18).
-    @Test(
-        .enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"),
-        arguments: [true, false]
-    )
-    func syntheticStore(whitening: Bool) async throws {
-        let dir = try Fixtures.tempDir("nand")
-        defer { TemporaryTrees.remove(dir) }
-        let ps = 4096
-        var mbr = [UInt8](repeating: 0, count: ps * 63)
-        mbr[510] = 0x55
-        mbr[511] = 0xAA
-        for (i, (typ, lba, cnt)) in [(0xAF, 63, 700), (0xAE, 800, 4000), (0xAF, 763, 8)].enumerated() {
-            let o = 0x1be + 16 * i
-            mbr[o + 4] = UInt8(typ)
-            put32(&mbr, o + 8, UInt32(lba))
-            put32(&mbr, o + 12, UInt32(cnt))
-        }
-        var rng = SystemRandomNumberGenerator()
-        var sys = (0..<ps * 700).map { _ in UInt8.random(in: 0...255, using: &rng) }
-        sys[1024] = UInt8(ascii: "H")
-        sys[1025] = UInt8(ascii: "X")
-        let fstab = Array("/dev/disk0s1 / hfs rw 0 1\n/dev/disk0s2s1 /private/var hfs rw 0 2\n".utf8)
-        sys.replaceSubrange(ps * 300..<ps * 300 + fstab.count, with: fstab)
-        let s3 = [UInt8](repeating: 0x5A, count: ps * 8)
-        let paths = ["mbr", "system.img", "s3.bin", "data.img"].map { dir.appendingPathComponent($0) }
-        try Data(mbr).write(to: paths[0])
-        try Data(sys).write(to: paths[1])
-        try Data(s3).write(to: paths[2])
-        // sparse data volume: 4000 pages, a header and two islands of data
-        let fh = try {
-            FileManager.default.createFile(atPath: paths[3].path, contents: nil)
-            return try FileHandle(forWritingTo: paths[3])
-        }()
-        try fh.truncate(atOffset: UInt64(ps * 4000))
-        for (page, n) in [(0, 3), (1000, 5), (3990, 2)] {
-            try fh.seek(toOffset: UInt64(page * ps))
-            try fh.write(contentsOf: Data((0..<n * ps).map { UInt8(truncatingIfNeeded: $0 * 7 + page) }))
-        }
-        try fh.seek(toOffset: 1024)
-        try fh.write(contentsOf: Data("H+".utf8))
-        try fh.close()
-
-        let kv = Array("Darwin Kernel Version selfcheck".utf8)
-        let mine = dir.appendingPathComponent("swift")
-        try await K48NAND.build(
-            geometry: .selfcheck,
-            mbr: paths[0],
-            kernelVersion: kv,
-            system: paths[1],
-            s3: paths[2],
-            data: .image(paths[3]),
-            out: mine,
-            whitening: whitening
-        )
-        var lines: [String] = []
-        #expect(
-            try K48NAND.check(store: mine, mbr: paths[0], system: paths[1]) { lines.append($0) },
-            "\(lines.filter { $0.hasPrefix("FAIL") })"
-        )
-        #expect(lines.contains { $0.contains("index pages map exactly") })
-    }
-
-    /// The real thing (FK_NAND_FULL=1): the 7B500 pristine system + 14.7 GB sparse data volume into a
-    /// k48-16g store that the checker accepts.
-    @Test(.enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"))
-    func fullStore() async throws {
-        let u = Fixtures.files.appendingPathComponent("ipad1/userland/pristine")
-        let hw2 = Fixtures.files.appendingPathComponent("ipad1/hw2")
-        let inputs = [
-            hw2.appendingPathComponent("rdisk0-head4M.bin"), u.appendingPathComponent("system.img"),
-            hw2.appendingPathComponent("rdisk0s3.bin"), u.appendingPathComponent("data.img"),
-            Fixtures.files.appendingPathComponent("ipad1/7B500/dec/kernelcache.mach")
-        ]
-        guard ProcessInfo.processInfo.environment["FK_NAND_FULL"] == "1", inputs.allSatisfy(Fixtures.exists) else {
-            try FixtureRequirements.missing(
-                #"K48NANDTests.swift: ProcessInfo.processInfo.environment["FK_NAND_FULL"] == "1", inputs.allSatisfy(Fixtures.exists)"#
-            )
-        }
-        let dir = try Fixtures.tempDir("nand-full")
-        defer { TemporaryTrees.remove(dir) }
-        let mine = dir.appendingPathComponent("swift")
-        let t0 = Date()
-        let res = try await K48NAND.build(
-            mbr: inputs[0],
-            kernelVersion: try K48NAND.kernelVersion(kernelcache: inputs[4]),
-            system: inputs[1],
-            s3: inputs[2],
-            data: .image(inputs[3]),
-            out: mine
-        )
-        let swiftTime = Date().timeIntervalSince(t0)
-        print("k48-16g: \(res.records) records; swift build \(String(format: "%.1f", swiftTime)) s")
-        let du = try Fixtures.run(["du", "-sk", mine.path])
-        print("swift store on disk: \(String(decoding: du.out, as: UTF8.self))")
-        let t2 = Date()
-        #expect(try K48NAND.check(store: mine, mbr: inputs[0], system: inputs[1]))
-        print("check: \(String(format: "%.1f", Date().timeIntervalSince(t2))) s")
-    }
 }

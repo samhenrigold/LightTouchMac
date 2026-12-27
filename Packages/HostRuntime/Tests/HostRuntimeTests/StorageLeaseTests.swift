@@ -135,35 +135,6 @@ struct StorageLeaseTests {
         }
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["FK_ISOLATED_DESCRIPTOR_REUSE"] == "1",
-            "Run alone with FK_ISOLATED_DESCRIPTOR_REUSE=1; descriptor-number allocation is process-wide"
-        )
-    )
-    func closedOwnerCannotCloseReusedDescriptor() throws {
-        try fixture { root in
-            let path = root.appendingPathComponent("work/lease")
-            var previous: StorageLease? = try StorageLease(path)
-            let inode = try #require(
-                try FileManager.default.attributesOfItem(atPath: path.path)[.systemFileNumber] as? NSNumber
-            )
-            let old = try #require(
-                FileManager.default.contentsOfDirectory(atPath: "/dev/fd").compactMap(Int32.init).first { fd in
-                    var values = stat()
-                    return fstat(fd, &values) == 0 && values.st_ino == inode.uint64Value
-                }
-            )
-            previous?.close()
-            let reused = open("/dev/null", O_RDONLY | O_CLOEXEC)
-            defer { if reused >= 0 { Darwin.close(reused) } }
-            #expect(reused == old, "run this descriptor-number reuse fixture in isolation")
-            previous?.close()
-            previous = nil
-            #expect(fcntl(reused, F_GETFD) >= 0)
-        }
-    }
-
     @Test func concurrentCloseEndsOneSharedScopeBeforeReacquisition() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

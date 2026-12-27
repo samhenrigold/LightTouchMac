@@ -5,7 +5,6 @@ import Metal
 import Testing
 
 @testable import Helper
-@testable import LightTouchCore
 
 extension SharedState {
     /// The helper's pieces that need no emulator: the libqemu binding's API check and the frame surface's colors.

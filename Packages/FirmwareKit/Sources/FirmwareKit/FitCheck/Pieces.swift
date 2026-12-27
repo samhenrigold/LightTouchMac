@@ -278,17 +278,6 @@ extension FitCheck {
         )
     }
 
-    /// Historical cache-patch inspection, retained for the oracle/research tests.
-    /// Preparation uses process-local hooks and does not require or apply this patch.
-    public static func appSyncCache(_ fw: Firmware) -> Fit? {
-        guard let cache = fw.cache else { return nil }
-        let piece = "AppSync shared-cache patch (\(AppSyncCachePatch.target))"
-        do {
-            let (va, _, word) = try AppSyncCachePatch.locate(cache)
-            return Fit(piece, fits: true, "entry \(word.map { String(format: "%02x", $0) }.joined()) at \(hex(va))")
-        } catch { return Fit(piece, fits: false, "\(error)") }
-    }
-
     /// AppSync's process-local pieces: libappsync in installd's job's program, else
     /// (2.x) in Lockbot's installation_proxy service with appsync-launch.
     static func checkAppSync(_ log: Log, _ fw: Firmware, helpers: URL, name: String = SystemEdits.Helpers.appsync)

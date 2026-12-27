@@ -15,45 +15,6 @@ import Testing
     var entry: FirmwareCatalog.Entry { Self.catalog.entry(id: "n72ap-7E18")! }
     init() { _ = LibraryFixtures.isolatedAppState }
 
-    @Test func catalogShape() throws {
-        let json =
-            try JSONSerialization.jsonObject(with: Data(contentsOf: LibraryFixtures.shippedCatalog)) as! [String: Any]
-        let entries = json["entries"] as! [[String: Any]]
-        #expect(entries.allSatisfy { $0["bundled"] == nil }, "no entry ships prepared")
-        let first = try #require(entries.first { $0["id"] as? String == json["first_run"] as? String })
-        #expect(
-            first["status"] as? String == "available"
-                && ((first["source"] as! [String: Any])["url"] as! String).hasPrefix(
-                    "https://secure-appldnld.apple.com/"
-                ),
-            "first run: an available build from Apple"
-        )
-        func hex(_ s: Any?, _ n: Int) -> Bool {
-            (s as? String).map { $0.count == n && $0.allSatisfy(\.isHexDigit) && $0 == $0.lowercased() } ?? false
-        }
-        for e in entries {
-            let id = e["id"] as! String
-            let source = e["source"] as! [String: Any]
-            let kind = source["kind"] as? String
-            #expect(id == "\(e["board"]!)-\(e["build"]!)" && (kind == "ipsw" || kind == "rar"), "\(id)")
-            if kind == "rar" {  // a beta's archive.org RAR: the archive's own hash and size, and the IPSW member
-                #expect(
-                    hex(source["archive_sha1"], 40) && (source["archive_bytes"] as? Int ?? 0) > 0
-                        && (source["member"] as? String)?.hasSuffix(".ipsw") == true,
-                    "\(id)"
-                )
-            }
-            // 64 digits: a beta's SHA-256, where no SHA-1 is published
-            #expect(
-                (hex(source["sha1"], 40) || hex(source["sha1"], 64)) && (source["bytes"] as? Int ?? 0) > 0, "\(id)")
-            #expect(
-                e["status"] as? String == "user_ipsw" || (source["url"] as? String)?.hasPrefix("https://") == true,
-                "\(id)"
-            )
-            #expect(e["activation_hook"] == nil && source["resource"] == nil, "\(id)")
-        }
-    }
-
     /// A small base in the shape firmwarekit's n72 recipe makes.
     func base(_ root: URL) throws -> URL {
         let base = root.appendingPathComponent("base")

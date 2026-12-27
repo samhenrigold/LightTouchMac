@@ -43,7 +43,6 @@ enum Fixtures {
             "dyld_shared_cache_armv7"
         )
     ]
-    static func hasRootfs(_ b: String) -> Bool { rootfs[b].map { exists($0.image) } ?? false }
 
     static func tempDir(_ tag: String) throws -> URL {
         let u = FileManager.default.temporaryDirectory.appendingPathComponent("fk-\(tag)-\(UUID().uuidString)")
@@ -162,96 +161,4 @@ enum Fixtures {
         #expect(!AppSyncCachePatch.looksLikeThumbEntry([0x00, 0x00, 0x00, 0x00]))  // data
     }
 
-    /// The 5.x finder end to end: on a real 5.x cache MISValidateSignature is a `movs;b.w` thunk (0022 fff7);
-    /// the patch locates it by symbol and rewrites its first word, and a second run reports it done.
-    @Test(
-        .enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"),
-        arguments: ["9B206"]
-    )
-    func patches5x(build: String) throws {
-        guard Fixtures.hasRootfs(build) else {
-            try FixtureRequirements.missing(#"SharedCacheTests.swift: Fixtures.hasRootfs(build)"#)
-        }
-        let dir = try Fixtures.tempDir("dsc5")
-        defer { TemporaryTrees.remove(dir) }
-        let cache = try Fixtures.cache(build, to: dir)
-        let dry = try AppSyncCachePatch.patchCache(at: cache, apply: false)
-        #expect(dry.contains("0022fff7 -> 00207047"))  // the thunk word, becoming movs r0,#0 ; bx lr
-        let (va, _) = try DyldSharedCache(contentsOf: cache).findSymbol(AppSyncCachePatch.target)
-        #expect(try AppSyncCachePatch.patchCache(at: cache).hasPrefix("patched"))
-        let dsc = try DyldSharedCache(contentsOf: cache)
-        let off = dsc.fileOffset(of: va)!
-        #expect([UInt8](dsc.data[off..<off + 4]) == AppSyncCachePatch.patch)
-        #expect(try AppSyncCachePatch.patchCache(at: cache).contains("already patched"))
-    }
-
-    /// Must refuse: when the symbol's first word is not a Thumb function entry (here clobbered to data), the
-    /// patch throws rather than scribble on the wrong bytes — the guard that lets 5.x through must still
-    /// reject a cache whose entry it cannot recognize.
-    @Test(.enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"))
-    func refusesNonEntry() throws {
-        guard Fixtures.hasRootfs("9B206") else {
-            try FixtureRequirements.missing(#"SharedCacheTests.swift: Fixtures.hasRootfs("9B206")"#)
-        }
-        let dir = try Fixtures.tempDir("dsc-refuse")
-        defer { TemporaryTrees.remove(dir) }
-        let cache = try Fixtures.cache("9B206", to: dir)
-        let (va, _) = try DyldSharedCache(contentsOf: cache).findSymbol(AppSyncCachePatch.target)
-        let off = try DyldSharedCache(contentsOf: cache).fileOffset(of: va)!
-        let fh = try FileHandle(forUpdating: cache)
-        try fh.seek(toOffset: UInt64(off))
-        try fh.write(contentsOf: Data([0, 0, 0, 0]))
-        try fh.close()
-        #expect(throws: FirmwareError.self) { try AppSyncCachePatch.patchCache(at: cache) }
-    }
-
-    /// The prepare-time fit (FitCheck.appSyncCache, required in checkAppSync): a volume holding 9B206's cache fits
-    /// with the thunk named as its entry; the same cache with the entry clobbered misfits; no cache, no piece.
-    @Test(.enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"))
-    func cacheFitCheck() throws {
-        guard Fixtures.hasRootfs("9B206") else {
-            try FixtureRequirements.missing(#"SharedCacheTests.swift: Fixtures.hasRootfs("9B206")"#)
-        }
-        let dir = try Fixtures.tempDir("dsc-fit")
-        defer { TemporaryTrees.remove(dir) }
-        let root = dir.appendingPathComponent("root")
-        let rel = SystemEdits.dyldCache("armv7")
-        #expect(FitCheck.appSyncCache(FitCheck.Firmware(root: root, arch: "armv7")) == nil)
-        let cache = root.appendingPathComponent(rel)
-        try FileManager.default.createDirectory(
-            at: cache.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try FileManager.default.moveItem(at: try Fixtures.cache("9B206", to: dir), to: cache)
-        let fit = try #require(FitCheck.appSyncCache(FitCheck.Firmware(root: root, arch: "armv7")))
-        #expect(fit.fits && fit.proof.hasPrefix("entry 0022fff7"), "\(fit.proof)")
-        let (_, off, _) = try AppSyncCachePatch.locate(DyldSharedCache(contentsOf: cache))
-        let fh = try FileHandle(forUpdating: cache)
-        try fh.seek(toOffset: UInt64(off))
-        try fh.write(contentsOf: Data([0, 0, 0, 0]))
-        try fh.close()
-        let bad = try #require(FitCheck.appSyncCache(FitCheck.Firmware(root: root, arch: "armv7")))
-        #expect(!bad.fits && bad.proof.contains("refusing"), "\(bad.proof)")
-    }
-
-    /// The dry run leaves the cache alone, the patch changes it, and a second patch finds it already patched.
-    @Test(
-        .enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"),
-        arguments: ["7B500", "8C148", "7E18", "7B367"]
-    )
-    func patch(build: String) throws {
-        guard Fixtures.hasRootfs(build) else {
-            try FixtureRequirements.missing(#"SharedCacheTests.swift: Fixtures.hasRootfs(build)"#)
-        }
-        let dir = try Fixtures.tempDir("dsc")
-        defer { TemporaryTrees.remove(dir) }
-        let mine = try Fixtures.cache(build, to: dir)
-        let stock = try Oracle.sha256(file: mine)
-        _ = try AppSyncCachePatch.patchCache(at: mine, apply: false)
-        #expect(try Oracle.sha256(file: mine) == stock)
-        let status = try AppSyncCachePatch.patchCache(at: mine)
-        print("\(build): \(status)")
-        #expect(try Oracle.sha256(file: mine) != stock)
-        #expect(try AppSyncCachePatch.patchCache(at: mine).contains("already patched"))
-    }
 }

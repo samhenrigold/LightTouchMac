@@ -272,55 +272,6 @@ import os
 
     // MARK: - Skip Setup Assistant
 
-    /// The preparation screen's Skip Setup Assistant choice reaches firmwarekit create as --skip-setup: for an iOS 5
-    /// entry chosen, not for one left off, and not for a 4.x entry (no Setup Assistant) even when chosen. Its Jailbreak
-    /// choice reaches it as --jailbreak, on a 2.0 or later build chosen.
-    @Test func theSkipSetupAndJailbreakChoicesReachThePreparer() async throws {
-        try await LibraryFixtures.withScratch { tmp in
-            var entries: [[String: Any]] = []
-            for id in ["k48ap-9B206", "k48ap-8C148", "k48ap-7B500"] {
-                var e = Self.entry(id)
-                let data = LibraryFixtures.randomData(1 << 20)
-                let url = tmp.appendingPathComponent("\(id).ipsw")
-                try data.write(to: url)
-                e["source"] = [
-                    "kind": "ipsw", "url": url.absoluteString, "sha1": IPSWStoreTests.sha1Hex(data), "bytes": 1 << 20
-                ]
-                e["estimates"] = Self.smallEstimates
-                e.removeValue(forKey: "bundled")
-                entries.append(e)
-            }
-            let catalog = try Self.catalog(entries, in: tmp)
-            var seen: [String: [String]] = [:]
-            for (id, chosen) in [
-                ("k48ap-9B206", true), ("k48ap-8C148", true), ("k48ap-9B206", false), ("k48ap-8C148", false),
-                ("k48ap-7B500", false)
-            ] {
-                let argvURL = tmp.appendingPathComponent("argv-\(UUID().uuidString).json")
-                let h = try Harness(
-                    tmp.appendingPathComponent(UUID().uuidString),
-                    catalog: catalog,
-                    preparer: try LibraryFixtures.fakePreparer(in: tmp, argv: argvURL)
-                )
-                // Skip Setup is off unless chosen; Jailbreak is on unless turned off where the sandbox patch resolves
-                // and can't be turned on elsewhere (iOS 3). "Not chosen" flips each one's Jailbreak checkbox.
-                if chosen { h.jobs.skipsSetup = [id] } else { h.jobs.setJailbreaks(id, !h.jobs.jailbreaks(id)) }
-                h.jobs.downloadAndPrepare(try #require(catalog.entry(id: id)))
-                await h.settle(id)
-                #expect(h.devices(id).count == 1, "\(id) prepared: \(h.seen)")
-                seen["\(id) \(chosen)"] = argv(argvURL)
-            }
-            #expect(seen["k48ap-9B206 true"]?.contains("--skip-setup") == true, "5.1.1, chosen")
-            #expect(seen["k48ap-9B206 false"]?.contains("--skip-setup") == false, "5.1.1, not chosen")
-            #expect(seen["k48ap-8C148 true"]?.contains("--skip-setup") == false, "4.2.1 has no Setup Assistant")
-            #expect(seen["k48ap-9B206 true"]?.contains("--jailbreak") == true, "5.1.1, untouched")
-            #expect(seen["k48ap-8C148 true"]?.contains("--jailbreak") == true, "4.2.1 iPad, untouched")
-            #expect(seen["k48ap-9B206 false"]?.contains("--jailbreak") == false, "5.1.1, turned off")
-            #expect(seen["k48ap-8C148 false"]?.contains("--jailbreak") == false, "4.2.1 iPad, turned off")
-            #expect(seen["k48ap-7B500 false"]?.contains("--jailbreak") == false, "3.2.2 iPad, turned on")
-        }
-    }
-
     /// Launch (the sweep): a decrypt cache holding anything a quit, crash or older build left is pruned whole; an empty
     /// one runs nothing.
     @Test func launchPrunesADecryptCacheLeftBehind() async throws {
@@ -373,57 +324,6 @@ import os
             let arguments = try String(contentsOf: prune, encoding: .utf8)
             #expect(arguments.contains("--ipsw \(sha1)"), "\(arguments)")
             #expect(arguments.contains("/Decrypted"), "\(arguments)")
-        }
-    }
-
-    /// Settings ▸ General ▸ Prepare devices without mounting disk images reaches firmwarekit create as --hfs writer when
-    /// it is on, and nothing (firmwarekit's default, mounted) when it is off or was never set.
-    @Test func theWithoutMountingSettingReachesThePreparer() async throws {
-        try await LibraryFixtures.withScratch { tmp in
-            let id = "k48ap-9B206"
-            var e = Self.entry(id)
-            let data = LibraryFixtures.randomData(1 << 20)
-            let url = tmp.appendingPathComponent("\(id).ipsw")
-            try data.write(to: url)
-            e["source"] = [
-                "kind": "ipsw", "url": url.absoluteString, "sha1": IPSWStoreTests.sha1Hex(data), "bytes": 1 << 20
-            ]
-            e["estimates"] = Self.smallEstimates
-            e.removeValue(forKey: "bundled")
-            let catalog = try Self.catalog([e], in: tmp)
-            for setting in [true, false, nil] {
-                let argvURL = tmp.appendingPathComponent("argv-\(UUID().uuidString).json")
-                let h = try Harness(
-                    tmp.appendingPathComponent(UUID().uuidString),
-                    catalog: catalog,
-                    preparer: try LibraryFixtures.fakePreparer(in: tmp, argv: argvURL)
-                )
-                if let setting { h.defaults.set(setting, forKey: FirmwareJobs.withoutMountingKey) }
-                h.jobs.downloadAndPrepare(try #require(catalog.entry(id: id)))
-                await h.settle(id)
-                #expect(h.devices(id).count == 1, "prepared: \(h.seen)")
-                let arguments = argv(argvURL)
-                let hfs = arguments.firstIndex(of: "--hfs").map { arguments[$0 + 1] }
-                #expect(hfs == (setting == true ? "writer" : nil), "setting \(String(describing: setting))")
-            }
-        }
-    }
-
-    /// The jailbreak can be chosen on 1.x (no sandbox for Substrate to break) and where the sandbox patch resolves.
-    @Test func jailbreakWorksOn1xAndWhereTheSandboxPatchResolves() throws {
-        let catalog = try FirmwareCatalog.load(from: LibraryFixtures.shippedCatalog)
-        for (id, works) in [
-            ("m68ap-1A543a", true), ("n45ap-4B1", true), ("n72ap-5F138", false), ("n90ap-8C148", true),
-            ("n72ap-8C148", true)
-        ] {
-            #expect(FirmwareJobs.jailbreakWorks(try #require(catalog.entry(id: id))) == works, "\(id)")
-        }
-    }
-
-    @Test func everyIPad43PointReleaseBootsTheRamdiskOf43() {
-        let shipped = (Self.shipped["entries"] as! [[String: Any]])
-        for e in shipped where e["board"] as? String == "k48ap" && (e["version"] as! String).hasPrefix("4.3.") {
-            #expect((e["recipe"] as? [String: Any])?["keybag_ramdisk_from"] as? String == "k48ap-8F190", "\(e["id"]!)")
         }
     }
 

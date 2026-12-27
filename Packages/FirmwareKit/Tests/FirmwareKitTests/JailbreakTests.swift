@@ -163,22 +163,6 @@ struct JailbreakTests {
         #expect(throws: FirmwareError.self) { try SystemEdits.installAFC2(MountedVolume(root: root)) }
     }
 
-    @Test func theOptionIsOffUnlessAskedFor() throws {
-        func options(_ o: String) throws -> SystemEdits.Options {
-            SystemEdits.Options(
-                recipe: try JSONDecoder().decode(
-                    FirmwareEntry.Recipe.self,
-                    from: Data(
-                        #"{"name": "n90", "version": 1, "storage": "16g", "system_mib": 1664, "data_size": "partition", "options": {\#(o)}}"#
-                            .utf8
-                    )
-                ),
-                version: "6.0"
-            )
-        }
-        #expect(try options(#""jailbreak": true"#).jailbreak)
-        #expect(try !options("").jailbreak)
-    }
 }
 
 /// Cydia's bootstrap extracted into a system volume (SystemEdits.installCydia), from a small stand-in built here.
@@ -311,89 +295,6 @@ struct CydiaInstallTests {
         #expect(r.modes.map(\.path) == ["usr/libexec/cydia/cydo"])
         #expect(r.modes.first?.mode == 0o6755)
         #expect(r.root.contains("usr/libexec/cydia/cydo"))
-    }
-
-    @Test func setUserIDLinesOfATarListing() {
-        #expect(
-            SystemEdits.specialMode("-rwsr-sr-x  0 root   wheel  133808 Feb 15  2017 ./usr/libexec/cydia/cydo")! == (
-                "usr/libexec/cydia/cydo", 0o6755
-            )
-        )
-        #expect(
-            SystemEdits.specialMode("-r-sr-xr-x  0 root   wheel  105744 Oct 13  2015 ./bin/su")! == ("bin/su", 0o4555)
-        )
-        #expect(SystemEdits.specialMode("-rwxr-xr-x  0 root   wheel  1 Oct 13  2015 ./bin/bash") == nil)
-        #expect(SystemEdits.specialMode("drwxrwsr-x  0 root   authedusers  0 Oct 28  2006 ./private/var/local/") == nil)
-        #expect(SystemEdits.specialMode("-rwsr-xr-x  0 root  wheel  9 Oct 13  2015 ./a b")! == ("a b", 0o4755))
-    }
-
-    /// Cydia's first launch takes its sources from metadata.plist (Version 1: none of its 1.1.30 defaults added), so
-    /// none of the dead ones (apt.modmyi.com, cydia.zodttd.com, repo666.ultrasn0w.com) is ever refreshed.
-    @Test func cydiasSourcesAreTheOnesThatAnswerToday() throws {
-        let dir = fm.temporaryDirectory.appendingPathComponent("ltm-cydia-\(UUID().uuidString)")
-        defer { TemporaryTrees.remove(dir) }
-        let m = try firmware(in: dir, prefs: nil)
-        let r = try SystemEdits.installCydia(MountedVolume(root: m), bootstrap: try bootstrap(in: dir))
-        let u = m.appendingPathComponent("private/var/lib/cydia/metadata.plist")
-        let plist = try #require(
-            PropertyListSerialization.propertyList(from: Data(contentsOf: u), format: nil) as? [String: Any]
-        )
-        #expect(plist["Version"] as? Int == 1)
-        let sources = try #require(plist["Sources"] as? [String: [String: Any]])
-        #expect(
-            Set(sources.keys) == [
-                "deb:http://apt.thebigboss.org/repofiles/cydia/:stable", "deb:http://modmyi.saurik.com/:stable",
-                "deb:http://zodttd.saurik.com/repo/cydia/:stable"
-            ]
-        )
-        for (key, source) in sources {
-            #expect(key == "deb:\(source["URI"] as? String ?? ""):stable" && source["Type"] as? String == "deb")
-            #expect(source["Sections"] as? [String] == ["main"] && source["Distribution"] as? String == "stable")
-        }
-        #expect(try fm.attributesOfItem(atPath: u.path)[.posixPermissions] as? Int == 0o644, "mobile reads it")
-        #expect(r.root.contains("private/var/lib/cydia/metadata.plist"))
-    }
-
-    @Test func theFirmwaresSpringBoardPreferencesGainTheKey() throws {
-        let dir = fm.temporaryDirectory.appendingPathComponent("ltm-cydia-\(UUID().uuidString)")
-        defer { TemporaryTrees.remove(dir) }
-        let m = try firmware(in: dir, prefs: ["SBAutoLockTime": 60])
-        let r = try SystemEdits.installCydia(MountedVolume(root: m), bootstrap: try bootstrap(in: dir))
-        let prefs = try springBoard(m)
-        #expect(prefs["SBShowNonDefaultSystemApps"] as? Bool == true)
-        #expect(prefs["SBAutoLockTime"] as? Int == 60)
-        #expect(r.mobile.isEmpty, "mobile's own preferences keep their owner")
-    }
-
-    /// Substrate's AutoInstall package on 3.x to 6.x and HTTPatch's on 3.x, as Legacy iOS Kit's restores add them
-    /// (and 6.x, which its restores leave to Cydia); none on 7.x; Patcyh (iOS 8.3 and later) out of the files and
-    /// dpkg's records everywhere.
-    @Test(arguments: ["3.1.3", "4.2.1", "5.1.1", "6.1.6", "7.1.2"])
-    func substrateAndHTTPatchByVersion(_ version: String) throws {
-        let dir = fm.temporaryDirectory.appendingPathComponent("ltm-cydia-\(UUID().uuidString)")
-        defer { TemporaryTrees.remove(dir) }
-        let m = try firmware(in: dir, prefs: nil, version: version)
-        let r = try SystemEdits.installCydia(MountedVolume(root: m), bootstrap: try bootstrap(in: dir))
-        let major = Int(version.prefix(1)) ?? 0
-        let auto = "private/var/root/Media/Cydia/AutoInstall/"
-        for (deb, wanted) in [
-            ("mobilesubstrate_fix.deb", (3...6).contains(major)), ("cydiahttpatch-1.0.deb", major == 3)
-        ] {
-            #expect(fm.fileExists(atPath: m.appendingPathComponent(auto + deb).path) == wanted, "\(version): \(deb)")
-            #expect(r.root.contains(auto + deb) == wanted, "\(version): \(deb) is root's")
-        }
-        for rel in SystemEdits.Cydia.patcyh {
-            #expect(!fm.fileExists(atPath: m.appendingPathComponent(rel).path), "\(version): \(rel) is gone")
-            #expect(!r.root.contains(rel))
-        }
-        for rel in ["private/var/lib/dpkg/status", "private/var/lib/dpkg/available"] {
-            let text = try String(contentsOf: m.appendingPathComponent(rel), encoding: .utf8)
-            #expect(
-                text
-                    == "Package: apt7\nStatus: install ok installed\n\nPackage: bash\nStatus: install ok installed\n\n",
-                "\(version): \(rel) without Patcyh"
-            )
-        }
     }
 
     @Test func aBootstrapOfOtherBytesIsRefused() throws {

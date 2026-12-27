@@ -257,17 +257,4 @@ public enum AppSyncCachePatch {
         return (va, foff, cur)
     }
 
-    @discardableResult
-    public static func patchCache(at url: URL, apply: Bool = true) throws -> String {
-        let (va, foff, cur) = try locate(DyldSharedCache(contentsOf: url))
-        let curHex = cur.hexString
-        let patchHex = "00207047"
-        if cur == patch { return "\(target) already patched (VA \(hex(va)) off \(hex(foff)))" }
-        if !apply { return "would patch \(target) \(curHex) -> \(patchHex) at \(hex(foff))" }
-        let fh = try FileHandle(forUpdating: url)
-        defer { try? fh.close() }
-        try fh.seek(toOffset: UInt64(foff))
-        try fh.write(contentsOf: Data(patch))
-        return "patched \(target) \(curHex) -> \(patchHex) (VA \(hex(va)) off \(hex(foff)))"
-    }
 }

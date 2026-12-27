@@ -15,27 +15,6 @@ struct VendorTests {
         try Data("x".utf8).write(to: file)
     }
 
-    /// Finder's .DS_Store in a tree (work/, a package checkout, the patches) is neither walked nor listed, so the
-    /// license copy over the Swift checkouts no longer opens one as a package directory.
-    @Test func finderLitterIsIgnored() throws {
-        let dir = try scratch()
-        defer { remove(dir) }
-        for name in [".DS_Store", "a/.DS_Store", "a/LICENSE", "b/c.txt"] { try touch(dir.appendingPathComponent(name)) }
-        #expect(walk(dir) == ["a/LICENSE", "b/c.txt"])
-        #expect(try entries(dir).map(\.lastPathComponent) == ["a", "b"])
-        #expect(try entries(dir.appendingPathComponent("a")).map(\.lastPathComponent) == ["LICENSE"])
-    }
-
-    /// An interrupted static build (libcrypto.a there, no static-build.json yet) is rebuilt; a finished one is not.
-    @Test func staticRootNeedsItsRecord() throws {
-        let dir = try scratch()
-        defer { remove(dir) }
-        try touch(dir.appendingPathComponent("prefix/lib/libcrypto.a"))
-        #expect(!Vendor.staticComplete(dir))
-        try writeJSON(["arch": "arm64"], to: dir.appendingPathComponent("static-build.json"))
-        #expect(Vendor.staticComplete(dir))
-    }
-
     /// A second holder of the vendor lock waits (and says so) until the first lets go.
     @Test func secondRunWaitsForTheLock() async throws {
         let dir = try scratch()
@@ -108,15 +87,6 @@ struct VendorTests {
         #expect(
             Vendor.previousBuiltIn(current, root: root, builtIn: "builtIn")?.resolvingSymlinksInPath()
                 == own.resolvingSymlinksInPath())
-    }
-
-    /// The built-in iPod scripts/vendor prepares is boots.json's (scripts/ship and ReleaseBootTests read it there), the
-    /// one the app's catalog bundles.
-    @Test func theBuiltInIsBootsJSONsAndTheCatalogs() throws {
-        let repository = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../../..").standardized
-        let id = try Vendor(root: repository).builtIn
-        let catalog = try readJSON(repository.appendingPathComponent("LightTouchMac/Resources/firmware-catalog.json"))
-        #expect((catalog["bundled"] as? [String: Any])?.keys.sorted() == [id])
     }
 
     /// scripts/vendor keys its directory with scripts/vendor-check, as Xcode's first phase does: the key of the

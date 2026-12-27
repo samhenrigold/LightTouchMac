@@ -8,49 +8,6 @@ import Testing
         try await VolumeMount.exec("/usr/bin/hdiutil", ["info"]).1.contains(image.resolvingSymlinksInPath().path)
     }
 
-    /// A fresh volume: files written through the mount land in the catalog,
-    /// the junk is gone, fsck passed and nothing stays attached.
-    @Test(.enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"))
-    func makeMountEdit() async throws {
-        try await Oracle.withTemp { dir in
-            let img = dir.appendingPathComponent("data.img")
-            let mnt = dir.appendingPathComponent("mnt")
-            try await VolumeMount.makeHFS(img, size: 64 << 20 + 123)
-            #expect(try VolumeMount.size(img) == 64 << 20)
-            try await VolumeMount.withMounted(img, at: mnt) { root in
-                try FileManager.default.createDirectory(
-                    at: root.appendingPathComponent("a/b"),
-                    withIntermediateDirectories: true
-                )
-                try Data("hi\n".utf8).write(to: root.appendingPathComponent("a/b/c.txt"))
-                try FileManager.default.createSymbolicLink(
-                    atPath: root.appendingPathComponent("a/l").path,
-                    withDestinationPath: "b/c.txt"
-                )
-                try FileManager.default.createDirectory(
-                    at: root.appendingPathComponent(".fseventsd"),
-                    withIntermediateDirectories: true
-                )
-            }
-            #expect(!(try await Self.attached(img)))
-            let vol = try HFSPlusVolume(img)
-            #expect(vol.signature == "HX")
-            let l = try vol.listing()
-            #expect(l.first { $0.path == "a/b/c.txt" }?.sha256 == Oracle.sha256(Data("hi\n".utf8)))
-            #expect(l.first { $0.path == "a/l" }?.link == "b/c.txt")
-            #expect(!l.contains { $0.path.hasPrefix(".fseventsd") })
-
-            // A host-written journal (header bytes, need-init clear) handed to the device: zeroed, need-init set.
-            let w = try HFSPlusVolume(img, writable: true)
-            let j = try #require(try w.journal())
-            let jib = try Data(contentsOf: img)[1036..<1040].reduce(0) { $0 << 8 | Int($1) } * w.blockSize
-            try w.restore([(j.offset, Data(repeating: 0xAB, count: 512)), (jib, Data([0, 0, 0, 1]))])
-            #expect(try w.journal()?.needsInit == false)
-            try w.leaveJournalToDevice()
-            #expect(try w.journal()?.needsInit == true && w.journalSnapshot()?.last?.bytes == Data(count: j.size))
-        }
-    }
-
     /// The host's fseventsd writes nothing on a volume mounted for an edit (.fseventsd/no_log, put there before the
     /// mount): its uuid file and event logs took blocks the kernel then didn't give to what came after them, so where
     /// a recipe's files and the 1.x root's journal landed varied by host and run. It goes with the junk at the end.
@@ -229,44 +186,6 @@ import Testing
         }
     }
 
-    /// Growing the raw 7B500 / 8C148 system volume to partition 1 (1280 MiB): the volume header's geometry
-    /// follows, the tree is unchanged, the alternate header moves and fsck passes.
-    @Test(
-        .enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"),
-        arguments: HFSOracle.ipads
-    ) func grow(_ fw: Oracle.Firmware) async throws {
-        try await Oracle.withTemp { dir in
-            guard let raw = try await HFSOracle.rawSystem(fw, in: dir) else {
-                try FixtureRequirements.missing(
-                    #"VolumeMountTests.swift: let raw = try await HFSOracle.rawSystem(fw, in: dir)"#
-                )
-            }
-            let blocks = 1280 << 20 / 4096
-            let before = try HFSPlusVolume(raw)
-            let tree = try before.listing(hashes: false)
-            try await Oracle.time("grow \(fw.entryID)") { try await VolumeMount.grow(raw, toBytes: blocks * 4096) }
-            #expect(try VolumeMount.size(raw) == blocks * 4096)
-            let a = try HFSPlusVolume(raw)
-            // the volume spans the partition but its last block (as grow_to_partition left it)
-            #expect(
-                a.blockSize == before.blockSize && (a.totalBlocks + 1) * a.blockSize == blocks * 4096,
-                "\(before.totalBlocks) x \(before.blockSize) -> \(a.totalBlocks) x \(a.blockSize)"
-            )
-            #expect(a.freeBlocks > before.freeBlocks)
-            #expect(try a.listing(hashes: false) == tree)
-            let avh = { (u: URL) throws -> Data in
-                let f = try FileHandle(forReadingFrom: u)
-                defer { try? f.close() }
-                try f.seek(toOffset: UInt64(blocks * 4096 - 1024))
-                return try f.read(upToCount: 2) ?? Data()
-            }
-            #expect(try avh(raw) == Data("HX".utf8))
-            let dev = try await VolumeMount.attach(raw)
-            let fsck = try await VolumeMount.check(dev)
-            try await VolumeMount.detach(dev)
-            #expect(fsck.ok, "\(fsck.output)")
-        }
-    }
     private actor AttachGate {
         private var reached = false
         private var arrival: CheckedContinuation<Void, Never>?

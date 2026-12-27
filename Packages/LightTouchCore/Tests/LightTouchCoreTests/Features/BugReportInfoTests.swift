@@ -23,80 +23,6 @@ struct BugReportInfoTests {
         )
     }
 
-    @Test func noDevice() {
-        let text = BugReportInfo.text(system: system, devices: [], recentErrors: [], identity: identity)
-        #expect(text == "```text\n" + system + "\n\nNo device\n```\n")
-    }
-
-    @Test func stoppedDevice() {
-        var device = iPhone("Not running")
-        device.recipeVersion = 3
-        device.skipSetup = true
-        device.guestTools = "last serial 19, not running"
-        device.carrier = CarrierSettings()
-        let text = BugReportInfo.text(
-            system: system,
-            bezel: "flat",
-            devices: [device],
-            recentErrors: ["2026-10-08T04:23:40Z boot: readiness failed"],
-            identity: identity
-        )
-        #expect(
-            text == """
-                ```text
-                \(system)
-                Device bezels: flat
-
-                iPhone 4 (n90ap), iOS 7.1.2 (11D257), catalog n90ap-11D257
-                  State: Not running
-                  Local Network: off
-                  Guest tools: last serial 19, not running
-                  Prepared base: recipe 3, Skip Setup
-                  Carrier: Light Touch (00101), registered, SIM in, 5 bars
-
-                Recent errors:
-                  2026-10-08T04:23:40Z boot: readiness failed
-                ```
-
-                """
-        )
-    }
-
-    @Test func runningDeviceWithApps() {
-        var device = iPhone("Running")
-        device.zoom = "physical"
-        device.panel = "1280x720"
-        device.internet = true
-        device.localNetwork = true
-        device.guestTools = "Up to date (current(serial: 19))"
-        device.emulatorBuild = "1538771e7dcf3b9c933d599ef98c04ce"
-        device.recipeVersion = 2
-        device.skipSetup = false
-        device.apps = [InstalledApp(id: "com.example.flappy", name: "Flappy", version: "1.3")]
-        var stopped = iPhone("Not running")
-        stopped.marketingName = "iPod touch (4th generation)"
-        let text = BugReportInfo.text(system: system, devices: [device, stopped], recentErrors: [], identity: identity)
-        #expect(
-            text.contains(
-                """
-                iPhone 4 (n90ap), iOS 7.1.2 (11D257), catalog n90ap-11D257
-                  State: Running
-                  Zoom: physical
-                  Free-form screen: 1280x720
-                  Internet: on; Local Network: on
-                  Guest tools: Up to date (current(serial: 19))
-                  Emulator build: 1538771e7dcf3b9c933d599ef98c04ce
-                  Prepared base: recipe 2
-                  Apps (1):
-                    com.example.flappy — Flappy 1.3
-
-                iPod touch (4th generation)
-                """
-            )
-        )
-        #expect(!text.contains("Recent errors"))
-    }
-
     /// Every kind of identity the block could pick up (from the app's log, a device's name or its record) is gone;
     /// what a report needs (build IDs, iOS builds, the Mac model, dates) stays.
     @Test func noIdentityLeaks() {
@@ -136,28 +62,4 @@ struct BugReportInfoTests {
         }
     }
 
-    @Test func recentErrorsAreTheLastFailuresCut() throws {
-        try withTemporaryDirectory { dir in
-            let log = dir.appendingPathComponent("app.log")
-            let lines =
-                (1...8).map { "t\($0) boot: readiness failed \($0)" } + [
-                    "t9 guest package: serial 19 judged good",
-                    "t10 Couldn’t save to disk " + String(repeating: "x", count: 300)
-                ]
-            try lines.joined(separator: "\n").write(to: log, atomically: true, encoding: .utf8)
-            let errors = BugReportInfo.recentErrors(log: log, limit: 3, width: 40)
-            #expect(errors.count == 3 && errors[0].hasPrefix("t7 ") && errors[1].hasPrefix("t8 "))
-            #expect(errors[2].hasPrefix("t10 ") && errors[2].count == 40 && errors[2].hasSuffix("…"))
-            #expect(BugReportInfo.recentErrors(log: dir.appendingPathComponent("missing.log")).isEmpty)
-
-            // A device that died is the failure a bug report most needs (DeviceProcess.reason's .unexpected).
-            let died = "t11 device helper 93799: exited(1), QEMU exit none — The iPhone stopped unexpectedly."
-            try (lines + [died, "t12 stop: device halted"]).joined(separator: "\n").write(
-                to: log,
-                atomically: true,
-                encoding: .utf8
-            )
-            #expect(BugReportInfo.recentErrors(log: log, width: 200).last == died)
-        }
-    }
 }

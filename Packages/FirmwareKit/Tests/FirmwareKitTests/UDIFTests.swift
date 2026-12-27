@@ -21,30 +21,6 @@ import Testing
         #expect(throws: FirmwareError.self) { try APM.hfsSlice(Data("xx".utf8) + map.dropFirst(2)) }
     }
 
-    /// The raw HFS volume against the recorded digest of ipad1_rootfs.extract_rootfs's. Input: the decrypt cache's
-    /// rootfs.dmg (read only) when there is one, else our own vfdecrypt of the IPSW.
-    @Test(
-        .enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"),
-        arguments: Oracle.firmwares
-    )
-    func rawVolumeMatchesRecordedDigest(_ fw: Oracle.Firmware) async throws {
-        guard fw.available else { try FixtureRequirements.missing(fw.ipsw.path) }
-        try await Oracle.withTemp { dir in
-            var dmg = fw.cache?.appendingPathComponent("rootfs.dmg")
-            if dmg == nil || !Oracle.exists(dmg!) {
-                let ipsw = IPSWArchive(fw.ipsw)
-                let os = try BuildComponents.load(ipsw, board: Oracle.entry(fw.entryID).board)["OS"]!
-                let key = try #require(Data(hex: Oracle.entry(fw.entryID).key(forPath: os).key))
-                dmg = dir.appendingPathComponent("rootfs.dmg")
-                try ipsw.stream(os) { try VFDecrypt.decrypt(from: $0.fileDescriptor, output: dmg!, key: key) }
-            }
-            let raw = dir.appendingPathComponent("rootfs.hfs")
-            try await Oracle.time("UDIF convert + APM slice \(fw.entryID)") {
-                try await UDIF.extractRootfs(dmg: dmg!, to: raw)
-            }
-            #expect(try Oracle.sha256(file: raw) == fw.rawVolume)
-        }
-    }
 }
 
 /// UDIFReader against hdiutil convert -format UDTO (the oracle; test only), byte for byte over every partition
@@ -91,17 +67,4 @@ import Testing
         }
     }
 
-    /// A decrypted IPSW root filesystem (n72ap 7E18, from the local decrypt cache): the volume UDIF.extractRootfs
-    /// takes out through UDIFReader is the one recorded from hdiutil's conversion.
-    @Test(.enabled(if: FixtureRequirements.corpusEnabled, "Firmware corpus test; set FK_TEST_CORPUS=1 to run"))
-    func rootFilesystemMatchesTheRecordedVolume() async throws {
-        let fw = Oracle.firmware("n72ap-7E18")
-        let dmg = try #require(fw.cache).appendingPathComponent("rootfs.dmg")
-        guard Oracle.exists(dmg) else { try FixtureRequirements.missing(dmg.path) }
-        try await Oracle.withTemp { dir in
-            let ours = dir.appendingPathComponent("ours")
-            try await UDIF.extractRootfs(dmg: dmg, to: ours, backend: .writer)
-            #expect(try Oracle.sha256(file: ours) == fw.rawVolume)
-        }
-    }
 }

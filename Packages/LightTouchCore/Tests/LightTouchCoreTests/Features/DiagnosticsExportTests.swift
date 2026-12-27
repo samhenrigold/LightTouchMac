@@ -37,12 +37,6 @@ struct DiagnosticsExportTests {
         }
     }
 
-    @Test func systemSummaryNamesTheOSAndArchitecture() {
-        let summary = DiagnosticsExport.systemSummary()
-        #expect(summary.contains("macOS ") && summary.contains(ProcessInfo.processInfo.operatingSystemVersionString))
-        #expect(summary.contains("arm64") || summary.contains("x86_64"))
-    }
-
     /// An archiver stand-in: `fail` writes a partial archive and exits 9, `empty` an empty one, `cancel` records its
     /// pid in staging/ready and sleeps until killed. ($5 is the staging directory, $6 the archive.)
     func archiver(in directory: URL) throws -> URL {

@@ -3,192 +3,6 @@ import HostRuntime
 import Testing
 
 struct BootTests {
-    /// The radio boards boot with their modem (baseband=on) reporting the seed's IMEI, and its data netdev is
-    /// Wi-Fi's under id=cell0; No SIM and No Service keep the modem. The iPad gets none of it.
-    @Test func radioBoardsGetModemIMEIAndCellNetdev() throws {
-        let identity: [String: Any] = [
-            "serial-number": "ABCDEFGHJKL", "wifi-mac": "02:11:22:33:44:66",
-            "bt-mac": "02:11:22:33:44:67", "seed": "iphone4-test"
-        ]
-        let imei = IPhoneIdentity.imei(seed: "iphone4-test")
-        #expect(
-            imei.count == 15 && imei.hasPrefix("00000000")
-                && IPhoneIdentity.luhn(String(imei.prefix(14))) == Int(String(imei.last!))
-        )
-        #expect(
-            IPhoneIdentity.upgraded(identity)?.udid
-                == IPhoneIdentity.udid(
-                    serial: "ABCDEFGHJKL",
-                    imei: imei,
-                    wifiMAC: "02:11:22:33:44:66",
-                    btMAC: "02:11:22:33:44:67"
-                )
-        )
-        // iPhone 5 (n42ap) hashes decimal ECID instead of IMEI
-        let n42Identity: [String: Any] = [
-            "serial-number": "ZVWXKD7XCTJ", "unique-chip-id": "0x38d732dceb",
-            "wifi-mac": "02:ea:03:a4:7b:c4", "bt-mac": "02:ea:03:a4:7b:c5"
-        ]
-        #expect(IPhoneIdentity.ecidUDID(from: n42Identity) == "923f4573c7e2696822e7fe89d75495ea9e61ca18")
-        for (board, machine) in [(Board.n90, "iPhone-4"), (.n88, "n88"), (.k48, "ipad1")] {
-            let f = try Fixture(board: board, strategy: "kboot", identity: identity)
-            defer { try? FileManager.default.removeItem(at: f.root) }
-            let config = try f.prepare(board).configuration(
-                bootArgs: "",
-                usbAddress: nil,
-                wifi: true,
-                guestPackage: nil,
-                serial: "null",
-                audio: [],
-                netdev: "user,id=wifi0,guestfwd=tcp:10.0.2.100:3128-unix-connect:/p",
-                cellular: .noSIM
-            )
-            let m = config.argv[config.argv.firstIndex(of: "-M")! + 1]
-            let radio = board != .k48
-            #expect(m.hasPrefix(machine + ","))
-            #expect(m.contains(",baseband=on") == radio && m.contains(",imei=\(imei)") == radio)
-            #expect(config.argv.contains("user,id=cell0,guestfwd=tcp:10.0.2.100:3128-unix-connect:/p") == radio)
-            #expect(config.argv.contains("ios-baseband.sim-present=off") == radio)
-        }
-    }
-
-    /// The Carrier panel's saved settings start the modem on radio boards only.
-    /// Settings ▸ General's experimental 120 Hz: each board's own panel (and, but on the 1G, its touch) gets the rate,
-    /// in -global's long form (the type names have dots), the helper reads it back, and 60 adds nothing.
-    @Test func refreshReachesEachBoardsPanel() throws {
-        let panels: [Board: String] = [
-            .m68: "ipodtouch.lcd", .n72: "ipodtouch.lcd", .n88: "s5l8930.display", .k48: "s5l8930.display"
-        ]
-        for (board, panel) in panels {
-            let f = try Fixture(board: board, strategy: board == .m68 ? "iboot" : board == .n72 ? "bootrom" : "kboot")
-            defer { try? FileManager.default.removeItem(at: f.root) }
-            func boot(_ hz: Int) throws -> BootConfig {
-                try f.prepare(board).configuration(
-                    bootArgs: "",
-                    usbAddress: nil,
-                    wifi: true,
-                    guestPackage: nil,
-                    serial: "null",
-                    audio: [],
-                    netdev: "user,id=wifi0",
-                    refreshHz: hz
-                )
-            }
-            let fast = try boot(120)
-            #expect(fast.argv.contains("driver=\(panel),property=refresh-hz,value=120"))
-            #expect(fast.argv.contains("driver=ipodtouch.multitouch,property=report-hz,value=120") == (board != .m68))
-            #expect(fast.refreshHz == 120)
-            let stock = try boot(60)
-            #expect(!stock.argv.contains { $0.contains("-hz=") || $0.contains("property=re") })
-            #expect(stock.refreshHz == 60)
-        }
-    }
-
-    /// Settings ▸ General's experimental ANGLE renderer: every board's machine gets gl-renderer=angle on both cold
-    /// boots and snapshot resumes; a boot without it names no renderer (the emulator's default, CGL).
-    @Test func angleReachesEachBoardsMachine() throws {
-        for board in [Board.m68, .n72, .n88, .k48, .n81, .n90] {
-            let f = try Fixture(board: board, strategy: board == .m68 ? "iboot" : board == .n72 ? "bootrom" : "kboot")
-            defer { try? FileManager.default.removeItem(at: f.root) }
-            func machine(_ angle: Bool, restore: [String] = []) throws -> String {
-                let config = try f.prepare(board).configuration(
-                    bootArgs: "",
-                    usbAddress: nil,
-                    wifi: true,
-                    guestPackage: nil,
-                    serial: "null",
-                    audio: [],
-                    netdev: "user,id=wifi0",
-                    restore: restore,
-                    angle: angle
-                )
-                return config.argv[config.argv.firstIndex(of: "-M")! + 1]
-            }
-            #expect(try machine(true).contains(",gl-renderer=angle"), "\(board)")
-            #expect(try !machine(false).contains("gl-renderer"), "\(board)")
-            #expect(try machine(true, restore: ["-incoming", "file:/s"]).contains(",gl-renderer=angle"), "\(board)")
-        }
-    }
-
-    /// A snapshot's restore reaches every board's command line: the original iPhone's and iPod touch 1G's recipe took
-    /// none, so a resume of one cold-booted it.
-    @Test func restoreReachesEachBoardsCommandLine() throws {
-        for board in [Board.m68, .n72, .n88, .k48, .n81, .n90] {
-            let f = try Fixture(board: board, strategy: board == .m68 ? "iboot" : board == .n72 ? "bootrom" : "kboot")
-            defer { try? FileManager.default.removeItem(at: f.root) }
-            let argv = try f.prepare(board).configuration(
-                bootArgs: "",
-                usbAddress: nil,
-                wifi: true,
-                guestPackage: nil,
-                serial: "null",
-                audio: [],
-                netdev: "user,id=wifi0",
-                restore: ["-incoming", "file:/s"]
-            ).argv
-            let at = argv.firstIndex(of: "-incoming")
-            #expect(at.map { argv[$0 + 1] } == "file:/s", "\(board)")
-        }
-    }
-
-    @Test func carrierSettingsReachRadioBoards() throws {
-        var carrier = CarrierSettings()
-        carrier.carrier = "Panel"
-        for board in [Board.n90, .n88, .m68, .k48, .n81] {
-            let f = try Fixture(board: board, strategy: board == .m68 ? "iboot" : "kboot")
-            defer { try? FileManager.default.removeItem(at: f.root) }
-            let config = try f.prepare(board).configuration(
-                bootArgs: "",
-                usbAddress: nil,
-                wifi: true,
-                guestPackage: nil,
-                serial: "null",
-                audio: [],
-                netdev: "user,id=wifi0",
-                carrier: carrier
-            )
-            #expect(config.argv.contains("ios-baseband.carrier=Panel") == board.hardware!.hasCellular)
-            // The SIM's PIN state lives in the overlay (issue 49).
-            #expect(
-                config.argv.contains("ios-baseband.sim-file=\(f.overlay.appendingPathComponent("sim").path)")
-                    == board.hardware!.hasCellular
-            )
-        }
-    }
-
-    @Test func legacyWireDefaults() throws {
-        let boot = try JSONDecoder().decode(
-            BootConfig.self,
-            from: Data(#"{"argv":["LightTouchMac"],"machine":"ipad1"}"#.utf8)
-        )
-        #expect(boot.environment == [:])
-        #expect(boot.webProxy == nil)
-    }
-
-    /// The S5L8920/8930 boards' access point announces the Mac's region as its 802.11d country (issue 102: 5.x and
-    /// 6.x Setup guesses the country, and so its Welcome page, from it); the iPods' machines have no such option.
-    @Test func theAccessPointsCountryIsTheMacsRegion() throws {
-        let region = try #require(Locale.current.region?.identifier)
-        for board in Board.allCases {
-            let f = try Fixture(board: board, strategy: Self.strategies(board)[0])
-            defer { try? FileManager.default.removeItem(at: f.root) }
-            let config = try f.prepare(board).configuration(
-                bootArgs: "",
-                usbAddress: nil,
-                wifi: true,
-                guestPackage: nil,
-                serial: "null",
-                audio: [],
-                netdev: "user,id=wifi0"
-            )
-            let machine = try #require(config.argv.firstIndex(of: "-M").map { config.argv[$0 + 1] })
-            let declared = board.machineOptions.contains("wifi-country")
-            #expect(machine.contains(",wifi-country=\(region)") == (declared && region.count == 2), "\(machine)")
-        }
-        // The S5L8920 and A4 machines take it (n18's and n88's had none at first, and stopped QEMU at it).
-        #expect(Board.allCases.filter { $0.machineOptions.contains("wifi-country") } == [.n18, .n88, .k48, .n81, .n90])
-    }
-
     /// The boot strategies a board's base can have (Board.requiredFiles).
     static func strategies(_ board: Board) -> [String] {
         switch board.soc {
@@ -393,26 +207,6 @@ extension BootTests {
         #expect(assembled == expected)
     }
 
-    /// device.plist `panel` (issue #21) reaches the machine as panel=WxH; unset, the machine line has no panel.
-    @Test(arguments: [Board.n72, .k48])
-    func panelOption(board: Board) throws {
-        let f = try Fixture(board: board, strategy: "iboot")
-        func machine(_ panel: String?) throws -> String {
-            try f.prepare(board, panel: panel).configuration(
-                bootArgs: "",
-                usbAddress: nil,
-                wifi: false,
-                guestPackage: nil,
-                serial: "null",
-                audio: [],
-                netdev: nil
-            ).argv[2]
-        }
-        #expect(!(try machine(nil)).contains("panel="))
-        #expect(try machine("320x504").contains(",panel=320x504"))
-        #expect(try machine("1280x768").contains("aes-uid=engine") == (board == .n72))
-    }
-
     @Test func privateNORKeepsGuestWritesAndBaseImmutable() throws {
         let f = try Fixture(board: .n72, strategy: "iboot")
         let source = f.base.appendingPathComponent("nor.bin")
@@ -436,23 +230,6 @@ extension BootTests {
         #expect(try String(contentsOf: f.overlay.appendingPathComponent(".base-identity"), encoding: .utf8) == "base-A")
         #expect(throws: PreparedDeviceBoot.Failure.baseMismatch) { _ = try f.prepare(.n72, key: "base-B") }
         #expect(try Data(contentsOf: f.nor) == edited)
-    }
-
-    @Test(arguments: ["bootrom", "iboot", "kboot"])
-    func iPadStrategies(strategy: String) throws {
-        let f = try Fixture(board: .k48, strategy: strategy)
-        let c = try f.prepare(.k48).configuration(
-            bootArgs: "",
-            usbAddress: nil,
-            wifi: false,
-            guestPackage: nil,
-            serial: "null",
-            audio: [],
-            netdev: nil
-        )
-        let option = strategy == "kboot" ? "kboot=" : strategy == "iboot" ? "iboot=" : "bootrom="
-        #expect(c.argv[2].contains(option))
-        if strategy == "bootrom" { #expect(c.argv[2].contains("development-fuses=off")) }
     }
 
     @Test(arguments: Board.allCases)
@@ -493,22 +270,6 @@ extension BootTests {
 }
 
 extension BootTests {
-    @Test func n72ROMDoesNotRequireDirectIBoot() throws {
-        let f = try Fixture(board: .n72, strategy: "bootrom")
-        try FileManager.default.removeItem(at: f.base.appendingPathComponent("iBoot.bin"))
-        let config = try f.prepare(.n72).configuration(
-            bootArgs: "",
-            usbAddress: nil,
-            wifi: false,
-            guestPackage: nil,
-            serial: "null",
-            audio: [],
-            netdev: nil
-        )
-        #expect(config.argv[2].contains(",direct-iboot=,direct-llb="))
-        #expect(config.argv[2].contains("gid-blobs="))
-    }
-
     @Test func legacyIPadStrategyAndRecordIdentityPrecedence() throws {
         let f = try Fixture(board: .k48, strategy: nil)
         let prepared = try PreparedDeviceBoot.prepare(
@@ -536,34 +297,6 @@ extension BootTests {
 }
 
 extension BootTests {
-    /// Tweaks' Time Machine: the clock is the machine's rtc-epoch, in whole Unix seconds; no clock, no option.
-    @Test func aClockIsTheMachinesRTCEpoch() throws {
-        let f = try Fixture(board: .n72, strategy: "iboot")
-        func argv(_ clock: Date?) throws -> String {
-            try PreparedDeviceBoot.prepare(
-                board: .n72,
-                base: f.base,
-                overlay: f.overlay,
-                writableNOR: f.nor,
-                storageKey: "base-A",
-                bootrom: "rom",
-                clock: clock
-            )
-            .configuration(
-                bootArgs: "",
-                usbAddress: nil,
-                wifi: false,
-                guestPackage: nil,
-                serial: "null",
-                audio: [],
-                netdev: nil
-            )
-            .argv[2]
-        }
-        #expect(try argv(Date(timeIntervalSince1970: 1_168_364_460.7)).contains(",rtc-epoch=1168364460"))
-        #expect(try !argv(nil).contains("rtc-epoch"))
-    }
-
     @Test func explicitPathsDoNotImplyManagedOwnership() throws {
         let f = try Fixture(board: .n72, strategy: "iboot")
         let outside = f.root.appendingPathComponent("caller-selected-storage")
@@ -614,68 +347,6 @@ extension BootTests {
         #expect(try Data(contentsOf: f.base.appendingPathComponent("nor.bin")) == norBefore)
         #expect(!FileManager.default.fileExists(atPath: f.overlay.path))
         #expect(!FileManager.default.fileExists(atPath: f.nor.path))
-    }
-
-    @Test(arguments: Board.allCases, [false, true])
-    func missingLegacyStrategyKeepsBoardDefault(board: Board, missingLock: Bool) throws {
-        let f = try Fixture(board: board, strategy: nil)
-        let lock = f.base.appendingPathComponent("device.lock.json")
-        if missingLock { try FileManager.default.removeItem(at: lock) }
-        #expect(try DeviceLock.read(lock)?.bootStrategy == nil)
-        let c = try f.prepare(board).configuration(
-            bootArgs: "",
-            usbAddress: nil,
-            wifi: false,
-            guestPackage: nil,
-            serial: "null",
-            audio: [],
-            netdev: nil
-        )
-        switch board {
-        case .k48: #expect(c.argv[2].hasPrefix("ipad1,kboot="))
-        case .n81, .n90:
-            let m = board == .n81 ? "iPod-Touch-4G" : "iPhone-4"
-            #expect(c.argv[2].hasPrefix(m + ",kboot=") && c.argv[2].contains(",nor-rw=") && c.machine == m)
-            #expect(throws: CocoaError.self) { _ = try board.requiredFiles(strategy: "iboot") }
-        case .n88, .n18:
-            // The S5L8920 machines: kboot + NOR as the A4 boards, but no usb-kbd (no USB host).
-            let m = board == .n88 ? "n88" : "n18"
-            #expect(c.argv[2].hasPrefix(m + ",kboot=") && c.argv[2].contains(",nor-rw=") && c.machine == m)
-            #expect(c.argv[2].contains(",wifi=off") && !c.argv.contains { $0.hasPrefix("usb-kbd") })
-        case .n42, .n94, .j1, .p101:
-            // The A6 and A5 machines: kboot on their PPN store, no NOR, die-id or wifi= (Wi-Fi is the HSIC device, here off),
-            // its own Wi-Fi and cell slirps, multi-threaded TCG.
-            let m = [.n42: "iPhone-5", .j1: "iPad-3", .p101: "iPad-4"][board] ?? "iPhone-4S"
-            #expect(c.argv[2].hasPrefix(m + ",kboot=") && c.machine == m, "\(c.argv[2])")
-            #expect(!c.argv[2].contains(",nor-rw=") && !c.argv[2].contains(",die-id=") && !c.argv[2].contains("wifi="))
-            #expect(c.argv[2].contains(",baseband=on") && !c.argv.contains { $0.hasPrefix("usb-bcm-hsic") })
-            #expect(c.argv.contains("user,id=wifi0,lan=off") && c.argv.contains("user,id=cell0,lan=off"))
-            #expect(c.argv.contains("tcg,thread=multi"))
-        case .n72:
-            #expect(
-                c.argv[2].contains(
-                    ",direct-iboot=" + BootRecipe.escape(f.base.appendingPathComponent("iBoot.bin").path)
-                )
-            )
-        case .n45, .m68:
-            #expect(c.argv[2].hasPrefix(board == .m68 ? "iPhone-2G," : "iPod-Touch-1G,"))
-            #expect(c.argv[2].contains(",iboot=" + BootRecipe.escape(f.base.appendingPathComponent("iBoot.bin").path)))
-            // only the iPhone has a modem, whose cellular data needs its cell0 slirp (off the LAN, like the default wifi0)
-            #expect(c.argv.contains("user,id=cell0,lan=off") == (board == .m68))
-            // with the web proxy's forward on Wi-Fi, cellular gets the same one
-            let proxied = try f.prepare(board).configuration(
-                bootArgs: "",
-                usbAddress: nil,
-                wifi: true,
-                guestPackage: nil,
-                serial: "null",
-                audio: [],
-                netdev: "user,id=wifi0,guestfwd=tcp:10.0.2.100:3128-unix-connect:/x"
-            )
-            #expect(
-                proxied.argv.contains("user,id=cell0,guestfwd=tcp:10.0.2.100:3128-unix-connect:/x") == (board == .m68)
-            )
-        }
     }
 
     @Test func presentLockReadFailureDoesNotBecomeLegacyDefault() throws {

@@ -53,17 +53,6 @@ struct SourceFetchTests {
         )
     }
 
-    /// The app checks a finished download as the alternative it came from (FirmwareJobs' install).
-    @Test func alternativeForTheServingURL() {
-        let rar = Self.source.alternative(for: URL(string: "https://rar.invalid/media_ipsw.rar"))
-        #expect(
-            rar.isArchive && rar.member == "README.md" && rar.downloadSHA1 == "20f6a2cd45fd0bc4500c91190043e4f48b14ded9"
-                && rar.sha1 == Self.source.sha1
-        )
-        #expect(!Self.source.alternative(for: URL(string: "https://bad.invalid/a.ipsw")).isArchive)
-        #expect(Self.source.alternative(for: nil) == Self.source)
-    }
-
     /// A mirror that records another IPSW is never tried; every failure leaves nothing at `out`.
     @Test func failsWithNothingLeft() throws {
         let out = try Self.out()
