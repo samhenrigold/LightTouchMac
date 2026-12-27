@@ -256,4 +256,31 @@ import Testing
         }
         return out
     }
+
+    /// 2.x on: a volume of the whole disk costs what its files do. Free blocks stay never programmed, the volume's own
+    /// (its alternate header in the last one among them) are all written, and the export reads the volume back.
+    @Test func freeBlocksStayErased() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { TemporaryTrees.remove(dir) }
+        let image = dir.appendingPathComponent("volume.img")
+        let out = dir.appendingPathComponent("nand")
+        try HFSPlusWriter.makeHFS(image, size: 16 << 20, journaled: false)
+        let hfs = try HFSPlusVolume(image)
+        let used = try hfs.allocation().reduce(0) { $0 + $1.nonzeroBitCount }
+        #expect(used == hfs.totalBlocks - hfs.freeBlocks && used < 1024)
+        let (volume, _) = try N45NAND.write(
+            volume: image,
+            out: out,
+            filID: 0x4330_3034,
+            banks: Self.banks,
+            allocatedOnly: true
+        )
+        #expect(volume == used * 2)
+        let ftl = try N45FTL(base: out, overlay: nil)
+        #expect(ftl.read(lpn: N45NAND.firstLBA + 2 * (hfs.totalBlocks - 1)) != nil, "the alternate volume header")
+        #expect(ftl.read(lpn: N45NAND.firstLBA + 2 * (hfs.totalBlocks - 2)) == nil, "a free block")
+        let export = try VolumeRebuild.rebuild(base: out, overlay: nil, into: dir)
+        #expect(try Data(contentsOf: export[0].image) == Data(contentsOf: image))
+    }
 }

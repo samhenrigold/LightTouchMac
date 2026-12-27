@@ -142,7 +142,7 @@ A release is an Xcode archive made by `scripts/ship`; nothing edits the bundle a
    Gatekeeper and the ticket; and the boots, run once more if they fail: the bundled `firmwarekit` unpacks the
    built-in iPod, which `sessions single` (tests/sessions) boots through the bundled helper, dylib, services worker
    and usbmuxd, and the prepare matrix: the bundled `firmwarekit create`, with its default helper and guest tools,
-   prepares one firmware per preparation route (`Packages/ReleaseChecks/boots.json`: n45ap-4A102, n72ap-7E18,
+   prepares one firmware per preparation route (`Packages/ReleaseChecks/boots.json`: n45ap-4A102, n45ap-7E18, n72ap-7E18,
    k48ap-7B500, n90ap-8A293, n88ap-10B500, n94ap-11A465, n42ap-10A405,
    j1ap-11A465, p101ap-11A465; two at a time) and each is booted the same way.
 

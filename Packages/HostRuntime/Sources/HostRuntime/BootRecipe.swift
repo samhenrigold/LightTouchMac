@@ -193,10 +193,11 @@ public nonisolated enum BootRecipe {
         }
     }
 
-    /// The iPod touch 1G (qemu-ios `-M iPod-Touch-1G`): the S5L8900 bootrom and the base's iBoot-204 (IMG2 payload),
-    /// the device's NAND (an image store's live clone, or the base's page directory under a page overlay), and the NOR as a pflash drive on the private writable copy (iBoot and
-    /// the kernel write it). Wi-Fi is the machine's Marvell 88W8686 (default on; `wifi: false` removes the card).
-    /// No GID blobs on this machine. The original iPhone is the same machine (qemu-ios `-M iPhone-2G`, its subtype).
+    /// The iPod touch 1G (qemu-ios `-M iPod-Touch-1G`): the S5L8900 bootrom and the base's iBoot (1.x's IMG2 payload,
+    /// or 2.0 and later's img3 one, which also takes the KBAGs' GID blobs), the device's NAND (an image store's live
+    /// clone, or the base's page directory under a page overlay), and the NOR as a pflash drive on the private writable
+    /// copy (iBoot and the kernel write it). Wi-Fi is the machine's Marvell 88W8686 (default on; `wifi: false` removes
+    /// the card). The original iPhone is the same machine (qemu-ios `-M iPhone-2G`, its subtype).
     public struct IPod1G {
         public init(
             bootrom: String,

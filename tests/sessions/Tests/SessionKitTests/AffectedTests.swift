@@ -43,8 +43,10 @@ struct AffectedTests {
         let plan = Affected.plan(paths: [
             "CONTRIBUTING.md", "LightTouchMac/UI/X.swift", "Packages/FirmwareKit/Sources/FirmwareKit/N72/N72.swift"
         ])
-        #expect(plan.boards == ["n72ap"])
-        #expect(plan.reasons == ["n72ap": "Packages/FirmwareKit/Sources/FirmwareKit/N72/N72.swift"])
+        let armv6: Set = ["n72ap", "n45ap", "m68ap"]  // 2.x and later on the first two boards are N72Board's bake
+        #expect(plan.boards == armv6)
+        #expect(Set(plan.reasons.keys) == armv6)
+        #expect(Set(plan.reasons.values) == ["Packages/FirmwareKit/Sources/FirmwareKit/N72/N72.swift"])
         #expect(plan.unitOnly == ["LightTouchMac/UI/X.swift"])
         #expect(plan.nothing == ["CONTRIBUTING.md"])
     }

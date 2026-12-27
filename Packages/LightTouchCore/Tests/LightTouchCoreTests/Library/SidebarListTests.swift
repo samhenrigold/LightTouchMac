@@ -37,7 +37,9 @@ struct SidebarListTests {
             #expect(Set(list.ids) == ["k48ap-8C148", "n72ap-8B117"], "a removed owned entry came back")
             SidebarList(ids: []).save(defaults)
             #expect(SidebarList.load(defaults, catalog: catalog) { _ in true }.ids.isEmpty, "empty list refilled")
-            let soon = catalog.entries.first { $0.status == .comingSoon }!.id
+            let soon = "n72ap-5F138"  // no catalog entry is coming_soon today
+            var catalog = catalog
+            catalog.entries[catalog.entries.firstIndex { $0.id == soon }!].status = .comingSoon
             SidebarList(ids: ["n72ap-gone", "n72ap-8C148", soon], names: ["n72ap-gone": "Old", soon: "Soon"]).save(
                 defaults
             )

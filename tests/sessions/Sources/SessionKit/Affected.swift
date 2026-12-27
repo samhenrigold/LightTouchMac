@@ -4,13 +4,14 @@ import Foundation
 /// boots of one row per board family when it can reach a boot. A path the rules don't place boots every family: a
 /// missed regression costs more than a matrix.
 public enum Affected {
-    /// One row per board family, the rows that between them cover every recipe family, each with the create flags it
-    /// is prepared with (the 5.1 iPod touch also jailbroken: Cydia, Substrate, afc2) and the flags its sessions single
-    /// adds (the first-generation boards also pull and replug the cable, whose usb-attached only they set at run time).
+    /// One row per board family (two on the iPod touch 1G, whose 1.x and later firmwares are prepared and booted two
+    /// ways), the rows that between them cover every recipe family, each with the create flags it is prepared with
+    /// (the 5.1 iPod touch also jailbroken: Cydia, Substrate, afc2) and the flags its sessions single adds (the
+    /// first-generation boards also pull and replug the cable, whose usb-attached only they set at run time).
     public static let families: [(row: String, create: [String], check: [String])] = [
-        ("m68ap-1A543a", [], ["--replug"]), ("n45ap-4A102", [], ["--replug"]), ("n72ap-7E18", [], []),
-        ("k48ap-7B500", [], []), ("n81ap-9B176", ["--jailbreak"], []), ("n88ap-10B500", [], []),
-        ("n90ap-11D257", [], []), ("n94ap-11A465", [], []), ("n42ap-14G61", [], []),
+        ("m68ap-1A543a", [], ["--replug"]), ("n45ap-4A102", [], ["--replug"]), ("n45ap-7E18", [], ["--replug"]),
+        ("n72ap-7E18", [], []), ("k48ap-7B500", [], []), ("n81ap-9B176", ["--jailbreak"], []),
+        ("n88ap-10B500", [], []), ("n90ap-11D257", [], []), ("n94ap-11A465", [], []), ("n42ap-14G61", [], []),
         ("j1ap-11A465", [], []), ("p101ap-11A465", [], [])
     ]
 
@@ -35,14 +36,15 @@ public enum Affected {
         let firmware = "Packages/FirmwareKit/Sources/FirmwareKit/"
         if path.hasPrefix(firmware) {
             let rest = path.dropFirst(firmware.count)
-            // K48Board prepares the iPad, the 3GS and the A4 boards; N45Board the first iPhone and iPod touch;
-            // N42Board (with the A6 pieces) the A5 and A6 boards, which boot KBoot's kboot.bin too.
+            // K48Board prepares the iPad, the 3GS and the A4 boards; N45Board the first iPhone and iPod touch,
+            // which take N72Board's NOR and bake from 2.0 on; N42Board (with the A6 pieces) the A5 and A6 boards,
+            // which boot KBoot's kboot.bin too.
             if rest.hasPrefix("K48") { return ["k48ap", "n81ap", "n88ap", "n90ap"] }
             let ppn: Set = ["n94ap", "n42ap", "j1ap", "p101ap"]
             if rest.hasPrefix("KBoot") { return ppn.union(["k48ap", "n81ap", "n88ap", "n90ap"]) }
             if rest.hasPrefix("N42") || rest.hasPrefix("A6") { return ppn }
             if rest.hasPrefix("N45") { return ["n45ap", "m68ap"] }
-            if rest.hasPrefix("N72") { return ["n72ap"] }
+            if rest.hasPrefix("N72") { return ["n72ap", "n45ap", "m68ap"] }
             return all
         }
         // Tests, and code no boot runs: the app target's own (the drivers stand in for it with the packages' code),

@@ -1,4 +1,8 @@
-// N45Board: the iPod touch 1G (n45ap, recipe "n45") side of Recipe.create, for iPhone OS 1.x.
+// N45Board: the iPod touch 1G (n45ap, recipe "n45") side of Recipe.create, for iPhone OS 1.x to 3.x.
+//
+// 2.x and 3.x are the iPod touch 2G's in all but the flash: iBoot-320 and later boot the same img3 chain, so nor.bin
+// and gid-blobs.bin are N72NOR's and N72Board's (bootFiles2x), and the volume, the whole disk, takes N72Board.bake
+// (bake2x), whose guest tools, GL front end and AppSync are all ARMv6. The rest of this comment is 1.x's.
 //
 // Boot files: iBoot.bin (the IPSW's iBoot-204 IMG2 payload, which the machine enters at 0x18000000) and nor.bin
 // (N45NOR over the IPSW's all_flash IMG2s). The bootrom (bootrom_s5l8900) is a boot input, like the 2G's.
@@ -56,11 +60,6 @@ final class N45Board: Board {
             !keptDaemons.contains($0) && !keptWhenShipped.contains($0) && !(iPhone && iPhoneDaemons.contains($0))
         }.sorted()
     }
-    /// 2.x: only the jobs for hardware the iPod touch 1G lacks go (Bluetooth, the accessory port). The rest stay:
-    /// 2.x's lockdownd needs securityd, launches go through MobileFileIntegrity (amfid), and system sounds are
-    /// mediaserverd's.
-    static let removed2x: Set = ["com.apple.BTServer.plist", "com.apple.iapd.plist"]
-    static func removedDaemons2x(_ jobs: [String]) -> [String] { jobs.filter(removed2x.contains).sorted() }
     /// The directories of the kept jobs' StandardOutPath/StandardErrorPath that the image lacks, made (volume-relative,
     /// to own as root). 1.x's launchd does not start a job whose log file it cannot open: 1.0's BTServer
     /// (/var/logs/BTServer/stderr) never ran, and SpringBoard stalled on Bluetooth as if it were removed.
@@ -182,7 +181,7 @@ final class N45Board: Board {
     let dataProtection = false, needsSeal = false
     /// 2.x adds gid-blobs.bin: iBoot-320 decrypts each img3 KBAG with the GID key, which the machine answers from it.
     var shipped: [String] { ["nor.bin", "iBoot.bin"] + (major >= 2 ? ["gid-blobs.bin"] : []) }
-    /// The firmware's major version: 1 boots iBoot-204's IMG2 chain, 2 iBoot-320's img3 one.
+    /// The firmware's major version: 1 boots iBoot-204's IMG2 chain, 2 and 3 an img3 one (iBoot-320 to 636).
     let major: Int
     let recipe: FirmwareEntry.Recipe, model: String, bytes: Int
     /// The original iPhone (m68ap): its identity, its NAND's chip enables.
@@ -206,20 +205,7 @@ final class N45Board: Board {
         bytes = recipe.systemMiB << 20
     }
 
-    /// The piece a 3.0-or-later entry is refused for (PreparationJob words it for the user).
-    static let onePiece = "iPhone OS 1.x and 2.x boot chains"
-
-    func check(_ c: Recipe.Context) throws {
-        // 1.x boots iBoot-204's IMG2 chain, 2.x iBoot-320's img3 one (bootFiles2x); 3.0 and later are untried on
-        // this machine: refused here, before the IPSW is hashed.
-        guard major < 3 else {
-            throw FirmwareError(
-                .unsupported,
-                "\(c.e.id): this machine boots iPhone OS 1.x and 2.x only (\(c.e.version) is later)",
-                piece: Self.onePiece
-            )
-        }
-    }
+    func check(_ c: Recipe.Context) throws {}
 
     /// An IPSW kernelcache that is the restore environment's, not the system's.
     static func restoreOnly(_ member: String) -> Bool { (member as NSString).lastPathComponent.contains(".restore.") }
@@ -286,13 +272,13 @@ final class N45Board: Board {
         }
     }
 
-    /// 2.x's kernel command line, the machine's boot-args (iBoot-320 reads no nvram boot-args): 1.x's, plus AMFI's
-    /// leave for the guest package's ad hoc signed binaries.
-    static let bootArgs2x = N45NOR.bootArgs + " amfi_allow_any_signature=1"
+    /// 2.x's and 3.x's kernel command line, the machine's boot-args (iBoot-320 reads no nvram boot-args): the iPod
+    /// touch 2G's, AMFI's leave for the guest package's ad hoc signed binaries, and the serial console.
+    static let bootArgs2x = "serial=3 debug=0x8 amfi_allow_any_signature=1 cs_enforcement_disable=1"
 
-    /// 2.x: nor.bin in the img3 layout iBoot-320 reads (N72NOR's: the 2GMI superblock, SysCfg, the all_flash img3s
-    /// from 0x8000, each SHSH wrapped under the UID-derived key as on the S5L8720: the machine runs iBoot-320's AES
-    /// requests as the hardware does, with the same emulated UID) and gid-blobs.bin.
+    /// 2.x on: nor.bin in the img3 layout iBoot-320 and later read (N72NOR's: the 2GMI superblock, SysCfg, the
+    /// all_flash img3s from 0x8000, each SHSH wrapped under the UID-derived key as on the S5L8720: the machine runs
+    /// iBoot-320's AES requests as the hardware does, with the same emulated UID) and gid-blobs.bin.
     func bootFiles2x(_ c: Recipe.Context) throws -> (types: [String], blobs: [String]) {
         let ident = try self.ident.filled("the identity")
         var images: [String: Data] = [:]
@@ -301,15 +287,8 @@ final class N45Board: Board {
             images[try N72NOR.type(of: d)] = d
         }
         let types = N72NOR.order.filter { images[$0] != nil }
-        var nor = [UInt8](try N72NOR.build(identity: ident, images: images, types: types, wrapTypes: nil))
-        nor.replaceSubrange(
-            N72NOR.nvram..<N72NOR.nvram + N72NOR.nvramBank,
-            with: try N72NOR.nvramBank(
-                [("debug-uarts", "3"), ("boot-args", N45NOR.bootArgs)]
-                    + (ident["wifi-mac"].map { [("wifiaddr", $0.uppercased())] } ?? [])
-            )
-        )
-        try Data(nor).write(to: c.file("nor.bin"))  // host file
+        try N72NOR.build(identity: ident, images: images, types: types, wrapTypes: nil)
+            .write(to: c.file("nor.bin"))  // host file
         let (blobs, names) = try N72Board.gidBlobs(c.ipsw, entry: c.e)
         try blobs.write(to: c.file("gid-blobs.bin"))  // host file
         return (types, names)
@@ -347,6 +326,7 @@ final class N45Board: Board {
             }
             newest = try v.newestDate()
         }
+        if major >= 2 { return try await bake2x(volume, c, newest: newest) }
         var owners: [(UInt32, String)] = [(0, kcPath), (0, SystemEdits.lockdownd)]
         let (activation, removed) = try await Self.withJournaledRoot(
             volume,
@@ -357,7 +337,6 @@ final class N45Board: Board {
             try v.makeDirectory((kcPath as NSString).deletingLastPathComponent)
             // 1.0 ships only the restore kernelcache in the IPSW (RestoreKernelCaches "kernelcache.restore.*");
             // its system volume carries the one iBoot boots, where iBoot loads it: kept.
-            // iBoot-320 verifies the kernelcache's SHSH raw (a memory image; it unwraps only the NOR's)
             if !(Self.restoreOnly(kcMember) && v.exists(kcPath)) {
                 try v.put(member: kcMember, of: c.ipsw, at: kcPath)
             }
@@ -368,7 +347,7 @@ final class N45Board: Board {
                 "AppSync",
                 recipe.options["appsync"] == true ? "the 1.x recipe has no AppSync" : "appsync off"
             )
-            let removed = major >= 2 ? Self.removedDaemons2x(jobs) : Self.removedDaemons(jobs, iPhone: iPhone)
+            let removed = Self.removedDaemons(jobs, iPhone: iPhone)
             for n in removed { try v.remove(SystemEdits.daemons + "/" + n) }
             owners += try Self.makeLogDirs(v, jobs: jobs.filter { !removed.contains($0) }).map { (0, $0) }
             for d in ["", "/AddressBook", "/Lockdown", "/Preferences"] {
@@ -418,7 +397,6 @@ final class N45Board: Board {
                 v,
                 helpers: c.o.guestTools,
                 gles: recipe.options["gles_shim"] ?? true,
-                softwareCA: major >= 2,
                 fit: c.fit,
                 log: c.log
             )
@@ -441,6 +419,39 @@ final class N45Board: Board {
         let hfs = try HFSPlusVolume(volume, writable: true)
         for (uid, paths) in Dictionary(grouping: owners, by: \.0) {
             c.log("\(uid):\(uid) patched \(try hfs.setOwner(paths.map(\.1), uid: uid, gid: uid)) catalog record(s)")
+        }
+        c.log("\(try hfs.normalize(after: newest, to: newest)) catalog records dated as of the IPSW's newest file")
+    }
+
+    /// 2.x and later: the iPod touch 2G's bake (N72Board.bake: the GL front end, the guest tools, AppSync, the web
+    /// proxy, activation, the guest package), on this board's one partition. Unjournaled, as the 2G's: launchctl runs
+    /// fsck on it at boot, and 3.x can't take the root read-write over a journal that is still to be initialized.
+    nonisolated(nonsending) private func bake2x(_ volume: URL, _ c: Recipe.Context, newest: UInt32) async throws {
+        var owners: [(UInt32, String)] = [(0, kcPath)]
+        let mount = c.work.appendingPathComponent("mnt")
+        let report = try await VolumeMount.withVolume(volume, at: mount, date: newest) { v -> [String: Any] in
+            try v.put(Data(N72Board.fstabRW.utf8), at: SystemEdits.fstab)
+            try v.makeDirectory((kcPath as NSString).deletingLastPathComponent)
+            // iBoot-320 verifies the kernelcache's SHSH raw (a memory image; it unwraps only the NOR's)
+            try v.put(member: kcMember, of: c.ipsw, at: kcPath)
+            var report = try N72Board.bake(v, c, options: recipe.options, owners: &owners)
+            let prefs = N72Board.prefs + "/com.apple.springboard.plist"
+            if try Self.bakeNoIdleSleep(v, prefs: prefs) {
+                report["idle_sleep"] = "SBDisableIdleSleep (no deep sleep)"
+                owners.append((501, prefs))
+            }
+            owners += try Self.seedSystemConfiguration(v).map { (UInt32(0), $0) }
+            return report
+        }
+        c.activation = report["activation"] as? Activation.Result
+        c.guestPackage = report["guest_package"] as? GuestPackage.Record
+        for (k, v) in report where !["guest_package", "activation", "cydia_modes"].contains(k) { derived[k] = v }
+        let hfs = try HFSPlusVolume(volume, writable: true)
+        for (uid, paths) in Dictionary(grouping: owners, by: \.0) {
+            c.log("\(uid):\(uid) patched \(try hfs.setOwner(paths.map(\.1), uid: uid, gid: uid)) catalog record(s)")
+        }
+        for (path, mode) in report["cydia_modes"] as? [(path: String, mode: UInt16)] ?? [] {
+            _ = try hfs.setOwner([path], uid: 0, gid: 0, mode: mode)
         }
         c.log("\(try hfs.normalize(after: newest, to: newest)) catalog records dated as of the IPSW's newest file")
     }
@@ -473,7 +484,6 @@ final class N45Board: Board {
         _ v: any VolumeFiles,
         helpers: URL,
         gles: Bool,
-        softwareCA: Bool = false,
         fit: FitCheck.Log = FitCheck.Log(),
         log: (String) -> Void
     )
@@ -524,8 +534,6 @@ final class N45Board: Board {
             } else {
                 env.removeObjects(forKeys: ["LK_ENABLE_OGL", "LK_AUTO_ENABLE_OGL"])
             }
-            // 2.x composites with CoreAnimation, which would drive the MBX the machine has no engine for
-            if softwareCA { env["CA_ENABLE_OGL"] = "0" }
         }
         report["gles_engine"] = front ? "OpenGLES" : NSNull()
         log("bake: \(report)")
@@ -534,9 +542,13 @@ final class N45Board: Board {
 
     nonisolated(nonsending) func store(_ c: Recipe.Context) async throws {
         let volume = try self.volume.filled("the system volume")
-        let fil = try N45NAND.filID(iBoot: Data(contentsOf: c.file("iBoot.bin")))  // host file
+        let fil = try N45NAND.filID(
+            iBoot: Data(contentsOf: c.file("iBoot.bin")),  // host file
+            epoch: major >= 2 ? N72Board.nandEpoch(c.ipsw) : nil
+        )
         let (written, meta) = try N45NAND.write(
-            volume: volume, out: c.nand, filID: fil, banks: banks, bbtMap: iPhone || major >= 2)
+            volume: volume, out: c.nand, filID: fil, banks: banks, bbtMap: iPhone || major >= 2,
+            allocatedOnly: major >= 2)
         c.log(
             "\(written) filesystem pages, \(meta) metadata pages generated (NAND signature 0x\(String(fil, radix: 16)))"
         )
@@ -547,12 +559,15 @@ final class N45Board: Board {
         let ident = try self.ident.filled("the identity")
         return [
             "inputs": [
-                "kernelcache": kcMember, "iboot": prefix + "iBoot.\(c.e.board).RELEASE.img2", "all_flash": prefix
+                "kernelcache": kcMember,
+                "iboot": prefix + "iBoot.\(c.e.board).RELEASE." + (major >= 2 ? "img3" : "img2"),
+                "all_flash": prefix
             ],
             "outputs": [
                 "nand": ["pages": c.nandHashes.count], "nor": try Recipe.fileRecord(c, "nor.bin"),
-                "iboot": try Recipe.fileRecord(c, "iBoot.bin")
-            ],
+                "iboot": try Recipe.fileRecord(c, "iBoot.bin"),
+                "gid_blobs": major >= 2 ? try Recipe.fileRecord(c, "gid-blobs.bin") as Any : nil
+            ].compactMapValues { $0 },
             "derived": derived,
             // The 88W8686's EEPROM MAC (qemu-ios iPod-Touch-1G wifi-mac): the card the driver reads it from is
             // the same unit whose nvram wifiaddr iBoot copies into the DT (N45NOR), so both carry the identity's.

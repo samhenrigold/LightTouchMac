@@ -35,22 +35,6 @@ import Testing
         )
     }
 
-    /// 3.0 and later are refused by the board check, naming the piece, before the IPSW is read; 1.x and 2.x pass.
-    @Test func refusesIPhoneOS3() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { TemporaryTrees.remove(dir) }
-        func check(_ id: String) throws {
-            let o = Preparer.Options(entry: try Oracle.entry(id), ipsw: dir, out: dir, helper: nil, guestTools: dir)
-            try N45Board(o).check(Recipe.Context(o, recipe: o.entry.recipe!, emit: { _ in }))
-        }
-        for id in ["m68ap-7E18", "n45ap-7E18"] {
-            let error = #expect(throws: FirmwareError.self, "\(id)") { try check(id) }
-            #expect(error?.piece == N45Board.onePiece, "\(id)")
-        }
-        for id in ["m68ap-1A543a", "m68ap-4A102", "n45ap-4A102", "n45ap-5A347"] { try check(id) }
-    }
-
     /// iBoot-204 fills arm-io/sdio's local-mac-address only from nvram wifiaddr (its SysCfg fallback returns 0):
     /// the NOR's nvram carries the identity's Wi-Fi MAC, and none when the identity has none (devos50's set).
     @Test func nvramCarriesTheWiFiMAC() throws {
@@ -216,13 +200,15 @@ import Testing
         #expect(try N45NAND.filID(iBoot: iboot(b4B1)) == 0x4330_3033)
     }
 
-    /// iBoot-320 (2.x) keeps only 'C00\0' and ORs in its revision floor: C004. A C00N literal still wins.
+    /// From 2.0 the iBoot keeps only 'C00\0' and ORs in its security epoch: C004, then C005. A C00N literal still wins.
     @Test func nandSignatureOfTheImg3IBoot() throws {
         var b = [UInt8](repeating: 0, count: 64)
         b.replaceSubrange(16..<20, with: [0x00, 0x30, 0x30, 0x43])
-        #expect(try N45NAND.filID(iBoot: Data(b)) == 0x4330_3034)
+        #expect(try N45NAND.filID(iBoot: Data(b), epoch: 4) == 0x4330_3034)
+        #expect(try N45NAND.filID(iBoot: Data(b), epoch: 5) == 0x4330_3035)
+        #expect(throws: FirmwareError.self) { try N45NAND.filID(iBoot: Data(b)) }
         b.replaceSubrange(32..<36, with: [0x33, 0x30, 0x30, 0x43])
-        #expect(try N45NAND.filID(iBoot: Data(b)) == 0x4330_3033)
+        #expect(try N45NAND.filID(iBoot: Data(b), epoch: 4) == 0x4330_3033)
     }
 
     @Test func nandSignatureMetadataAndRejection() throws {

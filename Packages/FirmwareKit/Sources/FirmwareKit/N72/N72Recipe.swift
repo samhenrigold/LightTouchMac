@@ -104,17 +104,23 @@ final class N72Board: Board {
 
     /// Restore.plist: the NAND epoch (DeviceMap SCEP) and the iOS major.
     func inspect(_ c: Recipe.Context) throws {
+        guard let restore = c.restore, let major = Int(restore.productVersion.prefix { $0 != "." }) else {
+            throw FirmwareError(.unsupported, "\(c.e.id): Restore.plist names no version")
+        }
+        epoch = try Self.nandEpoch(c.ipsw)
+        self.major = major
+    }
+
+    /// Restore.plist's DeviceMap SCEP: the security epoch, which the NAND driver's signature carries as a digit.
+    static func nandEpoch(_ ipsw: IPSWArchive) throws -> Int {
         guard
-            let rp = try PropertyListSerialization.propertyList(from: try c.ipsw.read("Restore.plist"), format: nil)
+            let rp = try PropertyListSerialization.propertyList(from: try ipsw.read("Restore.plist"), format: nil)
                 as? [String: Any],
-            let epoch = ((rp["DeviceMap"] as? [[String: Any]])?.first?["SCEP"] as? NSNumber)?.intValue,
-            let restore = c.restore,
-            let major = Int(restore.productVersion.prefix { $0 != "." })
+            let epoch = ((rp["DeviceMap"] as? [[String: Any]])?.first?["SCEP"] as? NSNumber)?.intValue
         else {
             throw FirmwareError(.unsupported, "Restore.plist has no DeviceMap SCEP (NAND epoch)")
         }
-        self.epoch = epoch
-        self.major = major
+        return epoch
     }
 
     func identity(seed: String) throws -> UnitIdentity {
@@ -216,7 +222,7 @@ final class N72Board: Board {
             try v.put(Data(Self.fstabRW.utf8), at: SystemEdits.fstab)
             try v.makeDirectory((kcPath as NSString).deletingLastPathComponent)
             try v.put(member: kcMember, of: c.ipsw, at: kcPath)
-            return try bake(v, c, owners: &owners)
+            return try Self.bake(v, c, options: recipe.options, owners: &owners)
         }
         c.activation = report["activation"] as? Activation.Result
         c.guestPackage = report["guest_package"] as? GuestPackage.Record
@@ -361,10 +367,16 @@ final class N72Board: Board {
 
     /// ipod2g_device.bake over the system volume `v` (bake-guest-tools.sh, patch-appsync-dylib.sh,
     /// install_web_proxy, activation) with the shared pieces of SystemEdits. Appends the owners to patch;
-    /// returns the report (the lock's `derived`, plus activation and guest_package).
-    func bake(_ v: any VolumeFiles, _ c: Recipe.Context, owners: inout [(UInt32, String)]) throws -> [String: Any] {
+    /// returns the report (the lock's `derived`, plus activation and guest_package). Also the bake of 2.x and later
+    /// on the other ARMv6 boards (N45Board): it knows the firmware by what its volume holds, not the board.
+    static func bake(
+        _ v: any VolumeFiles,
+        _ c: Recipe.Context,
+        options opt: [String: Bool],
+        owners: inout [(UInt32, String)]
+    ) throws -> [String: Any] {
         let fm = FileManager.default
-        let opt = recipe.options
+        let arch = "armv6"
         let helpers = c.o.guestTools
         let cache = SystemEdits.dyldCache(arch)
         // The guest helpers (it_agent, it_typein DYLD_INSERTed into SpringBoard, sblaunch, it_prefs, the loader and
