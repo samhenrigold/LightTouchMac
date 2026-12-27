@@ -97,6 +97,12 @@ public nonisolated enum BootRecipe {
         }
     }
 
+    /// `argv` with 10.0.2.102:80 on each of the guest's networks (Wi-Fi's and the modem's) handed over `fd`, as the
+    /// web proxy's connections are: the helper's Siri server, reached restricted or not.
+    public static func addingSiri(to argv: [String], socket fd: Int32) -> [String] {
+        argv.map { $0.hasPrefix("user,id=") ? $0 + ",guestfwd=tcp:10.0.2.102:80-fdpass:\(fd)" : $0 }
+    }
+
     /// `argv` with its usb-tcp-addr's value replaced by `address` (a sandboxed helper's USB bridge).
     public static func replacingUSBAddress(in argv: [String], with address: String) -> [String] {
         argv.map { value in

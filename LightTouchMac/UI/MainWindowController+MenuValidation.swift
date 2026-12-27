@@ -31,6 +31,7 @@ extension MainWindowController: NSMenuItemValidation {
         state.acceptsInput = emulator.acceptsInput
         state.hasCompass = emulator.hasCompass
         state.hasCellular = emulator.hasCellular
+        state.hasSiri = emulator.profile.hasSiri
         state.compassHeading = emulator.compassHeading
         state.editingText = window?.firstResponder is NSTextView
         state.version = emulator.iosVersion
@@ -174,6 +175,7 @@ extension MainWindowController: NSMenuItemValidation {
         case #selector(deviceHome(_:)), #selector(deviceShake(_:)),
             #selector(deviceVolumeUp(_:)), #selector(deviceVolumeDown(_:)):
             return apply(deviceMenu.validate(.input), to: menuItem)
+        case #selector(deviceSiri(_:)): return apply(deviceMenu.validate(.siri), to: menuItem)
         case #selector(toggleDevicePause(_:)): return apply(deviceMenu.validate(.pause), to: menuItem)
         case #selector(accessibilityMenu(_:)): return apply(deviceMenu.validate(.accessibilityMenu), to: menuItem)
         case #selector(toggleAccessibility(_:)):

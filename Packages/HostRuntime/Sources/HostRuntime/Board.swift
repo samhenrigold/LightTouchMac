@@ -231,6 +231,10 @@ public enum Board: String, Sendable, CaseIterable, Codable {
         }
     }
 
+    /// Siri, from iOS 5 (the iPad 3's 5.1: dictation alone). The helper answers it (SiriServer), where preparation
+    /// points it.
+    public var hasSiri: Bool { [.n94, .n42, .j1, .p101].contains(self) }
+
     /// The emulator globals for a panel refreshing at `hz` (Settings ▸ General's experimental 120 Hz), none at the
     /// devices' 60: the panel's frame interrupt, which the guest's compositor draws on, and the touch reports with
     /// it (the 1G's digitizer model has no rate to raise).

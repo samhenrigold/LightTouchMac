@@ -10,6 +10,9 @@ extension EmulatorController {
     // MARK: - Input
     public typealias Button = DeviceInput.Button
     public func pressHome() { input.tap(.home) }
+    public func pressHome(down: Bool) { input.press(.home, down: down) }
+    /// Home held for as long as Siri takes to come up.
+    public func openSiri() { input.tap(.home, for: 1.5) }
     public func pressLock() { input.tap(.power) }
     public func pressVolumeUp() { input.tap(.volumeUp) }
     public func pressVolumeDown() { input.tap(.volumeDown) }

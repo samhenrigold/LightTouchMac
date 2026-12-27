@@ -140,6 +140,46 @@ enum K48Oracle {
         #expect(ark?["-BrickState"] as? Bool == false)
     }
 
+    /// A guest's Siri asks Apple's server when its preferences name no other: on every iOS of a board that has Siri,
+    /// Skip Setup or not, both files are there, with the server in both of its forms wherever Siri is on, the
+    /// authentication off, and the keys the firmware had; on the other boards neither is.
+    @Test(arguments: [5, 6, 7, 8, 9, 10], [false, true]) func siriAsksTheHelperAlone(major: Int, skipSetup: Bool) throws
+    {
+        let skeleton = FileManager.default.temporaryDirectory.appendingPathComponent("ltm-siri-\(UUID().uuidString)")
+        defer { TemporaryTrees.remove(skeleton) }
+        let v = MountedVolume(root: skeleton)
+        try SystemEdits.seedPlist(v, SystemEdits.assistant) { $0["Kept"] = 1 }
+        var o = SystemEdits.Options()
+        o.skipSetup = skipSetup
+        try SystemEdits.seedData(skeleton, o, productMajor: major, dataArk: nil) { _ in }
+        #expect(v.plist(at: SystemEdits.assistant) == ["Kept": 1] && !v.exists(SystemEdits.assistantSupport))
+
+        try SystemEdits.seedData(skeleton, o, productMajor: major, a6: true, dataArk: nil) { _ in }
+        #expect(
+            v.plist(at: SystemEdits.assistant) == [
+                "Kept": 1, "Authentication Disabled": true, "Session Language": "en-US",
+                "Server Override": "http://apple.com:@10.0.2.102", "Active Account": "light-touch",
+                "Accounts": ["light-touch": ["Hostname": "http://10.0.2.102"]]
+            ])
+        #expect(v.plist(at: SystemEdits.assistantSupport) == ["Assistant Enabled": true, "Dictation Enabled": true])
+        for path in [SystemEdits.assistant, SystemEdits.assistantSupport] {
+            #expect((try v.item(at: path)?.mode ?? 0) & 0o7777 == 0o600, "\(path)")
+        }
+    }
+
+    /// Siri speaks the device's language where its iOS and the Mac's recognizer do.
+    @Test func siriSpeaksTheDevicesLanguage() {
+        func pick(_ language: String?, _ locale: String?, _ major: Int = 6) -> String {
+            SystemEdits.siriLanguage(language, locale: locale, major: major)
+        }
+        #expect(pick("en", "en_US") == "en-US" && pick("en-GB", "en_GB") == "en-GB" && pick(nil, nil) == "en-US")
+        #expect(pick("de", "de_AT") == "de-DE" && pick("de", "de_CH") == "de-CH" && pick("de", "de_CH", 5) == "de-DE")
+        #expect(
+            pick("zh-Hant", "zh_TW") == "zh-TW" && pick("zh-Hans", "zh_US") == "zh-CN" && pick("ja", "ja_JP") == "ja-JP"
+        )
+        #expect(pick("uk", "uk_UA") == "en-US" && pick("it", "it_IT", 5) == "en-US")
+    }
+
     /// 8.0 beta 1's activation daemon reads the last build it activated from its own ark, not lockdownd's.
     @Test func lastActivatedIsTheDaemonsOwn() throws {
         let skeleton = FileManager.default.temporaryDirectory.appendingPathComponent("ltm-last-\(UUID().uuidString)")

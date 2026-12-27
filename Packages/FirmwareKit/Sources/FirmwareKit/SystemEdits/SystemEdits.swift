@@ -903,6 +903,12 @@ public enum SystemEdits {
                 a6: a6, now: o.setupFinished ?? Date(), dated: o.dated)
             log("Setup Assistant: seeded as finished (iOS \(productMajor))")
         }
+        if a6 {
+            try seedSiri(
+                MountedVolume(root: skeleton),
+                language: siriLanguage(language?.language, locale: language?.locale, major: productMajor)
+            )
+        }
         if let dataArk {
             // 7.0 beta 1's lockdownd turns the brick state on for an ark without one and lifts it only for a valid
             // activation record, which this route has none of (Setup then insists on activating online). A dated

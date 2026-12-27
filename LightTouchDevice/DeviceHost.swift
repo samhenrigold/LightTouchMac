@@ -281,6 +281,17 @@ final class DeviceHost: @unchecked Sendable {
                 } catch { helperLog("web proxy: \(error)") }
             }
         }
+        let board = qemu.machines.first { $0.machine == config.machine }.flatMap { Board(rawValue: $0.board) }
+        if board?.hasSiri == true {
+            var pair: [Int32] = [-1, -1]
+            if socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0 {
+                let recognizer = SpeechRecognizer(speexDecode: qemu.speexDecode)
+                SiriServer(recognize: recognizer.text).serve(passedOver: pair[0])
+                argv = BootRecipe.addingSiri(to: argv, socket: pair[1])
+            } else {
+                helperLog("siri: no socket pair: \(String(cString: strerror(errno)))")
+            }
+        }
         if let bridge = usbBridge, DebugPort.socket(in: argv) != nil {
             let listener = bridge.gdbListener()
             if listener == nil { helperLog("debug port: no listener from the app; the gdbstub is off") }
