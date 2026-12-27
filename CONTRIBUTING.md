@@ -330,6 +330,14 @@ the Mac alone (`SpeechRecognizer`: macOS 26's SpeechTranscriber, no permission, 
 Siri says that it can't. Speex, which iOS 5 to 7 send, is decoded by the vendored FFmpeg through `qemu_ios_speex_decode`.
 The answers are canned (`SiriServer.answer`).
 
+### Software updates
+
+No device is offered an update over the air (iOS 5 on): `mobileassetd`'s own server preference is the device's web proxy
+(HostRuntime `AssetServer`), which hands its catalogs on from Apple (voices, dictionaries, fonts) and answers for Software
+Update's with the HomePod's, also signed by Apple, so Settings says the device is up to date. Preparation writes the
+preference and the app writes it again at each start, for the devices made before it. The proxy also refuses an update's
+own download (410).
+
 ### Porting a board
 
 - PRs: one concern each; shared code before boards. qemu-ios lands first; the app PR pins it.

@@ -24,6 +24,7 @@
 
 public import FirmwareSchema
 import Foundation
+import HostRuntime
 
 public enum SystemEdits {
     /// The recipe options SystemEdits reads (FirmwareEntry.Recipe.options), plus bake's switches.
@@ -902,6 +903,11 @@ public enum SystemEdits {
                 productVersion: productVersion, locationServicesEnabled: o.locationServicesEnabled,
                 a6: a6, now: o.setupFinished ?? Date(), dated: o.dated)
             log("Setup Assistant: seeded as finished (iOS \(productMajor))")
+        }
+        if productMajor >= AssetServer.firstMajor {
+            try seedPlist(
+                skeleton.appendingPathComponent("mobile/Library/Preferences/\(AssetServer.domain).plist")
+            ) { $0[AssetServer.key] = AssetServer.url }
         }
         if a6 {
             try seedSiri(
