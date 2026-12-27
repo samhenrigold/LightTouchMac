@@ -43,7 +43,9 @@ import Testing
                     "\(id)"
                 )
             }
-            #expect(hex(source["sha1"], 40) && (source["bytes"] as? Int ?? 0) > 0, "\(id)")
+            // 64 digits: a beta's SHA-256, where no SHA-1 is published
+            #expect(
+                (hex(source["sha1"], 40) || hex(source["sha1"], 64)) && (source["bytes"] as? Int ?? 0) > 0, "\(id)")
             #expect(
                 e["status"] as? String == "user_ipsw" || (source["url"] as? String)?.hasPrefix("https://") == true,
                 "\(id)"

@@ -333,8 +333,12 @@ extension SharedState {
                 abs(aspect - frameAspect) < 0.01,
                 "the portrait picture is stretched: layer \(lcd.bounds.size), frame \(frameWidth)x\(frameHeight)"
             )
-            // The picture's top edge (its status bar) follows the chassis to the side, not the top of the window.
-            let top = lcd.convert(CGPoint(x: lcd.bounds.midX, y: 0), to: display.layer!)
+            // The picture's top edge (its status bar) follows the chassis to the side, not the top of the window. A panel
+            // scanned sideways has it on its left.
+            let edge =
+                profile.panelRotation != 0
+                ? CGPoint(x: 0, y: lcd.bounds.midY) : CGPoint(x: lcd.bounds.midX, y: 0)
+            let top = lcd.convert(edge, to: display.layer!)
             #expect(
                 abs(top.x - b.midX) > b.width * 0.4 && abs(top.y - b.midY) < b.height * 0.1,
                 "the picture didn't turn with the chassis: its top edge is at \(top) in \(b)"

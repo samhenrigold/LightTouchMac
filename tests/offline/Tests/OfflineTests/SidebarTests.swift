@@ -605,9 +605,10 @@ extension SharedState {
                 fail("the sheet's entries aren't the catalog's, in its order")
             }
             if sheet.groups.map(\.name) != [
-                "iPad", "iPod touch", "iPod touch (2nd generation)", "iPod touch (3rd generation)",
+                "iPad", "iPad (3rd generation)", "iPad (4th generation)", "iPod touch", "iPod touch (2nd generation)",
+                "iPod touch (3rd generation)",
                 "iPod touch (4th generation)", "iPhone", "iPhone 3GS",
-                "iPhone 4", "iPhone 5"
+                "iPhone 4", "iPhone 4s", "iPhone 5"
             ] {
                 fail("sheet groups: \(sheet.groups.map(\.name))")
             }
@@ -893,7 +894,7 @@ extension SharedState {
             // Experimental shown: every device. One pick on each device below, and several, in light and dark;
             // type-select reaches the iPhone 3GS.
             (window, tables) = sheet(experimental: true, selection: ["n88ap-10B500"], device: "n88ap")
-            if tables.first?.numberOfRows != 9 { fail("experimental devices: \(tables.first?.numberOfRows ?? -1)") }
+            if tables.first?.numberOfRows != 12 { fail("experimental devices: \(tables.first?.numberOfRows ?? -1)") }
             let picks: [(String, Set<String>, String)] = [
                 ("iphone3gs-6.1.6", ["n88ap-10B500"], "n88ap"),
                 ("iphone4-7.1.2", ["n90ap-11D257"], "n90ap"),
@@ -924,7 +925,7 @@ extension SharedState {
                 devices.selectRowIndexes([0], byExtendingSelection: false)
                 for c in "iphone 3" { devices.keyDown(with: key(String(c), 0, in: window)) }
                 RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-                if devices.selectedRow != 6 { fail("type-select: row \(devices.selectedRow)") }
+                if devices.selectedRow != 8 { fail("type-select: row \(devices.selectedRow)") }
             }
             #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
         }
