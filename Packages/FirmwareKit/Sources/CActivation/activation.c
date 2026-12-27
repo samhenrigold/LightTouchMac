@@ -38,7 +38,7 @@ typedef struct {
     uint32_t va, target;
     unsigned width;
     const char *isa;
-    uint8_t replacement[16];
+    uint8_t replacement[20];
     bool legacy, shared_no_record, conditional, hactivation;
 } Match;
 #ifdef LT_ACTIVATION_LIBRARY
@@ -449,6 +449,15 @@ static bool legacy_initializer(const Image *m, size_t o, uint32_t va, Match *out
     long long delta = (long long)literal - (va + 8);
     encode32(out->replacement, 0xe51f0000 | (state << 12) | (delta >= 0 ? 0x800000 : 0) | (uint32_t)llabs(delta));
     encode32(out->replacement + change, 0xe3a00000 | (flag << 12));
+    if (shared) {
+        /* The branch right before it takes a phone past this initializer to one of its own, which leaves it
+         * Unactivated (2.1 to 2.2.1 on the iPhone; one lockdownd serves both): taken out, both start here. */
+        memmove(out->replacement + 4, out->replacement, out->width);
+        encode32(out->replacement, 0xe1a00000);
+        out->off -= 4;
+        out->va -= 4;
+        out->width += 4;
+    }
     return true;
 }
 /* Reuse a literal within reach of `va` that already points to the firmware's Activated CFString:
@@ -547,6 +556,7 @@ static bool hactivation_answer(const Image *m, size_t o, uint32_t va, Match *out
 static Match locate(const Image *m) {
     Match result = {0}, forced = {0};
     unsigned count = 0, answers = 0;
+    uint32_t shortcut = 0; /* the ARM match's log block */
     for (size_t rel = 0; fits(rel, 8, m->text_size); rel += 2) {
         size_t o = m->text_off + rel;
         uint32_t va = m->text_va + (uint32_t)rel;
@@ -616,8 +626,17 @@ static Match locate(const Image *m) {
                     bool take = (target < va || target > va + 8) && log_block(m, target, false, &target_after);
                     if (fall && take)
                         fail("ambiguous branch destinations; file unchanged");
+                    /* 3.1's betas have a second way into the shortcut just before its own guard ("iPhone3,1"): the
+                     * guard, which every path reaches and falls through, is the branch to take out. */
+                    uint32_t block = fall ? va + 8 : target;
+                    if ((fall || take) && count && shortcut == block) {
+                        if (!fall)
+                            continue;
+                        count--;
+                    }
                     if (fall || take) {
                         result = (Match){.off = o + 4, .va = va + 4, .target = target, .width = 4, .isa = "arm"};
+                        shortcut = block;
                         count++;
                         encode32(result.replacement, fall ? 0xe1a00000 : br | 0xe0000000);
                     }
@@ -753,10 +772,10 @@ int main(int argc, char **argv) {
     parse(&m);
     Match match = locate(&m);
     (void)experimental; /* Accepted for existing diagnostic scripts; activation is automatic. */
-    char old[33] = {0};
+    char old[41] = {0};
     for (unsigned i = 0; i < match.width; i++)
         snprintf(old + 2 * i, 3, "%02x", m.bytes[match.off + i]);
-    char replacement[33] = {0};
+    char replacement[41] = {0};
     for (unsigned i = 0; i < match.width; i++)
         snprintf(replacement + 2 * i, 3, "%02x", match.replacement[i]);
     if (!probe) {
