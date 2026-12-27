@@ -335,6 +335,39 @@ int main(void) {
             same(p, d, sizeof(d));
         }
     }
+    // 1.1.2 sets the boolean first and stores the state and the empty record together.
+    for (int bad = 0; bad < 5; bad++) {
+        oldfixture(d, false);
+        put32(d + 0x1ec, 0xe3540000);
+        put32(d + 0x1f0, 0xe1a08000);
+        put32(d + 0x1f4, 0x1a000004);
+        put32(d + 0x1f8, 0xe3a02001);
+        put32(d + 0x1fc, 0xe58d2008);
+        put32(d + 0x204, 0xe88d0014);
+        put32(d + 0x208, 0xea00004e);
+        if (bad == 1)
+            put32(d + 0x1f4, 0x1a000003); // the guard goes elsewhere
+        if (bad == 2)
+            put32(d + 0x1fc, 0xe58d2004); // the boolean's slot is the record's
+        if (bad == 3)
+            put32(d + 0x204, 0xe88d0024); // stored with something else
+        if (bad == 4)
+            put32(d + 0x1f8, 0xe3a02000); // already patched
+        save(p, d, sizeof(d));
+        if (bad) {
+            assert(run(p, false));
+            same(p, d, sizeof(d));
+        } else {
+            assert(!run(p, true));
+            same(p, d, sizeof(d));
+            assert(!run(p, false));
+            put32(d + 0x1f8, 0xe3a02000);
+            put32(d + 0x200, 0xe59f208c);
+            same(p, d, sizeof(d));
+            assert(run(p, false));
+            same(p, d, sizeof(d));
+        }
+    }
     // The shared-store strategy must prove the no-record guard, diagnostic, and store.
     for (int kind = 0; kind < 3; kind++) {
         oldfixture(d, true);

@@ -18057,7 +18057,7 @@
   "version": "1.1.2",
   "build": "3B48b",
   "released": "2007-11-12",
-  "status": "untested",
+  "status": "experimental",
   "media": ["Music", "Photos", "Videos"],
   "source": {"kind": "ipsw", "url": "https://secure-appldnld.apple.com/iPod/SBML/osx/bundles/061-4036.20071107.9g3DF/iPod1,1_1.1.2_3B48b_Restore.ipsw", "sha1": "108d8ffe9ea75e61cd5e57170ad388b7fa00d923", "bytes": 165567897, "mirrors": [{"url": "https://archive.org/download/iOS_Firmware_Exhibit_Collection/iPod1,1_1.1.2_3B48b_Restore.ipsw", "sha1": "108d8ffe9ea75e61cd5e57170ad388b7fa00d923", "bytes": 165567897}]},
   "keys": {
