@@ -3,7 +3,7 @@ import Accelerate
 /// How much faster a recorded sound came out than its source: 2 when samples made for 22.05 kHz are played at
 /// 44.1 kHz (an octave up, in half the time), 1 when they are played at the rate they were made for. Found as the
 /// speed-up of the source that lines up the stretches of the recording, sample for sample (normalized
-/// cross-correlation over every offset), so it needs no listening and holds for any sound. Each sounding twentieth of
+/// cross-correlation over every offset), so it needs no listening and holds for any sound. Each sounding fortieth of
 /// a second finds the speed-up that matches its loudest stretch best; the answer is the best-matching speed-up at
 /// least two stretches agree on, so a stray stretch of another sound in the recording (VoiceOver's speech or its own
 /// sound beside the lock sound), which can match some speed-up of the source by chance, does not stand in for it. A
@@ -12,8 +12,10 @@ public nonisolated enum SoundScale {
     /// The stretch of the recording compared, in seconds.
     static let window = 0.025
     /// Stretches tried: one in each of the first `candidates` segments of `segment` seconds with sound.
-    static let candidates = 24
-    static let segment = 0.05
+    static let candidates = 48
+    /// One window each: VoiceOver's "Screen locked" can leave a tenth of a second of the lock sound, which must still
+    /// give the two stretches that agree.
+    static let segment = 0.025
     /// A stretch counts when it matches at least this well; speed-ups within `agree` are the same.
     static let voting = 0.55
     static let agree = 0.02

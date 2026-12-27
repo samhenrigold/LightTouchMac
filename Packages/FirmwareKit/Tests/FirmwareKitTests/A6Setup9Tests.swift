@@ -31,10 +31,13 @@ struct A6Setup9Tests {
         #expect(local["LocationServices5Presented"] as? Bool == true)
         for key in [
             "ShouldRunKeychainSyncMiniBuddy", "ShouldRunMesaMiniBuddy", "ShouldRunPaymentMiniBuddy",
-            "ShouldRunDiagnosticsMiniBuddy"
+            "ShouldRunDiagnosticsMiniBuddy", "ShouldRunHSA2MiniBuddy"
         ] {
             #expect(local[key] as? Bool == false)
         }
+        // 9.3.5's Setup already asks for iOS 10's version: with 9 it says Hello again
+        let later = SystemEdits.finishedSetup(major: 9, language: "en", locale: "en_US", productVersion: "9.3.5")
+        #expect(later.first { $0.path == SystemEdits.purpleBuddy }?.keys["SetupVersion"] as? Int == 10)
     }
 
     @Test(
@@ -44,10 +47,11 @@ struct A6Setup9Tests {
     func admitsOnlyMatchingOriginalActivationComponent() throws {
         let path = try #require(ProcessInfo.processInfo.environment["FK_ACTIVATION_N42_13A344"])
         let bytes = try Data(contentsOf: URL(fileURLWithPath: path))
-        let plan = try #require(Activation.nativeGestaltPlan(component: bytes, build: "13A344"))
+        let path9 = Activation.activationDaemons[1]
+        let plan = try #require(Activation.nativeGestaltPlan(component: bytes, path: path9))
         #expect(plan.inputSHA256 == plan.outputSHA256)
         #expect(plan.nativeCacheRequired == true)
         #expect(plan.gestaltOverrides?.count == 1)
-        #expect(Activation.nativeGestaltPlan(component: bytes, build: "12A365") == nil)
+        #expect(plan.component == path9)
     }
 }

@@ -10,6 +10,8 @@ extension EmulatorController {
     // MARK: - Options
     public var localNetworkEnabled: Bool { options.localNetworkEnabled }
     public func toggleLocalNetwork() { options.toggleLocalNetwork() }
+    public var microphoneEnabled: Bool { options.microphoneEnabled }
+    public func toggleMicrophone() { options.toggleMicrophone() }
     public var debugPortEnabled: Bool { options.debugPortEnabled }
     public func toggleDebugPort() { options.toggleDebugPort() }
     public var debugSocket: String? { options.debugSocket }

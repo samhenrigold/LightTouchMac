@@ -10,6 +10,7 @@ extension MainWindowController {
     // MARK: - Device menu actions (routed via the responder chain)
 
     @objc func deviceHome(_ sender: Any?) { emulator?.pressHome() }
+    @objc func deviceSiri(_ sender: Any?) { emulator?.openSiri() }
     @objc func deviceLock(_ sender: Any?) {
         guard let emulator else { return }
         if emulator.isPoweredOff { emulator.powerOn() } else { emulator.pressLock() }
@@ -76,6 +77,7 @@ extension MainWindowController {
 
     @objc func toggleKeyboardInput(_ sender: Any?) { emulator?.toggleKeyboardInput() }
     @objc func toggleHardwareKeyboard(_ sender: Any?) { emulator?.toggleHardwareKeyboard() }
+    @objc func toggleMicrophone(_ sender: Any?) { emulator?.toggleMicrophone() }
 
     @objc func toggleFiles(_ sender: Any?) {
         if filesWindow == nil {

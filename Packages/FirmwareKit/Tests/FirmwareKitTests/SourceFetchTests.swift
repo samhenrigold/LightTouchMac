@@ -46,7 +46,7 @@ struct SourceFetchTests {
         #expect(from.host == "rar.invalid")
         #expect(try Data(contentsOf: out) == Self.ipsw)
         #expect(log.contains { $0.hasPrefix("https://primary.invalid/a.ipsw failed") })
-        #expect(log.contains { $0.hasPrefix("https://bad.invalid/a.ipsw failed") && $0.contains("SHA-1") })
+        #expect(log.contains { $0.hasPrefix("https://bad.invalid/a.ipsw failed") && $0.contains("checksum") })
         #expect(log.last == "served by https://rar.invalid/media_ipsw.rar")
         #expect(
             try FileManager.default.contentsOfDirectory(atPath: out.deletingLastPathComponent().path) == ["out.ipsw"]

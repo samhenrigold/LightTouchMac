@@ -183,7 +183,7 @@
         @State private var clipboardPolicy = 2
         @State private var includeBezel = true
         @State private var screenshotFolderText = ""
-        @State private var showExperimental = false
+        @State private var showBetas = false
         @State private var helpQuery = ""
         @State private var selectedLicenseIndex = 0
 
@@ -1497,14 +1497,14 @@
         // MARK: - Add Device Page
 
         @ViewBuilder var addDevicePageView: Body {
-            let entries = model.catalog.entries.filter { showExperimental || DeviceCreationModel.isStable($0) }
+            let entries = model.catalog.entries.filter { showBetas || $0.prerelease == nil }
             ScrollView {
                 Clamp()
                     .child {
                         VStack(spacing: 16) {
                             FormSection("Options") {
                                 Form {
-                                    SwitchRow("Show experimental firmwares", isOn: $showExperimental)
+                                    SwitchRow("Show betas", isOn: $showBetas)
                                     ActionRow("Have a local Apple IPSW file?")
                                         .subtitle("Matches SHA-1 against the catalog and prepares automatically")
                                         .suffix {

@@ -1,14 +1,15 @@
 #if os(macOS)
     // Media import on iPhone OS 1.x, which has no guest agent to commit through: everything goes over AFC into the Media
     // folder while the device runs. A song or video is copied under iTunes_Control/Music and added to the iTunesDB
-    // (ITunesDB, signed with hash58 for the device, which 1.1.x checks), a song's cover to the ArtworkDB. On the iPhone a photo becomes the next
-    // DCIM/100APPLE/IMG_NNNN.JPG with its IMG_NNNN.THM, the DCF group its Camera Roll scans; the iPod touch's Photos lists
-    // only iTunes' photo library, so there it goes into Photos/Photo Database (PhotoDatabase) with its thumbnails.
+    // (ITunesDB, signed with hash58 for the device, which 1.1.x checks), a song's cover to the ArtworkDB.
+    // Photos go to the iTunes Photo Library on the iPod touch and the original iPhone on 1.0.x. Later iPhone
+    // releases use the Camera Roll's DCIM/100APPLE/IMG_NNNN.JPG and its IMG_NNNN.THM.
 
     #if canImport(CoreGraphics)
         import CoreGraphics
     #endif
     import Foundation
+    import HostRuntime
     import HostServiceClient
     import HostServiceWire
     import ImageIO
@@ -27,6 +28,12 @@
             iosVersion.hasPrefix("1.") || iosVersion.hasPrefix("2.")
         }
 
+        // The iPod touch has no Camera Roll. On 1.0.x the iPhone's full-size JPEG decode stalls, leaving
+        // the 160-pixel preview on screen. The Photo Library already has the full-screen pixels (3008).
+        static func usesPhotoLibrary(profile: Board, iosVersion: String) -> Bool {
+            profile.facts.kind == .iPod || (profile == .m68 && ["1.0", "1.0.1", "1.0.2"].contains(iosVersion))
+        }
+
         static let database = "iTunes_Control/iTunes/iTunesDB"
         static let photos = "DCIM/100APPLE"
         static let photoDatabase = "Photos/Photo Database"
@@ -35,6 +42,8 @@
         /// `willCommit`: the file is on the device, and the library write, which isn't cancelled, starts.
         public func add(
             _ media: PreparedMedia,
+            profile: Board,
+            iosVersion: String,
             progress: @escaping @Sendable (Double) -> Void,
             willCommit: () -> Void = {}
         ) async throws {
@@ -47,8 +56,7 @@
                 try await addTrack(
                     video.video, id: video.id, metadata: video.metadata, movie: true, progress, willCommit)
             case .photo(let photo):
-                // the iPhone's camera fills DCIM, which its Camera Roll shows; the iPod touch has neither
-                if try await services.lockdownValue("DeviceClass", domain: nil) == "iPod" {
+                if Self.usesPhotoLibrary(profile: profile, iosVersion: iosVersion) {
                     try await addLibraryPhoto(photo.image, willCommit)
                 } else {
                     try await addPhoto(photo.image, progress: progress)
@@ -183,11 +191,12 @@
 
         /// iPhone OS 2.x ships `DBVersion = 4` in Checkpoint.xml, which makes MusicLibrary's ReadDulcimerDB require
         /// FairPlay's hash72 / iTunesDB.p7b signature; lowering DBVersion to 2 tells ReadDulcimerDB to accept the
-        /// binary iTunesDB we write (matching 1.x). Idempotent and persisted on `/`.
+        /// binary iTunesDB we write (matching 1.x). Idempotent and persisted on `/`. 1.1.x says 3, takes the database
+        /// as it is and has no agent to ask, so an absent agent counts only from 4 on.
         private func ensureLegacyDatabaseVersion() async throws {
             guard let agent = guest?.agent,
                 let raw = try? await services.lockdownValue("DBVersion", domain: "com.apple.mobile.iTunes"),
-                let version = Int(raw), version > 2,
+                let version = Int(raw), version > 3 || (version == 3 && agent.isAlive),
                 let data = try await agent.get(Self.checkpointPath, limit: 1 << 20),
                 var plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
             else { return }

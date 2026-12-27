@@ -29,8 +29,8 @@ public nonisolated enum MediaSupport {
     /// purchase-folder insert over the iTunes Library.itlp library (3.x to 4.2.1, where the helper writes as Music
     /// does), ML3's importer (4.3 over the itlp library, 5.x to 7.x), PLCameraAlbum's save with the saved path (3.x) and AssetsLibrary's, which
     /// names the saved asset (4.x on) (qemu-ios contrib/it-media/README.md); on 1.x and 2.x FirstGenLibrary's iTunesDB (Music,
-    /// Videos) and, for Photos, DCIM on the iPhone (its Camera Roll) and iTunes' Photo Database on the iPod touch. The catalog lists what a booted import has
-    /// shown on each firmware.
+    /// Videos) and, for Photos, iTunes' Photo Database on the iPod touch and iPhone OS 1.0.x, DCIM on later iPhones.
+    /// The catalog lists what a booted import has shown on each firmware.
     public static func supports(_ destination: String, on firmware: Firmware) -> Bool {
         !firmware.prerelease && firmware.media.contains(destination)
     }

@@ -9,6 +9,7 @@ INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.utilities
 INFOPLIST_KEY_NSHumanReadableCopyright = © Sam Henri Gold, 2026
 INFOPLIST_KEY_NSLocalNetworkUsageDescription = A device you attach to the local network can reach the computers and accessories on it, and Play on Phone shows a device on a phone there.
 INFOPLIST_KEY_NSLocationUsageDescription = Puts a device’s GPS where this Mac is.
+INFOPLIST_KEY_NSMicrophoneUsageDescription = A device hears this Mac’s microphone while it records.
 INFOPLIST_KEY_NSPrincipalClass = LightTouchApplication
 INFOPLIST_KEY_NSViewGestureRecognizerIsExclusive = NO
 
@@ -24,7 +25,7 @@ CODE_SIGN_IDENTITY[config=Release] = Apple Development
 // Xcode embeds no profile in an unsandboxed Mac app unless told to; app groups alone don't make it.
 PROVISIONING_PROFILE_REQUIRED[config=Release] = YES
 AUTOMATION_APPLE_EVENTS = NO
-ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = NO
+ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES
 ENABLE_RESOURCE_ACCESS_CALENDARS = NO
 ENABLE_RESOURCE_ACCESS_CAMERA = NO
 ENABLE_RESOURCE_ACCESS_CONTACTS = NO

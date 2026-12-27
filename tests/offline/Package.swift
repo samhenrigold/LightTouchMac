@@ -88,8 +88,8 @@ let package = Package(
             ],
             swiftSettings: settings
         ),
-        // The helper's web proxy (WebProxy.swift and what it reaches: GuestTLS.c as CGuestTLS for its bridging header),
-        // compiled as the helper target is, nonisolated in Swift 6.
+        // The helper's servers for its guest, the web proxy and Siri's (WebProxy.swift and SiriServer.swift with what they
+        // reach: GuestTLS.c as CGuestTLS for its bridging header), compiled as the helper target is, nonisolated in Swift 6.
         .target(name: "CGuestTLS"),
         .target(
             name: "HelperProxy",
@@ -102,6 +102,7 @@ let package = Package(
                 .swiftLanguageMode(.v6), .unsafeFlags(["-Xfrontend", "-import-module", "-Xfrontend", "CGuestTLS"])
             ]
         ),
+        .target(name: "CZlib", linkerSettings: [.linkedLibrary("z")]),
         // The services helper's engine (LightTouchServices/Engine) over a libimobiledevice of the tests' own
         // (tests/fixtures/imobiledevice-fake.swift), with the vendored libimobiledevice's headers.
         .target(
@@ -120,7 +121,7 @@ let package = Package(
         .testTarget(
             name: "OfflineTests",
             dependencies: [
-                "AppViews", "Display", "Engine", "Helper", "HelperProxy", "Menus", "Model", "Sidebar",
+                "AppViews", "CZlib", "Display", "Engine", "Helper", "HelperProxy", "Menus", "Model", "Sidebar",
                 "OfflineIsolation",
                 .product(name: "DeviceRuntime", package: "DeviceRuntime"),
                 .product(name: "LightTouchPresentation", package: "LightTouchPresentation")

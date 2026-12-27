@@ -452,16 +452,23 @@ extension String {
     }
     /// Home, pressed and released: wakes a display that slept.
     func home() async { await gesture(HostInputAutomation.press(0), "home") }
-    /// iOS 10's lock screen: one Home press wakes the panel ("Press home to open"), a second while it is lit opens it.
-    func unlockWithHome() async {
+    /// iOS 10's lock screen opens with Home, where a slide shows the widgets; the earlier ones slide.
+    private(set) lazy var homeOpensLock = isAtLeast("10.0")
+    private func isAtLeast(_ version: String) -> Bool {
+        (((try? DeviceLock.read(base: base)) ?? nil)?.productVersion ?? "")
+            .compare(version, options: .numeric) != .orderedAscending
+    }
+    /// One Home press wakes the panel, then the lock screen is opened: a second Home while it is lit ("Press home to
+    /// open"), or a slide.
+    func wakeAndUnlock() async {
         await home()
         try? await Task.sleep(for: .seconds(1.5))
-        await home()
+        if homeOpensLock { await home() } else { await drag(0.18, 0.9, 0.92, 0.9) }
     }
     /// iOS 7 and later pair with a computer only once the device's "Trust This Computer?" is answered, which it asks
-    /// while unlocked; the iPhone 5 (iOS 10) asks on a new device's first connection. Answered as a user does: lockdown
+    /// while unlocked; the iPhone 5 asks on a new device's first connection. Answered as a user does: lockdown
     /// says the device is locked (-17), so it is opened; the answer is pending (-19), so Trust is tapped (the left
-    /// button of the centered alert, 640x1136). Returns once lockdown answers, or after `seconds`.
+    /// button of the centered alert). Returns once lockdown answers, or after `seconds`.
     func trustThisComputer(_ generation: Int, _ seconds: Double) async {
         let start = Date()
         var taps = 0
@@ -470,15 +477,15 @@ extension String {
                 _ = try await services.lockdownValue("ProductType")
                 break
             } catch DeviceError.lockdown(-17) {
-                await unlockWithHome()
+                await wakeAndUnlock()
             } catch DeviceError.lockdown(-19) {
                 // the alert waits on an unlocked screen; a panel that slept has locked again
                 if (brightness() ?? 0) < 0.03 {
-                    await unlockWithHome()
+                    await wakeAndUnlock()
                     try? await Task.sleep(for: .seconds(2))
                 }
                 _ = screenshot("trust\(generation)-\(taps)")
-                await tap(0.29, 0.6)
+                await (profile.isPhone ? tap(0.29, 0.6) : tap(0.41, 0.557))
                 taps += 1
             } catch {}
             try? await Task.sleep(for: .seconds(3))
@@ -550,14 +557,19 @@ extension String {
                 try? await Task.sleep(for: .seconds(2))
             }
             if attempt > 0 { await wakeForShot("unlock\(generation)-\(attempt)") }
-            if profile == .n42 {
-                // iOS 10 (the iPhone 5's) opens from the lock screen with Home, where a slide shows the widgets; a panel
-                // that slept was woken above
-                if attempt == 0, (try? await agent?.isLocked()) == false { break }  // trustThisComputer opened it
-                await home()
+            if profile.isPPN, attempt == 0, (try? await agent?.isLocked()) == false {
+                break  // trustThisComputer opened it
+            }
+            if homeOpensLock {
+                await home()  // a panel that slept was woken above
             } else {
+                // The iPad's slider is shorter and lower than a phone's: iOS 5's takes no drag that starts beside it.
+                // From 7 there is no slider: the screen is a page to turn, more than halfway.
                 read =
-                    profile == .k48 ? await drag(0.9365, 0.621, 0.9365, 0.0612) : await drag(0.18, 0.9, 0.92, 0.9)
+                    profile == .k48
+                    ? await drag(0.9365, 0.621, 0.9365, 0.0612)
+                    : profile.isPPN && !profile.isPhone && !isAtLeast("7.0")
+                        ? await drag(0.36, 0.935, 0.8, 0.935) : await drag(0.18, 0.9, 0.92, 0.9)
             }
             attempts += 1
             try? await Task.sleep(for: .seconds(5))
@@ -597,13 +609,22 @@ extension String {
         }
     }
 
+    /// A point of the upright screen, where the panel scans it: the Retina iPads' lies on its side, its top at x 0.
+    /// (The original iPad's callers give the panel's own points.)
+    private func panel(_ x: Double, _ y: Double) -> (Double, Double) {
+        profile.isPPN && !profile.isPhone ? (y, 1 - x) : (x, y)
+    }
+
     @discardableResult
     func drag(_ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double) async -> Bool {
-        await gesture(HostInputAutomation.drag(from: (x0, y0), to: (x1, y1)), "drag")
+        await gesture(HostInputAutomation.drag(from: panel(x0, y0), to: panel(x1, y1)), "drag")
     }
 
     /// A short tap (a drag holds long enough to start SpringBoard's icon editing).
-    func tap(_ x: Double, _ y: Double) async { await gesture(HostInputAutomation.tap(x, y), "tap") }
+    func tap(_ x: Double, _ y: Double) async {
+        let at = panel(x, y)
+        await gesture(HostInputAutomation.tap(at.0, at.1), "tap")
+    }
 
     /// lockdown's ProductType through this device's socket, under the gate.
     func productType() async -> String? { await lockdownValue("ProductType") }

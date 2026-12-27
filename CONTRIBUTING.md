@@ -1,8 +1,9 @@
 # Contributing to Light Touch
 
 Light Touch is a native macOS (AppKit) app that runs a library of emulated legacy iOS devices.
-The device catalog covers the iPhone (m68ap), iPhone 3GS (n88ap), iPhone 4 (n90ap), iPhone 5 (n42ap), iPod touch 1G
-to 4G (n45ap, n72ap, n18ap, n81ap) and iPad (k48ap). Each device is prepared
+The device catalog covers the iPhone (m68ap), iPhone 3GS (n88ap), iPhone 4 (n90ap), iPhone 4s (n94ap),
+iPhone 5 (n42ap), iPod touch 1G to 4G (n45ap, n72ap, n18ap, n81ap), iPad (k48ap),
+iPad 3 (j1ap) and iPad 4 (p101ap). Each device is prepared
 from a stock Apple IPSW by the bundled Swift preparer, `firmwarekit` (`Packages/FirmwareKit`), using
 the keys pinned in `LightTouchMac/Resources/firmware-catalog.json`; there are no hand-prepared images
 per firmware. Each running device is its own helper process (`LightTouchDevice`), which is the only
@@ -123,12 +124,12 @@ A release is an Xcode archive made by `scripts/ship`; nothing edits the bundle a
    `Package.resolved` records; `--archive` restarts with an archive made before). The archive's Copy Files phases
    bring in the vendor directory (Code Sign On Copy signs its binaries with the app's identity and the hardened
    runtime); `LightTouchDevice` carries `Configuration/LightTouchDevice-Sandbox.entitlements` (the App Sandbox,
-   allow-jit, network client and server, the app group; library validation on; a Debug build uses
+   allow-jit, audio input, network client and server, the app group; library validation on; a Debug build uses
    `LightTouchDevice-Sandbox-Debug.entitlements`, which also disables library validation for a development dylib),
-   the app `LightTouchMac-Sandbox.entitlements` (both helpers' app groups, location) and `LightTouchServices`
-   `LightTouchServices-Sandbox.entitlements` (the App Sandbox and the services' app group; usbmuxd has none of its own
+   the app `LightTouchMac-Sandbox.entitlements` (both helpers' app groups, audio input, location) and
+   `LightTouchServices` `LightTouchServices-Sandbox.entitlements` (the App Sandbox and the services' app group; usbmuxd has none of its own
    and runs in its sandbox); with `LTM_HELPER_SANDBOX=NO`, the helper's are `LightTouchDevice.entitlements` (`-Debug`),
-   the services helper's none and the app's only location. Nothing edits the bundle after Xcode.
+   the services helper's none and the app's only audio input and location. Nothing edits the bundle after Xcode.
 
    It exports for Developer ID (`Configuration/ExportOptions.plist`), notarizes a zip of the app (`notarytool submit
    --wait`; on Invalid it prints the log), staples and validates the ticket, and writes `LightTouchMac-universal.zip`
@@ -141,8 +142,9 @@ A release is an Xcode archive made by `scripts/ship`; nothing edits the bundle a
    Gatekeeper and the ticket; and the boots, run once more if they fail: the bundled `firmwarekit` unpacks the
    built-in iPod, which `sessions single` (tests/sessions) boots through the bundled helper, dylib, services worker
    and usbmuxd, and the prepare matrix: the bundled `firmwarekit create`, with its default helper and guest tools,
-   prepares one firmware per preparation route (`Packages/ReleaseChecks/boots.json`: n45ap-4A102, n72ap-7E18,
-   k48ap-7B500, n90ap-8A293, n88ap-10B500; two at a time) and each is booted the same way.
+   prepares one firmware per preparation route (`Packages/ReleaseChecks/boots.json`: n45ap-4A102, n45ap-7E18, n72ap-7E18,
+   k48ap-7B500, n90ap-8A293, n88ap-10B500, n94ap-11A465, n42ap-10A405,
+   j1ap-11A465, p101ap-11A465; two at a time) and each is booted the same way.
 
    Then Amore makes an unsigned DMG of the stapled app (`--skip-notarization`), which is signed with the app's own
    Developer ID identity (or `LTM_SIGN_IDENTITY`), notarized, stapled, checked by Gatekeeper and uploaded as a draft
@@ -216,6 +218,9 @@ swift run --package-path tests/sessions sessions local-network N72_BASE
 # answering, the lock, the frontmost app, the interface's orientation, a respring), against the agent's own ops, and
 # a tap and Home made on the guest's clock reaching its digitizer driver; about half a minute after the boot
 swift run --package-path tests/sessions sessions told BASE
+# Siri on a base past Setup (an iPhone 4s or 5, iPad 3 from iOS 6, iPad 4): questions said into the guest's microphone,
+# the helper's answers read on the screen, with nothing on the network but the helper
+swift run --package-path tests/sessions sessions siri BASE
 # a built app (Releases, step 2)
 TEST_RUNNER_LTM_RELEASE_APP="path/to/Light Touch.app" xcodebuild test -skipMacroValidation -project LightTouchMac.xcodeproj \
     -scheme LightTouchMac -testPlan Release
@@ -314,6 +319,25 @@ one fits. `tests/fixtures/machines.json` is the listing the tests use without an
 
 `device.lock.json` is `DeviceLock` (HostRuntime): FirmwareKit writes it, everything else reads it through that type.
 
+### Siri
+
+The boards with `Board.hasSiri` ask the device's helper, at 10.0.2.102:80 (a guestfwd to `SiriServer`, a port of qemu-ios's
+`contrib/it-siri/ace_server.py`, whose README has the protocol by iOS version). Preparation writes the two preference files
+that send them there (FirmwareKit `SiriPreferences`), always both: a guest whose Siri is on without them asks Apple's
+server, which nothing here may do or stand in for with a token of its own. A test that boots one has `restrict=on`
+(`sessions siri BASE` does: a question into the guest's microphone, its answer read on the screen). Speech becomes text on
+the Mac alone (`SpeechRecognizer`: macOS 26's SpeechTranscriber, no permission, in the helper's sandbox); before macOS 26
+Siri says that it can't. Speex, which iOS 5 to 7 send, is decoded by the vendored FFmpeg through `qemu_ios_speex_decode`.
+The answers are canned (`SiriServer.answer`).
+
+### Software updates
+
+No device is offered an update over the air (iOS 5 on): `mobileassetd`'s own server preference is the device's web proxy
+(HostRuntime `AssetServer`), which hands its catalogs on from Apple (voices, dictionaries, fonts) and answers for Software
+Update's with the HomePod's, also signed by Apple, so Settings says the device is up to date. Preparation writes the
+preference and the app writes it again at each start, for the devices made before it. The proxy also refuses an update's
+own download (410).
+
 ### Porting a board
 
 - PRs: one concern each; shared code before boards. qemu-ios lands first; the app PR pins it.
@@ -334,8 +358,9 @@ one fits. `tests/fixtures/machines.json` is the listing the tests use without an
 ## Rules
 
 - **No Python bridge.** The app runs one preparer, the Swift `firmwarekit`. qemu-ios's Python `imgtools/` is the test oracle, not a runtime.
-- **Activation is maintained separately.** FirmwareKit runs it as a built-in preparation step
-  (`Packages/FirmwareKit/Sources/CActivation`, `tools/activation/`). Treat it as a black box.
+- **Activation finds its place, never a build.** Every device is activated as it is prepared
+  (`SystemEdits/Activation.swift`, `Sources/CActivation`; `tools/activation/README.md` has the routes). Find the code or
+  the string that decides, once, and refuse otherwise: no build numbers, hashes or addresses.
 - **No firmware in any repo.** IPSWs, decrypted components, NAND images, SDKs and prepared devices stay
   outside the three repositories; the app downloads or imports them on the user's Mac.
 - **Branches.** Both repositories work on `main`. Make a short branch per change and open a pull request;
@@ -356,7 +381,7 @@ one fits. `tests/fixtures/machines.json` is the listing the tests use without an
 | `LightTouchMac/Features/` | What the app does with a device: `AppInstaller` (the per-device install and removal queue), `AppInstallPipeline`, `MediaImport` (+ `Media*`, `PreparedMedia`), `WebProxySetup`, `CaptureController` (+ recording, movie writer, canvas capture, capture preferences), `CatalogClient`/`CatalogCopy`, `DiagnosticsExport` |
 | `LightTouchMac/UI/` | Windows, views and view controllers: `MainWindowController`, the sidebar, placeholder, device and inspector view controllers, `DisplayView`, `DeviceModelView`, `DroppedFiles`, the Files, log, storage, proxy and capture panels, small controls |
 | `LightTouchMac/App/` | `main`, `AppDelegate`, `MainMenu`, `WindowRestorationPolicy`, `NetworkAccessPreference` |
-| `LightTouchDevice/` | The per-device helper: one QEMU instance, frames over IOSurface, control over the `DeviceRuntime` link, and the device's web proxy (`WebProxy` on URLSession, `WebProxyAdapters`; `GuestTLS.c`, the TLS 1.0 old guests speak, on SecureTransport) behind the 10.0.2.100:3128 guestfwd |
+| `LightTouchDevice/` | The per-device helper: one QEMU instance, frames over IOSurface, control over the `DeviceRuntime` link, and the device's web proxy (`WebProxy` on URLSession, `WebProxyAdapters`; `GuestTLS.c`, the TLS 1.0 old guests speak, on SecureTransport) behind the 10.0.2.100:3128 guestfwd; and Siri's server (`SiriServer`, `SpeechRecognizer`: below) |
 | `Packages/DeviceRuntime/` | The app–helper link (`DeviceLink`, `DeviceLinkProtocol`, `DeviceRendezvous`, the `CLink` module); `WebProxyCA`, the per-device proxy CA both sides use |
 | `Packages/LightTouchCore/` | The app's logic that needs no window, mirroring `LightTouchMac/`'s layers (Library, Device, Session, Features, Guest, Apps, Catalog, Input, Capture, UI models); the app target keeps the AppKit and SwiftUI |
 | `Packages/ReleaseChecks/` | The checks of a built app (`Release.xctestplan`): signatures, entitlements, slices and load closure, bundle hygiene, the bundled tools, boots through the bundle |

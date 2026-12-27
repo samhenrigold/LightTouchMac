@@ -116,7 +116,7 @@ struct FirmwareCatalogTests {
     // MARK: Schema
 
     static let raw =
-        #"{"id":"k48ap-test","board":"k48ap","product_type":"iPad1,1","version":"5.0","build":"test","released":"2011-06-07","status":"experimental","status_note":"probe","prerelease":"beta","prerelease_number":3,"source":{"kind":"ipsw","url":"https://example.com/firmware.ipsw","sha1":"abc","bytes":123,"resource":"embedded.ipsw"},"keys":{"iBoot":{"file":"iBoot.img3","iv":"iv","key":"key"},"OS":{"file":"rootfs.dmg","key":"vf"}},"recipe":{"name":"k48","version":1,"storage":"nand","system_mib":100,"data_size":"1G","options":{"appsync":true},"guest":{"arch":"armv7","gl_engine":"native"},"boot":"iboot","keybag_ramdisk_from":"k48ap-sibling"},"emulator":{"min_protocol":9},"estimates":{"prepared_bytes":1234,"peak_bytes":5678,"seconds":90}}"#
+        #"{"id":"k48ap-test","board":"k48ap","product_type":"iPad1,1","version":"5.0","build":"test","released":"2011-06-07","status":"user_ipsw","status_note":"probe","prerelease":"beta","prerelease_number":3,"source":{"kind":"ipsw","url":"https://example.com/firmware.ipsw","sha1":"abc","bytes":123,"resource":"embedded.ipsw"},"keys":{"iBoot":{"file":"iBoot.img3","iv":"iv","key":"key"},"OS":{"file":"rootfs.dmg","key":"vf"}},"recipe":{"name":"k48","version":1,"storage":"nand","system_mib":100,"data_size":"1G","options":{"appsync":true},"guest":{"arch":"armv7","gl_engine":"native"},"boot":"iboot","keybag_ramdisk_from":"k48ap-sibling"},"emulator":{"min_protocol":9},"estimates":{"prepared_bytes":1234,"peak_bytes":5678,"seconds":90}}"#
 
     @Test func wireAndGUIProjectionKeepTheWholeFlatEntry() throws {
         let input = Data(Self.raw.utf8)
@@ -131,7 +131,7 @@ struct FirmwareCatalogTests {
                 "a flat wire field was lost"
             )
         }
-        #expect(gui.profile == .k48 && gui.prereleaseBadge == "beta 3" && gui.status == .experimental)
+        #expect(gui.profile == .k48 && gui.prereleaseBadge == "beta 3" && gui.status == .userIPSW)
         gui.recipe?.boot = "kboot"
         gui.source.resource = "other.ipsw"
         gui.status = .available
@@ -152,7 +152,7 @@ struct FirmwareCatalogTests {
     }
 
     /// Preparation accepts future status and source tags; the GUI keeps its stricter presentation policy.
-    @Test(arguments: [("experimental", "future"), ("\"kind\":\"ipsw\"", "\"kind\":\"future\"")])
+    @Test(arguments: [("user_ipsw", "future"), ("\"kind\":\"ipsw\"", "\"kind\":\"future\"")])
     func futureTagsDecodeOnTheWireOnly(_ old: String, _ new: String) throws {
         let future = Data(Self.raw.replacingOccurrences(of: old, with: new).utf8)
         _ = try JSONDecoder().decode(FirmwareWire.Entry.self, from: future)

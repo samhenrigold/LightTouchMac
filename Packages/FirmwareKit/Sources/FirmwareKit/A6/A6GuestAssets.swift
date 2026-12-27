@@ -12,34 +12,42 @@ public enum A6GuestAssets {
         public let kernel: Data
         public let assets: [Asset]
     }
-    private static let sharedCachePath = "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s"
     private static let paths = [
         "System/Library/Frameworks/OpenGLES.framework/OpenGLES",
         "usr/local/bin/it_agent", "usr/local/bin/ltm-httpget", "usr/local/bin/ltm-itproxy", "usr/local/bin/ltm-ittrust",
         "usr/lib/libappsync.dylib", "usr/libexec/installd", "usr/libexec/amfid",
-        "System/Library/Caches/com.apple.xpcd/xpcd_cache.dylib",
-        sharedCachePath
+        "System/Library/Caches/com.apple.xpcd/xpcd_cache.dylib"
     ]
-    private static let ios9KernelSHA256 = "6591c8ae828298cf0131ed98e0dfa234c1dabadbb6bd8ce47b4a361733645bdc"
-
     public static func prepare(kernel: Data, system: URL, restoreRAMDisk: URL? = nil) throws -> Result {
         let volume = try HFSPlusVolume(system)
+        // Through iOS 8 the kernel runs our ad-hoc files on the boot-args alone (cs_enforcement_disable,
+        // amfi_get_out_of_my_way); from iOS 9 it must have their hashes.
+        let version = try PropertyListSerialization.propertyList(
+            from: volume.contents(volume.record(at: "System/Library/CoreServices/SystemVersion.plist")), format: nil)
+        guard let product = (version as? [String: Any])?["ProductVersion"] as? String,
+            let major = product.split(separator: ".").first.flatMap({ Int($0) })
+        else { throw invalid("no system version") }
+        if major < 9 { return Result(kernel: kernel, assets: []) }
         var assets: [Asset] = []
         var hashes = Set<Data>()
         var amfid: [Data]?
-        // 13A344's qualified preparation needs only the edited cache's exact
-        // identity. Do not broaden that recipe to unrelated support binaries.
-        let kernelHash = Preparer.sha256(kernel)
-        var selected = kernelHash == ios9KernelSHA256 ? [sharedCachePath] : paths
-        if kernelHash == "bbc90ec2bd9ce1cc43c6a98b47d39348d63443b5d6c22293f23a1f43bebe4b46" {
-            selected += try A6FirstBoot.preparedPaths(in: volume)
+        // iOS 9 needs only the edited cache's exact identity. Do not broaden that recipe to unrelated support binaries.
+        guard let cache = SystemEdits.nativeCaches.first(where: { (try? volume.record(at: $0)) != nil }) else {
+            throw invalid("no shared cache")
         }
-        // Optional preparation-only sealer; never broaden older recipes or
-        // accept a caller-supplied digest in place of verifying the staged file.
-        if kernelHash == "bbc90ec2bd9ce1cc43c6a98b47d39348d63443b5d6c22293f23a1f43bebe4b46",
-            (try? volume.record(at: A6Sealing.executable)) != nil
-        {
-            selected.append(A6Sealing.executable)
+        // what the preparation edited
+        let stock =
+            try (try? volume.record(at: stockPath)).flatMap {
+                try PropertyListSerialization.propertyList(from: volume.contents($0), format: nil) as? [String: Data]
+            } ?? [:]
+        var selected = [cache]
+        if major >= 10 {
+            selected += paths
+            selected += try A6FirstBoot.preparedPaths(in: volume)
+            // the optional preparation-only sealer, and what every app loads (contrib/gles-public)
+            for path in [A6Sealing.executable, SystemEdits.Helpers.typeIn.path]
+            where (try? volume.record(at: path)) != nil { selected.append(path) }
+            selected += stock.keys.filter { !selected.contains($0) }.sorted()
         }
         for path in selected {
             let bytes = try volume.contents(volume.record(at: path))
@@ -51,9 +59,7 @@ public enum A6GuestAssets {
                     path: path, sha256: Preparer.sha256(bytes),
                     codeDirectories: directories.map(\.hexString)))
         }
-        if let restoreRAMDisk,
-            Preparer.sha256(kernel) == "bbc90ec2bd9ce1cc43c6a98b47d39348d63443b5d6c22293f23a1f43bebe4b46"
-        {
+        if let restoreRAMDisk, major >= 10 {
             // The temporary restore environment executes our initializer and
             // cache worker too. Derive their identities from the staged files,
             // using exactly the same signed-page validation as System support.
@@ -69,28 +75,42 @@ public enum A6GuestAssets {
                         codeDirectories: directories.map(\.hexString)))
             }
         }
-        var prepared = try registering(hashes, in: kernel)
-        if kernelHash == "bbc90ec2bd9ce1cc43c6a98b47d39348d63443b5d6c22293f23a1f43bebe4b46",
-            let amfid
-        {
+        var prepared = try A6TrustTable(kernel: kernel).adding(hashes, replacing: Set(stock.values), to: kernel)
+        if let amfid, let original = stock[amfidPath] {
             guard amfid.count == 1 else { throw invalid("\(amfidPath) has \(amfid.count) code directories") }
-            prepared = try pinningAMFID(amfid[0], in: prepared)
+            prepared = try pinningAMFID(amfid[0], over: original, in: prepared)
         }
         return Result(kernel: prepared, assets: assets)
     }
 
     private static let amfidPath = "usr/libexec/amfid"
-    /// Where 14G61's AMFI keeps amfid's code directory hash, which it holds every answer's sender to
-    /// (_validateCodeDirectoryHashInDaemon: "unable to verify audit token came from amfid"), and the stock one there.
-    private static let amfidPin = 0x7b_1ec6, stockAMFID = "0b6d92f2aefd26b0e656bbd8da52cc6af9197470"
+    /// The stock files' code directory hashes, by path, which the preparation keeps when it edits them.
+    static let stockPath = "usr/local/share/qemu/stock-cdhashes.plist"
 
-    /// The 14G61 kernel with AMFI's amfid pin set to `cdhash`, the staged amfid's (AppSync links into it).
-    static func pinningAMFID(_ cdhash: Data, in kernel: Data) throws -> Data {
-        guard cdhash.count == 20, kernel.count >= amfidPin + 20,
-            kernel.subdata(in: amfidPin..<(amfidPin + 20)).hexString == stockAMFID
-        else { throw invalid("AMFI's amfid pin differs") }
+    /// Keeps `path`'s stock hash on the volume, before its first edit.
+    static func keepStock(_ path: String, on v: any VolumeFiles) throws {
+        var stock = v.plist(at: stockPath) as? [String: Data] ?? [:]
+        guard stock[path] == nil else { return }
+        let directories = try verifiedCodeDirectories(v.contents(at: path))
+        guard directories.count == 1 else { throw invalid("\(path) has \(directories.count) code directories") }
+        stock[path] = directories[0]
+        try v.makeDirectory((stockPath as NSString).deletingLastPathComponent)
+        let plist = try PropertyListSerialization.data(
+            fromPropertyList: LaunchdCache.ordered(stock), format: .binary, options: 0)
+        try v.put(plist, at: stockPath, mode: 0o644)
+    }
+
+    /// The kernel with AMFI's amfid pin set to `cdhash`, the staged amfid's, where `stock` is: iOS 10's AMFI holds every
+    /// answer's sender to that hash (_validateCodeDirectoryHashInDaemon: "unable to verify audit token came from
+    /// amfid"). A kernel without the hash has no pin.
+    static func pinningAMFID(_ cdhash: Data, over stock: Data, in kernel: Data) throws -> Data {
+        guard cdhash.count == 20, stock.count == 20 else { throw invalid("amfid's code directory hash") }
+        guard let pin = kernel.range(of: stock) else { return kernel }
+        guard kernel.range(of: stock, in: pin.upperBound..<kernel.endIndex) == nil else {
+            throw invalid("amfid's hash is in the kernel twice")
+        }
         var result = kernel
-        result.replaceSubrange(amfidPin..<(amfidPin + 20), with: cdhash)
+        result.replaceSubrange(pin, with: cdhash)
         return result
     }
 
@@ -116,7 +136,7 @@ public enum A6GuestAssets {
         var signature = 0
         var allocation = 0
         if bytes.starts(with: Data("dyld_v1".utf8)) {
-            guard bytes.prefix(16).range(of: Data("armv7s".utf8)) != nil else { throw invalid("not an armv7s cache") }
+            guard bytes.prefix(16).range(of: Data("armv7".utf8)) != nil else { throw invalid("not an armv7 cache") }
             signature = try number(bytes, 40, count: 8)
             allocation = try number(bytes, 48, count: 8)
             if allocation == 0 {
@@ -243,217 +263,5 @@ public enum A6GuestAssets {
         }
         guard !directories.isEmpty else { throw invalid("no verified CodeDirectory") }
         return directories
-    }
-
-    /// 14G61's native table uses 256 sorted suffix buckets. Retain all stock
-    /// entries and lookup instructions; move only expanded buckets into
-    /// verified unused header space. Other kernels fail closed.
-    static func registering(_ owned: Set<Data>, in kernel: Data) throws -> Data {
-        if Preparer.sha256(kernel) == ios9KernelSHA256 {
-            return try registeringIOS9(owned, in: kernel)
-        }
-        guard Preparer.sha256(kernel) == "bbc90ec2bd9ce1cc43c6a98b47d39348d63443b5d6c22293f23a1f43bebe4b46",
-            !owned.isEmpty, owned.allSatisfy({ $0.count == 20 })
-        else { throw invalid("unsupported kernel or asset inventory") }
-        let file = 0x790000
-        let header = 0x6fd4
-        let oldBase = header + 1024
-        let original = kernel.subdata(in: file..<(file + 0x26000))
-        guard Preparer.sha256(original) == "ad6cf379d838fcf0fc44d146c19e3e435a3c068b9f6915c8bad2ddd9c2daf2ed",
-            original[0x482..<0x12f4].allSatisfy({ $0 == 0 }),
-            try number(original, 0x23b4) == 0x5066
-        else { throw invalid("native table layout differs") }
-        var patched = original
-        var native = Set<Data>()
-        let newBase = 0x482 + (oldBase - 0x482) % 19
-        let delta = (oldBase - newBase) / 19
-        var cursor = newBase
-        func put(_ value: Int, _ offset: Int, count: Int) {
-            for i in 0..<count { patched[offset + i] = UInt8(truncatingIfNeeded: value >> (i * 8)) }
-        }
-        for first in 0..<256 {
-            let count = try number(original, header + first * 4, count: 2)
-            let index = try number(original, header + first * 4 + 2, count: 2)
-            guard oldBase + (index + count) * 19 <= original.count else { throw invalid("native bucket exceeds image") }
-            var entries: [Data] = []
-            for i in 0..<count {
-                let suffix = original.subdata(in: (oldBase + (index + i) * 19)..<(oldBase + (index + i + 1) * 19))
-                entries.append(suffix)
-                native.insert(Data([UInt8(first)]) + suffix)
-            }
-            guard entries == entries.sorted(by: { $0.lexicographicallyPrecedes($1) }) else {
-                throw invalid("unsorted native bucket")
-            }
-            let additions = owned.filter { Int($0[0]) == first && !native.contains($0) }.map { Data($0.dropFirst()) }
-            if additions.isEmpty {
-                guard index + delta <= 65535 else { throw invalid("bucket index overflow") }
-                put(index + delta, header + first * 4 + 2, count: 2)
-            } else {
-                entries.append(contentsOf: additions)
-                entries.sort(by: { $0.lexicographicallyPrecedes($1) })
-                guard entries.count <= 65535 else { throw invalid("bucket count overflow") }
-                if cursor + entries.count * 19 > 0x12f4 {
-                    return try registeringCompact(owned, in: kernel, kext: original)
-                }
-                put(entries.count, header + first * 4, count: 2)
-                put((cursor - newBase) / 19, header + first * 4 + 2, count: 2)
-                for entry in entries {
-                    patched.replaceSubrange(cursor..<(cursor + 19), with: entry)
-                    cursor += 19
-                }
-            }
-        }
-        guard native.count == 5635 else { throw invalid("native inventory differs") }
-        put(0x807e_7000 + newBase - 0x807e_936e, 0x23b4, count: 4)
-        guard patched[0x234c..<0x23b0] == original[0x234c..<0x23b0],
-            patched[oldBase..<0x2160d] == original[oldBase..<0x2160d]
-        else { throw invalid("native lookup changed") }
-        var result = kernel
-        result.replaceSubrange(file..<(file + original.count), with: patched)
-        return result
-    }
-
-    /// Native-qualified 13A344 cache-identity extension. As on 14G61, retain
-    /// the stock suffix table and lookup instructions; expanded buckets use
-    /// only verified unused header bytes. Unknown layouts fail closed.
-    private static func registeringIOS9(_ owned: Set<Data>, in kernel: Data) throws -> Data {
-        guard !owned.isEmpty, owned.allSatisfy({ $0.count == 20 }) else {
-            throw invalid("invalid iOS 9 asset inventory")
-        }
-        let file = 0x70c000
-        let header = 0x6eb0
-        let oldBase = header + 1024
-        let literal = 0x3bfc
-        let anchor = 0x3bc6
-        guard kernel.count >= file + 0x22000 else { throw invalid("truncated iOS 9 kernel") }
-        let original = kernel.subdata(in: file..<(file + 0x22000))
-        guard Preparer.sha256(original) == "7096ef21f4bfa88072c27ccebc0cb365a6b2d5b3d60caca5c7507f7332993e09",
-            try number(original, literal) + anchor == oldBase
-        else {
-            throw invalid("iOS 9 native table layout differs")
-        }
-        let newBase = 0x450 + (oldBase - 0x450) % 19
-        let delta = (oldBase - newBase) / 19
-        guard original[newBase..<0xb44].allSatisfy({ $0 == 0 }) else {
-            throw invalid("iOS 9 header padding is in use")
-        }
-        var patched = original
-        var native = Set<Data>()
-        var cursor = newBase
-        func put(_ value: Int, _ at: Int, count: Int) {
-            for i in 0..<count { patched[at + i] = UInt8(truncatingIfNeeded: value >> (i * 8)) }
-        }
-        for first in 0..<256 {
-            let count = try number(original, header + first * 4, count: 2)
-            let index = try number(original, header + first * 4 + 2, count: 2)
-            guard oldBase + (index + count) * 19 <= 0x1dfeb else {
-                throw invalid("iOS 9 bucket exceeds native table")
-            }
-            var entries: [Data] = []
-            for i in 0..<count {
-                let entry = original.subdata(in: (oldBase + (index + i) * 19)..<(oldBase + (index + i + 1) * 19))
-                entries.append(entry)
-                native.insert(Data([UInt8(first)]) + entry)
-            }
-            guard entries == entries.sorted(by: { $0.lexicographicallyPrecedes($1) }) else {
-                throw invalid("unsorted iOS 9 native bucket")
-            }
-            let additions = owned.filter { Int($0[0]) == first && !native.contains($0) }.map { Data($0.dropFirst()) }
-            if additions.isEmpty {
-                guard index + delta <= 65535 else { throw invalid("iOS 9 bucket index overflow") }
-                put(index + delta, header + first * 4 + 2, count: 2)
-            } else {
-                entries.append(contentsOf: additions)
-                entries.sort(by: { $0.lexicographicallyPrecedes($1) })
-                guard entries.count <= 65535, cursor + entries.count * 19 <= 0xb44 else {
-                    throw invalid("iOS 9 expanded buckets exceed verified padding")
-                }
-                put(entries.count, header + first * 4, count: 2)
-                put((cursor - newBase) / 19, header + first * 4 + 2, count: 2)
-                for entry in entries {
-                    patched.replaceSubrange(cursor..<(cursor + 19), with: entry)
-                    cursor += 19
-                }
-            }
-        }
-        guard native.count == 4921 else { throw invalid("iOS 9 native inventory differs") }
-        if owned.isSubset(of: native) { return kernel }
-        put((newBase - anchor) & 0xffff_ffff, literal, count: 4)
-        guard patched[oldBase..<0x1dfeb] == original[oldBase..<0x1dfeb] else {
-            throw invalid("iOS 9 native suffix table changed")
-        }
-        for i in original.indices where patched[i] != original[i] {
-            guard
-                (newBase..<cursor).contains(i) || (header..<oldBase).contains(i)
-                    || (literal..<(literal + 4)).contains(i)
-            else {
-                throw invalid("iOS 9 native lookup changed")
-            }
-        }
-        var result = kernel
-        result.replaceSubrange(file..<(file + original.count), with: patched)
-        return result
-    }
-
-    /// When separate expanded buckets do not fit, move the small directory
-    /// into the same verified padding and pack the complete catalog into its
-    /// original directory+catalog allocation. No executable bytes are moved.
-    private static func registeringCompact(_ owned: Set<Data>, in kernel: Data, kext original: Data) throws -> Data {
-        let header = 0x6fd4
-        let oldBase = header + 1024
-        let end = 0x2160d
-        let newHeader = 0x484
-        let newBase = header
-        guard try number(original, 0x23b0) == 0x4c74,
-            newHeader + 1024 <= 0x12f4
-        else { throw invalid("native directory pointer differs") }
-        var native = Set<Data>()
-        for first in 0..<256 {
-            let count = try number(original, header + first * 4, count: 2)
-            let index = try number(original, header + first * 4 + 2, count: 2)
-            guard oldBase + (index + count) * 19 <= end else { throw invalid("native catalog exceeds allocation") }
-            for i in 0..<count {
-                let start = oldBase + (index + i) * 19
-                native.insert(Data([UInt8(first)]) + original.subdata(in: start..<(start + 19)))
-            }
-        }
-        guard native.count == 5635 else { throw invalid("native inventory differs") }
-        let all = native.union(owned)
-        guard all.count <= (end - newBase) / 19 else { throw invalid("owned assets exceed native catalog allocation") }
-        var result = original
-        var index = 0
-        func put(_ value: Int, _ offset: Int, count: Int) {
-            for i in 0..<count { result[offset + i] = UInt8(truncatingIfNeeded: value >> (8 * i)) }
-        }
-        for first in 0..<256 {
-            let entries = all.filter { Int($0[0]) == first }.sorted { $0.lexicographicallyPrecedes($1) }
-            guard index <= 65535, entries.count <= 65535 else { throw invalid("native catalog index overflow") }
-            put(entries.count, newHeader + first * 4, count: 2)
-            put(index, newHeader + first * 4 + 2, count: 2)
-            for entry in entries {
-                let start = newBase + index * 19
-                result.replaceSubrange(start..<(start + 19), with: entry.dropFirst())
-                index += 1
-            }
-        }
-        // The two original PC-relative additions use PCs 0x2360 and 0x236e.
-        // Update their data literals only, retaining the complete lookup code.
-        put(newHeader - 0x2360, 0x23b0, count: 4)
-        put(newBase - 0x236e, 0x23b4, count: 4)
-        var verified = Set<Data>()
-        for first in 0..<256 {
-            let count = try number(result, newHeader + first * 4, count: 2)
-            let index = try number(result, newHeader + first * 4 + 2, count: 2)
-            for i in 0..<count {
-                let start = newBase + (index + i) * 19
-                verified.insert(Data([UInt8(first)]) + result.subdata(in: start..<(start + 19)))
-            }
-        }
-        guard verified == all, result[0x234c..<0x23b0] == original[0x234c..<0x23b0] else {
-            throw invalid("native catalog readback differs")
-        }
-        var prepared = kernel
-        prepared.replaceSubrange(0x790000..<(0x790000 + original.count), with: result)
-        return prepared
     }
 }

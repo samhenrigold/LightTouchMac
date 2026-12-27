@@ -37,6 +37,7 @@ import LightTouchCore
     @objc func deleteDevice(_ sender: Any?) {}
     @objc func deviceForceStop(_ sender: Any?) {}
     @objc func deviceHome(_ sender: Any?) {}
+    @objc func deviceSiri(_ sender: Any?) {}
     @objc func deviceLock(_ sender: Any?) {}
     @objc func deviceReset(_ sender: Any?) {}
     @objc func deviceRotateLeft(_ sender: Any?) {}
@@ -79,6 +80,7 @@ import LightTouchCore
     @objc func toggleFreeFormScreen(_ sender: Any?) {}
     @objc func freeFormNativeSize(_ sender: Any?) {}
     @objc func toggleHardwareKeyboard(_ sender: Any?) {}
+    @objc func toggleMicrophone(_ sender: Any?) {}
     @objc func toggleKeyboardInput(_ sender: Any?) {}
     @objc func togglePhoneRemote(_ sender: Any?) {}
     @objc func toggleRecording(_ sender: Any?) {}

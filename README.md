@@ -23,17 +23,20 @@ unzip it, and move **Light Touch.app** to Applications.
 
 | Device | Versions |
 |---|---|
-| iPhone | iPhone OS 1.0 |
+| iPhone | iPhone OS 1.0 to 3.1.3 |
 | iPhone 3GS | iPhone OS 3.0 to iOS 6.1.6 |
-| iPhone 4 (GSM) | iOS 4.0 to 7.1.2, plus iOS 6.0 and 7.0 betas |
-| iPod touch (1st gen) | iPhone OS 1.1 to 1.1.5 |
+| iPhone 4 (GSM) | iOS 4.0 to 7.1.2 |
+| iPhone 4s | iOS 5.0 to 9.3.6 |
+| iPhone 5 (iPhone5,2) | iOS 6.0 to 10.3.4 |
+| iPod touch (1st gen) | iPhone OS 1.1 to 3.1.3 |
 | iPod touch (2nd gen) | iPhone OS 2.1.1 to iOS 4.2.1 |
 | iPod touch (3rd gen) | iPhone OS 3.1.1 to iOS 5.1.1 |
-| iPod touch (4th gen) | iOS 4.1 to 6.1.6, plus the iOS 6.0 beta |
+| iPod touch (4th gen) | iOS 4.1 to 6.1.6 |
 | iPad | iPhone OS 3.2 to iOS 5.1.1 |
+| iPad (3rd gen) | iOS 5.1 to 9.3.5 |
+| iPad (4th gen) | iOS 6.0 to 10.3.3 |
 
-Most builds are marked experimental: they boot and pass their checks, but haven't been through as much
-use as the stable ones. Turn on **Show experimental** in the Add Device sheet to see them.
+Betas from iPhone OS 2.0 to iOS 10 are there too: turn on **Show betas** in the Add Device sheet.
 
 ## Scope
 

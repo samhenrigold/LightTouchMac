@@ -49,7 +49,8 @@ public enum AppBinary {
             switch soc {
             case .s5l8900, .s5l8720: [6]
             case .s5l8920, .s5l8930: [9, 6]
-            case .s5l8950: [11, 9, 6]
+            case .s5l8940, .s5l8945: [9, 6]
+            case .s5l8950, .s5l8955: [11, 9, 6]
             }
         let taken =
             newestFirst.lazy.compactMap { subtype in slices.first { $0.subtype == subtype } }.first

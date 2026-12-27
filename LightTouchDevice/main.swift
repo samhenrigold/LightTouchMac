@@ -378,7 +378,16 @@ struct OneShotConfig: Decodable {
     /// preparation (FirmwareKit's N42 recipe), ends at its Home screen.
     var powerdownMarker: String?
     var powerdownDelay: Double?
+    /// The same once the guest agent has SpringBoard's answer (iOS 7 to 9 print nothing at their Home screen).
+    var powerdownAtHome: Bool?
     var timeout: Double
+}
+
+/// The guest agent's report has SpringBoard's own answer about its lock (LightTouchCore's GuestReport): it doesn't
+/// answer before the data migration it waits for is done.
+func homeIsUp(_ report: String) -> Bool {
+    let lines = Set(report.split(separator: "\n"))
+    return !lines.isDisjoint(with: ["locked 0", "locked 1"]) && lines.isDisjoint(with: ["stalled 1", "springboard 0"])
 }
 
 @MainActor func runOneShot(configPath: String) -> Never {
@@ -391,13 +400,14 @@ struct OneShotConfig: Decodable {
     let start = Date()
     /// Whether the serial log showed the stop marker, and whether we asked QEMU to stop: set on the watch thread and
     /// the main queue, read wherever QEMU's exit lands.
-    struct Flags { var marker = false, stopping = false }
+    struct Flags { var marker = false, stopping = false, home = false }
     let flags = OSAllocatedUnfairLock(initialState: Flags())
     /// exited: QEMU returned by itself (the guest halted), not because we quit it.
     @Sendable func finish(exited: Bool, code: Int32) -> Never {
         let marker = flags.withLock { $0.marker }
         emit([
             "event": "oneshot", "exited": exited, "exitCode": code, "marker": marker,
+            "home": flags.withLock { $0.home },
             "seconds": Date().timeIntervalSince(start)
         ])
         exit(marker ? 0 : exited ? code : 124)
@@ -423,12 +433,22 @@ struct OneShotConfig: Decodable {
     }
     Thread.detachNewThread {
         var poweringDown: Date?
+        var reportSerial: UInt64 = 0
         while !host.hasExited {
             usleep(500_000)
             if let marker = config.powerdownMarker, poweringDown == nil,
                 let text = try? String(contentsOfFile: config.serialLog, encoding: .isoLatin1), text.contains(marker)
             {
                 poweringDown = Date().addingTimeInterval(config.powerdownDelay ?? 0)
+            }
+            // The app's link reads the report on the frame pump, which a one-shot doesn't run.
+            if config.powerdownAtHome == true, poweringDown == nil, let text = qemu.agentReport?(&reportSerial) {
+                if homeIsUp(String(cString: text)) {
+                    helperLog("one-shot: the Home screen is up after \(Int(Date().timeIntervalSince(start))) s")
+                    flags.withLock { $0.home = true }
+                    poweringDown = Date().addingTimeInterval(config.powerdownDelay ?? 0)
+                }
+                free(text)
             }
             if let at = poweringDown, Date() >= at {
                 poweringDown = .distantFuture  // asked once; the guest's halt ends the boot

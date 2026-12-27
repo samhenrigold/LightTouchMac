@@ -41,7 +41,7 @@ final class DevicePlaceholderViewController: NSViewController {
     private let skipSetup = NSButton(checkboxWithTitle: "Skip Setup Assistant", target: nil, action: nil)
     /// Before preparing: prepare it jailbroken (FirmwareJobs.jailbreaks: on unless turned off; disabled where FirmwareJobs.jailbreakWorks says no).
     private let jailbreak = NSButton(checkboxWithTitle: "Jailbreak", target: nil, action: nil)
-    /// The build's catalog note (untested, experimental, where a beta came from), in a popover.
+    /// The build's catalog note (where a beta came from), in a popover.
     private let info = NSButton(
         image: NSImage(systemSymbolName: "info.circle", accessibilityDescription: "About This Build") ?? NSImage(),
         target: nil,
@@ -353,7 +353,7 @@ final class DevicePlaceholderViewController: NSViewController {
         popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .maxY)
     }
 
-    /// The ⓘ popover: the support tag and what it means, the catalog's source note, the release date.
+    /// The ⓘ popover: the catalog's source note and the release date.
     /// Sized to fit before it is shown: a view controller's bare NSView() is 0×0, and a popover that
     /// takes that size shows nothing (RC1).
     static func infoContent(for row: DeviceRow) -> NSViewController? {
@@ -369,7 +369,6 @@ final class DevicePlaceholderViewController: NSViewController {
         }
         let stack = NSStackView(
             views: [
-                label(row.supportNote, .headline), label(row.supportExplanation, .body, .secondaryLabelColor),
                 label(row.entry.statusNote, .body), label(row.releaseLine, .subheadline, .secondaryLabelColor)
             ]
             .compactMap { $0 }

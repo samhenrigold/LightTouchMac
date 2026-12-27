@@ -244,7 +244,7 @@ class AddDeviceWindow {
         body.ColumnDefinitions().Append(cModels);
         body.ColumnDefinitions().Append(cForm);
 
-        // Left pane: device list + bottom "Show experimental" toggle (affects both device list & system versions)
+        // Left pane: device list + bottom "Show betas" toggle (affects both device list & system versions)
         wuxc::Grid leftPane;
         leftPane.Margin(wux::ThicknessHelper::FromLengths(0, 0, 12, 0));
         wuxc::RowDefinition rList, rExp;
@@ -279,14 +279,14 @@ class AddDeviceWindow {
         expFooter.Padding(wux::ThicknessHelper::FromLengths(4, 10, 4, 0));
         expFooter.Margin(wux::ThicknessHelper::FromLengths(0, 8, 0, 0));
 
-        wuxc::CheckBox expCheck;
-        expCheck.Content(winrt::box_value(L"Show experimental"));
-        expCheck.IsChecked(m_showExperimental);
-        expCheck.Click([this, expCheck](auto const &, auto const &) {
-            m_showExperimental = expCheck.IsChecked() && expCheck.IsChecked().Value();
+        wuxc::CheckBox betaCheck;
+        betaCheck.Content(winrt::box_value(L"Show betas"));
+        betaCheck.IsChecked(m_showBetas);
+        betaCheck.Click([this, betaCheck](auto const &, auto const &) {
+            m_showBetas = betaCheck.IsChecked() && betaCheck.IsChecked().Value();
             RefreshCatalogInPlace();
         });
-        expFooter.Child(expCheck);
+        expFooter.Child(betaCheck);
         wuxc::Grid::SetRow(expFooter, 1);
         leftPane.Children().Append(expFooter);
 
@@ -411,7 +411,7 @@ class AddDeviceWindow {
     }
 
     void RefreshCatalogInPlace() {
-        m_catalogGroups = m_app->Bridge().GetCatalog(m_showExperimental);
+        m_catalogGroups = m_app->Bridge().GetCatalog(m_showBetas);
         if (m_catalogGroups.empty()) {
             CatalogGroupRecord g1{"n90ap",
                                   "iPhone 4",
@@ -458,7 +458,7 @@ class AddDeviceWindow {
             m_modelList.Items().Append(item);
         }
 
-        // Preserve selection by stable group ID (not index!) when toggling experimental builds
+        // Preserve selection by stable group ID (not index!) when toggling betas
         int idx = FindSelectedGroupIndex();
         if (idx >= 0) {
             m_selectedGroupID = m_catalogGroups[idx].id;
@@ -577,7 +577,7 @@ class AddDeviceWindow {
     std::vector<CatalogGroupRecord> m_catalogGroups;
     std::string m_selectedGroupID;
     std::string m_selectedEntryID;
-    bool m_showExperimental = false;
+    bool m_showBetas = false;
     bool m_userEditedName = false;
     bool m_suppressNameEdit = false;
     bool m_suppressModelSync = false;

@@ -89,6 +89,7 @@ extension SharedState {
             View/-
             View/Enter Full Screen  ⌃⌘f
             Device/Home Screen  ⇧⌘h
+            Device/Siri  ⌥⇧⌘h
             Device/Lock  ⌘l
             Device/-
             Device/Rotate Left  ⌘←
@@ -114,6 +115,7 @@ extension SharedState {
             Device/Input/-
             Device/Input/Send Keyboard Input
             Device/Input/Connect Hardware Keyboard  ⇧⌘k
+            Device/Input/Use Mac’s Microphone
             Device/Network ▸
             Device/Network/Connect to the Internet
             Device/Network/Attach to Local Network

@@ -59,13 +59,12 @@ extension SystemEdits {
         switch major {
         case 5, 6:
             buddy[major == 5 ? "AppleIDPresented" : "AppleIDPB3Presented"] = true
-            if major == 6 {
-                buddy["SetupVersion"] = 3
-                // Siri-capable 6.x devices also run PSSetupAssistantNeedsToRun's
-                // assistant-upgrade predicate. The walked N90 has no Siri step, and no other board in the catalog
-                // runs Siri: the iPhone 5 only.
-                if a6 { buddy["AssistantPresented"] = true }
-            }
+            if major == 6 { buddy["SetupVersion"] = 3 }
+            // Siri-capable devices also run PSSetupAssistantNeedsToRun's assistant-upgrade predicate; the walked N90
+            // has no Siri step. The A5 and A6 only.
+            if a6 { buddy["AssistantPresented"] = true }
+            // the iPad 3 on 5.1, which has dictation and no Siri
+            if a6, major == 5 { buddy["DictationPresented"] = true }
             buddyLocal = ["LocationServicesPresented": true]
             off = ["LocationServicesEnabled": locationServicesEnabled ? 1 : 0]
             ark = [
@@ -81,12 +80,13 @@ extension SystemEdits {
                 ]
             ) { $1 }
             // Native N42 11A465 completed setup uses version 4 / PB4 and
-            // records the Siri choice; 7.1's walked N90 oracle uses 5 / PB5.
-            // The iPhone 5 only: the iPhone 4's 7.0 rows keep what they were qualified with.
-            if a6, productVersion == "7.0" || productVersion?.hasPrefix("7.0.") == true {
+            // records the Siri choice, as 7.1 does; 7.1's walked N90 oracle uses 5 / PB5, and so does 7.0.3's Setup
+            // (iCloud Keychain's), which at 4 opens "Update Completed".
+            // The A5 and A6 only: the iPhone 4's 7.0 rows keep what they were qualified with, and it has no Siri.
+            if a6 { buddy["AssistantPresented"] = true }
+            if a6, ["7.0", "7.0.1", "7.0.2"].contains(productVersion) {
                 buddy.removeValue(forKey: "AppleIDPB5Presented")
                 buddy["AppleIDPB4Presented"] = true
-                buddy["AssistantPresented"] = true
                 buddy["SetupVersion"] = 4
             }
             if major == 8 {
@@ -106,7 +106,7 @@ extension SystemEdits {
                 buddy["AssistantPresented"] = true
                 buddy["Passcode4Presented"] = true
                 buddy["PBDiagnostics2Presented"] = true
-                buddy["SetupVersion"] = 9
+                buddy["SetupVersion"] = productVersion?.hasPrefix("9.3") == true ? 10 : 9
             }
             if major == 10 {
                 // 14G61's native BYBuddyIOSCurrentVersion is 10; its qualified
@@ -129,6 +129,7 @@ extension SystemEdits {
             if major == 9 {
                 buddyLocal["ShouldRunDiagnosticsMiniBuddy"] = false
                 buddyLocal["ShouldRunPaymentMiniBuddy"] = false
+                buddyLocal["ShouldRunHSA2MiniBuddy"] = false
             }
             off = [
                 (8...10).contains(major) ? "LocationServicesEnabledIn8.0" : "LocationServicesEnabledIn7.0":
@@ -314,7 +315,8 @@ extension SystemEdits {
     /// already there, as Setup's walk in `language` and `locale` (seedLanguage's) leaves it.
     static func seedFinishedSetup(
         _ v: any VolumeFiles, _ top: String, major: Int, language: String, locale: String,
-        productVersion: String? = nil, locationServicesEnabled: Bool = false, a6: Bool = false, now: Date = Date()
+        productVersion: String? = nil, locationServicesEnabled: Bool = false, a6: Bool = false, now: Date = Date(),
+        dated: Bool = false
     )
         throws
     {
@@ -322,7 +324,12 @@ extension SystemEdits {
             major: major, language: language, locale: locale, now: now, productVersion: productVersion,
             locationServicesEnabled: locationServicesEnabled, a6: a6)
         {
-            try seedPlist(v, top.isEmpty ? path : top + "/" + path) { $0.addEntries(from: keys) }
+            try seedPlist(v, top.isEmpty ? path : top + "/" + path) {
+                $0.addEntries(from: keys)
+                // A beta of 8.0 or later has its own steps, by names no release has: its PSSetupAssistantNeedsToRun
+                // (BYSetupAssistantNeedsToRun) answers no at once for this.
+                if dated, major >= 8, path == purpleBuddy { $0["ForceNoBuddy"] = true }
+            }
         }
     }
 }

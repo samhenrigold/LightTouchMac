@@ -5,15 +5,15 @@ public enum SideloadTools {
     public static func install(system: URL, helpers: URL) throws {
         let v = try HFSPlusWriter(system)
         v.owner = (0, 0)
-        let nativeIOS9 =
-            v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"] as? String
-            == "13A344"
+        let major = SystemEdits.majorVersion(v)
         _ = try SystemEdits.installAppSync(
             v, helper: helpers.appendingPathComponent(SystemEdits.Helpers.appsync),
-            cache: ["armv7s", "armv7"].map(SystemEdits.dyldCache).first(where: v.exists)
+            cache: SystemEdits.nativeCaches.first(where: v.exists)
                 ?? SystemEdits.dyldCache("armv7"),
             log: { _ in })
-        if nativeIOS9 {
+        // Through 9.x installd takes AppSync from its environment, which from 8.4 dyld gives it only when it may be
+        // debugged.
+        if [8, 9].contains(major) {
             let before = try v.contents(at: SystemEdits.installd)
             let after = try installationServiceAllowingEnvironment(before)
             if after != before { try v.put(after, at: SystemEdits.installd, mode: 0o755) }
@@ -27,7 +27,7 @@ public enum SideloadTools {
         ] {
             try v.put(contentsOf: helpers.appendingPathComponent(name), at: path, mode: 0o755)
         }
-        if nativeIOS9 {
+        if major == 9 {
             try v.put(
                 contentsOf: helpers.appendingPathComponent(SystemEdits.Helpers.appsyncLauncher),
                 at: SystemEdits.appsyncLauncherPath, mode: 0o755)
@@ -50,8 +50,8 @@ public enum SideloadTools {
         // There must only be one clipboard/agent owner.
         let old = "System/Library/LaunchDaemons/com.qemu.it-pbd.plist"
         if v.exists(old) { try v.remove(old) }
-        // 13A344's launchd filters the job's DYLD_INSERT_LIBRARIES: appsync-launch sets it and execs installd.
-        if nativeIOS9, let job = SystemEdits.installdJobs.first(where: v.exists) {
+        // iOS 9's launchd filters the job's DYLD_INSERT_LIBRARIES: appsync-launch sets it and execs installd.
+        if major == 9, let job = SystemEdits.installdJobs.first(where: v.exists) {
             try SystemEdits.rewritePlist(v, job) { job in
                 guard let arguments = job["ProgramArguments"] as? [String], !arguments.isEmpty else {
                     throw FirmwareError(.unsupported, "Installation service has no native arguments")

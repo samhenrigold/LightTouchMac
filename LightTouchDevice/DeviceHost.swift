@@ -263,7 +263,7 @@ final class DeviceHost: @unchecked Sendable {
         var argv = config.argv
         if let endpoint = config.webProxy {
             let proxy = WebProxy(config: URL(fileURLWithPath: endpoint.config))
-            proxy.offline = config.wifiRestricted  // Setup offline: the PAC's proxy too, not just slirp
+            proxy.offline = config.wifiRestricted  // the PAC's proxy too, not just slirp
             proxy.localNetwork = config.wifiLocalNetwork
             if usbBridge != nil {
                 var pair: [Int32] = [-1, -1]
@@ -279,6 +279,17 @@ final class DeviceHost: @unchecked Sendable {
                     try proxy.listen(socket: endpoint.socket)
                     webProxy = proxy
                 } catch { helperLog("web proxy: \(error)") }
+            }
+        }
+        let board = qemu.machines.first { $0.machine == config.machine }.flatMap { Board(rawValue: $0.board) }
+        if board?.hasSiri == true {
+            var pair: [Int32] = [-1, -1]
+            if socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0 {
+                let recognizer = SpeechRecognizer(speexDecode: qemu.speexDecode)
+                SiriServer(recognize: recognizer.text).serve(passedOver: pair[0])
+                argv = BootRecipe.addingSiri(to: argv, socket: pair[1])
+            } else {
+                helperLog("siri: no socket pair: \(String(cString: strerror(errno)))")
             }
         }
         if let bridge = usbBridge, DebugPort.socket(in: argv) != nil {
@@ -364,6 +375,7 @@ final class DeviceHost: @unchecked Sendable {
         case .netLocalNetwork(let allowed):
             webProxy?.localNetwork = allowed
             "".withCString { p in qemu.netLAN?(p, allowed) }  // every user netdev: an iPhone's cell0 with wifi0
+        case .microphone(let allowed): qemu.microphone?(allowed)
         }
     }
 

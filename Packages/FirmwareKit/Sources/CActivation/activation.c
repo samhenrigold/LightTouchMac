@@ -38,7 +38,7 @@ typedef struct {
     uint32_t va, target;
     unsigned width;
     const char *isa;
-    uint8_t replacement[16];
+    uint8_t replacement[20];
     bool legacy, shared_no_record, conditional, hactivation;
 } Match;
 #ifdef LT_ACTIVATION_LIBRARY
@@ -449,6 +449,15 @@ static bool legacy_initializer(const Image *m, size_t o, uint32_t va, Match *out
     long long delta = (long long)literal - (va + 8);
     encode32(out->replacement, 0xe51f0000 | (state << 12) | (delta >= 0 ? 0x800000 : 0) | (uint32_t)llabs(delta));
     encode32(out->replacement + change, 0xe3a00000 | (flag << 12));
+    if (shared) {
+        /* The branch right before it takes a phone past this initializer to one of its own, which leaves it
+         * Unactivated (2.1 to 2.2.1 on the iPhone; one lockdownd serves both): taken out, both start here. */
+        memmove(out->replacement + 4, out->replacement, out->width);
+        encode32(out->replacement, 0xe1a00000);
+        out->off -= 4;
+        out->va -= 4;
+        out->width += 4;
+    }
     return true;
 }
 /* Reuse a literal within reach of `va` that already points to the firmware's Activated CFString:
@@ -510,6 +519,35 @@ static bool conditional_initializer(const Image *m, size_t o, uint32_t va, Match
     encode32(out->replacement + 4, load);
     return true;
 }
+/* 1.1.2 (3B48b): the no-record block sets the brick boolean first and stores the state and the record, which is
+ * empty, with one instruction:
+ *     cmp record, #0 ; mov ; bne past ; mov r, #1 ; str r, [sp, #n] ; ldr r, =Unactivated ; stm sp, {r, record} ; b
+ */
+static bool paired_initializer(const Image *m, size_t o, uint32_t va, Match *out) {
+    uint32_t ins = u32(m->bytes + o), value;
+    if (!arm_literal(m, va, ins, &value) || !cfstring(m, value, "Unactivated") || va < m->text_va + 20 ||
+        !text_address(m, va, 12) || !nearby_function(m, va))
+        return false;
+    unsigned state = (ins >> 12) & 15, slot;
+    uint32_t cmp = u32(m->bytes + o - 20), mov = u32(m->bytes + o - 16), guard = u32(m->bytes + o - 12),
+             set = u32(m->bytes + o - 8), pair = u32(m->bytes + o + 4), jump = u32(m->bytes + o + 8), load;
+    unsigned record = (cmp >> 16) & 15, flag = (set >> 12) & 15;
+    if ((cmp & 0xfff0ffff) != 0xe3500000 || (mov & 0xffff0ff0) != 0xe1a00000 || ((mov >> 12) & 15) == record ||
+        (guard & 0xff000000) != 0x1a000000 || va - 4 + (uint32_t)((int32_t)(guard << 8) >> 6) != va + 12 ||
+        (set & 0xffff0fff) != 0xe3a00001 || flag >= 13 || !stack_store(u32(m->bytes + o - 4), flag, &slot) ||
+        slot < 8 || state >= record || record >= 13 || pair != (0xe88d0000 | 1u << state | 1u << record) ||
+        (jump & 0xff000000) != 0xea000000)
+        return false;
+    uint32_t dest = va + 16 + (uint32_t)((int32_t)(jump << 8) >> 6);
+    if (dest <= va + 12 || !bounded_target(va, dest) || !text_address(m, dest, 4) ||
+        !activated_literal(m, va, ins, &load))
+        return false;
+    *out = (Match){.off = o - 8, .va = va - 8, .target = dest, .width = 12, .isa = "arm", .legacy = true};
+    memcpy(out->replacement, m->bytes + o - 8, 12);
+    encode32(out->replacement, 0xe3a00000 | flag << 12);
+    encode32(out->replacement + 8, load);
+    return true;
+}
 /* iOS 4-6's established Hacktiv8 recipe forces the ShouldHactivate answer,
  * rather than changing the device's hardware identity. Recognize both ARMv7
  * instruction schedules, additionally proving the argument is the native
@@ -545,15 +583,16 @@ static bool hactivation_answer(const Image *m, size_t o, uint32_t va, Match *out
     return true;
 }
 static Match locate(const Image *m) {
-    Match result = {0};
-    unsigned count = 0;
+    Match result = {0}, forced = {0};
+    unsigned count = 0, answers = 0;
+    uint32_t shortcut = 0; /* the ARM match's log block */
     for (size_t rel = 0; fits(rel, 8, m->text_size); rel += 2) {
         size_t o = m->text_off + rel;
         uint32_t va = m->text_va + (uint32_t)rel;
         Match answer = {0};
         if (m->a6 && hactivation_answer(m, o, va, &answer)) {
-            result = answer;
-            count++;
+            forced = answer;
+            answers++;
         }
         uint16_t cmp = u16(m->bytes + o), b = u16(m->bytes + o + 2);
         uint32_t after = 0, target = 0;
@@ -599,7 +638,8 @@ static Match locate(const Image *m) {
         }
         if (!m->message_va && !(va & 3)) {
             Match legacy = {0};
-            if (legacy_initializer(m, o, va, &legacy) || conditional_initializer(m, o, va, &legacy)) {
+            if (legacy_initializer(m, o, va, &legacy) || conditional_initializer(m, o, va, &legacy) ||
+                paired_initializer(m, o, va, &legacy)) {
                 result = legacy;
                 count++;
             }
@@ -616,14 +656,29 @@ static Match locate(const Image *m) {
                     bool take = (target < va || target > va + 8) && log_block(m, target, false, &target_after);
                     if (fall && take)
                         fail("ambiguous branch destinations; file unchanged");
+                    /* 3.1's betas have a second way into the shortcut just before its own guard ("iPhone3,1"): the
+                     * guard, which every path reaches and falls through, is the branch to take out. */
+                    uint32_t block = fall ? va + 8 : target;
+                    if ((fall || take) && count && shortcut == block) {
+                        if (!fall)
+                            continue;
+                        count--;
+                    }
                     if (fall || take) {
                         result = (Match){.off = o + 4, .va = va + 4, .target = target, .width = 4, .isa = "arm"};
+                        shortcut = block;
                         count++;
                         encode32(result.replacement, fall ? 0xe1a00000 : br | 0xe0000000);
                     }
                 }
             }
         }
+    }
+    /* 6.1.x on the A5 and A6 has the shortcut as well as the answer it asks for (10B329, 10B350): the shortcut is the
+     * path every other board takes. The answer is for lockdownds without one. */
+    if (!count) {
+        result = forced;
+        count = answers;
     }
     if (count != 1)
         fail(count ? "ambiguous activation paths; file unchanged"
@@ -747,10 +802,10 @@ int main(int argc, char **argv) {
     parse(&m);
     Match match = locate(&m);
     (void)experimental; /* Accepted for existing diagnostic scripts; activation is automatic. */
-    char old[33] = {0};
+    char old[41] = {0};
     for (unsigned i = 0; i < match.width; i++)
         snprintf(old + 2 * i, 3, "%02x", m.bytes[match.off + i]);
-    char replacement[33] = {0};
+    char replacement[41] = {0};
     for (unsigned i = 0; i < match.width; i++)
         snprintf(replacement + 2 * i, 3, "%02x", match.replacement[i]);
     if (!probe) {

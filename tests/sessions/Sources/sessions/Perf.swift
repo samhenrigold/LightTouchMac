@@ -14,7 +14,9 @@ func perfCheck(_ args: PerfCheck) -> Never {
     let tools = Tools.resolve(args.inputs, work: work)
     let r = Report()
     // The unlock slider, as the window shows the picture (the iPad's as `sessions flick` drags it).
-    let wake = base.board == "k48ap" ? "wakeshown 0.36 0.935 0.8 0.935" : "wakeshown 0.18 0.9 0.92 0.9"
+    let wake =
+        ["k48ap", "j1ap", "p101ap"].contains(base.board)
+        ? "wakeshown 0.36 0.935 0.8 0.935" : "wakeshown 0.18 0.9 0.92 0.9"
     let drags = (1...args.rounds).flatMap { _ in
         ["motion right 0.15 0.5 0.85 0.5", "wait 1.5", "motion left 0.85 0.5 0.15 0.5", "wait 1.5"]
     }

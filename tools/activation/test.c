@@ -179,6 +179,17 @@ int main(void) {
     snprintf(p, sizeof(p), "%s/binary", dir);
     snprintf(link, sizeof(link), "%s/link", dir);
     uint8_t d[2048];
+    /* 3.1's betas: a branch into the shortcut's block right before the guard that falls through to it. The guard goes.
+     */
+    fixture(d, 0);
+    memset(d + 0x100, 0, 0x300);
+    put32(d + 0x138, 0xe3500000);
+    put32(d + 0x13c, 0x0a000001);
+    block(d, 0x140, 0);
+    save(p, d, sizeof d);
+    assert(!run(p, false));
+    put32(d + 0x144, 0xe1a00000);
+    same(p, d, sizeof d);
     /* The established iOS4-6 answer override, in both instruction schedules.
      * No firmware offsets are part of recognition: the CFString argument and
      * paired flag stores must establish the actual ShouldHactivate answer. */
@@ -230,6 +241,13 @@ int main(void) {
         save(p, d, sizeof d);
         assert(runa6(p, true));
         same(p, d, sizeof d);
+        /* 6.1.x on the A5 and A6 has the shortcut too: it is taken, and the answer left alone. */
+        memset(d + 0x280, 0, 42);
+        block(d, 0x100, 1);
+        save(p, d, sizeof d);
+        assert(!runa6(p, false));
+        put16(d + 0x102, 0xbf00);
+        same(p, d, sizeof d);
     }
     for (int isa = 0; isa < 3; isa++) {
         fixture(d, isa);
@@ -280,6 +298,8 @@ int main(void) {
         assert(!run(p, false));
         put32(d + 0x200, 0xe59f208c);
         put32(d + 0x20c, kind ? 0xe3a06000 : 0xe3a04000);
+        if (kind)
+            put32(d + 0x1fc, 0xe1a00000); // the phone's way past it
         same(p, d, sizeof(d));
         assert(runx(p, false, true, false));
         same(p, d, sizeof(d));
@@ -310,6 +330,39 @@ int main(void) {
             assert(!run(p, false));
             put32(d + 0x200, 0xe59f208c);
             put32(d + 0x204, 0xe3a01000);
+            same(p, d, sizeof(d));
+            assert(run(p, false));
+            same(p, d, sizeof(d));
+        }
+    }
+    // 1.1.2 sets the boolean first and stores the state and the empty record together.
+    for (int bad = 0; bad < 5; bad++) {
+        oldfixture(d, false);
+        put32(d + 0x1ec, 0xe3540000);
+        put32(d + 0x1f0, 0xe1a08000);
+        put32(d + 0x1f4, 0x1a000004);
+        put32(d + 0x1f8, 0xe3a02001);
+        put32(d + 0x1fc, 0xe58d2008);
+        put32(d + 0x204, 0xe88d0014);
+        put32(d + 0x208, 0xea00004e);
+        if (bad == 1)
+            put32(d + 0x1f4, 0x1a000003); // the guard goes elsewhere
+        if (bad == 2)
+            put32(d + 0x1fc, 0xe58d2004); // the boolean's slot is the record's
+        if (bad == 3)
+            put32(d + 0x204, 0xe88d0024); // stored with something else
+        if (bad == 4)
+            put32(d + 0x1f8, 0xe3a02000); // already patched
+        save(p, d, sizeof(d));
+        if (bad) {
+            assert(run(p, false));
+            same(p, d, sizeof(d));
+        } else {
+            assert(!run(p, true));
+            same(p, d, sizeof(d));
+            assert(!run(p, false));
+            put32(d + 0x1f8, 0xe3a02000);
+            put32(d + 0x200, 0xe59f208c);
             same(p, d, sizeof(d));
             assert(run(p, false));
             same(p, d, sizeof(d));

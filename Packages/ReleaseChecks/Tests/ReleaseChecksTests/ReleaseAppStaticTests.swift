@@ -39,7 +39,9 @@ struct ReleaseAppStaticTests {
         let appBase: [String: Any] =
             sandbox
             ? try entitlements("LightTouchMac-Sandbox") as! [String: Any]
-            : ["com.apple.security.personal-information.location": true]
+            : [
+                "com.apple.security.device.audio-input": true, "com.apple.security.personal-information.location": true
+            ]
         // Release embeds the Developer ID provisioning profile (Configuration/App.xcconfig, ExportOptions.plist) so
         // macOS honors the app's group entitlements; Xcode adds these two profile-bound keys when signing with it.
         var appExpected = appBase
@@ -70,7 +72,8 @@ struct ReleaseAppStaticTests {
                 dump.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 ? NSDictionary()
                 : try PropertyListSerialization.propertyList(from: Data(dump.utf8), format: nil) as! NSDictionary
-            // The app asks Core Location only for the Carrier panel's "This Mac's Location"; nothing else is entitled.
+            // The app asks Core Location only for the Carrier panel's "This Mac's Location", and the helper opens the
+            // microphone in the app's name; nothing else is entitled.
             let want: NSDictionary =
                 switch binary.lastPathComponent {
                 case "LightTouchDevice": qemu

@@ -1,29 +1,34 @@
 import Crypto
 import Foundation
 
-/// Retain the qualified preparation records through 14G61's first migration.
+/// Retain the preparation records through iOS 10's first migration.
 /// The native restore worker still generates the capability cache, and all
 /// other native migrations run normally. No userland sealing boot is needed.
 enum A6FirstBoot {
+    /// A migrator, and the calls in it that would undo a record: each `blx` is found by the instructions around it, one
+    /// of `patterns` (nil: any byte), `count` times in the executable, and becomes `replacement`. `after`: only just
+    /// after a call of an imported function whose name has it.
     struct Component: Sendable {
-        let path: String, originalSHA256: String, preparedSHA256: String
-        let edits: [(offset: Int, original: Data, replacement: Data)]
+        let path: String
+        let patterns: [[UInt8?]], replacement: [UInt8], count: Int
+        var after: String? = nil
     }
 
     static let components = [
+        // the whole of a function: push; mov r7, sp; blx _MGWriteCache; movs r0, #1; pop
         Component(
             path: "System/Library/DataClassMigrators/MobileGestaltMigrator.migrator/MobileGestaltMigrator",
-            originalSHA256: "c849fe475fdf8209e0bafe1e0ae7be96cb1686bdeea2721ca35af54b343a45a1",
-            preparedSHA256: "52b2a6f670e515bd70d0a9222fed7f1afd7e76c20561dc1de1d3999c4a70e695",
-            edits: [(0x3f3c, Data([0x00, 0xf0, 0x5e, 0xe8]), Data([0x00, 0xbf, 0x00, 0xbf]))]),
+            patterns: [[0x80, 0xb5, 0x6f, 0x46, nil, 0xf0, nil, nil, 0x01, 0x20, 0x80, 0xbd]],
+            replacement: [0x00, 0xbf, 0x00, 0xbf], count: 1),
+        // -removeItemAtPath:error: of both cloud configuration files, its error nil: movs r3, #0; mov r0, rN;
+        // mov r1, rN; mov r2, rN; blx _objc_msgSend. (10.0 has
+        // another mov among them.) It answers yes.
         Component(
             path: "System/Library/DataClassMigrators/MCProfile.migrator/MCProfile",
-            originalSHA256: "ed767fe8c1ec39657e9d5332b9f65592ecf87294f1efd1bc7d7d69a00be8e951",
-            preparedSHA256: "fd32b295887e8bd8fc93d965a7975a2fe73255903ab005e0678b6539a560be9d",
-            edits: [
-                (0x3672, Data([0x00, 0xf0, 0xbc, 0xec]), Data([0x01, 0x20, 0x00, 0xbf])),
-                (0x36aa, Data([0x00, 0xf0, 0xa0, 0xec]), Data([0x01, 0x20, 0x00, 0xbf]))
-            ])
+            patterns: [3, 4].map {
+                [0x00, 0x23] + Array(repeating: [nil, 0x46], count: $0).joined() + [nil, 0xf0, nil, nil]
+            },
+            replacement: [0x01, 0x20, 0x00, 0xbf], count: 2, after: "CloudConfigurationDetailsFilePath")
     ]
     static let groups = ["systemgroup.com.apple.mobilegestaltcache", "systemgroup.com.apple.configurationprofiles"]
     static let groupRoot = "containers/Shared/SystemGroup/"
@@ -34,20 +39,91 @@ enum A6FirstBoot {
         FirmwareError(.unsupported, "N42 first boot: " + reason)
     }
 
-    static func prepare(_ original: Data, component: Component) throws -> Data {
-        let hash = Preparer.sha256(original)
-        if hash == component.preparedSHA256 { return original }
-        guard hash == component.originalSHA256 else { throw invalid("unrecognized " + component.path) }
-        var prepared = original
-        for edit in component.edits {
-            let range = edit.offset..<(edit.offset + edit.original.count)
-            guard range.upperBound <= original.count, original.subdata(in: range) == edit.original else {
-                throw invalid("migration call layout differs")
+    /// Where `component`'s calls are in `bytes`, still there or already replaced; nil: neither, `count` times.
+    static func sites(_ component: Component, in bytes: Data) -> (at: [Int], prepared: Bool)? {
+        let b = [UInt8](bytes)
+        let calls = component.after.map { name in Self.calls(in: b) { $0.contains(name) } }
+        for prepared in [false, true] {
+            var at: [Int] = []
+            for var pattern in component.patterns {
+                guard let blx = pattern.firstIndex(of: 0xf0).map({ $0 - 1 }) else { continue }
+                if prepared { pattern.replaceSubrange(blx..<(blx + 4), with: component.replacement) }
+                at += stride(from: 0, through: b.count - pattern.count, by: 2).filter { start in
+                    pattern.indices.allSatisfy { pattern[$0] == nil || pattern[$0] == b[start + $0] }
+                        && calls?.contains { $0 < start && start - $0 <= 32 } != false
+                }.map { $0 + blx }
             }
-            prepared.replaceSubrange(range, with: edit.replacement)
+            if at.count == component.count { return (at.sorted(), prepared) }
+        }
+        return nil
+    }
+
+    /// The Thumb `blx`es of a thin 32-bit Mach-O to its stubs of the imports `wanted` names.
+    static func calls(in b: [UInt8], to wanted: (String) -> Bool) -> [Int] {
+        func half(_ i: Int) -> Int { Int(b[i]) | Int(b[i + 1]) << 8 }
+        func word(_ i: Int) -> Int { half(i) | half(i + 2) << 16 }
+        guard b.count > 28, word(0) == 0xfeed_face, 28 + word(20) <= b.count else { return [] }
+        var stubs: (address: Int, count: Int, size: Int, first: Int)?
+        var text: (address: Int, offset: Int, size: Int)?
+        var symbols = 0
+        var strings = 0
+        var indirect = 0
+        var command = 28
+        for _ in 0..<word(16) {
+            guard command + 8 <= b.count, word(command + 4) >= 8, command + word(command + 4) <= b.count else {
+                return []
+            }
+            switch word(command) {
+            case 1:
+                for i in 0..<word(command + 48) {
+                    let s = command + 56 + 68 * i
+                    guard s + 68 <= b.count else { return [] }
+                    if word(s + 56) & 0xff == 8, word(s + 64) > 0 {  // S_SYMBOL_STUBS
+                        stubs = (word(s + 32), word(s + 36) / word(s + 64), word(s + 64), word(s + 60))
+                    }
+                    if b[s..<(s + 7)].elementsEqual("__text\0".utf8) {
+                        text = (word(s + 32), word(s + 40), word(s + 36))
+                    }
+                }
+            case 2: (symbols, strings) = (word(command + 8), word(command + 16))
+            case 11: indirect = word(command + 56)
+            default: break
+            }
+            command += word(command + 4)
+        }
+        guard let stubs, let text, text.offset + text.size <= b.count else { return [] }
+        var targets = Set<Int>()
+        for i in 0..<stubs.count {
+            let entry = indirect + 4 * (stubs.first + i)
+            guard entry + 4 <= b.count, symbols + 12 * word(entry) + 4 <= b.count else { continue }
+            let name = strings + word(symbols + 12 * word(entry))
+            guard name < b.count else { continue }
+            if wanted(String(decoding: b[name...].prefix { $0 != 0 }, as: UTF8.self)) {
+                targets.insert(stubs.address + i * stubs.size)
+            }
+        }
+        return stride(from: text.offset, to: text.offset + text.size - 4, by: 2).filter { i in
+            let (a, c) = (half(i), half(i + 2))
+            guard a & 0xf800 == 0xf000, c & 0xd001 == 0xc000 else { return false }
+            let s = a >> 10 & 1
+            let i1 = ~(c >> 13 ^ s) & 1
+            let i2 = ~(c >> 11 ^ s) & 1
+            var delta = s << 24 | i1 << 23 | i2 << 22 | (a & 0x3ff) << 12 | (c & 0x7fe) << 1
+            if s == 1 { delta -= 1 << 25 }
+            let pc = text.address + i - text.offset + 4
+            return targets.contains((pc & ~3) + delta)
+        }
+    }
+
+    static func prepare(_ original: Data, component: Component) throws -> Data {
+        guard let (at, done) = sites(component, in: original) else { throw invalid("unrecognized " + component.path) }
+        if done { return original }
+        var prepared = original
+        for site in at {
+            let start = prepared.startIndex + site
+            prepared.replaceSubrange(start..<(start + component.replacement.count), with: component.replacement)
         }
         prepared = try Activation.signed(prepared)
-        guard Preparer.sha256(prepared) == component.preparedSHA256 else { throw invalid("signed output differs") }
         _ = try A6GuestAssets.verifiedCodeDirectories(prepared)
         return prepared
     }
@@ -83,15 +159,12 @@ enum A6FirstBoot {
     /// Inventory only the exact prepared components, retaining all native
     /// trusted identities. A partially prepared pair is never accepted.
     static func preparedPaths(in volume: HFSPlusVolume) throws -> [String] {
-        var paths: [String] = []
-        for component in components {
-            let hash = Preparer.sha256(try volume.contents(volume.record(at: component.path)))
-            if hash == component.preparedSHA256 {
-                paths.append(component.path)
-            } else if hash != component.originalSHA256 {
+        let paths = try components.filter { component in
+            guard let found = sites(component, in: try volume.contents(volume.record(at: component.path))) else {
                 throw invalid("migration component differs")
             }
-        }
+            return found.prepared
+        }.map(\.path)
         guard paths.isEmpty || paths.count == components.count else {
             throw invalid("incomplete migration preparation")
         }
@@ -105,16 +178,17 @@ enum A6FirstBoot {
         d.owner = (0, 0)
         do {
             guard
-                s.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"] as? String
-                    == "14G61",
+                let build = s.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductBuildVersion"]
+                    as? String,
+                SystemEdits.majorVersion(s) == 10,
                 let plan = try PropertyListSerialization.propertyList(from: activationPlan, format: nil)
                     as? [String: Any],
-                plan["Build"] as? String == "14G61",
+                plan["Build"] as? String == build,
                 (plan["Overrides"] as? [String: Any])?["a6vjPkzcRjrsXmniFsm0dg"] as? Bool == true,
                 d.plist(at: cloudPath)?["CloudConfigurationUIComplete"] as? Bool == true,
                 !d.exists("keybags/systembag.kb"), !s.exists(A6Sealing.job), !s.exists(A6Sealing.executable)
             else {
-                throw invalid("requires fresh 14G61 volumes and the existing activation/setup plan")
+                throw invalid("requires fresh iOS 10 volumes and the existing activation/setup plan")
             }
             // Validate every input before changing either disposable volume.
             let originals = try components.map { try s.contents(at: $0.path) }
@@ -143,9 +217,12 @@ enum A6FirstBoot {
             try d.close()
             return try JSONSerialization.data(
                 withJSONObject: [
-                    "schema": 1, "build": "14G61", "mode": "first-normal-boot",
-                    "components": zip(components, originals).map {
-                        ["path": $0.0.path, "inputSHA256": Preparer.sha256($0.1), "outputSHA256": $0.0.preparedSHA256]
+                    "schema": 1, "build": build, "mode": "first-normal-boot",
+                    "components": components.indices.map {
+                        [
+                            "path": components[$0].path, "inputSHA256": Preparer.sha256(originals[$0]),
+                            "outputSHA256": Preparer.sha256(prepared[$0])
+                        ]
                     },
                     "containers": groups
                 ], options: [.prettyPrinted, .sortedKeys])

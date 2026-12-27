@@ -20,7 +20,7 @@ final class DeviceLibrary {
     var instances: [StubInstance] = []
 }
 extension FirmwareCatalog.Entry.Status {
-    static let allCasesForCheck: [Self] = [.available, .experimental, .untested, .comingSoon, .userIPSW]
+    static let allCasesForCheck: [Self] = [.available, .comingSoon, .userIPSW]
 }
 final class EmulatorController { var canQueueInstall = false }
 final class DeviceSession {

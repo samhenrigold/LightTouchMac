@@ -613,7 +613,8 @@ enum FitFixture {
             var owners: [(UInt32, String)] = []
             let report = try await VolumeMount.withMounted(raw, at: dir.appendingPathComponent("mnt")) {
                 m -> [String: Any] in
-                let r = try N72Board(o).bake(MountedVolume(root: m), c, owners: &owners)
+                let r = try N72Board.bake(
+                    MountedVolume(root: m), c, options: o.entry.recipe?.options ?? [:], owners: &owners)
                 #expect(
                     !FileManager.default.fileExists(atPath: m.appendingPathComponent("usr/local/bin/it_agent").path)
                 )

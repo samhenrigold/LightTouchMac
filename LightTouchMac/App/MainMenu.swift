@@ -206,6 +206,7 @@ enum MainMenuBuilder {
         // Emulated hardware only; nil targets route through the active window's responder chain.
         let menu = NSMenu(title: "Device")
         menu.addItem(item("Home Screen", #selector(MainWindowController.deviceHome(_:)), "h", [.shift, .command]))
+        menu.addItem(item("Siri", #selector(MainWindowController.deviceSiri(_:)), "h", [.option, .shift, .command]))
         menu.addItem(item("Lock", #selector(MainWindowController.deviceLock(_:)), "l"))
         menu.addItem(.separator())
         menu.addItem(
@@ -260,6 +261,8 @@ enum MainMenuBuilder {
                 [.shift, .command]
             )
         )
+        // Connect Headset on the iPods whose microphone is one's (MainWindowController.validateMenuItem).
+        input.addItem(item("Use Mac’s Microphone", #selector(MainWindowController.toggleMicrophone(_:))))
         menu.addItem(submenu(input, title: "Input"))
         let network = NSMenu(title: "Network")
         network.addItem(item("Connect to the Internet", #selector(AppDelegate.toggleInternetAccess(_:))))

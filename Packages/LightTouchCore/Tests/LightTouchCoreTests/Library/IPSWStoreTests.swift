@@ -31,6 +31,14 @@ struct IPSWStoreTests {
             let abc = tmp.appendingPathComponent("abc")
             try Data("abc".utf8).write(to: abc)
             #expect(try IPSWStore.sha1(of: abc) == "a9993e364706816aba3e25717850c26c9cd0d89d")
+            // an entry that pins a SHA-256 is checked by one, and installed under it
+            let long = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+            #expect(try IPSWStore.sha1(of: abc, like: long) == long)
+            let download = tmp.appendingPathComponent("download")
+            try Data("abc".utf8).write(to: download)
+            let into = store(tmp).download(long).deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: into, withIntermediateDirectories: true)
+            #expect(try store(tmp).install(download, sha1: long, bytes: 3).lastPathComponent == long + ".ipsw")
             let big = big
             let url = tmp.appendingPathComponent("big")
             try big.write(to: url)

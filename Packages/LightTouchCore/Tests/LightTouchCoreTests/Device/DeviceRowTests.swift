@@ -47,13 +47,12 @@ struct DeviceRowTests {
     ]
 
     /// Jailbreak…: a prepared device while it is stopped where the sandbox patch resolves, as the preparation's
-    /// checkbox allows it (FirmwareJobs.jailbreakWorks: 1.x, iOS 5 on, iOS 4 on the ARMv7 boards; elsewhere Safari
-    /// crashes jailbroken).
+    /// checkbox allows it (FirmwareJobs.jailbreakWorks: 1.x and iOS 4 on; elsewhere Safari crashes jailbroken).
     @Test func jailbreakIsForAStoppedDeviceWhoseSandboxPatchResolves() throws {
         let m68 = try #require(catalog.entries.first { $0.board == "m68ap" })
         #expect(row(iPad5, instance: id).allows(.jailbreak, canDownload: false))
         #expect(row(iPad4, instance: id).allows(.jailbreak, canDownload: false), "4.x on an ARMv7 board")
-        #expect(!row(iPod4, instance: id).allows(.jailbreak, canDownload: false), "4.x on the ARMv6 iPod touch 2G")
+        #expect(row(iPod4, instance: id).allows(.jailbreak, canDownload: false), "4.x on the ARMv6 iPod touch 2G")
         #expect(!row(iPod, instance: id).allows(.jailbreak, canDownload: false), "3.x")
         #expect(row(m68, instance: id).allows(.jailbreak, canDownload: false), "1.x: no Substrate to break Safari")
         #expect(!row(iPad5).allows(.jailbreak, canDownload: true), "not prepared")
@@ -62,10 +61,10 @@ struct DeviceRowTests {
 
     /// Several rows: each command acts on the rows its one-row version allows and says how many; none, dimmed.
     @Test func severalRowsActOnTheRowsEachCommandAllows() throws {
-        // 4 selected: 2 running, 2 prepared and stopped (one of them the iPod touch 2G's iOS 4, which takes no jailbreak yet).
+        // 4 selected: 2 running, 2 prepared and stopped (one of them on iOS 3, which takes no jailbreak yet).
         let rows = [
             row(iPod, instance: UUID(), session: .running), row(iPad, instance: UUID(), session: .running),
-            row(iPad5, instance: UUID()), row(iPod4, instance: UUID())
+            row(iPad5, instance: UUID()), row(iPod, instance: UUID())
         ]
         func batch(_ action: DeviceAction, _ rows: [DeviceRow] = rows) throws -> DeviceBatch<DeviceRow> {
             try #require(DeviceBatch(action, rows) { $0.allows(action, canDownload: true) })
@@ -76,7 +75,7 @@ struct DeviceRowTests {
         #expect(start.title == "Start 2 Devices" && start.isEnabled && start.targets == Array(rows[2...]))
         let jailbreak = try batch(.jailbreak)
         #expect(jailbreak.title == "Jailbreak 1 Device…" && jailbreak.targets == [rows[2]])
-        #expect(jailbreak.skipped == [rows[0], rows[1], rows[3]], "running, and iOS 4")
+        #expect(jailbreak.skipped == [rows[0], rows[1], rows[3]], "running, and iOS 3")
         #expect(try batch(.erase).title == "Erase 4 Devices…")
         // None running: Stop is there, dimmed.
         let none = try batch(.forceStop, Array(rows[2...]))
@@ -135,7 +134,7 @@ struct DeviceRowTests {
         r = row(iPod, instance: id)
         #expect(r.state == .ready && r.isStartable && r.primaryTitle == "Start")
         #expect(allowed(r) == Self.recordCommands)
-        #expect(r.title == "iOS 3.1.3" && !r.isExperimental && r.stateDescription == "Ready")
+        #expect(r.title == "iOS 3.1.3" && r.stateDescription == "Ready")
     }
 
     @Test func notDownloadedDownloadedAndReady() {
@@ -291,17 +290,8 @@ struct DeviceRowTests {
         )
     }
 
-    /// Experimental carries the tag (a status note is the catalog's to add); a developer build's badge is its ordinal.
-    @Test func experimentalAndPrereleaseBadges() {
-        #expect(row(entry("k48ap-8L1")).isExperimental)  // 4.2.1 is available since 09-29; 4.3.5 is still experimental
-        #expect(!row(iPad4).isExperimental)
-        // iPod 4.2.1 downloads and prepares like the iPads.
-        let r = row(iPod4)
-        #expect(r.isExperimental && r.primaryAction == .downloadAndPrepare)
-        #expect(
-            r.badge == nil && r.supportNote == "Experimental" && row(iPad).badge == nil && row(iPad).supportNote == nil,
-            "Experimental is the tooltip's and VoiceOver's, not a capsule in the row"
-        )
+    /// A developer build's badge is its ordinal.
+    @Test func prereleaseBadges() {
         #expect(
             row(entry("k48ap-8C5115c")).badge == "beta 3" && row(entry("k48ap-8C134b")).badge == "GM 2"
                 && row(beta1).badge == "beta 1"
@@ -313,13 +303,12 @@ struct DeviceRowTests {
             "a first beta/GM without a number is 1"
         )
         #expect(row(entry("n72ap-8B117")).badge == nil, "a release has no badge")
-        #expect(row(iPad).note == nil && row(iPod4).note == nil, "tested builds carry no note")
+        #expect(row(iPad).note == nil && row(iPod4).note == nil, "a build carries no note")
     }
 
-    /// Untested builds download and prepare like any other, with an Untested note; coming soon stays shut.
-    @Test func untestedBuildsAreOffered() throws {
-        let e = entry("n45ap-3B48b")  // the only entry still untested after the 10-02 sweep
-        #expect(e.status == .untested && e.source.url?.scheme == "https")
+    /// Every build downloads and prepares; coming soon stays shut.
+    @Test func everyBuildIsOffered() throws {
+        let e = iPod4
         let r = row(e)
         guard case .notDownloaded = r.state else {
             Issue.record("\(r.state)")
@@ -327,7 +316,7 @@ struct DeviceRowTests {
         }
         #expect(!r.isDimmed && r.primaryAction == .downloadAndPrepare && r.primaryTitle == "Download and Prepare")
         #expect(allowed(r, canDownload: true) == ["importIPSW", "downloadAndPrepare"])
-        #expect(r.note == nil && r.supportNote == "Untested" && r.stateDescription.hasPrefix("Not downloaded"))
+        #expect(r.note == nil && r.catalogNote == nil && r.stateDescription.hasPrefix("Not downloaded"))
         #expect(row(e, job: .downloading(fraction: 0.5)).state == .downloading(fraction: 0.5))
         #expect(row(e, instance: id).state == .ready && row(e, instance: id).isStartable)
     }
@@ -354,7 +343,7 @@ struct DeviceRowTests {
         )
         #expect(row(userBeta).accessory == .text("Requires an IPSW"))
         let running = row(beta1, instance: id, session: .running)
-        #expect(running.accessory == .running && running.note == nil, "a running untested build: the dot alone")
+        #expect(running.accessory == .running && running.note == nil, "a running beta: the dot alone")
         #expect(
             DeviceRow(entry: iPad, instanceID: id, session: nil, job: nil, preparedWithoutActivation: true).note
                 == "Prepared without activation"
@@ -364,12 +353,7 @@ struct DeviceRowTests {
     /// The prepare screen: the catalog note is one popover's text, and disk numbers appear only when the volume can't
     /// hold the download and the preparation.
     @Test func catalogNoteAndSpaceShortage() {
-        #expect(
-            row(beta1).catalogNote?.hasPrefix("Experimental. ") == true
-                && row(entry("n45ap-3B48b")).catalogNote?.hasPrefix("Untested") == true
-                && row(iPad).catalogNote == nil
-        )
-        #expect(row(iPod4).catalogNote?.hasPrefix("Experimental.") == true)
+        #expect(row(beta1).catalogNote == beta1.statusNote && beta1.statusNote != nil && row(iPad).catalogNote == nil)
         let needed = 479_001_595 + iPad.estimates.peakBytes
         #expect(needed > 479_001_595 && row(iPad).spaceShortage(available: needed) == nil)
         #expect(row(iPad).spaceShortage(available: needed - 1)?.hasPrefix("Not enough disk space: this needs ") == true)

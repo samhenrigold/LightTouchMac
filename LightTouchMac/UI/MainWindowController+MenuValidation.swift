@@ -1,3 +1,4 @@
+import AVFoundation
 import Cocoa
 import FirmwareSchema
 import HostRuntime
@@ -30,6 +31,7 @@ extension MainWindowController: NSMenuItemValidation {
         state.acceptsInput = emulator.acceptsInput
         state.hasCompass = emulator.hasCompass
         state.hasCellular = emulator.hasCellular
+        state.hasSiri = emulator.profile.hasSiri
         state.compassHeading = emulator.compassHeading
         state.editingText = window?.firstResponder is NSTextView
         state.version = emulator.iosVersion
@@ -173,6 +175,7 @@ extension MainWindowController: NSMenuItemValidation {
         case #selector(deviceHome(_:)), #selector(deviceShake(_:)),
             #selector(deviceVolumeUp(_:)), #selector(deviceVolumeDown(_:)):
             return apply(deviceMenu.validate(.input), to: menuItem)
+        case #selector(deviceSiri(_:)): return apply(deviceMenu.validate(.siri), to: menuItem)
         case #selector(toggleDevicePause(_:)): return apply(deviceMenu.validate(.pause), to: menuItem)
         case #selector(accessibilityMenu(_:)): return apply(deviceMenu.validate(.accessibilityMenu), to: menuItem)
         case #selector(toggleAccessibility(_:)):
@@ -188,6 +191,15 @@ extension MainWindowController: NSMenuItemValidation {
         case #selector(toggleHardwareKeyboard(_:)):
             menuItem.state = emulator.hardwareKeyboardConnected ? .on : .off
             return emulator.profile.canToggleHardwareKeyboard
+        case #selector(toggleMicrophone(_:)):
+            let microphone = emulator.profile.microphone
+            menuItem.title = microphone == .headset ? "Connect Headset with Microphone" : "Use Mac’s Microphone"
+            menuItem.state = microphone != .none && emulator.microphoneEnabled ? .on : .off
+            menuItem.toolTip =
+                [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .audio))
+                ? "Light Touch may not use the microphone. Allow it in System Settings ▸ Privacy & Security ▸ Microphone."
+                : nil
+            return microphone != .none
         case #selector(deviceShutDown(_:)): return emulator.canShutDown
         case #selector(deviceForceStop(_:)): return emulator.canForceStop
         case #selector(deviceReset(_:)): return apply(deviceMenu.validate(.restart), to: menuItem)

@@ -58,6 +58,7 @@
         /// MCInstall service (lockdown-mcinstall, a child process like lockdown-tz), once: an installed
         /// profile is never offered again, and the UI says to tap Install (`.needsTap`).
         public func configure(enabled: Bool) async throws -> WebProxyStatus {
+            await nameAssetServer()
             guard enabled else { return .ready }
             let config = URL(fileURLWithPath: proxyFile)
             let der: Data
@@ -97,6 +98,22 @@
                 throw DeviceToolsError.failed("Couldn’t trust the proxy certificate.")
             }
             return try await services.offerProfile(proxyFile + ".ca.der", report: reportParameters) ? .needsTap : .ready
+        }
+
+        /// The guest asks the helper for its asset catalogs (AssetServer), whatever the proxy's mode: a device prepared
+        /// before preparation wrote this, or one whose settings were reset. mobileassetd reads it as it starts, so one
+        /// that runs already is stopped (launchd starts it again on demand; iOS 9 and 10 have no launchctl, and take it
+        /// at its next start).
+        private func nameAssetServer() async {
+            guard let iosVersion,
+                iosVersion.compare("\(AssetServer.firstMajor)", options: .numeric) != .orderedAscending,
+                await guest.agent.waitAlive(seconds: 15)
+            else { return }
+            do {
+                let server = GuestDefault(AssetServer.domain, AssetServer.key, .string(AssetServer.url))
+                guard try await !guest.writeDefaults([server]).isEmpty else { return }
+                _ = try? await guest.agent.spawn([GuestServices.launchctl, "stop", "com.apple.mobileassetd"])
+            } catch { logEvent("proxy: couldn't name the asset server: \(error.localizedDescription)") }
         }
 
         /// A guest binary out of the package for the catalog's built-in device (the iPod's armv6; ittrust runs on the

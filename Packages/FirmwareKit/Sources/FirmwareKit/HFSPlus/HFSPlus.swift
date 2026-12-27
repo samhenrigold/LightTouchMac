@@ -78,12 +78,13 @@ public final class HFSPlusVolume {
     public let signature: String
     public let blockSize: Int, totalBlocks: Int, freeBlocks: Int, fileCount: Int, folderCount: Int, nextCatalogID: Int
     let fd: Int32
-    let extentsFork: Fork, catalogFork: Fork, attributesFork: Fork
+    let allocationFork: Fork, extentsFork: Fork, catalogFork: Fork, attributesFork: Fork
     private var overflow: [UInt64: [(UInt32, [Extent])]]?
     private var decmpfs: [UInt32: [UInt8]]?
     private var catalogCache: [CatalogRecord]?
 
-    static let rootID: UInt32 = 2, extentsID: UInt32 = 3, catalogID: UInt32 = 4, attributesID: UInt32 = 8
+    static let rootID: UInt32 = 2, extentsID: UInt32 = 3, catalogID: UInt32 = 4, allocationID: UInt32 = 6
+    static let attributesID: UInt32 = 8
     static let compressed: UInt8 = 0x20  // UF_COMPRESSED: the content is in com.apple.decmpfs (+ the resource fork)
     static let privateDirs: Set<String> = ["\0\0\0\0HFS+ Private Data", ".HFS+ Private Directory Data\r"]
 
@@ -108,6 +109,7 @@ public final class HFSPlusVolume {
             close(fd)
             throw FirmwareError(.unsupported, "\(url.lastPathComponent): block size \(blockSize)")
         }
+        allocationFork = try Fork(vh, 112)
         extentsFork = try Fork(vh, 192)
         catalogFork = try Fork(vh, 272)
         attributesFork = try Fork(vh, 352)
@@ -126,6 +128,11 @@ public final class HFSPlusVolume {
             let blockSize = try Int(parsing: &header, storedAsBigEndian: UInt32.self)
             return try blockSize.multipliedThrowingOnOverflow(by: Int(parsing: &header, storedAsBigEndian: UInt32.self))
         }
+    }
+
+    /// Which allocation blocks the volume uses: the allocation file, one bit per block, most significant first.
+    func allocation() throws -> [UInt8] {
+        try read(allocationFork, fileID: Self.allocationID, offset: 0, count: (totalBlocks + 7) / 8)
     }
 
     // MARK: - Raw fork I/O

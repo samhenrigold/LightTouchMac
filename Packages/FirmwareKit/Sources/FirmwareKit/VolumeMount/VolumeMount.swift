@@ -77,7 +77,7 @@ public enum VolumeMount {
         guard fsck.ok else {
             throw FirmwareError(
                 .internal,
-                "fsck_hfs is not happy with \(image.lastPathComponent): \(fsck.output.suffix(600))"
+                "fsck_hfs is not happy with \(image.lastPathComponent): \(fsck.output.prefix(400)) … \(fsck.output.suffix(600))"
             )
         }
         if let journal { try HFSPlusVolume(image, writable: true).restore(journal) }

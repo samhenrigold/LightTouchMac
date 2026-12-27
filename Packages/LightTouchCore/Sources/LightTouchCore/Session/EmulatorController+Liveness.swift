@@ -15,6 +15,7 @@ extension EmulatorController {
             // iPad at 80%, the S5L8920 boards at their PMU's), set before configd reads the gauge.
             control(.battery(level: 100, charging: 0))
             keyboard.applyHardware()
+            options.applyMicrophone()
         }
     }
 

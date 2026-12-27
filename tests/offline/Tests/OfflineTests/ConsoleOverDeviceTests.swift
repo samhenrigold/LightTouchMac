@@ -17,6 +17,25 @@ extension SharedState {
             _ = Display.fixtureMachines
         }
 
+        /// Home is down for as long as the mouse is: held, it opens Siri. Taken off its window held down, it lets go;
+        /// VoiceOver's press is a tap.
+        @Test func homeIsHeldWhileTheMouseIsDown() {
+            let display = DisplayView(frame: NSRect(x: 0, y: 0, width: 400, height: 700), profile: .n94)
+            let e = Display.EmulatorController()
+            display.emulator = e
+            let event = NSEvent()
+            display.homeButton.mouseDown(with: event)
+            #expect(e.log == ["home v"])
+            display.homeButton.mouseUp(with: event)
+            display.homeButton.mouseUp(with: event)
+            #expect(e.log == ["home v", "home ^"])
+            display.homeButton.mouseDown(with: event)
+            display.homeButton.viewWillMove(toWindow: nil)
+            #expect(e.log == ["home v", "home ^", "home v", "home ^"] && e.homeCount == 0)
+            display.homeButton.performClick(nil)
+            #expect(e.homeCount == 1 && e.log.count == 4)
+        }
+
         @Test(arguments: [0, 90]) func homeButtonUnderTheCollapsedBar(_ rotation: Int) async throws {
             try await MainBundle.with([
                 "ipad-frame.png": "LightTouchMac/Assets.xcassets/ipad-frame.imageset/ipad-frame.png"

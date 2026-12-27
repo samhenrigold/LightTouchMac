@@ -78,6 +78,21 @@ public nonisolated enum GuestFaults {
         return Set(listed.filter { !inBase.contains(name($0)) }.compactMap(process(report:))).sorted()
     }
 
+    /// Whether `report` (a JetsamEvent-*.ips, from 9.0) is iOS keeping house: all it ended were idle daemons past their
+    /// own memory limits (languageassetd, 1,281 pages, on every 9.3 device), which launchd starts again when asked. One
+    /// that ended anything in use, or for want of memory, is a fault.
+    public static func isIdleJetsam(_ report: Data) -> Bool {
+        guard let header = report.firstIndex(of: UInt8(ascii: "\n")),
+            let body = try? JSONSerialization.jsonObject(with: report[header...]) as? [String: Any],
+            let processes = body["processes"] as? [[String: Any]]
+        else { return false }
+        let ended = processes.filter { $0["reason"] != nil }
+        return !ended.isEmpty
+            && ended.allSatisfy {
+                $0["reason"] as? String == "per-process-limit" && ($0["states"] as? [String])?.contains("idle") == true
+            }
+    }
+
     /// iOS serves its crash reports over AFC (com.apple.crashreportcopymobile) from 3.0; 1.x and 2.x lockdownd refuse
     /// that service (2.2's says InvalidService) and have CrashReportCopyAgent (com.apple.crashreportcopy), a DeviceLink
     /// protocol, instead, which the services worker speaks for 2.x. 1.x's two boards, the iPhone 2G and iPod touch 1G,

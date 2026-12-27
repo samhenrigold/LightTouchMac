@@ -267,6 +267,10 @@ final class DisplayView: NSView {
 
         homeButton.target = self
         homeButton.action = #selector(homeTapped)
+        homeButton.onPress = { [weak self] down in
+            if down { self?.endLiveText() }
+            self?.emulator?.pressHome(down: down)
+        }
         addSubview(homeButton)
         applyBezel(Self.bezel)
         NotificationCenter.default.addObserver(
@@ -384,6 +388,7 @@ final class DisplayView: NSView {
         )
     }
 
+    /// VoiceOver's press; the mouse holds Home for as long as it is down (HomeButton.onPress).
     @objc private func homeTapped() {
         endLiveText()
         emulator?.pressHome()
@@ -471,6 +476,9 @@ enum TouchPhase {
 /// — drawn directly rather than via a bezel/image since it sits on shell
 /// artwork with a shape (and press state) no stock NSButton style covers.
 final class HomeButton: NSButton {
+    /// The mouse went down on it (true) or let go: held, it opens Siri or Voice Control, as the device's does.
+    var onPress: ((Bool) -> Void)?
+
     init() {
         super.init(frame: .zero)
         title = ""
@@ -482,6 +490,18 @@ final class HomeButton: NSButton {
 
     required init?(coder: NSCoder) { fatalError("not used") }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) { press(true) }
+    override func mouseUp(with event: NSEvent) { press(false) }
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil { press(false) }
+    }
+    private func press(_ down: Bool) {
+        guard isHighlighted != down else { return }
+        isHighlighted = down
+        onPress?(down)
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         NSColor.black.withAlphaComponent(isHighlighted ? 0.5 : 0).setFill()

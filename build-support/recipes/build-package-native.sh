@@ -203,13 +203,13 @@ fi
 # recipe. Built into build/iBoot32Patcher with its LICENSE, our patch and a SOURCE.txt; scripts/vendor ships them.
 fetch_group tools
 LTM_ARCH="$ARCH" bash "$SRC/build-support/recipes/build-iboot32patcher.sh" "$ROOT/src" "$ROOT/build/iBoot32Patcher"
-# AMC audio and incremental H.264 slices use libavcodec/libavutil. Keep the closure native
+# AMC audio, incremental H.264 slices and Siri's Speex use libavcodec/libavutil. Keep the closure native
 # to macOS 14, with no automatically discovered Homebrew codec dependencies.
 (cd ffmpeg-9.0.1 && patch -p1 < "$QEMU/contrib/ffmpeg/h264-chunk-er.patch" && patch -p1 < "$QEMU/contrib/ffmpeg/h264-cavlc-pcm-offset.patch")
 (cd ffmpeg-9.0.1 && ./configure --prefix="$NEUTRAL" ${FFMPEG_CROSS[@]+"${FFMPEG_CROSS[@]}"} \
     --disable-everything --disable-autodetect --disable-programs --disable-doc \
     --disable-avdevice --disable-avformat --disable-avfilter --disable-swscale --disable-swresample \
-    --enable-decoder=aac,mp3,alac,h264 --enable-encoder=aac --enable-shared --disable-static --install-name-dir=@rpath \
+    --enable-decoder=aac,mp3,alac,h264,speex --enable-encoder=aac --enable-shared --disable-static --install-name-dir=@rpath \
     --extra-cflags="$ARCH_FLAG-mmacosx-version-min=14.0" \
     --extra-ldflags="$ARCH_FLAG-mmacosx-version-min=14.0 -Wl,-rpath,@loader_path" \
     && make -j"$JOBS" && make install DESTDIR="$ROOT/stage") && restage
