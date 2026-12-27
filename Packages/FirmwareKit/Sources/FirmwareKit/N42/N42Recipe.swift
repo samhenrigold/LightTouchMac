@@ -22,8 +22,9 @@ final class N42Board: Board {
     let keybagStep = "Creating the data-protection keybag"
     let dataProtection = false
     /// The first normal boot, run here: iOS's data migration (a progress bar under the logo) takes minutes in the
-    /// emulator, past the app's boot budget, so the device's first Start would read as a failed boot. iOS 6 is at its
-    /// Home screen within half a minute of its first boot, and never prints firstBootDone.
+    /// emulator, past the app's boot budget, so the device's first Start would read as a failed boot; on 7 to 9 one to
+    /// two and a half, and on 9.3 iOS's own watchdog could end backboardd, which waits for it (a Home screen that never
+    /// came). iOS 5 and 6 are at their Home screen within half a minute of their first boot.
     let needsSeal: Bool
     let shipped = ["kboot.bin"]
     static let restoreStep = "Restoring the flash"
@@ -64,7 +65,7 @@ final class N42Board: Board {
     }
 
     static func needsSeal(version: String) -> Bool {
-        (version.split(separator: ".").first.flatMap { Int($0) } ?? 0) >= 10
+        (version.split(separator: ".").first.flatMap { Int($0) } ?? 0) >= 7
     }
 
     func check(_ c: Recipe.Context) throws {
@@ -231,7 +232,8 @@ final class N42Board: Board {
         }
     }
 
-    /// What the first boot shows once its migration is done and the Home screen is up (SpringBoard's start).
+    /// What iOS 10's first boot shows once its migration is done and the Home screen is up (SpringBoard's start); before
+    /// it, the guest agent's word is taken.
     static let firstBootDone = "Process SpringBoard ("
 
     /// The first normal boot (needsSeal; the other boards' seal boot): kboot.bin on the restored store until
@@ -266,16 +268,16 @@ final class N42Board: Board {
             serial: serial,
             stop: nil,
             powerdown: (Self.firstBootDone, 30),
+            powerdownAtHome: true,
             timeout: firstBootTimeout,
             work: c.work,
             grants: [.init(c.o.out, .readWrite)],
             log: c.log
         )
-        guard r.exited, text.contains(Self.firstBootDone) else {
+        let home = r.home || text.contains(Self.firstBootDone)
+        guard r.exited, home else {
             throw FirmwareError(
-                .oneshotFailed,
-                "first boot: \(text.contains(Self.firstBootDone) ? "no clean halt" : "no Home screen") after \(Int(r.seconds)) s"
-            )
+                .oneshotFailed, "first boot: \(home ? "no clean halt" : "no Home screen") after \(Int(r.seconds)) s")
         }
     }
 
