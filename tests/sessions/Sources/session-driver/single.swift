@@ -627,7 +627,7 @@ nonisolated enum WiFiProbe {
                 await firstGenMedia(
                     d,
                     iosVersion: version,
-                    guest: asks ? GuestServices(agent: guestAgent) : nil,
+                    guest: GuestServices(agent: guestAgent),  // as the app: 1.x has it too, never alive
                     files: media,
                     generation: generation,
                     hash: s.mediaHash,
