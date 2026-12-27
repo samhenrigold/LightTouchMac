@@ -564,10 +564,18 @@ func single(_ args: SingleCheck) -> Never {
     // A report counts if the base didn't carry it, whatever its age (GuestFaults.crashedProcesses(listed:base:)).
     let listed = listings.filter { !$0.has("error") }
     let baseRead = listed.allSatisfy { $0.has("base") }
+    let copies = work.appendingPathComponent(d)
+    let housekeeping = { (path: String) in
+        (1...3).contains {
+            FileManager.default.contents(
+                atPath: copies.appendingPathComponent("crash-\($0)/\((path as NSString).lastPathComponent)").path
+            ).map(GuestFaults.isIdleJetsam) == true
+        }
+    }
     let crashed = Set(
         listed.flatMap {
             GuestFaults.crashedProcesses(
-                listed: ($0["ages"] as? [String: Double] ?? [:]).keys,
+                listed: ($0["ages"] as? [String: Double] ?? [:]).keys.filter { !housekeeping($0) },
                 base: $0["base"] as? [String] ?? []
             )
         }
