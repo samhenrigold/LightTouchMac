@@ -41,7 +41,8 @@ The diagnostic CLI does not sign. FirmwareKit preserves entitlements and re-sign
 - **iPod 2.x no-record initializer:** recognizes the null-record guard and diagnostic, the state initializer, and its shared state store. Sets the local state to Activated and clears the brick flag. Runs automatically. A fresh 5F138 device reports Activated over paired USB; its home screen is not yet validated.
 - **1.x no-record initializer:** recognizes the `determine_activation_state` context, the guarded
   no-record initializer and its state/brick stores. Reuses the existing `Activated` CFString and clears
-  the brick boolean. Runs automatically. On fresh n45 devices the recipe also initializes Lockdown's
+  the brick boolean; 1.1.2's sets the boolean first and stores the state and the empty record together. Runs
+  automatically. On fresh n45 devices the recipe also initializes Lockdown's
   persistent `-BrickState` to false, the independent first-iTunes-connect state; no USB setup is required.
 
 The instruction decoder is intentionally limited to the operations needed to establish these patterns.

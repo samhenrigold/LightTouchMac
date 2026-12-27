@@ -510,6 +510,35 @@ static bool conditional_initializer(const Image *m, size_t o, uint32_t va, Match
     encode32(out->replacement + 4, load);
     return true;
 }
+/* 1.1.2 (3B48b): the no-record block sets the brick boolean first and stores the state and the record, which is
+ * empty, with one instruction:
+ *     cmp record, #0 ; mov ; bne past ; mov r, #1 ; str r, [sp, #n] ; ldr r, =Unactivated ; stm sp, {r, record} ; b
+ */
+static bool paired_initializer(const Image *m, size_t o, uint32_t va, Match *out) {
+    uint32_t ins = u32(m->bytes + o), value;
+    if (!arm_literal(m, va, ins, &value) || !cfstring(m, value, "Unactivated") || va < m->text_va + 20 ||
+        !text_address(m, va, 12) || !nearby_function(m, va))
+        return false;
+    unsigned state = (ins >> 12) & 15, slot;
+    uint32_t cmp = u32(m->bytes + o - 20), mov = u32(m->bytes + o - 16), guard = u32(m->bytes + o - 12),
+             set = u32(m->bytes + o - 8), pair = u32(m->bytes + o + 4), jump = u32(m->bytes + o + 8), load;
+    unsigned record = (cmp >> 16) & 15, flag = (set >> 12) & 15;
+    if ((cmp & 0xfff0ffff) != 0xe3500000 || (mov & 0xffff0ff0) != 0xe1a00000 || ((mov >> 12) & 15) == record ||
+        (guard & 0xff000000) != 0x1a000000 || va - 4 + (uint32_t)((int32_t)(guard << 8) >> 6) != va + 12 ||
+        (set & 0xffff0fff) != 0xe3a00001 || flag >= 13 || !stack_store(u32(m->bytes + o - 4), flag, &slot) ||
+        slot < 8 || state >= record || record >= 13 || pair != (0xe88d0000 | 1u << state | 1u << record) ||
+        (jump & 0xff000000) != 0xea000000)
+        return false;
+    uint32_t dest = va + 16 + (uint32_t)((int32_t)(jump << 8) >> 6);
+    if (dest <= va + 12 || !bounded_target(va, dest) || !text_address(m, dest, 4) ||
+        !activated_literal(m, va, ins, &load))
+        return false;
+    *out = (Match){.off = o - 8, .va = va - 8, .target = dest, .width = 12, .isa = "arm", .legacy = true};
+    memcpy(out->replacement, m->bytes + o - 8, 12);
+    encode32(out->replacement, 0xe3a00000 | flag << 12);
+    encode32(out->replacement + 8, load);
+    return true;
+}
 /* iOS 4-6's established Hacktiv8 recipe forces the ShouldHactivate answer,
  * rather than changing the device's hardware identity. Recognize both ARMv7
  * instruction schedules, additionally proving the argument is the native
@@ -599,7 +628,8 @@ static Match locate(const Image *m) {
         }
         if (!m->message_va && !(va & 3)) {
             Match legacy = {0};
-            if (legacy_initializer(m, o, va, &legacy) || conditional_initializer(m, o, va, &legacy)) {
+            if (legacy_initializer(m, o, va, &legacy) || conditional_initializer(m, o, va, &legacy) ||
+                paired_initializer(m, o, va, &legacy)) {
                 result = legacy;
                 count++;
             }
