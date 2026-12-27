@@ -317,6 +317,17 @@ nonisolated public enum PreparationChanges {
             landed: "2026-12-27T02:32:11Z",
             boards: ["n94ap", "n42ap", "j1ap", "p101ap"],
             what: "its Siri has no server but Apple's: the preferences that name the helper's aren't there"
+        ),
+        Change(
+            serial: 21,
+            commit: "5dc3f0c0",
+            landed: "2026-12-27T09:09:25Z",
+            boards: ["m68ap"],
+            versions: ["1.1"],
+            what: """
+                its first Home screen says "iPhone is activated", and on 1.1.1 lockdownd locks a modem of the wrong \
+                version (No Service)
+                """
         )
     ]
 }

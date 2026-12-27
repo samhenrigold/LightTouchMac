@@ -74,6 +74,10 @@ struct PreparationChangesTests {
         let siri = Self.stale(try Self.lock("n94ap-13G37", serial: 19))
         #expect(siri.count == 1 && siri.first?.hasPrefix("159f73ff") == true, "\(siri)")
         #expect(Self.stale(try Self.lock("n90ap-11D257", serial: 19)) == [], "the iPhone 4 has no Siri")
+        // 5dc3f0c0 (serial 21): the original iPhone's 1.1 has been activated and on a network before
+        let phone = Self.stale(try Self.lock("m68ap-4A102", serial: 20))
+        #expect(phone.count == 1 && phone.first?.hasPrefix("5dc3f0c0") == true, "\(phone)")
+        #expect(Self.stale(try Self.lock("m68ap-1A543a", serial: 20)) == [], "1.0 says nothing")
     }
 
     /// The 4.1 SpringBoard crash's base: prepared 2026-10-05 08:15, before the seal boots carried the modem.
