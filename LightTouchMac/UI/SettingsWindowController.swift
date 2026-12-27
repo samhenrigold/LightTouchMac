@@ -117,7 +117,6 @@ struct GeneralSettingsView: View {
     @AppStorage(VibrationSound.key) private var vibrationSound = true
     @AppStorage(DisplayRefresh.key) private var refresh120 = false
     @AppStorage(ANGLERenderer.key) private var angle = false
-    @AppStorage(FirmwareJobs.withoutMountingKey) private var withoutMounting = false
     @AppStorage(ClipboardSync.key) private var shareClipboard = true
     @AppStorage(Analytics.key) private var shareReports = true
     @AppStorage(Board.NameStyle.key) private var nameStyle = Board.NameStyle.marketing
@@ -161,13 +160,6 @@ struct GeneralSettingsView: View {
             }
 
             Section {
-                Toggle(isOn: $withoutMounting) {
-                    Text("Prepare new devices without mounting disk images")
-                    Text("Experimental. May be slower, or fail on some versions.")
-                }
-            }
-
-            Section {
                 Toggle("Share anonymous usage and error reports", isOn: $shareReports)
             }
 
@@ -184,7 +176,6 @@ struct GeneralSettingsView: View {
         vibrationSound = true
         refresh120 = false
         angle = false
-        withoutMounting = false
         shareClipboard = true
         shareReports = true
     }

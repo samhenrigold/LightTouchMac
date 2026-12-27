@@ -31,8 +31,7 @@ public nonisolated enum N45Migration {
         guard let step = try pending(device: device, policy: policy, allowRaw: allowRaw) else { return false }
         let session = try await StoppedVolumeEdit.begin(device: device, policy: policy, log: log)
         do {
-            let point = session.image.deletingLastPathComponent().appendingPathComponent("sc-prefs-mount")
-            try await VolumeMount.withVolume(session.image, at: point) { v in
+            try HFSPlusWriter.edit(session.image) { v in
                 _ = try N45Board.seedSystemConfiguration(v)
                 let rootHome = N45Board.rootLibrary + "/Preferences/SystemConfiguration"
                 if N45Board.scPrefs(v) != rootHome { try? v.remove(rootHome) }

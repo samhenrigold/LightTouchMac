@@ -50,8 +50,7 @@ enum Analytics {
             [
                 "devices": "\(instances.count)", "boards": Set(instances.map(\.board)).sorted().joined(separator: " "),
                 "internet": internet.map { $0 ? "always" : "never" } ?? "ask",
-                "shareClipboard": "\(ClipboardSync.enabled)",
-                "withoutMounting": "\(defaults.bool(forKey: FirmwareJobs.withoutMountingKey))"
+                "shareClipboard": "\(ClipboardSync.enabled)"
             ]
         )
     }

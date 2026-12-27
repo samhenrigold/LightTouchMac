@@ -29,9 +29,6 @@ public final class HFSPlusWriter: VolumeFiles {
     /// The owner of new items; nil: this process's uid and gid, as a noowners mount gives them (not the parent
     /// folder's gid).
     public var owner: (uid: UInt32, gid: UInt32)?
-    /// Whether `close()` sets every folder's valence and folder count from its children (recountFolders); false keeps
-    /// the counts the catalog has, adjusted by the edits, so a damaged count is left for fsck_hfs to find.
-    var recountsFolders = true
     private let fd: Int32
     private var vh: [UInt8]
     private(set) var totalBlocks: Int
@@ -98,11 +95,6 @@ public final class HFSPlusWriter: VolumeFiles {
                 throw FirmwareError(.unsupported, "\(url.lastPathComponent): the allocation file is short")
             }
             try checkJournal()
-        } catch var refusal as FirmwareError where refusal.code == .unsupported {
-            // a volume the kernel route may still edit: the app says so (turn the writer off)
-            Darwin.close(fd)
-            refusal.piece = HFSRoute.writerRefusal
-            throw refusal
         } catch {
             Darwin.close(fd)
             throw error
@@ -110,6 +102,20 @@ public final class HFSPlusWriter: VolumeFiles {
     }
 
     deinit { if !closed { Darwin.close(fd) } }
+
+    /// `body` with the files of `image`, everything it writes dated `date` (default: the volume's modify date), then
+    /// written out without what macOS leaves on a volume (the IPSW root filesystems ship a .fseventsd). When `body`
+    /// throws, the catalog is as it was.
+    public static func edit<T>(_ image: URL, date: UInt32? = nil, _ body: (HFSPlusWriter) throws -> T) throws -> T {
+        try Task.checkCancellation()
+        let w = try HFSPlusWriter(image)
+        if let date { w.date = date }
+        let value = try body(w)
+        try Task.checkCancellation()
+        for name in VolumeMount.junk where w.exists(name) { try w.remove(name) }
+        try w.close()
+        return value
+    }
 
     /// What the writer reads of a catalog record at fixed offsets: a key (keyLength, parentID, name length, name)
     /// and a whole folder (88 bytes) or file (248) record, or a thread (type, reserved, parentID, name).
@@ -1068,7 +1074,7 @@ public final class HFSPlusWriter: VolumeFiles {
     }
 
     private func flush() throws {
-        if recountsFolders { try recountFolders() }
+        try recountFolders()
         try store(catalog, forkAt: 272)
         try store(attributes, forkAt: 352)
         try store(extents, forkAt: 192)

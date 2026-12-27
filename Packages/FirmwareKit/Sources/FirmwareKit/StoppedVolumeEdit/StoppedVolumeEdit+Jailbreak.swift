@@ -93,8 +93,7 @@ extension StoppedVolumeEdit {
         let session = try await begin(device: device, policy: policy, log: log)
         do {
             // the session image edited in place, as Preferences1x edits it
-            let point = session.image.deletingLastPathComponent().appendingPathComponent("jailbreak-mount")
-            let jb = try await VolumeMount.withVolume(session.image, at: point) { v in
+            let jb = try HFSPlusWriter.edit(session.image) { v in
                 try SystemEdits.installJailbreak1x(v, installer: installer)
             }
             jb.lines.forEach(log)

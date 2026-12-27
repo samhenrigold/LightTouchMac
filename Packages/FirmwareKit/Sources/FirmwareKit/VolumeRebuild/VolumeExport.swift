@@ -3,7 +3,7 @@
 //   1. clonefile the overlay into <out>/overlay (APFS clone: O(1), the source is only read);
 //   2. rebuild each volume into <out>/<name>.img (VolumeRebuild), then drop the clone;
 //   3. a volume that was not cleanly unmounted gets `fsck_hfs -fy` (staging copy only);
-//   4. mount it read-write, privately (nobrowse), to add .metadata_never_index; unmount + fsck -fn;
+//   4. .metadata_never_index is added, so Spotlight leaves it alone;
 //   5. mount: a read-only attach (DiskImage) with browsing on, so the stock HFS driver serves it in Finder.
 //
 // Base and overlay files are never opened for writing. <out>/export.json records what is attached;
@@ -141,11 +141,9 @@ public enum VolumeExport {
                         throw FirmwareError(.internal, "\(v.name): filesystem repair failed: \(output.suffix(600))")
                     }
                 }
-                let mnt = out.appendingPathComponent(".mnt-\(v.name)")
-                try await VolumeMount.withMounted(v.image, at: mnt) { root in
-                    try DevicePath.write(Data(), root.appendingPathComponent(".metadata_never_index"))
-                }
-                try? fm.removeItem(at: mnt)
+                do { try HFSPlusWriter.edit(v.image) { try $0.put(Data(), at: ".metadata_never_index") } } catch let e
+                    as FirmwareError where e.code == .unsupported
+                { log("\(v.name): Spotlight may index it: \(e)") }  // the image is as it was, and still opens
                 result.append(
                     Exported(
                         volume: v.name,

@@ -88,9 +88,6 @@ import HostRuntime
         get { Set(defaults.stringArray(forKey: "stockEntries") ?? []) }
         set { defaults.set(newValue.sorted(), forKey: "stockEntries") }
     }
-    /// Settings ▸ General ▸ Prepare devices without mounting disk images (experimental; off unless turned on): each
-    /// preparation started with it on edits the volumes in their images (firmwarekit --hfs writer), mounting nothing.
-    public nonisolated static let withoutMountingKey = "ExperimentalPrepareWithoutMounting"
     /// The jailbreak can be chosen on iPhone OS 1.x (afc2 and SpringBoard listing every app: no sandbox, no
     /// Substrate) and where FirmwareKit's SandboxPatch lets Substrate's library into Safari's sandbox: iOS 4
     /// on. On iOS 2 and 3 the patch doesn't resolve yet and Safari crashes at launch on a jailbroken device, so the
@@ -526,8 +523,7 @@ import HostRuntime
             log: logs.appendingPathComponent("Preparing/\(entry.id).log"),
             blob: bundled ? ipsw : nil,
             skipSetup: !bundled && Self.offersSkipSetup(entry) && skipsSetup.contains(entry.id),
-            jailbreak: !bundled && jailbreaks(entry.id),
-            hfs: defaults.bool(forKey: Self.withoutMountingKey) ? .writer : nil
+            jailbreak: !bundled && jailbreaks(entry.id)
         )
         let id = UUID()
         let job = PreparationJob(request, id: id) { [inputs, entryID = entry.id] event in

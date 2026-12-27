@@ -1,5 +1,5 @@
-// MountedVolume: VolumeFiles over a folder on the host: a volume VolumeMount.withMounted mounted (the kernel
-// backend), or a tree copied off one (the /private/var skeleton a data volume is seeded from). Every call goes
+// MountedVolume: VolumeFiles over a folder on the host: a device mounted for a stopped edit, or
+// a tree copied off one (the /private/var skeleton a data volume is seeded from). Every call goes
 // through DevicePath, so no link on the device's volume is followed: files written in place 0666 less the umask
 // (a link or a hard-linked name replaced by a new file), folders 0777 less it.
 

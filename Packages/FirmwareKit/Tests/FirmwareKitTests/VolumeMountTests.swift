@@ -8,56 +8,18 @@ import Testing
         try await VolumeMount.exec("/usr/bin/hdiutil", ["info"]).1.contains(image.resolvingSymlinksInPath().path)
     }
 
-    /// The host's fseventsd writes nothing on a volume mounted for an edit (.fseventsd/no_log, put there before the
-    /// mount): its uuid file and event logs took blocks the kernel then didn't give to what came after them, so where
-    /// a recipe's files and the 1.x root's journal landed varied by host and run. It goes with the junk at the end.
-    @Test func fseventsdWritesNothingOnTheMount() async throws {
-        try await Oracle.withTemp { dir in
-            let fm = FileManager.default
-            // fseventsd passes over mounts in the temporary directory (/var/folders), so these mount outside it
-            let mnt = fm.homeDirectoryForCurrentUser.appendingPathComponent(
-                "Library/Caches/FirmwareKitTests-\(UUID().uuidString)"
-            )
-            defer { TemporaryTrees.remove(mnt) }
-            let logs = { (root: URL) in
-                (try? fm.contentsOfDirectory(atPath: root.appendingPathComponent(".fseventsd").path)) ?? []
-            }
-            // without no_log, fseventsd makes its uuid file within a second or so of the mount
-            let control = dir.appendingPathComponent("control.img")
-            try await VolumeMount.makeHFS(control, size: 64 << 20, journaled: false)
-            let plain = try await VolumeMount.attachHidden(control, at: mnt)
-            var seen: [String] = []
-            for _ in 0..<20 {
-                try await Task.sleep(for: .milliseconds(250))
-                seen = logs(mnt)
-                if !seen.isEmpty { break }
-            }
-            try await VolumeMount.detach(plain.device)
-            try #require(!seen.isEmpty, "fseventsd logged nothing on a plain mount at \(mnt.path)")
-            let img = dir.appendingPathComponent("data.img")
-            try await VolumeMount.makeHFS(img, size: 64 << 20, journaled: false)
-            let logged = try await VolumeMount.withMounted(img, at: mnt) { root in
-                try Data(count: 4096).write(to: root.appendingPathComponent("a"))
-                try await Task.sleep(for: .seconds(2))
-                return logs(root)
-            }
-            #expect(logged == ["no_log"])
-            #expect(try !HFSPlusVolume(img).listing().contains { $0.path.hasPrefix(".fseventsd") })
-        }
-    }
-
     /// A handle left open on the volume: unmount fails, the image is force-detached and the call throws.
     /// iOS 6's data volume: kHFSContentProtectionBit in both volume headers, the rest of the attributes kept.
     @Test func contentProtection() async throws {
         try await Oracle.withTemp { dir in
             let img = dir.appendingPathComponent("data.img")
-            try await VolumeMount.makeHFS(img, size: 32 << 20)
+            try HFSPlusWriter.makeHFS(img, size: 32 << 20)
             let attrs = { (at: Int) throws -> UInt32 in
                 let d = try Data(contentsOf: img)
                 return d[at + 4..<at + 8].reduce(0) { $0 << 8 | UInt32($1) }
             }
             let before = try attrs(1024)
-            let size = try Int(VolumeMount.size(img))
+            let size = try Data(contentsOf: img).count
             try HFSPlusVolume(img, writable: true).setContentProtection()
             #expect(try attrs(1024) == before | 0x4000_0000 && before & 0x4000_0000 == 0)
             #expect(try attrs(size - 1024) & 0x4000_0000 != 0)
@@ -71,7 +33,7 @@ import Testing
     func finderMountIsQuarantined(visible: Bool, readOnly: Bool) async throws {
         try await Oracle.withTemp { dir in
             let img = dir.appendingPathComponent("v.img")
-            try await VolumeMount.makeHFS(
+            try HFSPlusWriter.makeHFS(
                 img,
                 size: 16 << 20,
                 name: "LTM-\(UUID().uuidString.prefix(8))",
@@ -103,7 +65,7 @@ import Testing
     @Test func busyVolumeIsDetached() async throws {
         try await Oracle.withTemp { dir in
             let img = dir.appendingPathComponent("v.img")
-            try await VolumeMount.makeHFS(img, size: 16 << 20)
+            try HFSPlusWriter.makeHFS(img, size: 16 << 20)
             var held: FileHandle?
             await #expect(throws: FirmwareError.self) {
                 try await VolumeMount.withMounted(img, at: dir.appendingPathComponent("mnt")) { root in
@@ -122,7 +84,7 @@ import Testing
         try await Oracle.withTemp { dir in
             let img = dir.appendingPathComponent("v.img")
             let mnt = dir.appendingPathComponent("mnt")
-            try await VolumeMount.makeHFS(img, size: 16 << 20)
+            try HFSPlusWriter.makeHFS(img, size: 16 << 20)
             try await VolumeMount.withMounted(img, at: mnt) { root in
                 for d in ["a/b", "a/c", "d/e"] {
                     try FileManager.default.createDirectory(
@@ -207,8 +169,8 @@ import Testing
         try await Oracle.withTemp { dir in
             let image = dir.appendingPathComponent("cancelled.img")
             let preserved = dir.appendingPathComponent("preserved.img")
-            try await VolumeMount.makeHFS(image, size: 16 << 20)
-            try await VolumeMount.makeHFS(preserved, size: 16 << 20)
+            try HFSPlusWriter.makeHFS(image, size: 16 << 20)
+            try HFSPlusWriter.makeHFS(preserved, size: 16 << 20)
             let retained = try await DiskImage.attach(preserved, readOnly: true)
             do {
                 let gate = AttachGate()
@@ -258,7 +220,7 @@ import Testing
     @Test func cancelledMountedBodyAwaitsUncancelledCleanup() async throws {
         try await Oracle.withTemp { dir in
             let image = dir.appendingPathComponent("cancelled-body.img")
-            try await VolumeMount.makeHFS(image, size: 16 << 20)
+            try HFSPlusWriter.makeHFS(image, size: 16 << 20)
             let gate = AttachGate()
             let operation = Task {
                 try await VolumeMount.withMounted(image, at: dir.appendingPathComponent("mount")) { _ in

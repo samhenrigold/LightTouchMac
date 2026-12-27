@@ -16,9 +16,8 @@ extension StoppedVolumeEdit {
         try requireOneX(device: device, policy: policy)
         let session = try await begin(device: device, policy: policy, log: log)
         do {
-            // edited as Preferences1x edits (the 1.x commit takes no amend), its owners set once it is unmounted
-            let point = session.image.deletingLastPathComponent().appendingPathComponent("package-mount")
-            let done = try await VolumeMount.withVolume(session.image, at: point) { try package.install($0) }
+            // edited as Preferences1x edits (the 1.x commit takes no amend), its owners set after
+            let done = try HFSPlusWriter.edit(session.image) { try package.install($0) }
             done.lines.forEach(log)
             let volume = try HFSPlusVolume(session.image, writable: true)
             for (uid, paths) in done.owners.sorted(by: { $0.key < $1.key }) {
@@ -45,8 +44,7 @@ extension StoppedVolumeEdit {
         try requireOneX(device: device, policy: policy)
         let session = try await begin(device: device, policy: policy, log: log)
         do {
-            let point = session.image.deletingLastPathComponent().appendingPathComponent("package-mount")
-            let done = try await VolumeMount.withVolume(session.image, at: point) {
+            let done = try HFSPlusWriter.edit(session.image) {
                 try Package1x.uninstall(identifier, $0)
             }
             done.lines.forEach(log)
@@ -70,9 +68,8 @@ extension StoppedVolumeEdit {
     ) async throws -> [Package1x.Receipt] {
         try requireOneX(device: device, policy: policy)
         let session = try await begin(device: device, policy: policy, log: log)
-        let point = session.image.deletingLastPathComponent().appendingPathComponent("package-mount")
         do {
-            let installed = try await VolumeMount.withVolume(session.image, at: point) { Package1x.installed($0) }
+            let installed = try HFSPlusWriter.edit(session.image) { Package1x.installed($0) }
             try await discard(device: device, id: session.id, policy: policy)
             return installed
         } catch {

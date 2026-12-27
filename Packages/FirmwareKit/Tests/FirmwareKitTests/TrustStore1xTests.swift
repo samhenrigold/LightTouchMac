@@ -51,8 +51,8 @@ import Testing
             ) == SQLITE_OK
         )
         sqlite3_close(db)
-        try TrustStore1x.addAnchor(Self.certificate, to: store)
-        try TrustStore1x.addAnchor(Self.certificate, to: store)  // idempotent: one row per certificate
+        try TrustStore1x.addAnchor(Self.certificate, to: store, name: "store")
+        try TrustStore1x.addAnchor(Self.certificate, to: store, name: "store")  // idempotent: one row per certificate
 
         #expect(sqlite3_open(store.path, &db) == SQLITE_OK)
         defer { sqlite3_close(db) }

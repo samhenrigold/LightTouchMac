@@ -201,8 +201,8 @@ final class N72Board: Board {
     nonisolated(nonsending) func volumes(_ c: Recipe.Context) async throws {
         let volume = c.work.appendingPathComponent("volume.img")
         self.volume = volume
-        try await UDIF.extractRootfs(dmg: c.decFile("rootfs.dmg"), to: volume)
-        try await VolumeMount.grow(volume, toBytes: blocks * 4096)
+        try UDIF.extractRootfs(dmg: c.decFile("rootfs.dmg"), to: volume)
+        try HFSPlusWriter.grow(volume, toBytes: blocks * 4096)
         let newest: UInt32  // the IPSW's newest file: everything the recipe writes gets dated as of it
         do {
             let v = try HFSPlusVolume(volume)
@@ -218,7 +218,7 @@ final class N72Board: Board {
             newest = try v.newestDate()
         }
         var owners: [(UInt32, String)] = [(0, kcPath)]
-        let report = try await VolumeMount.withVolume(volume, at: c.work.appendingPathComponent("mnt"), date: newest) {
+        let report = try HFSPlusWriter.edit(volume, date: newest) {
             v -> [String: Any] in
             try v.put(Data(Self.fstabRW.utf8), at: SystemEdits.fstab)
             try v.makeDirectory((kcPath as NSString).deletingLastPathComponent)

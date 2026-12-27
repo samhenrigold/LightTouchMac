@@ -18,10 +18,9 @@ struct FirmwareCommandTests {
                 guestTools: url,
                 sibling: (url, url),
                 skipSetup: true,
-                language: "fr-FR",
-                hfs: .writer
+                language: "fr-FR"
             ),
-            FirmwareCommand.UnpackBase(blob: url, out: url, seed: "S", hfs: .writer),
+            FirmwareCommand.UnpackBase(blob: url, out: url, seed: "S"),
             FirmwareCommand.PackBase(base: url, out: url),
             FirmwareCommand.BootAdmit(device: url, recordPolicy: .standalone, allowRaw: true),
             FirmwareCommand.Edit(

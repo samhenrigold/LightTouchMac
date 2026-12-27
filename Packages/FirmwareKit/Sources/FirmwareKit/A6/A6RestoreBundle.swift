@@ -60,34 +60,8 @@ public enum A6RestoreBundle {
             )
         }
         let rd = work.appendingPathComponent("restore-ramdisk.hfs")
-        let paths = try source.paths().sorted {
-            $0.path.split(separator: "/").count < $1.path.split(separator: "/").count
-        }
-        // Compressed restore images can expand beyond their volume size when
-        // materialized. Reserve their actual file bytes plus catalog/helper
-        // space; keep the same preparation path for every supported release.
-        let fileBytes = try paths.reduce(UInt64(0)) { total, item in
-            total + (item.record.kind == .file ? try source.size(item.record) : 0)
-        }
-        let mib = 1 << 20
-        let ramdiskBytes = max(64 << 20, ((Int(fileBytes) + mib - 1) / mib + 32) * mib)
-        try HFSPlusWriter.makeHFS(rd, size: Int64(ramdiskBytes), name: "Restore", journaled: false)
-        let writer = try HFSPlusWriter(rd)
+        let writer = try Preparer.copyRamdisk(source, to: rd, spare: 32 << 20, minimum: 64 << 20)
         do {
-            for item in paths {
-                let p = item.path
-                let r = item.record
-                if p.isEmpty { continue }
-                writer.owner = (r.uid, r.gid)
-                if r.kind == .folder {
-                    try writer.makeDirectory(p, mode: r.mode & 0o7777)
-                } else if r.isSymlink {
-                    try writer.makeSymlink(p, to: String(decoding: source.contents(r), as: UTF8.self))
-                } else {
-                    try writer.put(source.contents(r), at: p, mode: r.mode & 0o7777)
-                }
-            }
-            writer.owner = (0, 0)
             try writer.put(contentsOf: i.initializer, at: "usr/local/bin/restored_external", mode: 0o755)
             if let dataSeed = i.dataSeed { try stageSeed(dataSeed, base: i.seedBaseSystem, into: writer) }
             if let activationPlan = i.activationPlan {

@@ -71,17 +71,17 @@ public enum TrustStore1x {
         return Data(out)
     }
 
-    /// Adds (or replaces) `certificate` as an anchor in the trust store at `store` on the device's volume. SQLite
-    /// edits a host copy (DevicePath.read), written back in place (DevicePath.write), so it opens nothing there.
-    static func addAnchor(_ certificate: Data, to store: URL) throws {
+    /// Adds (or replaces) `certificate` as an anchor in the trust store at `path` on the device's volume. SQLite
+    /// edits a host copy, put back in place, so it opens nothing there.
+    static func addAnchor(_ certificate: Data, _ v: any VolumeFiles) throws {
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent("TrustStore-\(UUID().uuidString)")
-        try DevicePath.read(store).write(to: copy)  // host file
+        try v.contents(at: path).write(to: copy)  // host file
         defer { for suffix in ["", "-journal"] { unlink(copy.path + suffix) } }  // host file
-        try addAnchor(certificate, copy: copy, name: store.path)
-        try DevicePath.write(Data(contentsOf: copy), store)  // host file
+        try addAnchor(certificate, to: copy, name: path)
+        try v.put(contentsOf: copy, at: path, mode: nil)  // host file
     }
 
-    private static func addAnchor(_ certificate: Data, copy: URL, name: String) throws {
+    static func addAnchor(_ certificate: Data, to copy: URL, name: String) throws {
         let subject = try normalizedSubject(certificate)
         var db: OpaquePointer?
         guard sqlite3_open_v2(copy.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else {  // host file
@@ -120,7 +120,7 @@ public enum TrustStore1x {
     /// storage generation (prepared again, another edit) has another key, so the anchor is written again.
     public static let marker = FirmwareWire.trustAnchorFile
 
-    /// Makes `certificate` an anchor in a stopped 1.x device's system volume, through a stopped edit (begin, mount,
+    /// Makes `certificate` an anchor in a stopped 1.x device's system volume, through a stopped edit (begin,
     /// the row, commit: the 1.x FTL is written in place). False when the device already trusts it.
     nonisolated(nonsending) public static func trust(
         device: URL,
@@ -153,16 +153,7 @@ public enum TrustStore1x {
         _ = try normalizedSubject(certificate)  // a certificate this can parse, before any work
         let session = try await StoppedVolumeEdit.begin(device: device, policy: policy, log: log)
         do {
-            let point = session.image.deletingLastPathComponent().appendingPathComponent("trust-anchor-mount")
-            try await VolumeMount.withVolume(session.image, at: point) { v in
-                if let m = v as? MountedVolume { return try addAnchor(certificate, to: m.url(path)) }
-                // the store is a SQLite file: edited as a file on the host, then put back in place
-                let copy = session.image.deletingLastPathComponent().appendingPathComponent("trust-store")
-                defer { try? FileManager.default.removeItem(at: copy) }  // host file
-                try v.contents(at: path).write(to: copy)  // host file
-                try addAnchor(certificate, to: copy)
-                try v.put(contentsOf: copy, at: path, mode: nil)  // host file
-            }
+            try HFSPlusWriter.edit(session.image) { try addAnchor(certificate, $0) }
             log("anchor \(sha1) added to /\(path)")
             try await StoppedVolumeEdit.commit(device: device, id: session.id, policy: policy, log: log)
         } catch {

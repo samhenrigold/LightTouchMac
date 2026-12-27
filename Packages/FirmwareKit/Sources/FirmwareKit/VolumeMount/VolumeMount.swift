@@ -1,35 +1,12 @@
-// VolumeMount: file-level edits of a raw HFS+ image through the stock tools, as an ordinary user (no root).
-// Ports ipad1_rootfs.Mounted / grow_to_partition, build_nand.attach / resize and ipad1_nand.make_hfs_image.
-// The disk-image operations (attach, detach, resize) go through DiskImage; mount/unmount, newfs_hfs and
-// fsck_hfs are run here.
+// VolumeMount: a raw HFS+ image attached and mounted through macOS, for Finder and for what a stopped edit made there
+// needs (mount, unmount, fsck_hfs), as an ordinary user. What FirmwareKit itself writes goes through HFSPlusWriter.
 //
-//   try await VolumeMount.withVolume(image, at: mountPoint) { v in ... }       // VolumeFiles: the mount below, or
-//                                                                        // HFSPlusWriter (--hfs writer)
-//   try await VolumeMount.withMounted(image, at: mountPoint) { root in ... }   // attach + diskutil mount (nobrowse,
-//                                                                        // nosuid, nodev); then junk removed, unmount
-//                                                                        // (retried), fsck_hfs -fn, detach
-//   try await VolumeMount.makeHFS(image, size: bytes, name: "Data")            // sparse, case-sensitive, journaled
-//   try await VolumeMount.grow(image, toBytes: n)                              // resize + alternate header fix
-//
-// The mount is noowners: everything written lands as the host user and chown is refused, so owners are
-// patched offline afterwards with HFSPlusVolume.setOwner. Write files in place (never replace them by
-// rename) so an existing file keeps its catalog record and Apple's owner. A device's volume holds what the device
-// wrote, links included: files on it are read and written through DevicePath, from the root these hand out (its
-// real path), and it is mounted nosuid and nodev.
+// A mount is noowners: chown is refused, so owners are set afterwards with HFSPlusVolume.setOwner. The device wrote
+// what is on it, links included: files are read and written through DevicePath, and it is mounted nosuid and nodev.
 
-import FirmwareSchema
 import Foundation
 
 public enum VolumeMount {
-    /// How volumes are edited: `kernel`, attached and mounted through the stock tools (the default), or `writer`,
-    /// offline through HFSPlusWriter and UDIFReader.
-    public typealias Backend = HFSRoute
-
-    /// FIRMWAREKIT_HFS=writer|kernel, else kernel on macOS and writer elsewhere; create and unpack-base bind their
-    /// --hfs here for the run.
-    @TaskLocal public static var backend: Backend =
-        ProcessInfo.processInfo.environment["FIRMWAREKIT_HFS"].flatMap(Backend.init) ?? .kernel
-
     /// What macOS drops on a mounted volume; removed from its root before unmounting.
     public static let junk = [".fseventsd", ".Spotlight-V100", ".Trashes", ".TemporaryItems", ".DS_Store"]
 
@@ -47,7 +24,6 @@ public enum VolumeMount {
         try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
         let mountPoint = try DevicePath.real(mountPoint)
         let journal = (try? HFSPlusVolume(image).journalSnapshot()) ?? nil
-        try silenceFSEvents(image)
         let dev = try await attach(image)
         let value: T
         do {
@@ -77,51 +53,6 @@ public enum VolumeMount {
         }
         if let journal { try HFSPlusVolume(image, writable: true).restore(journal) }
         return value
-    }
-
-    /// Puts `.fseventsd/no_log` on the unmounted `image` (HFSPlusWriter), so the host's fseventsd logs nothing on it
-    /// once mounted; the junk removal takes it away again. Its uuid file and event logs took a block each on the mount,
-    /// how many and when varying by host and run, and the kernel put everything allocated after them that much further
-    /// on (the 1.x root's journal moved with them). A volume the writer refuses is mounted as it is.
-    static func silenceFSEvents(_ image: URL) throws {
-        let w: HFSPlusWriter
-        do { w = try HFSPlusWriter(image) } catch let refusal as FirmwareError where refusal.code == .unsupported {
-            // shortcut: case-insensitive HFS+ (the restore ramdisks) or a journal to replay mounts with fseventsd on;
-            // none is in a recorded listing, so upgrade if one has to be deterministic
-            return
-        }
-        guard !w.exists(".fseventsd/no_log") else { return }
-        w.recountsFolders = false  // what fsck_hfs finds after the mount is the volume's own
-        try w.makeDirectory(".fseventsd")
-        try w.put(Data(), at: ".fseventsd/no_log")
-        try w.close()
-    }
-
-    /// `body` with the files of `image` through `backend`: kernel, `withMounted` at `mountPoint` (a MountedVolume);
-    /// writer, an HFSPlusWriter dating what it writes `date` (default: the volume's modify date), `junk` removed
-    /// from its root and closed (its B-trees, bitmap and headers written) after `body` returns. When `body` throws,
-    /// the writer's edits are left unwritten in the catalog and the error wins.
-    nonisolated(nonsending) public static func withVolume<T>(
-        _ image: URL,
-        at mountPoint: URL,
-        date: UInt32? = nil,
-        backend: Backend = backend,
-        _ body: (any VolumeFiles) async throws -> T
-    ) async throws -> T {
-        switch backend {
-        case .kernel: return try await withMounted(image, at: mountPoint) { try await body(MountedVolume(root: $0)) }
-        case .writer:
-            try Task.checkCancellation()
-            let w = try HFSPlusWriter(image)
-            if let date { w.date = date }
-            let value = try await body(w)
-            try Task.checkCancellation()
-            // what a mount removes before unmounting, so both backends leave the same volume (the IPSW root
-            // filesystems ship a .fseventsd)
-            for name in junk where w.exists(name) { try w.remove(name) }
-            try w.close()
-            return value
-        }
     }
 
     private static func finish(dev: String, mountPoint: URL, check shouldCheck: Bool) async throws -> (
@@ -287,61 +218,6 @@ public enum VolumeMount {
             counts[id] = n
         }
         return counts
-    }
-
-    /// A bare (no partition map) case-sensitive journaled HFS+ volume in a sparse raw file of `size` bytes
-    /// (rounded down to 4 KiB): newfs_hfs writes only metadata, so a 14.7 GB data volume costs ~40 MB.
-    /// `date`: the writer's dates for the volume and its journal files (newfs_hfs dates them "now", which the recipes
-    /// normalize afterwards).
-    public static func makeHFS(
-        _ image: URL,
-        size: Int64,
-        name: String = "Data",
-        journaled: Bool = true,
-        date: UInt32 = 0
-    ) async throws {
-        if backend == .writer {
-            return try HFSPlusWriter.makeHFS(image, size: size, name: name, journaled: journaled, date: date)
-        }
-        guard FileManager.default.createFile(atPath: image.path, contents: nil),
-            truncate(image.path, off_t(size / 4096 * 4096)) == 0
-        else {
-            throw FirmwareError(.internal, "cannot create \(image.path)")
-        }
-        let dev = try await attach(image)
-        do { try await run("/sbin/newfs_hfs", ["-s"] + (journaled ? ["-J"] : []) + ["-v", name, dev]) } catch {
-            await cleanupDetach(dev)
-            throw error
-        }
-        try await detach(dev)
-    }
-
-    /// Grows the volume in `image` to `bytes` (a multiple of 4096). The resize grows the file and the file
-    /// system, but keeps the file's slack past the volume (the iPad IPSW volumes: one 4 KiB sector), so the file
-    /// system stops that short; pad the file and move the alternate volume header to the new end - 1024, where
-    /// fsck_hfs and the kernel look for it.
-    public static func grow(
-        _ image: URL,
-        toBytes bytes: Int,
-        volumes: Backend = backend,
-        backend: DiskImage.Backend = DiskImage.backend
-    ) async throws {
-        guard try size(image) != bytes else { return }
-        if volumes == .writer { return try HFSPlusWriter.grow(image, toBytes: bytes) }
-        try await DiskImage.resize(image, toBytes: bytes, backend: backend)
-        let old = try size(image)
-        guard old <= bytes else { throw FirmwareError(.internal, "resize overshot \(bytes) bytes (\(old))") }
-        let f = try FileHandle(forUpdating: image)
-        defer { try? f.close() }
-        try f.seek(toOffset: UInt64(old - 1024))
-        let avh = try f.read(upToCount: 512) ?? Data()
-        try f.truncate(atOffset: UInt64(bytes))
-        try f.seek(toOffset: UInt64(bytes - 1024))
-        try f.write(contentsOf: avh)
-    }
-
-    static func size(_ u: URL) throws -> Int {
-        (try FileManager.default.attributesOfItem(atPath: u.path)[.size] as? NSNumber)?.intValue ?? 0
     }
 
     /// Runs a tool; throws with its output on a non-zero exit. Returns its output.

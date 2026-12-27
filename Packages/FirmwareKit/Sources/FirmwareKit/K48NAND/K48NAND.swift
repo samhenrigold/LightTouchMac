@@ -579,17 +579,12 @@ public enum K48NAND {
         return patch
     }
 
-    /// A bare case-sensitive journaled HFS+ volume (like iOS's data partition) in a sparse raw file.
-    nonisolated(nonsending) public static func makeHFSImage(at url: URL, size: Int64) async throws {
-        try await VolumeMount.makeHFS(url, size: size)
-    }
-
     // MARK: - Build
 
     public enum DataVolume: Sendable {
         case none
         case image(URL)
-        /// A fresh HFS+ volume of this many bytes (sparse), made with makeHFSImage.
+        /// A fresh HFS+ volume of this many bytes (sparse), made with HFSPlusWriter.makeHFS.
         case size(Int64)
     }
 
@@ -660,7 +655,7 @@ public enum K48NAND {
             try fm.createDirectory(at: w, withIntermediateDirectories: true)
             let u = w.appendingPathComponent("data.dmg")
             log("creating \(n)-byte HFS+ data volume")
-            try await makeHFSImage(at: u, size: n)
+            try HFSPlusWriter.makeHFS(u, size: n)
             dataPages = try FilePages(u, page: ps)
         }
         if let d = dataPages {

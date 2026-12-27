@@ -131,7 +131,7 @@ struct GuestWrittenInputTests {
             """
         #expect(sqlite3_exec(db, schema, nil, nil, nil) == SQLITE_OK)
         sqlite3_close(db)
-        try TrustStore1x.addAnchor(TrustStore1xTests.certificate, to: store)
+        try TrustStore1x.addAnchor(TrustStore1xTests.certificate, to: store, name: "store")
         #expect(sqlite3_open(store.path, &db) == SQLITE_OK)
         defer { sqlite3_close(db) }
         func count(_ table: String) -> Int32 {
