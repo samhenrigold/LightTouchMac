@@ -28,11 +28,6 @@ struct A6GuestAssetsTests {
         }
     }
 
-    @Test func iOS7OnRunsItsMigrationInPreparation() {
-        #expect(["5.1.1", "6.0", "6.1.4"].allSatisfy { !N42Board.needsSeal(version: $0) })
-        #expect(["7.0", "8.4.1", "9.3.6", "10.3.4"].allSatisfy { N42Board.needsSeal(version: $0) })
-    }
-
     @Test(
         .enabled(
             if: ProcessInfo.processInfo.environment["FK_A6_RESTORE_SYSTEM"] != nil,

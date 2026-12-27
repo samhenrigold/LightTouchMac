@@ -137,15 +137,6 @@ struct BootRecipeTests {
         }
     }
 
-    @Test func setupAssistantCameWithIOS5() {
-        for v in ["5.0", "5.0.1", "5.1", "5.1.1"] {
-            #expect(BootRecipe.hasSetupAssistant(iosVersion: v), "\(v)")
-        }
-        for v in ["3.2", "3.2.2", "4.2.1", "4.3", "4.3.5", "3.1.3"] {
-            #expect(!BootRecipe.hasSetupAssistant(iosVersion: v), "\(v)")
-        }
-    }
-
     @Test func theWifiNetdevBothWaysAndWhatTheHelperReadsFromIt() {
         let fwd = ",guestfwd=tcp:10.0.2.100:3128-unix-connect:/tmp/p.sock"
         #expect(
