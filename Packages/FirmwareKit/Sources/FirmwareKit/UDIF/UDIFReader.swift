@@ -7,12 +7,7 @@
 
 import BinaryParsing
 import Foundation
-
-#if canImport(zlib)
-    import zlib
-#else
-    import CFirmwareZlib
-#endif
+import zlib
 
 enum UDIFReader {
     /// A block table's run: its type, where it goes in the disk and how long it is there, where it is stored and

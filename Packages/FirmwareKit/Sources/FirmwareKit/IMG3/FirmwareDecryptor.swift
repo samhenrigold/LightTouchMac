@@ -130,19 +130,9 @@ public enum FirmwareDecryptor {
                 }
                 return key
             }
-            #if os(Windows)
-                let tmp = dir.appendingPathComponent(".rootfs-\(UUID().uuidString).dmg")
-                defer { try? FileManager.default.removeItem(at: tmp) }
-                try ipsw.extract(os, to: tmp)
-                let fd = open(tmp.path, O_RDONLY)
-                guard fd >= 0 else { throw FirmwareError(.internal, "open \(tmp.path)") }
-                defer { close(fd) }
-                try RootFilesystemImage.extract(from: fd, output: out, key: keyProvider)
-            #else
-                try ipsw.stream(os) { input in
-                    try RootFilesystemImage.extract(from: input.fileDescriptor, output: out, key: keyProvider)
-                }
-            #endif
+            try ipsw.stream(os) { input in
+                try RootFilesystemImage.extract(from: input.fileDescriptor, output: out, key: keyProvider)
+            }
             files.append("rootfs.dmg")
         }
         return Result(plainTail: plainTail, paths: comp, files: files)

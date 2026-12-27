@@ -43,8 +43,6 @@ extension LaunchdCache {
         return padded
     }
 
-    static func isIOS9(_ v: any VolumeFiles) -> Bool { SystemEdits.majorVersion(v) == 9 }
-
     /// iOS 9's launchd uses the embedded metadata, rather than iOS 8's
     /// standalone override. Preserve all headers, instructions and unrelated
     /// metadata. Refresh existing signature slots after the bounded edits.

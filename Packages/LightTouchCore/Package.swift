@@ -25,8 +25,6 @@ let package = Package(
         .package(path: "../DeviceServices"),
         .package(path: "../DeviceRuntime"),
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", exact: "1.0.2"),
-        .package(url: "https://github.com/apple/swift-system.git", exact: "1.8.1"),
-        .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.0.3"),
         .package(url: "https://github.com/apple/swift-binary-parsing.git", exact: "0.0.4")
     ],
     targets: [
@@ -41,10 +39,6 @@ let package = Package(
                 .product(name: "HostServiceClient", package: "DeviceServices"),
                 .product(name: "DeviceRuntime", package: "DeviceRuntime"),
                 .product(name: "Subprocess", package: "swift-subprocess"),
-                .product(
-                    name: "SystemPackage", package: "swift-system",
-                    condition: .when(platforms: [.linux, .windows, .android, .openbsd])),
-                .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "BinaryParsing", package: "swift-binary-parsing")
             ],
             swiftSettings: settings
@@ -54,7 +48,7 @@ let package = Package(
         // The tests stay in the Swift 5 language mode for now (their fixtures share state across threads by design).
         .testTarget(
             name: "LightTouchCoreTests",
-            dependencies: ["LightTouchCore", "TestIsolation", .product(name: "Crypto", package: "swift-crypto")],
+            dependencies: ["LightTouchCore", "TestIsolation"],
             swiftSettings: settings + [.swiftLanguageMode(.v5)]
         )
     ],

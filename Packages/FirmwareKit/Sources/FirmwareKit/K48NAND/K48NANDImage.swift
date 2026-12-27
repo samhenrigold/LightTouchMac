@@ -8,15 +8,8 @@
 // zero-reads-blank included. Overlay pages written after the bitmap's last publication (a helper killed before
 // a stop) are carried as the IOP read them, from the base: migration keeps the guest's view, it doesn't guess.
 
+import Darwin
 import Foundation
-
-#if canImport(Darwin)
-    import Darwin
-#elseif canImport(Glibc)
-    import Glibc
-#elseif canImport(ucrt)
-    import ucrt
-#endif
 
 enum K48NANDImage {
     /// One chip select's file name in a store or overlay.
@@ -70,8 +63,8 @@ enum K48NANDImage {
         func owned(_ page: Int) -> Bool { !dirty.isEmpty && dirty[page / 8] >> (page % 8) & 1 != 0 }
 
         func close() {
-            POSIXFD.close(base)
-            if let overlay, overlay >= 0 { POSIXFD.close(overlay) }
+            Darwin.close(base)
+            if let overlay, overlay >= 0 { Darwin.close(overlay) }
         }
     }
 
@@ -79,13 +72,13 @@ enum K48NANDImage {
     static func open(_ url: URL, size: Int, emptyIsHoles: Bool = false) throws -> Int32 {
         var st = stat()
         if emptyIsHoles, stat(url.path, &st) != 0 || st.st_size == 0 { return -1 }
-        let fd = POSIXFD.open(url.path, O_RDONLY)
+        let fd = Darwin.open(url.path, O_RDONLY)
         guard fd >= 0, fstat(fd, &st) == 0 else {
-            if fd >= 0 { POSIXFD.close(fd) }
+            if fd >= 0 { Darwin.close(fd) }
             throw FirmwareError(.internal, "\(url.path): \(String(cString: strerror(errno)))")
         }
         guard Int(st.st_size) == size else {
-            POSIXFD.close(fd)
+            Darwin.close(fd)
             throw FirmwareError(.unsupported, "\(url.path): NAND file size differs from geometry")
         }
         return fd
@@ -153,11 +146,9 @@ enum K48NANDImage {
             FirmwareError(.internal, "compact \(path): \(String(cString: strerror(errno)))")
         }
         func punch(_ from: Int, _ to: Int) throws {
-            #if os(macOS)
-                var hole = fpunchhole_t(fp_flags: 0, reserved: 0, fp_offset: off_t(from), fp_length: off_t(to - from))
-                guard fcntl(fd, F_PUNCHHOLE, &hole) == 0 else { throw fail() }
-                punched += to - from
-            #endif
+            var hole = fpunchhole_t(fp_flags: 0, reserved: 0, fp_offset: off_t(from), fp_length: off_t(to - from))
+            guard fcntl(fd, F_PUNCHHOLE, &hole) == 0 else { throw fail() }
+            punched += to - from
         }
         guard fsync(fd) == 0 else { throw fail() }  // the fill happens at write-back
         var offset: off_t = 0
@@ -252,11 +243,11 @@ enum K48NANDImage {
             let chip = try Chip(base: base, overlay: nil, index: i, geo: geo)
             defer { chip.close() }
             let path = baseOut.appendingPathComponent(name(i, geo, "pages")).path
-            let fd = POSIXFD.open(path, O_RDWR | O_CREAT | O_EXCL, 0o644)
+            let fd = Darwin.open(path, O_RDWR | O_CREAT | O_EXCL, 0o644)
             guard fd >= 0, ftruncate(fd, off_t(chip.size)) == 0 else {
                 throw FirmwareError(.internal, "\(path): \(String(cString: strerror(errno)))")
             }
-            defer { POSIXFD.close(fd) }
+            defer { Darwin.close(fd) }
             for block in dataBlocks(chip.base, blockBytes: blockBytes).sorted() {
                 try read(chip.base, &buffer, at: block * blockBytes)
                 var out = buffer
@@ -283,9 +274,9 @@ enum K48NANDImage {
             defer { chip.close() }
             guard let source = chip.overlay else { continue }
             let path = liveOut.appendingPathComponent(name(i, geo, "pages")).path
-            let fd = POSIXFD.open(path, O_RDWR)
+            let fd = Darwin.open(path, O_RDWR)
             guard fd >= 0 else { throw FirmwareError(.internal, "\(path): \(String(cString: strerror(errno)))") }
-            defer { POSIXFD.close(fd) }
+            defer { Darwin.close(fd) }
             for page in 0..<geo.pagesPerCE where chip.owned(page) {
                 try read(source, &record, at: page * stride)
                 var out = record
@@ -322,11 +313,11 @@ enum K48NANDImage {
             let chip = try Chip(base: base, overlay: serves ? overlay : nil, index: i, geo: geo)
             defer { chip.close() }
             let newBase = try open(baseOut.appendingPathComponent(name(i, geo, "pages")), size: chip.size)
-            defer { POSIXFD.close(newBase) }
+            defer { Darwin.close(newBase) }
             let newLive = try liveOut.map {
                 try open($0.appendingPathComponent(name(i, geo, "pages")), size: chip.size)
             }
-            defer { if let newLive { POSIXFD.close(newLive) } }
+            defer { if let newLive { Darwin.close(newLive) } }
             var blocks = dataBlocks(chip.base, blockBytes: blockBytes).union(
                 dataBlocks(newBase, blockBytes: blockBytes)
             )

@@ -7,13 +7,10 @@
 // Unrar.swift, extraction only) beside `ipsw`, must weigh bytes and hash to sha1, and only then becomes `ipsw`.
 // Nothing partial is ever left at `ipsw`. The caller deletes the archive.
 
-import Crypto
+import CryptoKit
 import FirmwareSchema
 import Foundation
-
-#if !os(Windows) && canImport(Unrar)
-    import Unrar
-#endif
+import Unrar
 
 public enum RARSource {
     public static func unwrap(
@@ -39,66 +36,62 @@ public enum RARSource {
                 "\(archive.lastPathComponent): SHA-1 \(got), not the archive's \(archiveSHA1)"
             )
         }
-        #if !os(Windows) && canImport(Unrar)
-            let rar: Unrar.Archive
-            let entries: [Unrar.Entry]
-            do {
-                rar = try Unrar.Archive(fileURL: archive)
-                entries = try rar.entries()
-            } catch {
-                throw FirmwareError(.unsupported, "\(archive.lastPathComponent): not a readable RAR archive (\(error))")
-            }
-            // RAR names use the archiver's separator (BetaArchive's are Windows paths: media_ipsw\iPod4,1_….ipsw).
-            guard
-                let entry = entries.first(where: {
-                    $0.fileName.replacingOccurrences(of: "\\", with: "/").hasSuffix(member) && !$0.directory
-                })
-            else {
-                throw FirmwareError(.unsupported, "\(archive.lastPathComponent) has no \(member)")
-            }
-            let partial = ipsw.deletingLastPathComponent().appendingPathComponent(".\(ipsw.lastPathComponent).unrar")
-            try? FileManager.default.removeItem(at: partial)
-            guard FileManager.default.createFile(atPath: partial.path, contents: nil) else {
-                throw FirmwareError(.internal, "cannot create \(partial.path)")
-            }
-            defer { try? FileManager.default.removeItem(at: partial) }
-            let out = try FileHandle(forWritingTo: partial)
-            var hash = Insecure.SHA1()
-            var written: Int64 = 0
-            var failure: Error?
-            do {
-                try rar.extract(entry) { data, p in
-                    guard failure == nil else {
-                        p.cancel()
-                        return
-                    }
-                    do { try out.write(contentsOf: data) } catch {
-                        failure = error
-                        p.cancel()
-                        return
-                    }
-                    hash.update(data: data)
-                    written += Int64(data.count)
-                    progress?(p.fractionCompleted)
+        let rar: Unrar.Archive
+        let entries: [Unrar.Entry]
+        do {
+            rar = try Unrar.Archive(fileURL: archive)
+            entries = try rar.entries()
+        } catch {
+            throw FirmwareError(.unsupported, "\(archive.lastPathComponent): not a readable RAR archive (\(error))")
+        }
+        // RAR names use the archiver's separator (BetaArchive's are Windows paths: media_ipsw\iPod4,1_….ipsw).
+        guard
+            let entry = entries.first(where: {
+                $0.fileName.replacingOccurrences(of: "\\", with: "/").hasSuffix(member) && !$0.directory
+            })
+        else {
+            throw FirmwareError(.unsupported, "\(archive.lastPathComponent) has no \(member)")
+        }
+        let partial = ipsw.deletingLastPathComponent().appendingPathComponent(".\(ipsw.lastPathComponent).unrar")
+        try? FileManager.default.removeItem(at: partial)
+        guard FileManager.default.createFile(atPath: partial.path, contents: nil) else {
+            throw FirmwareError(.internal, "cannot create \(partial.path)")
+        }
+        defer { try? FileManager.default.removeItem(at: partial) }
+        let out = try FileHandle(forWritingTo: partial)
+        var hash = Insecure.SHA1()
+        var written: Int64 = 0
+        var failure: Error?
+        do {
+            try rar.extract(entry) { data, p in
+                guard failure == nil else {
+                    p.cancel()
+                    return
                 }
-            } catch {
-                try? out.close()
-                throw failure ?? FirmwareError(.internal, "extracting \(member): \(error)")
+                do { try out.write(contentsOf: data) } catch {
+                    failure = error
+                    p.cancel()
+                    return
+                }
+                hash.update(data: data)
+                written += Int64(data.count)
+                progress?(p.fractionCompleted)
             }
-            try out.close()
-            if let failure { throw failure }
-            let inner = hash.finalize().hexString
-            guard source.bytes.map({ $0 == written }) ?? true, inner == sha1 else {
-                throw FirmwareError(
-                    .shaMismatch,
-                    "\(member): \(written) bytes, SHA-1 \(inner); the catalog's IPSW is \(source.bytes.map(String.init) ?? "?") bytes, \(sha1)"
-                )
-            }
-            try? FileManager.default.removeItem(at: ipsw)
-            try FileManager.default.moveItem(at: partial, to: ipsw)
-        #else
-            throw FirmwareError(.unsupported, "RAR extraction is not supported on this platform")
-        #endif
+        } catch {
+            try? out.close()
+            throw failure ?? FirmwareError(.internal, "extracting \(member): \(error)")
+        }
+        try out.close()
+        if let failure { throw failure }
+        let inner = hash.finalize().hexString
+        guard source.bytes.map({ $0 == written }) ?? true, inner == sha1 else {
+            throw FirmwareError(
+                .shaMismatch,
+                "\(member): \(written) bytes, SHA-1 \(inner); the catalog's IPSW is \(source.bytes.map(String.init) ?? "?") bytes, \(sha1)"
+            )
+        }
+        try? FileManager.default.removeItem(at: ipsw)
+        try FileManager.default.moveItem(at: partial, to: ipsw)
     }
 
     static func size(_ url: URL) -> Int64 {

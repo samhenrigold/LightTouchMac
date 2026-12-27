@@ -1,13 +1,6 @@
+import Darwin
 import Foundation
 import HostRuntime
-
-#if canImport(Darwin)
-    import Darwin
-#elseif canImport(Glibc)
-    import Glibc
-#elseif canImport(ucrt)
-    import ucrt
-#endif
 
 /// Firmware-facing diagnostics over the shared lock-before-read admission.
 enum OwnedStorageRecord {

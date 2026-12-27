@@ -1,15 +1,8 @@
+import Darwin
 import Foundation
 import HostRuntime
 
-#if canImport(Darwin)
-    import Darwin
-    private let killSignal: Int32 = SIGKILL
-#elseif canImport(Glibc)
-    import Glibc
-    private let killSignal: Int32 = SIGKILL
-#elseif os(Windows)
-    private let killSignal: Int32 = 9
-#endif
+private let killSignal: Int32 = SIGKILL
 
 /// A helper's lifecycle outcome. Labels and display geometry belong to clients.
 public enum DeviceProcessDeath: Equatable {
@@ -47,7 +40,7 @@ public enum DeviceProcessDeath: Equatable {
     /// The GL bridge refused calls again (LinkEvent.glesRefusals).
     public var onGLESRefusals: ((String) -> Void)?
     public var onDeath: ((DeviceProcessDeath) -> Void)?
-    public var onTermination: ((ProcessID, DeviceTermination, Int32?) -> Void)?
+    public var onTermination: ((pid_t, DeviceTermination, Int32?) -> Void)?
     public private(set) var death: DeviceProcessDeath?
     public private(set) var termination: DeviceTermination?
     public private(set) var qemuExitCode: Int32?
@@ -58,7 +51,7 @@ public enum DeviceProcessDeath: Equatable {
     private var startFailure: DeviceLinkError?
     private var stopRequested = false
     private var killRequested = false
-    private var helperPID: ProcessID = 0
+    private var helperPID: pid_t = 0
     private var startRequested = false
     private var preparationTask: Task<Void, Never>?
     private var bootRequested = false

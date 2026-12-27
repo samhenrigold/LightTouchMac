@@ -8,7 +8,7 @@
 // the normal boot (its kernel trusts the staged guest helpers, A6GuestAssets). No NOR. Then its first normal boot, to
 // its Home screen and a clean halt (seal), so a new device's first Start skips iOS's minutes-long data migration.
 
-import Crypto
+import CryptoKit
 import Foundation
 import HostRuntime
 

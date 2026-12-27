@@ -1,23 +1,12 @@
+import CryptoKit
 import Foundation
 
-#if canImport(CryptoKit)
-    import CryptoKit
-#endif
-
 private func sha256Bytes(_ data: Data) -> [UInt8] {
-    #if canImport(CryptoKit)
-        Array(SHA256.hash(data: data))
-    #else
-        PlatformDigest.sha256(data)
-    #endif
+    Array(SHA256.hash(data: data))
 }
 
 private func sha1Bytes(_ data: Data) -> [UInt8] {
-    #if canImport(CryptoKit)
-        Array(Insecure.SHA1.hash(data: data))
-    #else
-        PlatformDigest.sha1(data)
-    #endif
+    Array(Insecure.SHA1.hash(data: data))
 }
 
 /// An iPhone's IMEI and UDID as pure functions of the unit's identity seed, shared by FirmwareKit (which writes them

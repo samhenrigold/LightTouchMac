@@ -1,6 +1,0 @@
-build/
-generated/
-packages/
-State/
-SwiftBridge/.build/
-*.tar.gz

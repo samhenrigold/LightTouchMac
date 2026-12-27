@@ -1,9 +1,6 @@
 import Foundation
 import HostRuntime
-
-#if canImport(OSLog)
-    import OSLog
-#endif
+import OSLog
 
 /// Keep app events alongside device logs without doing file I/O on the caller.
 private nonisolated let appEventLogger = Logger(subsystem: StorageLocations.bundleIdentifier, category: "app")

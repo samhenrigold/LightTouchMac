@@ -19,12 +19,6 @@ extension EmulatorController {
         }
     }
 
-    /// Frames within the last ~2s. Not sufficient alone for "healthy": a
-    /// locked/idle device legitimately stops painting.
-    public var framesRecentlyAdvanced: Bool {
-        Date().timeIntervalSince(lastFrameAdvance) < 2.0
-    }
-
     /// The helper's shared status block, so the status poll announces the flip (withMutation) for observers.
     public var storageFailed: Bool {
         access(keyPath: \.storageFailed)
@@ -32,11 +26,6 @@ extension EmulatorController {
     }
     /// The guest agent, live: 0 absent or not running, 1 alive, 2 stale.
     public var liveAgentStatus: Int { status?.agentStatus ?? 0 }
-
-    public var agentStatusText: String {
-        guard state == .running || state == .paused else { return "Waiting for device" }
-        return agentStatus == 1 ? "Connected" : agentStatus == 2 ? "Not responding" : "Unavailable"
-    }
 
     public func pollStorageFailure() {
         updateVibration(status)

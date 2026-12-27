@@ -17,12 +17,7 @@
 
 import Foundation
 import Subprocess
-
-#if canImport(System)
-    import System
-#else
-    import SystemPackage
-#endif
+import System
 
 public enum DiskImage {
     public enum Backend: String, Sendable { case diskutil, hdiutil }
@@ -229,12 +224,8 @@ public enum DiskImage {
 
     /// Cleanup must distinguish an empty attachment list from a failed query.
     public static func checkedAttachedImages() async throws -> [(image: String, device: String)] {
-        #if os(macOS)
-            let (status, out) = try await exec(["/usr/bin/hdiutil", "info", "-plist"])
-            return try parseAttachments(status: status, output: out)
-        #else
-            return []
-        #endif
+        let (status, out) = try await exec(["/usr/bin/hdiutil", "info", "-plist"])
+        return try parseAttachments(status: status, output: out)
     }
     static func parseAttachments(status: Int32, output out: String) throws -> [(image: String, device: String)] {
         guard status == 0, let start = out.range(of: "<?xml"),
@@ -284,11 +275,7 @@ public enum DiskImage {
         let status: Int32 =
             switch result.terminationStatus {
             case .exited(let code): Int32(truncatingIfNeeded: code)
-            #if os(Windows)
-                default: -1
-            #else
-                case .signaled(let signal): -Int32(truncatingIfNeeded: signal)
-            #endif
+            case .signaled(let signal): -Int32(truncatingIfNeeded: signal)
             }
         return (status, result.standardOutput + result.standardError)
     }

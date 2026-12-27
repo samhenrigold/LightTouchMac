@@ -1,10 +1,7 @@
+import Darwin
 import Foundation
 import HostRuntime
 import Testing
-
-#if canImport(Darwin)
-    import Darwin
-#endif
 
 struct StoppedRecordOwnerTests {
     private func fixture(_ body: (URL, URL, UUID) throws -> Void) throws {

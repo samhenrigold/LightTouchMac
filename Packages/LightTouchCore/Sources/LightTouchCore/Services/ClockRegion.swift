@@ -9,21 +9,17 @@ public nonisolated struct ClockRegion: Equatable, Sendable {
     public var uses24HourClock: Bool
 
     public static var mac: ClockRegion {
-        #if os(macOS)
-            ClockRegion(
-                Locale.autoupdatingCurrent,
-                appleLocale: CFPreferencesCopyAppValue("AppleLocale" as CFString, kCFPreferencesAnyApplication)
-                    as? String,
-                force24Hour: CFPreferencesCopyAppValue(
-                    "AppleICUForce24HourTime" as CFString, kCFPreferencesAnyApplication)
-                    as? Bool,
-                force12Hour: CFPreferencesCopyAppValue(
-                    "AppleICUForce12HourTime" as CFString, kCFPreferencesAnyApplication)
-                    as? Bool
-            )
-        #else
-            ClockRegion(Locale.autoupdatingCurrent)
-        #endif
+        ClockRegion(
+            Locale.autoupdatingCurrent,
+            appleLocale: CFPreferencesCopyAppValue("AppleLocale" as CFString, kCFPreferencesAnyApplication)
+                as? String,
+            force24Hour: CFPreferencesCopyAppValue(
+                "AppleICUForce24HourTime" as CFString, kCFPreferencesAnyApplication)
+                as? Bool,
+            force12Hour: CFPreferencesCopyAppValue(
+                "AppleICUForce12HourTime" as CFString, kCFPreferencesAnyApplication)
+                as? Bool
+        )
     }
 
     public init(locale: String, uses24HourClock: Bool) {

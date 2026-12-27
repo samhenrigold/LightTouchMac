@@ -3,12 +3,7 @@ import Foundation
 import HostRuntime
 import HostServiceWire
 import Subprocess
-
-#if canImport(System)
-    import System
-#else
-    import SystemPackage
-#endif
+import System
 
 /// Narrow host boundary: the GUI requests operations; FirmwareKit owns formats.
 public nonisolated enum FirmwareTool {
@@ -90,12 +85,6 @@ public nonisolated enum FirmwareTool {
     /// `log`: where the worker's stderr is kept (appended, rotated), whether it succeeds or not.
     public static func run(_ command: some FirmwareCommandLine, executable: URL, log: URL? = nil) async throws -> Data {
         var options = PlatformOptions()
-        #if os(Windows)
-            options.windowStyle = .hidden
-            options.preSpawnProcessConfigurator = { flags, _ in
-                flags |= 0x0800_0000  // CREATE_NO_WINDOW
-            }
-        #endif
         let child = try await Subprocess.run(
             .path(FilePath(executable.path)),
             arguments: Arguments(command.arguments),

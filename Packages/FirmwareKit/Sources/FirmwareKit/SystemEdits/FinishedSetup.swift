@@ -13,23 +13,6 @@ import BinaryParsing
 import Foundation
 
 extension SystemEdits {
-    /// The same setup records used for image preparation, exported for native
-    /// guest provisioning. Callers merge them with existing device records;
-    /// live preference domains must be synchronized through CFPreferences.
-    public static func finishedSetupPlists(
-        major: Int, productVersion: String,
-        language: String = "en", locale: String = "en_US", locationServicesEnabled: Bool = false,
-        a6: Bool = false
-    ) throws -> [String: Data] {
-        try Dictionary(
-            uniqueKeysWithValues: finishedSetup(
-                major: major, language: language, locale: locale,
-                productVersion: productVersion, locationServicesEnabled: locationServicesEnabled,
-                a6: a6
-            ).map { path, keys in
-                (path, try PropertyListSerialization.data(fromPropertyList: keys, format: .binary, options: 0))
-            })
-    }
     /// One plist under /private/var and the keys it gets.
     typealias Seed = (path: String, keys: [String: Any])
 
@@ -218,11 +201,7 @@ extension SystemEdits {
     static func deviceLocale(
         tag: String?,
         appleLocale: String? = {
-            #if os(macOS)
-                return CFPreferencesCopyAppValue("AppleLocale" as CFString, kCFPreferencesAnyApplication) as? String
-            #else
-                return nil
-            #endif
+            return CFPreferencesCopyAppValue("AppleLocale" as CFString, kCFPreferencesAnyApplication) as? String
         }()
     ) -> String {
         String(Locale.identifier(.icu, from: tag ?? appleLocale ?? Locale.current.identifier).prefix { $0 != "@" })
@@ -237,13 +216,11 @@ extension SystemEdits {
 
     static func macInternationalPreferences() -> [String: Any] {
         var out: [String: Any] = [:]
-        #if os(macOS)
-            for key in macInternationalPreferenceKeys {
-                if let value = CFPreferencesCopyAppValue(key as CFString, kCFPreferencesAnyApplication) {
-                    out[key] = value
-                }
+        for key in macInternationalPreferenceKeys {
+            if let value = CFPreferencesCopyAppValue(key as CFString, kCFPreferencesAnyApplication) {
+                out[key] = value
             }
-        #endif
+        }
         return out
     }
 

@@ -1,14 +1,9 @@
-import Crypto
+import CryptoKit
 import FirmwareSchema
 import Foundation
 import HostRuntime
 import Subprocess
-
-#if canImport(System)
-    import System
-#else
-    import SystemPackage
-#endif
+import System
 
 // One IPSW → device preparation: runs `firmwarekit create` into
 // State/Preparing/<id>/, reads its JSON Lines, and publishes the result as
@@ -268,14 +263,7 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
     /// The preparer, its JSON Lines read as they come, its stderr into the log.
     private func run(_ arguments: [String], log: FileDescriptor) async {
         var options = PlatformOptions()
-        #if os(Windows)
-            options.windowStyle = .hidden
-            options.preSpawnProcessConfigurator = { flags, _ in
-                flags |= 0x0800_0000  // CREATE_NO_WINDOW
-            }
-        #else
-            options.teardownSequence = [.send(signal: .terminate, allowedDurationToNextStep: .seconds(5))]
-        #endif
+        options.teardownSequence = [.send(signal: .terminate, allowedDurationToNextStep: .seconds(5))]
         let status: Int32
         do {
             let result = try await Subprocess.run(
@@ -291,9 +279,7 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
             status =
                 switch result.terminationStatus {
                 case .exited(let code): Int32(truncatingIfNeeded: code)
-                #if !os(Windows)
-                    case .signaled(let signal): 128 + Int32(truncatingIfNeeded: signal)
-                #endif
+                case .signaled(let signal): 128 + Int32(truncatingIfNeeded: signal)
                 }
         } catch {
             if lock.withLock({ cancelled }) { return finish(.cancelled) }
@@ -365,20 +351,18 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
         let preparing = preparing(state)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: preparing.path)) ?? []
         guard !names.isEmpty else { return }
-        #if !os(Windows)
-            if let preparer {
-                let detach = Process()
-                detach.executableURL = preparer
-                detach.arguments = FirmwareCommand.DetachImages(root: preparing).arguments
-                detach.standardOutput = FileHandle.nullDevice
-                if (try? detach.run()) != nil {
-                    detach.waitUntilExit()
-                    if detach.terminationStatus != 0 {
-                        logEvent("firmware: detach-images exited \(detach.terminationStatus)")
-                    }
+        if let preparer {
+            let detach = Process()
+            detach.executableURL = preparer
+            detach.arguments = FirmwareCommand.DetachImages(root: preparing).arguments
+            detach.standardOutput = FileHandle.nullDevice
+            if (try? detach.run()) != nil {
+                detach.waitUntilExit()
+                if detach.terminationStatus != 0 {
+                    logEvent("firmware: detach-images exited \(detach.terminationStatus)")
                 }
             }
-        #endif
+        }
         for name in names { try? DeviceStateStorage.removeTree(preparing.appendingPathComponent(name)) }
     }
 

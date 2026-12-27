@@ -14,7 +14,7 @@
 //
 // No Cydia or Substrate: Cydia's bootstrap needs 2.0.
 
-import Crypto
+import CryptoKit
 import Foundation
 
 extension SystemEdits {

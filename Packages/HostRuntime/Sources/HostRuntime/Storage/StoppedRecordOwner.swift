@@ -50,17 +50,6 @@ public nonisolated struct StorageRecordPaths: Sendable {
     }
     public static func isAbsolutePath(_ path: String) -> Bool {
         if path.hasPrefix("/") { return true }
-        #if os(Windows)
-            if path.hasPrefix("\\") { return true }
-            let chars = Array(path.utf8)
-            if chars.count >= 3,
-                (chars[0] >= 65 && chars[0] <= 90) || (chars[0] >= 97 && chars[0] <= 122),
-                chars[1] == 58,  // ':'
-                chars[2] == 47 || chars[2] == 92  // '/' or '\'
-            {
-                return true
-            }
-        #endif
         return false
     }
     public static func resolve(_ path: String, relativeRoot: URL) -> URL {

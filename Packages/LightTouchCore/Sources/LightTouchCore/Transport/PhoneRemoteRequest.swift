@@ -3,7 +3,7 @@
 // nothing for anything else. The connection's framer answers with this before NWProtocolWebSocket, its handshake
 // skipped, takes the stream.
 
-import Crypto
+import CryptoKit
 import Foundation
 
 public nonisolated enum PhoneRemoteRequest: Equatable {

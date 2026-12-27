@@ -1,4 +1,4 @@
-import Crypto
+import CryptoKit
 import FirmwareSchema
 import Foundation
 import Testing

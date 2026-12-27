@@ -143,34 +143,6 @@ public struct PreparedDeviceBoot {
         return region
     }
 
-    /// Explicit adapter for pre-library N72 regression fixtures with separate images.
-    /// Prepared device records always use prepare; no firmware policy is inferred here.
-    public static func legacyN72(
-        nand: URL,
-        nor: URL,
-        iBoot: String,
-        gidBlobs: String?,
-        machine: [String: String],
-        overlay: URL,
-        bootrom: String
-    ) throws -> Self {
-        let destination = try writableNOR(base: nor, overlay: overlay)
-        return Self(
-            board: .n72,
-            boot: URL(fileURLWithPath: iBoot.isEmpty ? "nor.bin" : iBoot),
-            nand: nand,
-            nandOverlay: overlay,
-            baseNOR: nor,
-            writableNOR: destination,
-            overlay: overlay,
-            bootrom: bootrom,
-            strategy: iBoot.isEmpty ? "bootrom" : "iboot",
-            gidBlobs: gidBlobs,
-            dieID: nil,
-            machine: machine
-        )
-    }
-
     /// Legacy raw-image fixtures use an exact 1 MiB private NOR copy.
     public static func writableNOR(base: URL, overlay: URL) throws -> URL {
         let fm = FileManager.default

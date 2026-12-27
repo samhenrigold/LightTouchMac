@@ -8,12 +8,7 @@ import Foundation
 import HostRuntime
 import HostServiceWire
 import Subprocess
-
-#if canImport(System)
-    import System
-#else
-    import SystemPackage
-#endif
+import System
 
 extension DeviceServices {
     /// Complete activation acknowledgment and an old iPod's first host connection.
@@ -206,9 +201,7 @@ extension DeviceServices {
                 let status: Int32 =
                     switch child.terminationStatus {
                     case .exited(let code): Int32(truncatingIfNeeded: code)
-                    #if !os(Windows)
-                        case .signaled(let signal): -Int32(truncatingIfNeeded: signal)
-                    #endif
+                    case .signaled(let signal): -Int32(truncatingIfNeeded: signal)
                     }
                 return (status, child.standardOutput, child.standardError)
             }

@@ -1,4 +1,4 @@
-import Crypto
+import CryptoKit
 import Foundation
 import Testing
 
@@ -36,13 +36,7 @@ import Testing
                 let os = try BuildComponents.load(ipsw, board: Oracle.entry(fw.entryID).board)["OS"]!
                 let key = try #require(Data(hex: Oracle.entry(fw.entryID).key(forPath: os).key))
                 dmg = dir.appendingPathComponent("rootfs.dmg")
-                #if os(Windows)
-                    let enc = dir.appendingPathComponent("enc.dmg")
-                    try ipsw.extract(os, to: enc)
-                    try VFDecrypt.decrypt(input: enc, output: dmg!, key: key)
-                #else
-                    try ipsw.stream(os) { try VFDecrypt.decrypt(from: $0.fileDescriptor, output: dmg!, key: key) }
-                #endif
+                try ipsw.stream(os) { try VFDecrypt.decrypt(from: $0.fileDescriptor, output: dmg!, key: key) }
             }
             let raw = dir.appendingPathComponent("rootfs.hfs")
             try await Oracle.time("UDIF convert + APM slice \(fw.entryID)") {

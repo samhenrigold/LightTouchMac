@@ -23,22 +23,12 @@ struct RootFilesystemImageTests {
             let output = dir.appendingPathComponent("out.dmg")
             let bytes = image()
             try bytes.write(to: source)
-            #if os(Windows)
-                let fd = open(source.path, O_RDONLY)
-                try #require(fd >= 0)
-                defer { closeFD(fd) }
-                try RootFilesystemImage.extract(from: fd, output: output) {
-                    Issue.record("a clear UDIF must not request a key")
-                    throw FirmwareError(.keyMissing, "no key")
-                }
-            #else
-                let input = try FileHandle(forReadingFrom: source)
-                defer { try? input.close() }
-                try RootFilesystemImage.extract(from: input.fileDescriptor, output: output) {
-                    Issue.record("a clear UDIF must not request a key")
-                    throw FirmwareError(.keyMissing, "no key")
-                }
-            #endif
+            let input = try FileHandle(forReadingFrom: source)
+            defer { try? input.close() }
+            try RootFilesystemImage.extract(from: input.fileDescriptor, output: output) {
+                Issue.record("a clear UDIF must not request a key")
+                throw FirmwareError(.keyMissing, "no key")
+            }
             #expect(try Data(contentsOf: output) == bytes)
         }
     }
@@ -54,20 +44,11 @@ struct RootFilesystemImageTests {
             let source = dir.appendingPathComponent("bad.dmg")
             let output = dir.appendingPathComponent("out.dmg")
             try bytes.write(to: source)
-            #if os(Windows)
-                let fd = open(source.path, O_RDONLY)
-                try #require(fd >= 0)
-                defer { closeFD(fd) }
-                #expect(throws: FirmwareError.self) {
-                    try RootFilesystemImage.extract(from: fd, output: output) { Data() }
-                }
-            #else
-                let input = try FileHandle(forReadingFrom: source)
-                defer { try? input.close() }
-                #expect(throws: FirmwareError.self) {
-                    try RootFilesystemImage.extract(from: input.fileDescriptor, output: output) { Data() }
-                }
-            #endif
+            let input = try FileHandle(forReadingFrom: source)
+            defer { try? input.close() }
+            #expect(throws: FirmwareError.self) {
+                try RootFilesystemImage.extract(from: input.fileDescriptor, output: output) { Data() }
+            }
             #expect(!FileManager.default.fileExists(atPath: output.path))
         }
     }

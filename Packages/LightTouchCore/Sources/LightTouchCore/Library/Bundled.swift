@@ -43,9 +43,6 @@ public nonisolated enum Bundled {
         bundle.executableURL?.deletingLastPathComponent().path
     }
 
-    /// Dylibs shipped with the app (scripts/vendor sets their @rpath install names).
-    public static let frameworksDirectory = Bundle.main.privateFrameworksPath
-
     /// The device assets (the iPod SecureROMs): LTM_FILES,
     /// then the bundle's Resources/Device, then the dev checkout's qemu-ios-files (LTM_FILES and the checkout: Debug
     /// only).
@@ -73,28 +70,8 @@ public nonisolated enum Bundled {
         let fm = FileManager.default
         let env = ProcessInfo.processInfo.environment
         let home = fm.homeDirectoryForCurrentUser
-        #if os(macOS)
-            let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            let library = fm.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-        #elseif os(Windows)
-            let localAppData =
-                env["LOCALAPPDATA"]
-                .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
-                ?? home.appendingPathComponent("AppData/Local", isDirectory: true)
-            let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? localAppData
-            let library = fm.urls(for: .libraryDirectory, in: .userDomainMask).first ?? localAppData
-        #else
-            let xdgData =
-                env["XDG_DATA_HOME"]
-                .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
-                ?? home.appendingPathComponent(".local/share", isDirectory: true)
-            let xdgState =
-                env["XDG_STATE_HOME"]
-                .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
-                ?? home.appendingPathComponent(".local/state", isDirectory: true)
-            let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? xdgData
-            let library = fm.urls(for: .libraryDirectory, in: .userDomainMask).first ?? xdgState
-        #endif
+        let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let library = fm.urls(for: .libraryDirectory, in: .userDomainMask)[0]
         return try StorageLocations.prepare(
             applicationSupport: appSupport,
             library: library,
@@ -119,22 +96,13 @@ public nonisolated enum Bundled {
     private static let appLock: Result<Int32, any Error> = Result {
         let state = try layout.get().state
         let lockPath = state.appendingPathComponent(".app-lock").path
-        #if os(Windows)
-            var fd: Int32 = -1
-            let rc = _sopen_s(&fd, lockPath, _O_RDWR | _O_CREAT | _O_NOINHERIT, _SH_DENYRW, _S_IREAD | _S_IWRITE)
-            guard rc == 0, fd >= 0 else {
-                throw CocoaError(.fileLocking, userInfo: [NSLocalizedDescriptionKey: appLockMessage + "."])
-            }
-            return fd
-        #else
-            let fd = open(lockPath, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
-            guard fd >= 0 else { throw StorageLocations.posixError() }
-            guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
-                close(fd)
-                throw CocoaError(.fileLocking, userInfo: [NSLocalizedDescriptionKey: appLockMessage + "."])
-            }
-            return fd
-        #endif
+        let fd = open(lockPath, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw StorageLocations.posixError() }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+            close(fd)
+            throw CocoaError(.fileLocking, userInfo: [NSLocalizedDescriptionKey: appLockMessage + "."])
+        }
+        return fd
     }
 
     public static func requireStorage() throws {

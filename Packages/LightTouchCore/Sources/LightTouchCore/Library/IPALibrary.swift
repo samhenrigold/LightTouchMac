@@ -7,17 +7,10 @@
 // nothing references it and Settings ▸ Storage removes it. The collection
 // is the point of this program.
 
-import Crypto
+import CryptoKit
+import Darwin
 import Foundation
 import HostRuntime
-
-#if canImport(Darwin)
-    import Darwin
-#elseif canImport(Glibc)
-    import Glibc
-#elseif os(Windows)
-    import ucrt
-#endif
 
 @MainActor
 public enum IPALibrary {

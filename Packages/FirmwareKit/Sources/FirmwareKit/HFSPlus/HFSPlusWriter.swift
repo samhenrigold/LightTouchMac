@@ -52,17 +52,9 @@ public final class HFSPlusWriter: VolumeFiles {
     /// This process's umask, as a mount applies it to what the process creates. Read once: reading it means
     /// setting it, which is process-wide.
     static let creationMask: UInt16 = {
-        #if canImport(Darwin)
-            let m = Darwin.umask(0o022)
-            Darwin.umask(m)
-            return UInt16(m)
-        #elseif canImport(Glibc)
-            let m = Glibc.umask(0o022)
-            Glibc.umask(m)
-            return UInt16(m)
-        #else
-            return 0o022
-        #endif
+        let m = Darwin.umask(0o022)
+        Darwin.umask(m)
+        return UInt16(m)
     }()
 
     public init(_ url: URL) throws {
@@ -108,16 +100,16 @@ public final class HFSPlusWriter: VolumeFiles {
             try checkJournal()
         } catch var refusal as FirmwareError where refusal.code == .unsupported {
             // a volume the kernel route may still edit: the app says so (turn the writer off)
-            POSIXFD.close(fd)
+            Darwin.close(fd)
             refusal.piece = HFSRoute.writerRefusal
             throw refusal
         } catch {
-            POSIXFD.close(fd)
+            Darwin.close(fd)
             throw error
         }
     }
 
-    deinit { if !closed { POSIXFD.close(fd) } }
+    deinit { if !closed { Darwin.close(fd) } }
 
     /// What the writer reads of a catalog record at fixed offsets: a key (keyLength, parentID, name length, name)
     /// and a whole folder (88 bytes) or file (248) record, or a thread (type, reserved, parentID, name).
@@ -154,7 +146,7 @@ public final class HFSPlusWriter: VolumeFiles {
         guard !closed else { return }
         try flush()
         closed = true
-        POSIXFD.close(fd)
+        Darwin.close(fd)
     }
 
     // MARK: - Reading

@@ -1,12 +1,7 @@
 // The byte readers and writers FirmwareKit's formats share: integers at offsets of an image, hex, zlib's CRC-32.
 import BinaryParsing
 import Foundation
-
-#if canImport(zlib)
-    import zlib
-#else
-    import CFirmwareZlib
-#endif
+import zlib
 
 /// The integer at offset `o` of `b`, read through ParserSpan: one past the end throws (FirmwareError's
 /// unsupported) where a subscript would trap. What these read comes from firmware files and guest storage.

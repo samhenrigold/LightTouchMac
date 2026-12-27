@@ -96,26 +96,22 @@ extension EmulatorController {
         return app
     }
     public func applyWebProxy(since applied: Int?, generation: Int) async throws -> Int? {
-        #if os(macOS)
-            try await proxy.apply(
-                since: applied,
-                isCurrent: { generation == self.bootGeneration },
-                setUp: { enabled in
-                    try await WebProxySetup(
-                        services: self.services,
-                        guest: self.guest,
-                        proxyDirectory: self.proxyDirectory,
-                        stoppedTrust: self.trustsStopped
-                            ? (self.instance.paths.directory, self.instance.storage.key) : nil,
-                        iosVersion: self.iosVersion,
-                        reportParameters: self.analyticsParameters
-                    )
-                    .configure(enabled: enabled)
-                }
-            )
-        #else
-            return applied
-        #endif
+        try await proxy.apply(
+            since: applied,
+            isCurrent: { generation == self.bootGeneration },
+            setUp: { enabled in
+                try await WebProxySetup(
+                    services: self.services,
+                    guest: self.guest,
+                    proxyDirectory: self.proxyDirectory,
+                    stoppedTrust: self.trustsStopped
+                        ? (self.instance.paths.directory, self.instance.storage.key) : nil,
+                    iosVersion: self.iosVersion,
+                    reportParameters: self.analyticsParameters
+                )
+                .configure(enabled: enabled)
+            }
+        )
     }
     public func setupFinished(generation: Int) { timeZone.schedule(generation: generation) }
     public func applyTweaks(generation: Int) async throws {
@@ -123,24 +119,22 @@ extension EmulatorController {
         if let services = try? services { await tweaks.mountDeveloperImage(services: services) }
     }
 
-    #if os(macOS)
-        /// Guest audio for a recording (ScreenMovieWriter). Its clock is the
-        /// dylib's: monotonic seconds since the capture started.
-        public func startAudioCapture() async throws -> GuestAudioCapture {
-            guard let link, !isDead else { throw CaptureError.failed("The device is not ready to record audio.") }
-            let origin = ProcessInfo.processInfo.systemUptime
-            let capture = GuestAudioCapture(
-                clock: { ProcessInfo.processInfo.systemUptime - origin },
-                stop: { generation in link.send(.audioStop(generation: generation)) }
-            )
-            audioSink = { [weak capture] event in capture?.receive(event) }
-            guard case .audio(let generation) = try await link.request(.audioStart) else {
-                throw CaptureError.failed("The device is not ready to record audio.")
-            }
-            capture.begin(generation: generation)
-            return capture
+    /// Guest audio for a recording (ScreenMovieWriter). Its clock is the
+    /// dylib's: monotonic seconds since the capture started.
+    public func startAudioCapture() async throws -> GuestAudioCapture {
+        guard let link, !isDead else { throw CaptureError.failed("The device is not ready to record audio.") }
+        let origin = ProcessInfo.processInfo.systemUptime
+        let capture = GuestAudioCapture(
+            clock: { ProcessInfo.processInfo.systemUptime - origin },
+            stop: { generation in link.send(.audioStop(generation: generation)) }
+        )
+        audioSink = { [weak capture] event in capture?.receive(event) }
+        guard case .audio(let generation) = try await link.request(.audioStart) else {
+            throw CaptureError.failed("The device is not ready to record audio.")
         }
-    #endif
+        capture.begin(generation: generation)
+        return capture
+    }
 
     // MARK: - Device storage paths
 

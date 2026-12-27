@@ -55,9 +55,6 @@ public enum AboutCredits {
         Project("iBoot32Patcher", "https://github.com/LukeZGD/iBoot32Patcher", "GPL-3.0", "iBoot32Patcher"),
         Project("Unrar.swift", "https://github.com/mtgto/Unrar.swift", "MIT", "swift/Unrar.swift"),
         Project("UnRAR", "https://www.rarlab.com/rar_add.htm", "UnRAR license", "swift/Unrar.swift"),
-        Project("ZIPFoundation", "https://github.com/weichsel/ZIPFoundation", "MIT", "swift/ZIPFoundation"),
-        Project("Swift Crypto", "https://github.com/apple/swift-crypto", "Apache-2.0", "swift/swift-crypto"),
-        Project("SwiftASN1", "https://github.com/apple/swift-asn1", "Apache-2.0", "swift/swift-asn1"),
         Project(
             "Swift Argument Parser",
             "https://github.com/apple/swift-argument-parser",

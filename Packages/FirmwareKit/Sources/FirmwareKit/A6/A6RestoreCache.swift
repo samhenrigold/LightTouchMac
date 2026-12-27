@@ -1,8 +1,5 @@
+import CoreFoundation
 import Foundation
-
-#if canImport(Darwin)
-    import CoreFoundation
-#endif
 
 /// The restore variant lacks the full system's capability-query support.
 /// Admit a temporary source-built worker which runs with the matching System
@@ -18,11 +15,7 @@ public enum A6RestoreCache {
             let overrides = p["Overrides"] as? [String: Any], !overrides.isEmpty,
             overrides.count <= 32,
             overrides.values.allSatisfy({
-                #if canImport(Darwin)
-                    ($0 as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } ?? false
-                #else
-                    $0 is Bool
-                #endif
+                ($0 as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } ?? false
             })
         else {
             throw invalid("unqualified build or invalid plan")
@@ -85,12 +78,8 @@ public enum A6RestoreCache {
                 let entitlements = try? PropertyListSerialization.propertyList(
                     from: bytes.subdata(in: (offset + 8)..<(offset + size)), format: nil) as? [String: Any]
             else { return false }
-            #if canImport(Darwin)
-                guard let allowed = entitlements["get-task-allow"] as? NSNumber else { return false }
-                return CFGetTypeID(allowed) == CFBooleanGetTypeID() && allowed.boolValue
-            #else
-                return (entitlements["get-task-allow"] as? Bool) == true
-            #endif
+            guard let allowed = entitlements["get-task-allow"] as? NSNumber else { return false }
+            return CFGetTypeID(allowed) == CFBooleanGetTypeID() && allowed.boolValue
         }
         return false
     }

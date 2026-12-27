@@ -9,7 +9,7 @@
 // `unzip -p` without a temporary copy of the encrypted image.
 
 import BinaryParsing
-import Crypto
+import CryptoKit
 import Foundation
 
 public enum VFDecrypt {

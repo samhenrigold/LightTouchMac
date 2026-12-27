@@ -12,10 +12,6 @@
 import FirmwareSchema
 import Foundation
 
-#if canImport(FoundationNetworking)
-    import FoundationNetworking
-#endif
-
 public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     public enum Event: Sendable, Equatable {
         case progress(Double)
@@ -49,11 +45,7 @@ public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDe
     /// sha1 checked.
     /// Events arrive on a private serial queue.
     public static func defaultConfiguration() -> URLSessionConfiguration {
-        #if os(macOS)
-            .background(withIdentifier: identifier)
-        #else
-            .default
-        #endif
+        .background(withIdentifier: identifier)
     }
 
     public init(
@@ -242,11 +234,9 @@ public nonisolated final class FirmwareDownloads: NSObject, URLSessionDownloadDe
         if nsError.domain == NSURLErrorDomain, Self.unreachable.contains(nsError.code), next(after: task, sha1: sha1) {
             return
         }
-        #if os(macOS)
-            if let data = nsError.userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
-                saveResumeData(data, sha1: sha1)
-            }
-        #endif
+        if let data = nsError.userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
+            saveResumeData(data, sha1: sha1)
+        }
         onEvent(sha1, .failed(.failed("The download stopped: \(error.localizedDescription)")))
     }
 }

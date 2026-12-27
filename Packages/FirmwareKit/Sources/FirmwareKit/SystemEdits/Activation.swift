@@ -1,6 +1,6 @@
 import BinaryParsing
 import CActivation
-import Crypto
+import CryptoKit
 import Foundation
 
 public struct ActivationFailure: Error, CustomStringConvertible, Sendable {
