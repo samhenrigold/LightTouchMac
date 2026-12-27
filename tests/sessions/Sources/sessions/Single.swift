@@ -78,6 +78,7 @@ func single(_ args: SingleCheck) -> Never {
     }
     if args.skipSetup { single["skipSetup"] = true }
     if args.jailbreak { single["jailbreak"] = true }
+    if base.board == "n72ap" && base.major == 3 { single["firstLaunch"] = "com.apple.mobileipod-AudioPlayer" }
     if args.network { single["network"] = true }
     if let panel = args.panel { single["panel"] = panel }
     if args.angle { single["angle"] = true }
@@ -350,6 +351,15 @@ func single(_ args: SingleCheck) -> Never {
             events.find("home", ["device": d]).count == boots && activation.count == boots
                 && (d != "ipod" || ids.count == boots),
             "\(d): both boots reached Home, activation and identity"
+        )
+    }
+    for e in events.find("firstLaunch", ["device": d]) {
+        let (app, fronts) = (e.string("app") ?? "", e["fronts"] as? [String] ?? [])
+        r.check(
+            fronts.last == app,
+            "\(d): \(app) is still in front 10 s after its first launch"
+                + (e.string("error").map { ": \($0)" } ?? "")
+                + (fronts.last == app ? "" : " (\(fronts.joined(separator: ", ")))")
         )
     }
     if args.jailbreak {

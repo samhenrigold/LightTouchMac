@@ -59,6 +59,9 @@ struct SingleConfig: Decodable {
     func prefersHostPowerGesture(build: String?) -> Bool {
         hostPowerGesture ?? (board == "ipod" && build == "5F138")
     }
+    /// A stock app's display ID, launched once through the guest agent before the install: it must still be in front
+    /// 10 s later (`firstLaunch`).
+    var firstLaunch: String?
     /// After installation, launch through the app's guest agent where available. An unfitted helper set falls
     /// back to Home-screen reorder and a tap; screenshots alone do not prove the requested foreground identity.
     var launch: Bool?
@@ -1167,6 +1170,7 @@ nonisolated enum WiFiProbe {
             await substrate(d)
         }
     }
+    if let id = s.firstLaunch { await firstLaunch(d, id) }
     if let paths = s.packages1x { await packages1x(d, paths) }
     if let paths = s.packages1xGone { await packages1x(d, paths, gone: true) }
     if s.install != false {
@@ -1793,6 +1797,25 @@ nonisolated enum CydiaSources {
         event["launchError"] = "no guest agent"
     }
     emit("cydia", event)
+    d.process.link.send(.button(0, down: true))
+    try? await Task.sleep(for: .milliseconds(150))
+    d.process.link.send(.button(0, down: false))
+    try? await Task.sleep(for: .seconds(3))
+}
+
+/// A stock app's first launch on a fresh base (SingleConfig.firstLaunch): what is in front each second for 10 s, then
+/// Home. The iPod touch 2G's Music on 3.1 to 3.1.3 left after 4.6 s when it had to make its library (issue 141).
+@MainActor func firstLaunch(_ d: Device, _ id: String) async {
+    var event: [String: Any] = ["device": d.name, "app": id]
+    let agent = GuestAgent(link: d.process.link, cache: GuestAgentCache())
+    do { try await agent.launch(id) } catch { event["error"] = "\(error)" }
+    var fronts: [String] = []
+    for _ in 0..<10 {
+        try? await Task.sleep(for: .seconds(1))
+        fronts.append((try? await agent.frontmost())?.bundleID ?? "")
+    }
+    event["fronts"] = fronts
+    emit("firstLaunch", event)
     d.process.link.send(.button(0, down: true))
     try? await Task.sleep(for: .milliseconds(150))
     d.process.link.send(.button(0, down: false))
