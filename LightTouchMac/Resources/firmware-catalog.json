@@ -832,7 +832,7 @@
   "version": "5.1",
   "build": "9B176",
   "released": "2012-03-05",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -1492,7 +1492,7 @@
   "version": "6.1.3",
   "build": "10B329",
   "released": "2013-03-13",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -2353,7 +2353,7 @@
   "version": "7.1.2",
   "build": "11D257",
   "released": "2014-06-30",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -4608,7 +4608,7 @@
   "version": "8.4.1",
   "build": "12H321",
   "released": "2015-08-13",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -7721,7 +7721,7 @@
   "released": "2016-04-06",
   "prerelease": "beta",
   "prerelease_number": 1,
-  "status": "untested",
+  "status": "experimental",
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/058-42805-20160406-1F104928-FB54-11E5-AAB7-2FF1016A2A1A/iPad3,1_9.3.2_13F51a_Restore.ipsw",
@@ -8893,7 +8893,7 @@
   "version": "9.3.5",
   "build": "13G36",
   "released": "2016-08-25",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -8998,7 +8998,7 @@
   "version": "6.0",
   "build": "10A407",
   "released": "2012-11-02",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -9438,7 +9438,7 @@
   "version": "6.1.3",
   "build": "10B329",
   "released": "2013-03-13",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -10299,7 +10299,7 @@
   "version": "7.1.2",
   "build": "11D257",
   "released": "2014-06-30",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -12664,7 +12664,7 @@
   "version": "8.4.1",
   "build": "12H321",
   "released": "2015-08-13",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -15129,7 +15129,7 @@
   "released": "2016-03-07",
   "prerelease": "beta",
   "prerelease_number": 6,
-  "status": "untested",
+  "status": "experimental",
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-52639-20160307-8293FB5A-E229-11E5-8F63-7C557F075B18/iPad3,4_9.3_13E5231a_Restore.ipsw",
@@ -16839,7 +16839,7 @@
   "version": "9.3.5",
   "build": "13G36",
   "released": "2016-08-25",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -17175,7 +17175,7 @@
   "released": "2016-08-26",
   "prerelease": "beta",
   "prerelease_number": 8,
-  "status": "untested",
+  "status": "experimental",
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0seeds/031-74259-20160826-13AE2406-692C-11E6-83DF-C65534D2D062/iPad_32bit_10.0_14A5346a_Restore.ipsw",
@@ -17359,7 +17359,7 @@
   "released": "2016-10-31",
   "prerelease": "beta",
   "prerelease_number": 1,
-  "status": "untested",
+  "status": "experimental",
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2seed/031-88334-20161031-FE9BD924-9D19-11E6-A2FF-763D7FA31755/iPad_32bit_10.2_14C5062e_Restore.ipsw",
@@ -18003,7 +18003,7 @@
   "version": "10.3.3",
   "build": "14G60",
   "released": "2017-07-19",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -28320,7 +28320,7 @@
   "version": "5.0",
   "build": "9A334",
   "released": "2011-10-12",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -28645,7 +28645,7 @@
   "version": "5.1.1",
   "build": "9B206",
   "released": "2012-05-07",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -28755,7 +28755,7 @@
   "version": "6.0",
   "build": "10A403",
   "released": "2012-09-19",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -30182,7 +30182,7 @@
   "version": "7.1.2",
   "build": "11D257",
   "released": "2014-06-30",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -30289,7 +30289,7 @@
   "released": "2014-06-02",
   "prerelease": "beta",
   "prerelease_number": 1,
-  "status": "untested",
+  "status": "experimental",
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -30837,7 +30837,7 @@
   "version": "8.0",
   "build": "12A365",
   "released": "2014-09-17",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -32334,7 +32334,7 @@
   "released": "2015-05-11",
   "prerelease": "beta",
   "prerelease_number": 3,
-  "status": "untested",
+  "status": "experimental",
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -32547,7 +32547,7 @@
   "version": "8.4.1",
   "build": "12H321",
   "released": "2015-08-13",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -34065,7 +34065,7 @@
   "released": "2015-10-12",
   "prerelease": "beta",
   "prerelease_number": 5,
-  "status": "untested",
+  "status": "experimental",
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.1/031-39007-20151020-4c01e386-701e-11e5-ae5e-3b8352d92a8c/iphone4,1_9.1_13b137_restore.ipsw",
@@ -36948,7 +36948,7 @@
   "version": "9.3.6",
   "build": "13G37",
   "released": "2019-07-22",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -37289,7 +37289,7 @@
   "version": "6.0.2",
   "build": "10A551",
   "released": "2012-12-13",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -37619,7 +37619,7 @@
   "version": "6.1.3",
   "build": "10B329",
   "released": "2013-03-13",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -38606,7 +38606,7 @@
   "version": "7.1.2",
   "build": "11D257",
   "released": "2014-06-30",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -39704,7 +39704,7 @@
   "released": "2014-10-07",
   "prerelease": "beta",
   "prerelease_number": 2,
-  "status": "untested",
+  "status": "experimental",
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -39812,7 +39812,7 @@
   "version": "8.1",
   "build": "12B411",
   "released": "2014-10-20",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -40987,7 +40987,7 @@
   "version": "8.4.1",
   "build": "12H321",
   "released": "2015-08-13",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -41094,7 +41094,7 @@
   "released": "2015-06-08",
   "prerelease": "beta",
   "prerelease_number": 1,
-  "status": "untested",
+  "status": "experimental",
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -42741,7 +42741,7 @@
   "version": "9.2",
   "build": "13C75",
   "released": "2015-12-08",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -45422,7 +45422,7 @@
   "released": "2016-06-13",
   "prerelease": "beta",
   "prerelease_number": 1,
-  "status": "untested",
+  "status": "experimental",
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is on archive.org (third party).",
   "source": {
    "kind": "ipsw",
@@ -45670,7 +45670,7 @@
   "version": "10.0.1",
   "build": "14A403",
   "released": "2016-09-13",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
@@ -45733,7 +45733,7 @@
   "released": "2016-10-04",
   "prerelease": "beta",
   "prerelease_number": 2,
-  "status": "untested",
+  "status": "experimental",
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.1seed/031-81862-20161004-5C5F4416-897D-11E6-B0EB-2EDCFDAA783A/iPhone_4.0_32bit_10.1_14B67_Restore.ipsw",
@@ -46190,7 +46190,7 @@
   "released": "2017-03-16",
   "prerelease": "beta",
   "prerelease_number": 7,
-  "status": "untested",
+  "status": "experimental",
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/091-03030-20170316-0DE94E4A-0992-11E7-9824-EE7EFF9FED6C/iPhone_4.0_32bit_10.3_14E5277a_Restore.ipsw",
@@ -46479,7 +46479,7 @@
   "version": "10.3.3",
   "build": "14G60",
   "released": "2017-07-19",
-  "status": "untested",
+  "status": "experimental",
   "media": [],
   "source": {
    "kind": "ipsw",
