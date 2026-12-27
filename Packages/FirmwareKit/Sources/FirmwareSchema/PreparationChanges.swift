@@ -323,7 +323,7 @@ nonisolated public enum PreparationChanges {
             commit: "5dc3f0c0",
             landed: "2026-12-27T09:09:25Z",
             boards: ["m68ap"],
-            versions: ["1.1"],
+            versions: ["1"],
             what: """
                 its first Home screen says "iPhone is activated", and on 1.1.1 lockdownd locks a modem of the wrong \
                 version (No Service)
