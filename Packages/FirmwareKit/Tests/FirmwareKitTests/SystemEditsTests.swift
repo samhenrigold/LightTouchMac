@@ -167,6 +167,17 @@ enum K48Oracle {
         }
     }
 
+    /// A guest that updates over the air (iOS 5 on) asks the helper for its catalogs from its first boot, so it never
+    /// finds Apple's update; an earlier one has no such daemon and is left alone.
+    @Test(arguments: [4, 5, 6, 7, 8, 9, 10]) func theHelperServesTheAssetCatalogs(major: Int) throws {
+        let skeleton = FileManager.default.temporaryDirectory.appendingPathComponent("ltm-ota-\(UUID().uuidString)")
+        defer { TemporaryTrees.remove(skeleton) }
+        try SystemEdits.seedData(skeleton, SystemEdits.Options(), productMajor: major, dataArk: nil) { _ in }
+        #expect(
+            MountedVolume(root: skeleton).plist(at: "mobile/Library/Preferences/com.apple.MobileAsset.plist")
+                == (major < 5 ? nil : ["MobileAssetServerURL": "http://10.0.2.100:3128/assets"]))
+    }
+
     /// Siri speaks the device's language where its iOS and the Mac's recognizer do.
     @Test func siriSpeaksTheDevicesLanguage() {
         func pick(_ language: String?, _ locale: String?, _ major: Int = 6) -> String {

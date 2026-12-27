@@ -157,6 +157,34 @@ import Testing
         }
     }
 
+    /// A device prepared before AssetServer existed would be offered Apple's updates: whatever its proxy's mode, a guest
+    /// that updates over the air (iOS 5 on) is told the helper's server, its running daemon with it, once.
+    @Test(arguments: ["4.3.5", "5.0", "10.3.4"]) func aGuestThatUpdatesOverTheAirAsksTheHelper(version: String)
+        async throws
+    {
+        try await withScratchDirectory { directory in
+            let link = FakeGuestLink()
+            let setup = WebProxySetup(
+                services: DeviceServices(clientSocket: directory.appendingPathComponent("mux.sock").path),
+                guest: GuestServices(agent: GuestAgent(link: link, cache: GuestAgentCache())),
+                proxyDirectory: directory,
+                iosVersion: version
+            )
+            for _ in 0..<2 { #expect(try await setup.configure(enabled: false) == .ready) }
+
+            let path = "/var/mobile/Library/Preferences/com.apple.MobileAsset.plist"
+            let written = try link.lock.withLock { link.files[path] }.map {
+                try PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: String]
+            }
+            let updates = version != "4.3.5"
+            #expect(written == (updates ? ["MobileAssetServerURL": "http://10.0.2.100:3128/assets"] : nil))
+            #expect(
+                link.lock.withLock { link.spawns }
+                    == (updates ? [["/bin/launchctl", "stop", "com.apple.mobileassetd"]] : [])
+            )
+        }
+    }
+
     @Test func stoppedTrustAnchorFailureDoesNotBlockBootAndStillPropagatesCancellation() async throws {
         let reported = LockedBox<[(String, [String: String])]>([])
         let previousSink = AppReports.sink

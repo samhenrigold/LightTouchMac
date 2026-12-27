@@ -4,6 +4,7 @@
 // rewrites between URLSession's view of a response and the guest's.
 
 import Foundation
+import HostRuntime
 
 enum WebProxyAdapters {
     // MARK: - Retired services
@@ -15,6 +16,22 @@ enum WebProxyAdapters {
         if name.hasSuffix(".") { name.removeLast() }
         return ["api.openfeint.com", "gdata.youtube.com"].contains(name)
     }
+
+    // MARK: - Asset catalogs
+
+    /// Where a request to this proxy as mobileassetd's server goes: Apple's catalog, except that Software Update's is
+    /// the HomePod's. Apple signs that one too (mobileassetd refuses a catalog that isn't) and it names no iPhone, iPad
+    /// or iPod, so the guest finds itself up to date. nil for any other request.
+    static func assetCatalog(target: String) -> String? {
+        // An absolute URL where the guest's own proxy setting is this proxy.
+        let path = target.hasPrefix(AssetServer.origin) ? String(target.dropFirst(AssetServer.origin.count)) : target
+        guard path.hasPrefix("/assets/") else { return nil }
+        return "https://mesu.apple.com"
+            + path.replacingOccurrences(of: "/assets" + softwareUpdate, with: "/assets/audio" + softwareUpdate)
+    }
+
+    /// In the path of Software Update's catalog and of the updates it names.
+    static let softwareUpdate = "/com_apple_MobileAsset_SoftwareUpdate/"
 
     // MARK: - Response rewrites
 

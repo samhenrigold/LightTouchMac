@@ -23,7 +23,8 @@
 //          (a 128 MiB per-device URLCache beside CONFIG).
 // off      Pass-through while the guest switches its proxy off: CONNECT is a raw
 //          tunnel (the origin's own certificate), HTTP forwarded.
-// The location answer (origin-form /clls/wloc) is served in every mode.
+// Served in every mode, to a guest that asks this address itself: the location answer (/clls/wloc) and the asset
+// catalogs (/assets/, AssetServer). No mode lets a guest fetch a software update.
 
 import DeviceRuntime
 import Foundation
@@ -289,10 +290,15 @@ final class WebProxy: @unchecked Sendable {
                 return
             }
             // iOS 3.2's locationd, pointed straight at the proxy's address, sends an origin-form request;
-            // it is answered in every mode (location is not browsing, and the guest's preference is baked).
-            let localLocation = tunnel == nil && target == "/clls/wloc"
+            // it is answered in every mode (location is not browsing, and the guest's preference is baked). So is
+            // mobileassetd's, whose server is this proxy (AssetServer).
+            let local =
+                tunnel != nil
+                ? nil
+                : target == "/clls/wloc"
+                    ? "http://iphone-services.apple.com/clls/wloc" : WebProxyAdapters.assetCatalog(target: target)
             var url = target
-            if case .archive = mode, !localLocation, method != "GET", method != "HEAD" {
+            if case .archive = mode, local == nil, method != "GET", method != "HEAD" {
                 throw Reply(405, "Archive browsing supports HTTP GET and HEAD")
             }
             if let tunnel {
@@ -300,12 +306,16 @@ final class WebProxy: @unchecked Sendable {
                 url = "https://\(tunnel)\(target)"
             }
             guard method.allSatisfy({ $0.isASCII && $0.isUppercase }) else { throw Reply(400, "Invalid method") }
-            if localLocation { url = "http://iphone-services.apple.com/clls/wloc" }
-            guard tunnel != nil || url.hasPrefix("http://") else {
+            if let local { url = local }
+            guard tunnel != nil || local != nil || url.hasPrefix("http://") else {
                 throw Reply(400, "An absolute HTTP URL is required")
             }
             guard let components = URLComponents(string: url), let host = components.host, components.url != nil else {
                 throw Reply(400, "Invalid URL")
+            }
+            // An update's own download, begun before its catalog was the HomePod's, or that catalog asked of Apple.
+            if local == nil, components.path.contains(WebProxyAdapters.softwareUpdate) {
+                throw Reply(410, "Software updates are off")
             }
             #if DEBUG
                 if let fixture = Self.fixture(config, url: components) {
@@ -317,8 +327,8 @@ final class WebProxy: @unchecked Sendable {
                 throw Reply(410, "This online service has been retired")
             }
             // URLSession goes past its proxy to a loopback or link-local literal, so those are refused here.
-            if !localLocation { try screen(host) }
-            if case .archive(let date) = mode, !localLocation {
+            if local == nil { try screen(host) }
+            if case .archive(let date) = mode, local == nil {
                 guard components.user == nil, components.password == nil else {
                     throw Reply(400, "Archive URLs cannot contain credentials")
                 }
@@ -350,7 +360,7 @@ final class WebProxy: @unchecked Sendable {
                 guard !part.isEmpty else { throw Reply(400, "Incomplete body") }
                 body += part
             }
-            if localLocation || mode == .direct,
+            if local != nil || mode == .direct,
                 let (status, answer) = WebProxyAdapters.location(
                     target: url,
                     method: method,
