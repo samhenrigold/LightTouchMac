@@ -49,6 +49,56 @@ public enum LZSS {
         return Data(out)
     }
 
+    /// `src` as a stream `decompress` reads: greedy, the longest of the last 32 places its next three bytes were in the
+    /// window. A kernelcache comes out about Apple's size, which an iBoot's load area is made for.
+    static func compress(_ src: [UInt8]) -> [UInt8] {
+        var out: [UInt8] = []
+        out.reserveCapacity(src.count / 2)
+        var head = [Int32](repeating: -1, count: 1 << 15)  // the newest place of each hash
+        var chain = [Int32](repeating: -1, count: 4096)  // and the one before each place, by its window slot
+        func hash(_ i: Int) -> Int {
+            (Int(src[i]) << 7 ^ Int(src[i + 1]) << 4 ^ Int(src[i + 2])) & 0x7FFF
+        }
+        var i = 0
+        while i < src.count {
+            let flagsAt = out.count
+            var flags: UInt8 = 0
+            out.append(0)
+            for bit in 0..<8 where i < src.count {
+                var length = 0
+                var from = 0
+                if i + 2 < src.count {
+                    var at = Int(head[hash(i)])
+                    var tries = 32
+                    while at >= 0, i - at <= 4096 - 18, tries > 0, length < 18 {
+                        var n = 0
+                        while n < 18, i + n < src.count, src[at + n] == src[i + n] { n += 1 }
+                        if n > length { (length, from) = (n, at) }
+                        at = Int(chain[at & 0xFFF])
+                        tries -= 1
+                    }
+                }
+                if length < 3 {
+                    length = 1
+                    flags |= 1 << bit
+                    out.append(src[i])
+                } else {
+                    let slot = (4096 - 18 + from) & 0xFFF
+                    out.append(UInt8(slot & 0xFF))
+                    out.append(UInt8(slot >> 4 & 0xF0 | (length - 3)))
+                }
+                for k in i..<i + length where k + 2 < src.count {
+                    let h = hash(k)
+                    chain[k & 0xFFF] = head[h]
+                    head[h] = Int32(k)
+                }
+                i += length
+            }
+            out[flagsAt] = flags
+        }
+        return out
+    }
+
     /// A complzss payload (decrypted kernelcache): header "complzss", adler32, ulen, clen (big-endian); data at 0x180.
     public static func complzss(_ payload: Data) throws -> Data {
         let (adler, ulen, clen) = try parsing(payload.prefix(0x180), "complzss header") { s in

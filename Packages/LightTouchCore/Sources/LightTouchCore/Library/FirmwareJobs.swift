@@ -96,12 +96,12 @@ import HostRuntime
     /// preparation started with it on edits the volumes in their images (firmwarekit --hfs writer), mounting nothing.
     public nonisolated static let withoutMountingKey = "ExperimentalPrepareWithoutMounting"
     /// The jailbreak can be chosen on iPhone OS 1.x (afc2 and SpringBoard listing every app: no sandbox, no
-    /// Substrate) and where FirmwareKit's SandboxPatch lets Substrate's library into Safari's sandbox: iOS 5 on, and
-    /// iOS 4 on the ARMv7 boards. Elsewhere (iOS 2 and 3, the ARMv6 iPod touch 2G's iOS 4) the patch doesn't resolve
-    /// yet and Safari crashes at launch on a jailbroken device, so the checkbox is off and disabled.
+    /// Substrate) and where FirmwareKit's SandboxPatch lets Substrate's library into Safari's sandbox: iOS 4
+    /// on. On iOS 2 and 3 the patch doesn't resolve yet and Safari crashes at launch on a jailbroken device, so the
+    /// checkbox is off and disabled.
     public nonisolated static func jailbreakWorks(_ entry: FirmwareCatalog.Entry) -> Bool {
         let major = Int(entry.version.split(separator: ".").first ?? "") ?? 0
-        return major == 1 || major >= 5 || (major == 4 && Board(rawValue: entry.board)?.arch == "armv7")
+        return major == 1 || major >= 4
     }
     /// The preparation screen's Jailbreak checkbox for an entry.
     public func jailbreaks(_ id: String) -> Bool {

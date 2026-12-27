@@ -191,11 +191,12 @@
 
         /// iPhone OS 2.x ships `DBVersion = 4` in Checkpoint.xml, which makes MusicLibrary's ReadDulcimerDB require
         /// FairPlay's hash72 / iTunesDB.p7b signature; lowering DBVersion to 2 tells ReadDulcimerDB to accept the
-        /// binary iTunesDB we write (matching 1.x). Idempotent and persisted on `/`.
+        /// binary iTunesDB we write (matching 1.x). Idempotent and persisted on `/`. 1.1.x says 3, takes the database
+        /// as it is and has no agent to ask, so an absent agent counts only from 4 on.
         private func ensureLegacyDatabaseVersion() async throws {
             guard let agent = guest?.agent,
                 let raw = try? await services.lockdownValue("DBVersion", domain: "com.apple.mobile.iTunes"),
-                let version = Int(raw), version > 2,
+                let version = Int(raw), version > 3 || (version == 3 && agent.isAlive),
                 let data = try await agent.get(Self.checkpointPath, limit: 1 << 20),
                 var plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
             else { return }

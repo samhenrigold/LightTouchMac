@@ -141,6 +141,7 @@ final class N72Board: Board {
         kcMember = kc
         // the machine boots every n72 device with the AMFI pair (qemu-ios ipod_touch_2g.c; N72Keybag.bootArgs)
         let kernel = try Data(contentsOf: c.decFile("kernelcache.mach"), options: .alwaysMapped)
+        if c.cydia != nil { try c.fit.check(FitCheck.sandboxPatch(kernel), required: false) }
         try FitCheck.checkBootArgs(
             c.fit,
             kernel: kernel,
@@ -215,7 +216,18 @@ final class N72Board: Board {
             v -> [String: Any] in
             try v.put(Data(Self.fstabRW.utf8), at: SystemEdits.fstab)
             try v.makeDirectory((kcPath as NSString).deletingLastPathComponent)
-            try v.put(member: kcMember, of: c.ipsw, at: kcPath)
+            if c.cydia != nil,
+                let patched = try SandboxPatch.jailbrokenKernelcache(c, member: kcMember, raw: c.ipsw.read(kcMember))
+            {
+                // iBoot checks the kernelcache's signature, which the patch broke: its own copy no longer does, as K48's
+                let iboot = try K48IBoot.patchIBoot(
+                    Data(contentsOf: c.decFile("iBoot.bin")), patcher: K48IBoot.patcher(helper: helper), bootArgs: nil,
+                    log: c.log)
+                try iboot.write(to: c.file("iBoot.bin"))
+                try v.put(patched, at: kcPath)
+            } else {
+                try v.put(member: kcMember, of: c.ipsw, at: kcPath)
+            }
             return try bake(v, c, owners: &owners)
         }
         c.activation = report["activation"] as? Activation.Result
