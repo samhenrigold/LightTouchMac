@@ -45,4 +45,20 @@ struct LZSSTests {
         // row 1 <- logo x 0 (white)
         #expect(Array(rows[4096 + x0 * 4..<4096 + x0 * 4 + 4]) == [0xFF, 0xFF, 0xFF, 0xFF])
     }
+
+    /// What `compress` writes, `decompress` reads: text that repeats, a run (a match over itself), noise, the shortest
+    /// inputs, and repeats farther back than the window.
+    @Test func compressRoundTrips() {
+        var noise: UInt32 = 1
+        let random = (0..<9000).map { _ -> UInt8 in
+            noise = noise &* 1_664_525 &+ 1_013_904_223
+            return UInt8(noise >> 24)
+        }
+        let text = [UInt8](String(repeating: "the kernelcache, the kernel, the cache; ", count: 400).utf8)
+        for bytes in [[], [7], [7, 7], text, [UInt8](repeating: 0, count: 5000), random, random + random, text + random]
+        {
+            #expect([UInt8](LZSS.decompress(LZSS.compress(bytes))) == bytes, "\(bytes.count) bytes")
+        }
+        #expect(LZSS.compress(text).count < text.count / 6)
+    }
 }

@@ -371,6 +371,10 @@ func single(_ args: SingleCheck) -> Never {
             cydia.bool("onHome"),
             "\(d): Cydia on the Home screen" + (cydia.string("homeError").map { ": \($0)" } ?? "")
         )
+        if base.major >= 4 {  // where the jailbreak is offered (FirmwareJobs.jailbreakWorks)
+            let safari = cydia.string("safari") ?? ""
+            r.check(safari == "com.apple.mobilesafari", "\(d): Safari opens on a jailbroken device (\(safari))")
+        }
         let fronts = (1...3).map { cydia.string("frontmost\($0)") ?? "" }
         r.check(
             fronts.allSatisfy { $0 == "com.saurik.Cydia" },

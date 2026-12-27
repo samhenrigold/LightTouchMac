@@ -9,7 +9,8 @@
 // sb_evaluate is located by byte pattern, not a fixed offset: the Seatbelt kext's "bad opcode" string (the profile
 // interpreter's bad-opcode report, inside sb_evaluate) is found, its reference in the kext text walked for (both
 // the 4.x/5.x absolute literal-pool form and the 6.x/7.x PC-relative ldr/add form), and the function it sits in is
-// taken as the Thumb push{..,lr} prologue nearest before it, which becomes the allow in `patch`.
+// taken as the Thumb push{..,lr} prologue nearest before it, which becomes the allow in `patch`. The ARMv6 kernels'
+// kext is ARM code, not Thumb: the same function, found and patched the same way in it (`locateARM`).
 
 import BinaryParsing
 import Foundation
@@ -24,6 +25,10 @@ public enum SandboxPatch {
         [0x00, 0x21, 0x01, 0x60, switchBit, 0x21, 0x01, 0x71, 0x70, 0x47]
     }
     static let patchSize = 10
+    /// `patch` in ARM code: mov r1, #0; str r1, [r0]; mov r1, #switchBit; strb r1, [r0, #4]; bx lr.
+    static func patchARM(switchBit: UInt8) -> [UInt8] {
+        [0xE3A0_1000, 0xE580_1000, 0xE3A0_1000 | UInt32(switchBit), 0xE5C0_1004, 0xE12F_FF1E].flatMap(le)
+    }
 
     /// The execve hook's report when a sandboxed process may not switch to the exec'd program's own profile. BTServer
     /// runs BlueTool that way, so without the flag this message's test wants, BTServer was killed at every start of a
@@ -50,6 +55,11 @@ public enum SandboxPatch {
         /// The action flag the execve hook tests before a sandboxed process may switch profiles on exec; nil on a
         /// kernel where that test isn't found, which still gets the allow, without the switch.
         public let switchBit: UInt8?
+        /// The function is ARM code (ARMv6), not Thumb.
+        public var isARM = false
+        var patch: [UInt8] {
+            isARM ? SandboxPatch.patchARM(switchBit: switchBit ?? 0) : SandboxPatch.patch(switchBit: switchBit ?? 0)
+        }
     }
 
     public enum Error: Swift.Error, CustomStringConvertible {
@@ -128,7 +138,10 @@ public enum SandboxPatch {
             }
             pos += len
         }
-        guard let x = refs.min() else { throw Error.noReference }
+        guard let x = refs.min() else {
+            return try locateARM(
+                img, text: taddr..<(taddr &+ tsize), offset: toff, saddr: saddr, switchAddress: switchAddress)
+        }
         guard let entry = prologues.filter({ $0 <= x }).max() else { throw Error.noPrologue }
         guard let eo = img.addrToOff(entry), eo + patchSize <= kernel.count else { throw Error.noPrologue }
         let orig = Array(kernel[eo..<eo + 4])
@@ -143,14 +156,45 @@ public enum SandboxPatch {
         )
     }
 
+    /// `locate` in ARM code: `ldr rT, [pc, #imm]` of the strings' literals (conditional ones too), `push {.., lr}`
+    /// prologues, and `tst rN, #bit` for the flag.
+    private static func locateARM(
+        _ img: Image, text: Range<UInt32>, offset: Int, saddr: UInt32, switchAddress: UInt32?
+    ) throws -> Found {
+        var refs: [UInt32] = []
+        var switchRefs: [UInt32] = []
+        var prologues: [UInt32] = []
+        var flagTests: [(address: UInt32, bit: UInt8)] = []
+        for addr in stride(from: text.lowerBound, to: text.upperBound &- 3, by: 4) {
+            let word = img.u32(offset + Int(addr - text.lowerBound))
+            if word & 0xFFFF_4000 == 0xE92D_4000 {
+                prologues.append(addr)
+            } else if word & 0x0F7F_0000 == 0x051F_0000 {
+                let imm = word & 0xFFF
+                let la = word & 1 << 23 != 0 ? addr &+ 8 &+ imm : addr &+ 8 &- imm
+                literal(img, la: la, target: saddr, at: addr, refs: &refs)
+                literal(img, la: la, target: switchAddress, at: addr, refs: &switchRefs)
+            } else if word & 0xFFF0_FF00 == 0xE310_0000, UInt8(word & 0xFF).nonzeroBitCount == 1 {
+                flagTests.append((addr, UInt8(word & 0xFF)))
+            }
+        }
+        guard let x = refs.min() else { throw Error.noReference }
+        guard let entry = prologues.last(where: { $0 <= x }), let eo = img.addrToOff(entry),
+            eo + patchARM(switchBit: 0).count <= img.bytes.count
+        else { throw Error.noPrologue }
+        return Found(
+            address: entry, original: Array(img.bytes[eo..<eo + 4]),
+            switchBit: switchBit(references: switchRefs, flagTests: flagTests), isARM: true)
+    }
+
     /// Apply the patch in place, returning the patched kernelcache and where it landed.
     public static func apply(_ kernel: [UInt8]) throws -> (kernel: [UInt8], found: Found) {
         let found = try locate(kernel)
         var out = kernel
-        guard let o = try Image(kernel).addrToOff(found.address), o + patchSize <= out.count else {
+        guard let o = try Image(kernel).addrToOff(found.address), o + found.patch.count <= out.count else {
             throw Error.badPatchSite
         }
-        out.replaceSubrange(o..<o + patchSize, with: patch(switchBit: found.switchBit ?? 0))
+        out.replaceSubrange(o..<o + found.patch.count, with: found.patch)
         return (out, found)
     }
 
@@ -160,12 +204,44 @@ public enum SandboxPatch {
         guard imageBytes > 0, imageBytes <= kboot.count else { throw Error.notMachO }
         let img = try Image(loaded: Array(kboot[0..<imageBytes]))
         let found = try locate(img)
-        guard let o = img.addrToOff(found.address), o + patchSize <= imageBytes else { throw Error.badPatchSite }
-        kboot.replaceSubrange(o..<o + patchSize, with: patch(switchBit: found.switchBit ?? 0))
+        guard let o = img.addrToOff(found.address), o + found.patch.count <= imageBytes else {
+            throw Error.badPatchSite
+        }
+        kboot.replaceSubrange(o..<o + found.patch.count, with: found.patch)
         return found
     }
 
-    // MARK: - The real-iBoot kernelcache (k48)
+    // MARK: - The real-iBoot kernelcache (k48, n72)
+
+    /// The kernelcache `member` (`raw`) for a jailbroken device whose own iBoot loads it: sandbox-patched, and back in
+    /// its IMG3 re-encrypted with the component's key, so iBoot decrypts it as it does the stock one. An unresolved
+    /// kernel stays the stock one (nil); the recipe's sandbox-patch fit records it.
+    static func jailbrokenKernelcache(_ c: Recipe.Context, member: String, raw: Data) throws -> Data? {
+        let k = try c.e.key(forPath: member)
+        guard let ivHex = k.iv, let iv = Data(hex: ivHex), let key = Data(hex: k.key),
+            let plain = try? Data(contentsOf: c.decFile("kernelcache.mach")),
+            let patched = try? rewrapKernelcache(original: raw, plaintextKernel: [UInt8](plain), iv: iv, key: key)
+        else { return nil }
+        c.log(
+            "[sandbox] kernelcache re-wrapped with sb_evaluate patched at 0x\(String(patched.found.address, radix: 16))"
+        )
+        return patched.img3
+    }
+
+    /// `jailbrokenKernelcache` for a device already prepared, whose kernelcache `raw` is on its volume and whose AES
+    /// engine's table `blobs` (gid-blobs.bin: rows of KBAG, IV and key) has the key: nil for a kernel the patch doesn't
+    /// resolve on, or a table without it.
+    static func jailbrokenKernelcache(raw: Data, blobs: Data) throws -> Data? {
+        guard let tag = try IMG3.tags(raw)["KBAG"],
+            let kbag = try N72Board.productionKBAG(raw, tag, name: "kernelcache")
+        else { return nil }
+        let row = stride(from: blobs.startIndex, to: blobs.endIndex, by: 64)
+            .first { blobs[$0...].prefix(32).elementsEqual(kbag) && blobs.endIndex - $0 >= 64 }
+        guard let row else { return nil }
+        let (iv, key) = (Data(blobs[row + 32..<row + 48]), Data(blobs[row + 48..<row + 64]))
+        let plain = try LZSS.complzss(IMG3.decrypt(raw, iv: iv, key: key))
+        return try? rewrapKernelcache(original: raw, plaintextKernel: [UInt8](plain), iv: iv, key: key).img3
+    }
 
     /// Patch the plaintext kernel, then put it back in the IMG3 the fsboot iBoot loads: complzss-wrap and re-encrypt
     /// with the component's own key so iBoot decrypts it through the same KBAG as the stock one, and rebuild the IMG3
@@ -180,25 +256,10 @@ public enum SandboxPatch {
         return (try rebuildIMG3(raw, data: [UInt8](cipher)), patched.found)
     }
 
-    /// A valid Apple-LZSS stream of all literals (flag byte 0xFF then eight bytes), so no compressor is needed: iBoot's
-    /// decompressor reproduces the kernel. Larger than a real compression, which the system volume has room for.
-    static func literalLZSS(_ data: [UInt8]) -> [UInt8] {
-        var out: [UInt8] = []
-        out.reserveCapacity(data.count + data.count / 8 + 1)
-        var i = 0
-        while i < data.count {
-            let n = min(8, data.count - i)
-            out.append(UInt8((1 << n) - 1))  // n low bits set: n literals follow
-            out.append(contentsOf: data[i..<i + n])
-            i += n
-        }
-        return out
-    }
-
     /// The complzss container a decrypted kernelcache is (LZSS.complzss reads it back): "complzss", adler32, ulen,
     /// clen big-endian in a 0x180 header, the LZSS body after it.
     static func complzssWrap(_ kernel: [UInt8]) -> Data {
-        let body = literalLZSS(kernel)
+        let body = LZSS.compress(kernel)
         var h = [UInt8](repeating: 0, count: 0x180)
         h.replaceSubrange(0..<8, with: "complzss".utf8)
         func beAt(_ o: Int, _ v: UInt32) { for k in 0..<4 { h[o + k] = UInt8(truncatingIfNeeded: v >> (8 * (3 - k))) } }

@@ -59,6 +59,44 @@ struct SandboxPatchTests {
         #expect(different.allSatisfy { (args..<args + 256).contains($0) })
     }
 
+    /// The iPod touch 2G's kernels (ARMv6) have the Seatbelt kext in ARM code: the function around the `ldrne` of the
+    /// "bad opcode" literal gets the same verdict in ARM code, with the hook's flag from its `tst` and `ldreq`.
+    @Test func anARMKextIsPatchedInARMCode() throws {
+        var b = [UInt8](repeating: 0, count: 0x4000)
+        func put(_ o: Int, _ words: UInt32...) {
+            for (i, v) in words.enumerated() {
+                for k in 0..<4 { b[o + 4 * i + k] = UInt8(truncatingIfNeeded: v >> (8 * k)) }
+            }
+        }
+        func name(_ o: Int, _ s: String) { b.replaceSubrange(o..<o + s.utf8.count, with: s.utf8) }
+        /// A Mach-O at `at` of one segment with one section.
+        func image(_ at: Int, segment: String, section: String, address: UInt32, offset: UInt32, size: UInt32) {
+            put(at, 0xFEED_FACE, 12, 0, 2, 1, 124, 0, 1, 124)
+            name(at + 36, segment)
+            put(at + 52, address, size, offset, size, 7, 7, 1, 0)
+            name(at + 84, section)
+            name(at + 100, segment)
+            put(at + 116, address, size, offset)
+        }
+        // the kernel: the whole file at 0x80000000, its __info at 0x3000; the kext at 0x1000, its code at 0x2000
+        image(0, segment: "__PRELINK_INFO", section: "__info", address: 0x8000_0000, offset: 0, size: 0x4000)
+        put(116, 0x8000_3000, 0x400, 0x3000)
+        image(0x1000, segment: "__TEXT", section: "__text", address: 0x8000_2000, offset: 0, size: 0x100)
+        name(
+            0x3000,
+            "<key>CFBundleIdentifier</key><string>com.apple.security.sandbox</string>"
+                + "<key>_PrelinkExecutableLoadAddr</key><integer size=\"32\">0x80001000</integer>")
+        name(0x2200, "bad opcode")
+        name(0x2220, SandboxPatch.switchMessage)
+        put(0x2010, 0xE92D_40F0, 0xE28D_700C, 0xE352_0001, 0x159F_0010)  // push, add, cmp, ldrne r0, [pc, #0x10]
+        put(0x2034, 0x8000_2200, 0x8000_2220)
+        put(0x2040, 0xE92D_40F0, 0xE313_0008, 0x051F_6018)  // push, tst r3, #8, ldreq r6, [pc, #-0x18]
+        let (patched, found) = try SandboxPatch.apply(b)
+        #expect(found.address == 0x8000_2010 && found.isARM && found.switchBit == 8)
+        put(0x2010, 0xE3A0_1000, 0xE580_1000, 0xE3A0_1008, 0xE5C0_1004, 0xE12F_FF1E)
+        #expect(patched == b)
+    }
+
     /// A kernel laid out by address maps each address to its place, not the file offset its load commands name.
     @Test func aLoadedImageMapsAddressesByLayout() throws {
         var b = [UInt8](repeating: 0, count: 0x4000)

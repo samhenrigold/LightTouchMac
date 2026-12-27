@@ -796,7 +796,14 @@ nonisolated enum WiFiProbe {
         if d.displaySleeping == true || locked == true {
             await d.slideToUnlock(1, agent: agent)
         }
-        let plain = await lockSound(references: [lockFile].compactMap { $0 }, wav: wav, label: "lock-sound")
+        var plain = await lockSound(references: [lockFile].compactMap { $0 }, wav: wav, label: "lock-sound")
+        if plain.loud == 0 {
+            // Nothing at all: it locked itself between the look and the press, which then woke it (a slow iPad's
+            // Auto-Lock). One that has no sound has none the second time either.
+            await d.wakeForShot("lock-sound")
+            await d.slideToUnlock(1, agent: agent)
+            plain = await lockSound(references: [lockFile].compactMap { $0 }, wav: wav, label: "lock-sound")
+        }
         (event["scale"], event["match"], event["reference"], event["support"], event["loud"]) =
             (plain.scale, plain.match, plain.reference, plain.support, plain.loud)
         await d.wakeForShot("lock-sound")
@@ -1690,6 +1697,11 @@ nonisolated enum CydiaSources {
                 event["trusted"] = true
             } catch { event["trustError"] = "\(error)" }
         }
+        // Safari first: where the sandbox keeps Substrate's library from it, it crashes as it starts.
+        try? await agent.launch("com.apple.mobilesafari")
+        try? await Task.sleep(for: .seconds(12))
+        if let path = d.screenshot("safari") { event["safariShot"] = path }
+        event["safari"] = (try? await agent.frontmost())?.bundleID ?? ""
         do { try await agent.launch(id) } catch { event["launchError"] = "\(error)" }
         for (i, wait) in [8, 12, 20].enumerated() {
             try? await Task.sleep(for: .seconds(wait))

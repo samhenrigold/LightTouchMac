@@ -47,13 +47,12 @@ struct DeviceRowTests {
     ]
 
     /// Jailbreak…: a prepared device while it is stopped where the sandbox patch resolves, as the preparation's
-    /// checkbox allows it (FirmwareJobs.jailbreakWorks: 1.x, iOS 5 on, iOS 4 on the ARMv7 boards; elsewhere Safari
-    /// crashes jailbroken).
+    /// checkbox allows it (FirmwareJobs.jailbreakWorks: 1.x and iOS 4 on; elsewhere Safari crashes jailbroken).
     @Test func jailbreakIsForAStoppedDeviceWhoseSandboxPatchResolves() throws {
         let m68 = try #require(catalog.entries.first { $0.board == "m68ap" })
         #expect(row(iPad5, instance: id).allows(.jailbreak, canDownload: false))
         #expect(row(iPad4, instance: id).allows(.jailbreak, canDownload: false), "4.x on an ARMv7 board")
-        #expect(!row(iPod4, instance: id).allows(.jailbreak, canDownload: false), "4.x on the ARMv6 iPod touch 2G")
+        #expect(row(iPod4, instance: id).allows(.jailbreak, canDownload: false), "4.x on the ARMv6 iPod touch 2G")
         #expect(!row(iPod, instance: id).allows(.jailbreak, canDownload: false), "3.x")
         #expect(row(m68, instance: id).allows(.jailbreak, canDownload: false), "1.x: no Substrate to break Safari")
         #expect(!row(iPad5).allows(.jailbreak, canDownload: true), "not prepared")
@@ -62,10 +61,10 @@ struct DeviceRowTests {
 
     /// Several rows: each command acts on the rows its one-row version allows and says how many; none, dimmed.
     @Test func severalRowsActOnTheRowsEachCommandAllows() throws {
-        // 4 selected: 2 running, 2 prepared and stopped (one of them the iPod touch 2G's iOS 4, which takes no jailbreak yet).
+        // 4 selected: 2 running, 2 prepared and stopped (one of them on iOS 3, which takes no jailbreak yet).
         let rows = [
             row(iPod, instance: UUID(), session: .running), row(iPad, instance: UUID(), session: .running),
-            row(iPad5, instance: UUID()), row(iPod4, instance: UUID())
+            row(iPad5, instance: UUID()), row(iPod, instance: UUID())
         ]
         func batch(_ action: DeviceAction, _ rows: [DeviceRow] = rows) throws -> DeviceBatch<DeviceRow> {
             try #require(DeviceBatch(action, rows) { $0.allows(action, canDownload: true) })
@@ -76,7 +75,7 @@ struct DeviceRowTests {
         #expect(start.title == "Start 2 Devices" && start.isEnabled && start.targets == Array(rows[2...]))
         let jailbreak = try batch(.jailbreak)
         #expect(jailbreak.title == "Jailbreak 1 Device…" && jailbreak.targets == [rows[2]])
-        #expect(jailbreak.skipped == [rows[0], rows[1], rows[3]], "running, and iOS 4")
+        #expect(jailbreak.skipped == [rows[0], rows[1], rows[3]], "running, and iOS 3")
         #expect(try batch(.erase).title == "Erase 4 Devices…")
         // None running: Stop is there, dimmed.
         let none = try batch(.forceStop, Array(rows[2...]))
