@@ -88,27 +88,27 @@ struct ForegroundWatchTests {
         }
     }
 
-    @Test func setupsEndLiftsTheRestrictionOnce() async throws {
+    @Test func setupsEndIsSeenOnce() async throws {
         try await withScratchDirectory { overlay in
             let host = Host(overlay: overlay)
             let watch = watch(host)
-            watch.setupGate = BootRecipe.SetupNetworkGate()
+            watch.setupGate = BootRecipe.SetupGate()
             host.fronts = [
                 ("com.apple.purplebuddy", "Setup"), ("com.apple.springboard", "Home"), nil,
                 ("com.apple.springboard", "Home"), ("com.apple.mobilesafari", "Safari"),
                 ("com.apple.springboard", "Home")
             ]
             watch.start()
-            await eventually("lifted") { !host.finished.isEmpty }
+            await eventually("finished") { !host.finished.isEmpty }
             await eventually("every poll seen") { host.fronts.isEmpty }
             watch.stop()
             #expect(
-                host.link.commands == [.netRestrict(false)] && host.finished == [host.bootScope.generation],
+                host.link.commands.isEmpty && host.finished == [host.bootScope.generation],
                 "once, after two unlocked polls in a row"
             )
             #expect(
                 host.remainingAtFinish == 1,
-                "the failed poll broke the streak: lifted at Safari, not the Home before it"
+                "the failed poll broke the streak: over at Safari, not the Home before it"
             )
             #expect(watch.setupGate == nil)
             #expect(
@@ -119,25 +119,6 @@ struct ForegroundWatchTests {
                 !host.tweakPasses.isEmpty && host.tweakPasses.allSatisfy { $0 <= host.remainingAtFinish ?? -1 },
                 "tweaks wait for Setup's end (\(host.tweakPasses))"
             )
-        }
-    }
-
-    /// A boot without slirp's restriction (no network) still marks Setup done, so later boots wait for the Home screen.
-    @Test func setupsEndIsMarkedWithoutTheRestriction() async throws {
-        try await withScratchDirectory { overlay in
-            let host = Host(overlay: overlay)
-            let watch = watch(host)
-            watch.setupGate = BootRecipe.SetupNetworkGate()
-            watch.liftsRestrict = false
-            host.fronts = [
-                ("com.apple.purplebuddy", "Setup"), ("com.apple.springboard", "Home"),
-                ("com.apple.springboard", "Home")
-            ]
-            watch.start()
-            await eventually("finished") { !host.finished.isEmpty }
-            watch.stop()
-            #expect(host.link.commands.isEmpty, "nothing to lift")
-            #expect(FileManager.default.fileExists(atPath: BootRecipe.setupDoneMark(overlay: overlay).path))
         }
     }
 }

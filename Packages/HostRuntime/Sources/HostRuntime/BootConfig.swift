@@ -44,7 +44,7 @@ public nonisolated struct BootConfig: Codable, Sendable, Equatable {
         return 60
     }
 
-    /// argv's wifi0 user netdev boots restricted (BootRecipe.wifiNetdev): 5.x Setup runs offline. The
+    /// argv's wifi0 user netdev boots restricted (BootRecipe.wifiNetdev). The
     /// helper's web proxy starts offline to match and opens with `.netRestrict(false)`.
     public var wifiRestricted: Bool {
         wifiOptions.contains("restrict=on")

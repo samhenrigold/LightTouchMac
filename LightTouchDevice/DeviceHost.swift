@@ -263,7 +263,7 @@ final class DeviceHost: @unchecked Sendable {
         var argv = config.argv
         if let endpoint = config.webProxy {
             let proxy = WebProxy(config: URL(fileURLWithPath: endpoint.config))
-            proxy.offline = config.wifiRestricted  // Setup offline: the PAC's proxy too, not just slirp
+            proxy.offline = config.wifiRestricted  // the PAC's proxy too, not just slirp
             proxy.localNetwork = config.wifiLocalNetwork
             if usbBridge != nil {
                 var pair: [Int32] = [-1, -1]
