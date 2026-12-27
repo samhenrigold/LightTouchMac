@@ -174,12 +174,14 @@ func setMicrophone(_ path: String) -> String {
     return answer.split(separator: "\n").last.map(String.init) ?? ""
 }
 
-/// The usbmuxd `prepared.usbmuxd` starts, as session-driver's Mux (both ends Unix sockets in the temporary directory).
+/// The usbmuxd `prepared.usbmuxd` starts, with session-driver's sockets (Mux): in the services worker's
+/// group container where it is sandboxed, as it reaches no others.
 var muxClient: String?
-func startMux(_ usbmuxd: String) -> String {
-    let base = NSTemporaryDirectory() + "ltm-mux-" + UUID().uuidString.prefix(8)
-    let client = base + "-c.sock"
-    let guest = base + "-g.sock"
+@MainActor func startMux(_ usbmuxd: String) -> String {
+    let sandboxed = HostServiceResources.executable.map(ServicesSandbox.isSandboxed) ?? false
+    let session = USBMux.Session.make(sandboxed: sandboxed).session
+    let client = String(session.clientSocket.dropFirst("UNIX:".count))
+    let guest = session.guestAddress
     let process = Process()
     process.executableURL = URL(fileURLWithPath: usbmuxd)
     process.arguments = ["-f", "-v", "-S", client, "-P", "NONE", "-C", "\(dumpDir)/usbmuxd-conf"]
@@ -977,12 +979,21 @@ Thread.detachNewThread {
             guard let client = muxClient else { fail("lockdown needs prepared.usbmuxd") }
             let start = Date()
             var type: String?
+            var error = ""
             while type == nil, Date().timeIntervalSince(start) < v[0] {
-                type = try? blocking({ try await DeviceServices(clientSocket: client).lockdownValue("ProductType") })
-                    .get()
+                do {
+                    type = try blocking({ try await DeviceServices(clientSocket: client).lockdownValue("ProductType") })
+                        .get()
+                } catch let failure { error = "\(failure)" }
                 if type == nil { usleep(1_000_000) }
             }
-            emit("usb", ["productType": type ?? "", "seconds": Date().timeIntervalSince(start)])
+            emit(
+                "usb",
+                [
+                    "productType": type ?? "", "error": type == nil ? error : "",
+                    "seconds": Date().timeIntervalSince(start)
+                ]
+            )
         case "waitagent":  // waitagent SECONDS: until the agent is alive
             let start = Date()
             while link.status?.agentStatus != 1, Date().timeIntervalSince(start) < v[0] { usleep(250_000) }
