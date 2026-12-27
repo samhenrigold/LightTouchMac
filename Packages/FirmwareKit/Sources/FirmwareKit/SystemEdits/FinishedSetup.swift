@@ -80,10 +80,11 @@ extension SystemEdits {
                 ]
             ) { $1 }
             // Native N42 11A465 completed setup uses version 4 / PB4 and
-            // records the Siri choice, as 7.1 does; 7.1's walked N90 oracle uses 5 / PB5.
+            // records the Siri choice, as 7.1 does; 7.1's walked N90 oracle uses 5 / PB5, and so does 7.0.3's Setup
+            // (iCloud Keychain's), which at 4 opens "Update Completed".
             // The A5 and A6 only: the iPhone 4's 7.0 rows keep what they were qualified with, and it has no Siri.
             if a6 { buddy["AssistantPresented"] = true }
-            if a6, productVersion == "7.0" || productVersion?.hasPrefix("7.0.") == true {
+            if a6, ["7.0", "7.0.1", "7.0.2"].contains(productVersion) {
                 buddy.removeValue(forKey: "AppleIDPB5Presented")
                 buddy["AppleIDPB4Presented"] = true
                 buddy["SetupVersion"] = 4
