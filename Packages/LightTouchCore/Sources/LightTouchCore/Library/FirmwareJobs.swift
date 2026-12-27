@@ -113,7 +113,7 @@ import HostRuntime
     }
     /// Setup Assistant runs on a fresh device from iOS 5 on; before that iTunes activated it.
     public static func offersSkipSetup(_ entry: FirmwareCatalog.Entry) -> Bool {
-        BootRecipe.setupPhonesHome(iosVersion: entry.version)
+        BootRecipe.hasSetupAssistant(iosVersion: entry.version)
     }
 
     /// `configuration`: tests use an ephemeral session and file URLs. `sweep`: this process holds the library's
