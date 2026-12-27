@@ -332,7 +332,7 @@ struct Base {
     var armv7: Bool {
         ["k48ap", "n81ap", "n90ap", "n18ap", "n88ap", "n94ap", "n42ap", "j1ap", "p101ap"].contains(board)
     }
-    var firstGeneration: Bool { ["n45ap", "m68ap"].contains(board) }
+    var firstGeneration: Bool { major == 1 }
     /// Its first boot sits in Setup until Setup is walked: 5.x and later on the armv7 boards, unless prepared
     /// --skip-setup (the lock's skip_setup), which boots straight to the Home screen.
     var bootsIntoSetup: Bool { armv7 && major >= 5 && lock["skip_setup"] as? Bool != true }
