@@ -482,7 +482,10 @@ func single(_ args: SingleCheck) -> Never {
             "\(d): Setup's region and language: \(seed.string("locale") ?? "?") \(seed.string("language") ?? "?") "
                 + "(expected \(mac) \(language))"
         )
-        r.check(seed.string("location") == "0", "\(d): Location Services off: \(seed.string("location") ?? "?")")
+        // on where A6Preparation makes the volumes: the A5 and A6 boards
+        let location = ["n94ap", "n42ap", "j1ap", "p101ap"].contains(base.board) ? "1" : "0"
+        r.check(
+            seed.string("location") == location, "\(d): Location Services as seeded: \(seed.string("location") ?? "?")")
     }
     // 5.x and 6.x Setup's first page: the languages of the country the Wi-Fi scan found (the emulated access point's
     // 802.11d country) under the Welcome animation, not every language without it (issue 102).
