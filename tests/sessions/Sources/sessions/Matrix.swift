@@ -13,7 +13,7 @@ struct MatrixCheck: ParsableCommand {
             JOBS is a file (- for standard input) of one job a line, # for a comment:
               NAME BASE [-- CHECK [FLAGS]]                     a prepared base
               NAME --id ROW --ipsw IPSW [CREATE FLAGS] [-- …]  firmwarekit create first (--jailbreak, --skip-setup, …)
-            The check defaults to single with the flags the base was prepared for (--jailbreak, --skip-setup, \
+            The check defaults to single with the flags the base was prepared for (--jailbreak --reboot, --skip-setup, \
             --language). Up to --lanes jobs run at once; a job's preparation holds an emulator slot for its boot, and \
             the check takes its own, so a row prepares while others boot. The tools are built once. One line a job, \
             then the verdict; exit 0 when every job passed. A prepared base is removed after its check unless \
@@ -32,7 +32,7 @@ func preparedFlags(_ base: Base) -> [String] {
     guard let plan = try? LockedPreparation.plan(lock: base.lock, catalog: catalogEntries) else { return [] }
     var flags: [String] = []
     if plan.option("skip_setup") { flags.append("--skip-setup") }
-    if plan.option("jailbreak") { flags.append("--jailbreak") }
+    if plan.option("jailbreak") { flags += ["--jailbreak", "--reboot"] }  // Substrate is in launchd from the second boot
     if let language = plan.language { flags += ["--language", language] }
     return flags
 }
