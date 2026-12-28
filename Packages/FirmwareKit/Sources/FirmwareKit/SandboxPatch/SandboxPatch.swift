@@ -232,13 +232,17 @@ public enum SandboxPatch {
     /// engine's table `blobs` (gid-blobs.bin: rows of KBAG, IV and key) has the key: nil for a kernel the patch doesn't
     /// resolve on, or a table without it.
     static func jailbrokenKernelcache(raw: Data, blobs: Data) throws -> Data? {
-        guard let tag = try IMG3.tags(raw)["KBAG"],
-            let kbag = try N72Board.productionKBAG(raw, tag, name: "kernelcache")
-        else { return nil }
-        let row = stride(from: blobs.startIndex, to: blobs.endIndex, by: 64)
-            .first { blobs[$0...].prefix(32).elementsEqual(kbag) && blobs.endIndex - $0 >= 64 }
+        // the iPad's has a development KBAG after the production one, both AES-256
+        let kbags = try IMG3.tagList(raw).filter { $0.magic == "KBAG" }.compactMap {
+            try N72Board.productionKBAG(raw, $0, name: "kernelcache")
+                ?? N72Board.productionKBAG(raw, $0, name: "kernelcache", bits: 256)
+        }
+        guard let kbag = kbags.first else { return nil }
+        let size = kbag.count
+        let row = stride(from: blobs.startIndex, to: blobs.endIndex, by: 2 * size)
+            .first { blobs[$0...].prefix(size).elementsEqual(kbag) && blobs.endIndex - $0 >= 2 * size }
         guard let row else { return nil }
-        let (iv, key) = (Data(blobs[row + 32..<row + 48]), Data(blobs[row + 48..<row + 64]))
+        let (iv, key) = (Data(blobs[row + size..<row + size + 16]), Data(blobs[row + size + 16..<row + 2 * size]))
         let plain = try LZSS.complzss(IMG3.decrypt(raw, iv: iv, key: key))
         return try? rewrapKernelcache(original: raw, plaintextKernel: [UInt8](plain), iv: iv, key: key).img3
     }

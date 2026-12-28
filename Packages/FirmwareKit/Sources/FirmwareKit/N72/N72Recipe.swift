@@ -343,15 +343,15 @@ final class N72Board: Board {
         return path
     }
 
-    /// The IV and key of the img3 `d`'s KBAG tag `t` when it is production and AES-128: its data is the type (1),
-    /// the key size (128), the IV and the key.
-    static func productionKBAG(_ d: Data, _ t: IMG3.Tag, name: String) throws -> [UInt8]? {
+    /// The IV and key of the img3 `d`'s KBAG tag `t` when it is production and AES-`bits`: its data is the type (1),
+    /// the key size, the IV and the key.
+    static func productionKBAG(_ d: Data, _ t: IMG3.Tag, name: String, bits: UInt32 = 128) throws -> [UInt8]? {
         try parsing(d, "\(name): KBAG") { s in
             var k = try s.seeking(toAbsoluteOffset: t.offset + 12)
-            guard try UInt32(parsingLittleEndian: &k) == 1, try UInt32(parsingLittleEndian: &k) == 128 else {
+            guard try UInt32(parsingLittleEndian: &k) == 1, try UInt32(parsingLittleEndian: &k) == bits else {
                 return nil
             }
-            return try [UInt8](parsing: &k, byteCount: 32)
+            return try [UInt8](parsing: &k, byteCount: 16 + Int(bits / 8))
         }
     }
 
