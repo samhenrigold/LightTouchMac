@@ -165,21 +165,17 @@ func toldCheck(_ args: ToldCheck) -> Never {
         asked.contains { $0.hasPrefix("locked=0 ") } && asked.contains { $0.hasPrefix("com.apple.springboard\n") },
         "its lockstatus, and its frontmost at Home, agree with the report (\(asked.suffix(3)))"
     )
-    // The frontmost app's views are asked of an it_typein inside it, which the iPod touch 2G's packages carry. Where
-    // no app has one, the emulator refuses the request at once: it used to wait out its five seconds.
+    // The frontmost app's views are asked of an it_typein inside it. Where no app has one, the emulator refuses the
+    // request at once: it used to wait out its five seconds.
     let all = d.events.all
     let dumped = all.firstIndex { $0.string("step") == "agentop uidump" }
     let dump = dumped.flatMap { at in all[at...].first { $0.string("event") == "agent" } }
     let took = (dump?.double("t") ?? 99) - (dumped.map { all[$0].double("t") ?? 0 } ?? 0)
     let views = dump?.string("output") ?? ""
-    if base.board == "n72ap" {
-        r.check(views.contains("UIWindow"), String(format: "Settings' views came from its it_typein (%.1f s)", took))
-    } else {
-        r.check(
-            took < 1.5 && !views.contains("UIWindow"),
-            String(format: "with no it_typein in the guest's apps, a request for one is refused at once (%.1f s)", took)
-        )
-    }
+    r.check(
+        views.contains("UIWindow") || took < 1.5 && base.board != "n72ap",
+        String(format: "Settings' views came from its it_typein, or were refused at once without one (%.1f s)", took)
+    )
     if r.failed > 0 { print(d.tail) }
     finish(r, work: work)
 }

@@ -22,6 +22,9 @@ struct TweaksCheck: ParsableCommand {
 /// boot. The steps go through helper-driver's `tweaks` (TweakApplier, as DeviceTweaks applies it) and `ocr`.
 func tweaksCheck(_ args: TweaksCheck) -> Never {
     let base = Base(args.base, args.inputs)
+    guard !["k48ap", "j1ap", "p101ap"].contains(base.board) else {
+        die("tweaks slides an iPhone's or iPod's lock screen: boot one of those")
+    }
     guard !base.firstGeneration else { die("iPhone OS 1 has no guest tools: tweaks boots a 2.x or later base") }
     let work = workDirectory(args.inputs, "tweaks")
     let tools = Tools.resolve(args.inputs, work: work)
@@ -41,7 +44,7 @@ func tweaksCheck(_ args: TweaksCheck) -> Never {
     // read a half-drawn screen on a loaded host.
     let wake = [unlock.replacingOccurrences(of: "drag", with: "wake")]
     let settled = "until 30 text Settings"
-    let marketingShown = ["until 30 text 9:41", "until 30 text Cupe"]
+    let marketingShown = ["until 30 text 9:41", "until 30 text (?i)cupe"]
     // Field Test on an iPhone, else Diagnostics (4.2 on), else Apple's store demo app: each build's hidden apps.
     let hidden =
         phone && !before("4.2")
@@ -121,7 +124,7 @@ func tweaksCheck(_ args: TweaksCheck) -> Never {
             let top = lines(shot).prefix(6)
             // an iPod's 3.x status bar draws it "Cupe..."
             r.check(
-                top.contains { $0.contains("9:41") } && top.contains { $0.contains("Cupe") },
+                top.contains { $0.contains("9:41") } && top.contains { $0.lowercased().contains("cupe") },
                 "the \(shot) status bar reads 9:41 AM and Cupertino (\(top))"
             )
         }
