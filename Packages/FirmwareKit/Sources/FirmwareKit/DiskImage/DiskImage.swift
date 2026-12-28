@@ -1,13 +1,9 @@
-// DiskImage: raw disk images through the stock tools, one backend per process: hdiutil
-// while macOS ships it (deprecated on 27, functional), `diskutil image` otherwise (see `backend` for why not the
-// other way round). Every attach/detach/resize/convert of FirmwareKit goes through here; mount/unmount, newfs_hfs
-// and fsck_hfs are not disk-image operations and stay with VolumeMount.
+// DiskImage: raw disk images attached and detached through macOS: hdiutil while it ships (deprecated on 27,
+// functional), `diskutil image` otherwise. Mounting and fsck_hfs are VolumeMount's.
 //
 //   let dev = try await DiskImage.attach(image)                       // -nomount, nobrowse: "/dev/diskN"
 //                                                               // (VolumeMount mounts it, with its options)
 //   try await DiskImage.detach(dev, force: true)                // checked cleanup
-//   try await DiskImage.resize(image, toBytes: n)                     // grows the image and its volume
-//   try await DiskImage.convertToRaw(dmg, to: raw)                    // UDIF -> raw disk (hdiutil UDTO / diskutil RAW)
 //   try await DiskImage.attachedImages()                                  // [(image path, /dev/diskN)] (hdiutil info: no
 //                                                               // diskutil equivalent lists image paths)
 //
@@ -22,11 +18,8 @@ import System
 public enum DiskImage {
     public enum Backend: String, Sendable { case diskutil, hdiutil }
 
-    /// hdiutil while the running macOS still has it (deprecated on 27, functional), else `diskutil image`. Not
-    /// diskutil first: its attach presents the image as a solid-state device ("Solid State: Yes" in diskutil info,
-    /// hdiutil's says "Info not available"), and the HFS+ driver lays a volume out differently on one (no metadata
-    /// zone), so a store edited through a diskutil attach differs from the golden hashes; resize and convert are
-    /// byte-identical on both. FIRMWAREKIT_DISK_IMAGE=hdiutil|diskutil overrides (Debug only).
+    /// hdiutil while the running macOS still has it (deprecated on 27, functional), else `diskutil image`.
+    /// FIRMWAREKIT_DISK_IMAGE=hdiutil|diskutil overrides (Debug only).
     public static let backend: Backend = {
         #if DEBUG
             if let b = ProcessInfo.processInfo.environment["FIRMWAREKIT_DISK_IMAGE"].flatMap(Backend.init) {
@@ -63,28 +56,6 @@ public enum DiskImage {
         case .hdiutil: return ["/usr/bin/hdiutil", "detach", dev] + (force ? ["-force"] : [])
         case .diskutil:
             return ["/usr/sbin/diskutil", force ? "unmountDisk" : "eject"] + (force ? ["force", dev] : [dev])
-        }
-    }
-
-    /// hdiutil grows a volume to the size rounded down to whole allocation blocks, less one block when the image
-    /// file's end is not block-aligned (the iPad IPSW system volumes: 8 KiB blocks, the file 4 KiB past the last
-    /// block); diskutil fills whatever size it is asked for, so it is asked for size - (slack mod block size). Both
-    /// then give the same bytes (DiskImageTests.backendsAgree, measured for 4 KiB and 8 KiB blocks with 0-12 KiB of
-    /// slack), which keeps a store's built_listing_sha256 the same on every macOS.
-    static func resizeCommand(_ image: URL, bytes: Int, slack: Int, backend: Backend) -> [String] {
-        switch backend {
-        case .hdiutil: return ["/usr/bin/hdiutil", "resize", "-sectors", String(bytes / 512)] + raw + [image.path]
-        case .diskutil: return ["/usr/sbin/diskutil", "image", "resize", "--size", String(bytes - slack), image.path]
-        }
-    }
-
-    /// Both tools name the output themselves: hdiutil appends `.cdr`, diskutil `.dmg` unless the path has an
-    /// extension; convertToRaw moves the result to `out`.
-    static func convertCommand(_ src: URL, raw out: URL, backend: Backend) -> [String] {
-        switch backend {
-        case .hdiutil: return ["/usr/bin/hdiutil", "convert", src.path, "-format", "UDTO", "-quiet", "-o", out.path]
-        case .diskutil:
-            return ["/usr/sbin/diskutil", "image", "create", "from", "--format", "RAW", src.path, out.path + ".raw"]
         }
     }
 
@@ -167,27 +138,6 @@ public enum DiskImage {
             }
             throw FirmwareError(.internal, "could not detach \(dev); attached image retained")
         }.value
-    }
-
-    /// Grows the image file and its HFS+ volume to `bytes` (a multiple of 4096) the way hdiutil does (see resizeCommand).
-    public static func resize(_ image: URL, toBytes bytes: Int, backend: Backend = backend) async throws {
-        var slack = 0
-        if backend == .diskutil, let v = try? HFSPlusVolume(image),
-            let size = (try? FileManager.default.attributesOfItem(atPath: image.path)[.size] as? Int)
-        {
-            slack = max(0, size - v.totalBlocks * v.blockSize) % v.blockSize
-        }
-        try await run(resizeCommand(image, bytes: bytes, slack: slack, backend: backend))
-    }
-
-    /// The raw disk (partition map and all) of a UDIF image, at `out`.
-    public static func convertToRaw(_ src: URL, to out: URL, backend: Backend = backend) async throws {
-        let fm = FileManager.default
-        try? fm.removeItem(at: out)
-        do { try await run(convertCommand(src, raw: out, backend: backend)) } catch let e as FirmwareError {
-            throw FirmwareError(.unsupported, "convert \(src.lastPathComponent): \(e.message.suffix(600))")
-        }
-        try fm.moveItem(at: URL(fileURLWithPath: out.path + (backend == .hdiutil ? ".cdr" : ".raw")), to: out)
     }
 
     /// Every attached disk image: (image path, its whole-disk /dev entry). `hdiutil info` (deprecated, still

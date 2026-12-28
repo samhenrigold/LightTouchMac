@@ -1,14 +1,13 @@
 // VolumeFiles: the file operations a recipe makes on a volume it edits, by volume-relative path ("" is the root),
-// whichever backend edits it: a mounted volume or a host folder (MountedVolume), or an image edited offline
-// (HFSPlusWriter). VolumeMount.withVolume hands a recipe the one its backend picks.
+// in its image (HFSPlusWriter), or in a folder on the host or a mounted volume (MountedVolume).
 //
-//   try VolumeMount.withVolume(image, at: mountPoint) { v in
+//   try HFSPlusWriter.edit(image) { v in
 //       try v.put(Data(fstab.utf8), at: "private/etc/fstab")
 //       if v.exists("usr/lib/dyld") { ... }
 //   }
 //
 // The device writes these volumes, so no link on them is followed, in any component of a path (DevicePath's rule,
-// which both backends keep): a link on the way throws, a read takes regular files only, and a write at a link or
+// which both keep): a link on the way throws, a read takes regular files only, and a write at a link or
 // at one name of a hard-linked file replaces that name with a new file. FitCheck.Firmware resolves the
 // firmware's own links itself, inside the volume.
 
@@ -62,11 +61,8 @@ extension VolumeFiles {
 
     public func put(_ data: Data, at path: String) throws { try put(data, at: path, mode: nil) }
 
-    /// The IPSW's `member` at `path`: on a mount extracted there, as the recipes always have (so the volume a mount
-    /// builds keeps its bytes: the kernel counts the extraction's writes), else put as a new file, as the extraction
-    /// makes one (FileManager.createFile replaces what is there: a new record, dated as it is written).
+    /// The IPSW's `member` at `path`, a new file: what is there is replaced, its record too.
     func put(member: String, of ipsw: IPSWArchive, at path: String) throws {
-        if let m = self as? MountedVolume { return try ipsw.extract(member, to: m.url(path)) }
         try remove(path)
         try put(ipsw.read(member), at: path)
     }

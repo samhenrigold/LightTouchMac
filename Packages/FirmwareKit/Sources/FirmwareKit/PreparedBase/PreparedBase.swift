@@ -342,9 +342,7 @@ public enum PreparedBase {
     /// the Mac's enabled ones) into the n72 base's system volume, which keeps /private/var, as create does: the volume
     /// rebuilt from the store, edited, and laid out again as a fresh store (N72NAND.write), the lock's NAND record and
     /// derived language with it.
-    nonisolated(nonsending) public static func seedLanguage(_ base: URL, tag: String?, keyboards: [String]?)
-        async throws
-    {
+    public static func seedLanguage(_ base: URL, tag: String?, keyboards: [String]?) throws {
         let fm = FileManager.default
         let lockURL = base.appendingPathComponent("device.lock.json")
         let nand = base.appendingPathComponent("nand")
@@ -358,7 +356,7 @@ public enum PreparedBase {
         defer { try? fm.removeItem(at: work) }
         guard let image = try VolumeRebuild.rebuild(base: nand, overlay: nil, into: work, only: ["system"]).first?.image
         else { throw FirmwareError(.unsupported, "the base has no system volume") }
-        let seeded = try await VolumeMount.withVolume(image, at: work.appendingPathComponent("mnt")) { v in
+        let seeded = try HFSPlusWriter.edit(image) { v in
             try SystemEdits.seedLanguage(
                 v,
                 "private/var",

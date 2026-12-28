@@ -23,7 +23,7 @@ import Testing
         try JailbreakTests.put(Data("saved".utf8), tree, "private/var/root/user.txt")
         let image = root.appendingPathComponent("volume.img")
         // Under seven logical blocks, as Preferences1xTests' (the booted fixture remaps logical block 0).
-        try await VolumeMount.makeHFS(image, size: 6 << 20, name: "Jailbreak 1x test")
+        try HFSPlusWriter.makeHFS(image, size: 6 << 20, name: "Jailbreak 1x test")
         try await VolumeMount.withMounted(image, at: root.appendingPathComponent("initial")) { mount in
             for item in try fm.contentsOfDirectory(atPath: tree.path) {
                 try fm.copyItem(at: tree.appendingPathComponent(item), to: mount.appendingPathComponent(item))

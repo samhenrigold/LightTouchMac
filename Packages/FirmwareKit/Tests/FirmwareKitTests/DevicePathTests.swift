@@ -196,10 +196,7 @@ struct DevicePathTests {
         sqlite3_close(db)
         let store = try Data(contentsOf: v.canary)
         try v.plant(link, at: TrustStore1x.path)
-        _ = try? TrustStore1x.addAnchor(
-            TrustStore1xTests.certificate,
-            to: v.root.appendingPathComponent(TrustStore1x.path)
-        )
+        _ = try? TrustStore1x.addAnchor(TrustStore1xTests.certificate, MountedVolume(root: v.root))
         #expect(try Data(contentsOf: v.canary) == store, "the store a \(link) link leads to is not written")
         #expect(try v.fm.contentsOfDirectory(atPath: v.folder.path).isEmpty)
         #expect(!v.fm.fileExists(atPath: v.missing.path))

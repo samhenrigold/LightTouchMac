@@ -29,8 +29,7 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
             log: URL,
             blob: URL? = nil,
             skipSetup: Bool = false,
-            jailbreak: Bool = false,
-            hfs: HFSRoute? = nil
+            jailbreak: Bool = false
         ) {
             self.entry = entry
             self.ipsw = ipsw
@@ -44,7 +43,6 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
             self.blob = blob
             self.skipSetup = skipSetup
             self.jailbreak = jailbreak
-            self.hfs = hfs
         }
         public var entry: FirmwareCatalog.Entry
         public var ipsw: URL
@@ -64,8 +62,6 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
         public var skipSetup = false
         /// Prepare the device jailbroken (firmwarekit create --jailbreak).
         public var jailbreak = false
-        /// How the volumes are edited (create and unpack-base --hfs; nil: firmwarekit's default, mounted).
-        public var hfs: HFSRoute?
     }
 
     /// Structured, PII-free cause of a failed preparation, for Firmware.preparationFailed reports.
@@ -176,10 +172,6 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
 
     /// A fit check's piece (FirmwareKit's FitCheck names) in the user's words.
     public static func unsupportedReason(_ piece: String) -> String {
-        if piece == HFSRoute.writerRefusal {
-            return "its disk images have to be mounted to prepare it (turn off Prepare devices without mounting disk "
-                + "images in Settings ▸ General)"
-        }
         if piece.hasPrefix("OpenGLES") { return "its graphics library isn’t supported" }
         if piece.hasPrefix("kernelcache") || piece.hasPrefix("boot-arg") || piece.hasPrefix("DeviceTree") {
             return "the way it starts up isn’t supported"
@@ -221,7 +213,7 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
             let arguments: [String]
             if let blob = request.blob {
                 arguments =
-                    FirmwareCommand.UnpackBase(blob: blob, out: staging, seed: id.uuidString, hfs: request.hfs)
+                    FirmwareCommand.UnpackBase(blob: blob, out: staging, seed: id.uuidString)
                     .arguments
             } else {
                 if let sibling = request.sibling { try JSONEncoder().encode(sibling.entry).write(to: siblingFile) }
@@ -235,8 +227,7 @@ public nonisolated final class PreparationJob: @unchecked Sendable {
                         cache: request.cache,
                         sibling: request.sibling.map { (siblingFile, $0.ipsw) },
                         skipSetup: request.skipSetup,
-                        jailbreak: request.jailbreak,
-                        hfs: request.hfs
+                        jailbreak: request.jailbreak
                     ).arguments
             }
             let log = try FileDescriptor.open(FilePath(request.log.path), .writeOnly)

@@ -315,25 +315,38 @@ public enum Preparer {
         return out
     }
 
-    /// ipad1_keybag.ramdisk_with_helper: a private copy of the restore ramdisk, 1 MiB larger, with `helper` as
-    /// root's restored_external (mode 755), which the ramdisk's rc.boot runs first.
-    nonisolated(nonsending) static func ramdiskWithHelper(_ src: URL, helper: URL, work: URL) async throws -> URL {
-        let fm = FileManager.default
-        let rd = work.appendingPathComponent("keybag-ramdisk.dmg")
-        try fm.copyItem(at: src, to: rd)
-        // Through the kernel whatever the backend: every restore ramdisk is case-insensitive HFS+, which
-        // HFSPlusWriter does not write.
-        try await VolumeMount.grow(
-            rd,
-            toBytes: (VolumeMount.size(rd) + (1 << 20) + 4095) / 4096 * 4096,
-            volumes: .kernel
-        )
-        let it = try Data(contentsOf: helper)
-        try await VolumeMount.withVolume(rd, at: work.appendingPathComponent("mnt-keybag"), backend: .kernel) { v in
-            try v.put(it, at: keybagHelper, mode: 0o755)
+    /// The restore ramdisk `source` as a new volume at `out` with `spare` bytes free (at least `minimum` in all), open
+    /// for what its caller adds: Apple's are case-insensitive, often compressed and full.
+    static func copyRamdisk(_ source: HFSPlusVolume, to out: URL, spare: Int, minimum: Int = 0) throws -> HFSPlusWriter
+    {
+        let items = try source.paths().filter { !$0.path.isEmpty }
+            .sorted { $0.path.split(separator: "/").count < $1.path.split(separator: "/").count }
+        let bytes = try items.reduce(spare) { total, item in
+            total + (item.record.kind == .file ? (Int(try source.size(item.record)) + 4095) / 4096 * 4096 : 0)
         }
-        try? fm.removeItem(at: work.appendingPathComponent("mnt-keybag"))
-        _ = try HFSPlusVolume(rd, writable: true).setOwner([keybagHelper], uid: 0, gid: 0)
+        try HFSPlusWriter.makeHFS(out, size: Int64(max(bytes, minimum)), name: "Restore", journaled: false)
+        let writer = try HFSPlusWriter(out)
+        for (path, r) in items.map({ ($0.path, $0.record) }) {
+            writer.owner = (r.uid, r.gid)
+            if r.kind == .folder {
+                try writer.makeDirectory(path, mode: r.mode & 0o7777)
+            } else if r.isSymlink {
+                try writer.makeSymlink(path, to: String(decoding: source.contents(r), as: UTF8.self))
+            } else {
+                try writer.put(source.contents(r), at: path, mode: r.mode & 0o7777)
+            }
+        }
+        writer.owner = (0, 0)
+        return writer
+    }
+
+    /// The restore ramdisk with `helper` as root's restored_external, which its rc.boot runs first.
+    static func ramdiskWithHelper(_ src: URL, helper: URL, work: URL) throws -> URL {
+        let rd = work.appendingPathComponent("keybag-ramdisk.dmg")
+        let it = try Data(contentsOf: helper)
+        let writer = try copyRamdisk(HFSPlusVolume(src), to: rd, spare: (3 << 20) + it.count)
+        try writer.put(it, at: keybagHelper, mode: 0o755)
+        try writer.close()
         return rd
     }
 

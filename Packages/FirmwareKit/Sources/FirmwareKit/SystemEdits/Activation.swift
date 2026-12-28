@@ -47,19 +47,11 @@ public enum Activation {
         public let original: Data, replacement: Data
     }
 
-    /// lockdownd at `path` on the volume activated in place: its catalog record and metadata kept. A mounted
-    /// volume's file is written through `run(on:)` (which makes a read-only file writable for the write).
+    /// lockdownd at `path` on the volume activated in place: its catalog record and metadata kept.
     /// `a6`: the iPhone 5's lockdownd forms too (lt_activate_report); off, every other board's is matched as recorded.
     public static func run(on v: any VolumeFiles, _ path: String, a6: Bool = false) throws -> Result {
-        if let m = v as? MountedVolume { return try run(on: m.url(path), a6: a6) }
         let (after, result) = try activated(try v.contents(at: path), a6: a6)
         try v.put(after, at: path)
-        return result
-    }
-
-    public static func run(on file: URL, a6: Bool = false) throws -> Result {
-        let (after, result) = try activated(try Data(contentsOf: file), a6: a6)
-        try overwrite(file, with: after)
         return result
     }
 
@@ -262,37 +254,6 @@ public enum Activation {
                 gestaltOverrides: getter == nil ? nil : ["a6vjPkzcRjrsXmniFsm0dg": true],
                 component: path, nativeCacheRequired: getter == nil ? nil : true)
         )
-    }
-
-    private static func overwrite(_ file: URL, with after: Data) throws {
-        // Preserve the HFS catalog record and its metadata; this file is on a disposable staging volume.
-        let metadata = open(file.path, O_RDONLY | O_NOFOLLOW)
-        guard metadata >= 0 else { throw ActivationFailure("Cannot open activation target") }
-        var original = stat()
-        guard fstat(metadata, &original) == 0, (UInt32(original.st_mode) & 0o170000) == 0o100000 else {
-            close(metadata)
-            throw ActivationFailure("Activation target is not a regular file")
-        }
-        defer {
-            _ = fchmod(metadata, original.st_mode & 0o7777)
-            close(metadata)
-        }
-        guard fchmod(metadata, original.st_mode & 0o7777 | 0o200) == 0 else {
-            throw ActivationFailure("Cannot make activation target writable")
-        }
-        let out = open(file.path, O_WRONLY | O_NOFOLLOW)
-        guard out >= 0 else { throw ActivationFailure("Cannot open activation target") }
-        defer { close(out) }
-        try after.withUnsafeBytes { bytes in
-            guard let start = bytes.baseAddress else { return }  // empty: nothing to write
-            var offset = 0
-            while offset < bytes.count {
-                let count = write(out, start.advanced(by: offset), bytes.count - offset)
-                if count < 0 && errno == EINTR { continue }
-                guard count > 0 else { throw ActivationFailure("Cannot write activation target") }
-                offset += count
-            }
-        }
     }
 
     /// iOS 6 lockdownd, which no binary strategy matches, takes its activation state from its data ark: the

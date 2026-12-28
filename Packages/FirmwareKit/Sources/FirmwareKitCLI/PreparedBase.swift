@@ -1,6 +1,6 @@
 // firmwarekit pack-base --base DIR --out ITBASE [--reuse PREVIOUS]   a create output packed (the release build)
 // firmwarekit unpack-base --blob ITBASE --out DIR --seed S            that as a device of its own, in the Mac's language
-//   [--language TAG] [--keyboards IDS] [--hfs kernel|writer]          (or TAG's, as create) (the app, like create: JSON
+//   [--language TAG] [--keyboards IDS]                               (or TAG's, as create) (the app, like create: JSON
 //                                                                     Lines on stdout, done names the lock)
 
 import FirmwareKit
@@ -33,13 +33,11 @@ func unpackBaseCommand(_ command: FirmwareCommand.UnpackBase) async -> Int32 {
         emit(.step(index: 2, name: "Writing the identity"))
         try PreparedBase.reseed(staging, seed: command.seed)
         emit(.step(index: 3, name: "Setting the language"))
-        try await VolumeMount.$backend.withValue(command.hfs ?? VolumeMount.backend) {
-            try await PreparedBase.seedLanguage(
-                staging,
-                tag: command.language,
-                keyboards: command.keyboards.map { $0.split(separator: ",").map(String.init) }
-            )
-        }
+        try PreparedBase.seedLanguage(
+            staging,
+            tag: command.language,
+            keyboards: command.keyboards.map { $0.split(separator: ",").map(String.init) }
+        )
         emit(.done(lock: "device.lock.json"))
         return 0
     } catch {

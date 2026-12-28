@@ -61,8 +61,10 @@ import Testing
             ])
             let ours = dir.appendingPathComponent("ours")
             try UDIFReader.convertToRaw(dmg, to: ours)
-            let theirs = dir.appendingPathComponent("theirs")
-            try await DiskImage.convertToRaw(dmg, to: theirs, backend: .hdiutil)
+            let theirs = dir.appendingPathComponent("theirs.cdr")
+            try await DiskImage.run([
+                "/usr/bin/hdiutil", "convert", dmg.path, "-format", "UDTO", "-quiet", "-o", theirs.path
+            ])
             #expect(try Self.digest(ours, dmg) == Self.digest(theirs, dmg))
         }
     }

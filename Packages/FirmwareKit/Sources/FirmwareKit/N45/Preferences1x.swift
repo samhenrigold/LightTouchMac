@@ -35,8 +35,7 @@ public enum Preferences1x {
         if stamped == digest { return false }
         let session = try await StoppedVolumeEdit.begin(device: device, policy: policy, log: log)
         do {
-            let point = session.image.deletingLastPathComponent().appendingPathComponent("preferences-mount")
-            try await VolumeMount.withVolume(session.image, at: point) { v in
+            try HFSPlusWriter.edit(session.image) { v in
                 let dir = N45Board.springBoardUser(v).library + "/Preferences"
                 for (domain, keys) in Dictionary(grouping: changes, by: { $0["domain"] as? String ?? "" }) {
                     guard !domain.isEmpty, !domain.contains("/") else {

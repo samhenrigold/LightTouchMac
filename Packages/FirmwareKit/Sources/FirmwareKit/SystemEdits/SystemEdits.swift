@@ -228,7 +228,7 @@ public enum SystemEdits {
         }
 
         log("system volume from \(rootfs.lastPathComponent)")
-        try await UDIF.extractRootfs(dmg: rootfs, to: system)
+        try UDIF.extractRootfs(dmg: rootfs, to: system)
         let newest: UInt32  // the IPSW's newest file: everything the recipe writes gets dated as of it
         do {
             let v = try HFSPlusVolume(system)
@@ -243,7 +243,7 @@ public enum SystemEdits {
             )
             newest = try v.newestDate()
         }
-        try await VolumeMount.grow(system, toBytes: systemBytes)
+        try HFSPlusWriter.grow(system, toBytes: systemBytes)
 
         log("editing the system volume")
         let skeleton = try DevicePath.real(work).appendingPathComponent("var-skeleton")
@@ -257,7 +257,7 @@ public enum SystemEdits {
         var keyboards: KeyboardCatalog?
         var lastActivated: String?
         var formats: Set<String>?
-        try await VolumeMount.withVolume(system, at: work.appendingPathComponent("mnt-system"), date: newest) { v in
+        try HFSPlusWriter.edit(system, date: newest) { v in
             keyboards = KeyboardCatalog(v)
             formats = regionFormats(v)
             // every baked helper proven to load on this firmware (FitCheck.loads), read before any edit
@@ -463,9 +463,9 @@ public enum SystemEdits {
             log: log
         )
         try? fm.removeItem(at: data)  // host file
-        try await VolumeMount.makeHFS(data, size: dataBytes, journaled: o.dataJournal, date: newest)
+        try HFSPlusWriter.makeHFS(data, size: dataBytes, journaled: o.dataJournal, date: newest)
         var byOwner: [[UInt32]: [String]] = [:]
-        try await VolumeMount.withVolume(data, at: work.appendingPathComponent("mnt-data"), date: newest) { v in
+        try HFSPlusWriter.edit(data, date: newest) { v in
             // merges into the root, which takes /private/var's mode
             try copyTree(MountedVolume(root: skeleton), "", to: v, "")
             for rel in try v.walk()
@@ -494,7 +494,6 @@ public enum SystemEdits {
             try dv.setContentProtection()
             log("data volume: content protection on")
         }
-        for d in ["mnt-system", "mnt-data"] { try? fm.removeItem(at: work.appendingPathComponent(d)) }  // host file
         return result
     }
 
@@ -1008,9 +1007,6 @@ public enum SystemEdits {
         to: any VolumeFiles,
         _ destination: String
     ) throws {
-        if let a = from as? MountedVolume, let b = to as? MountedVolume {
-            return try copyTree(a.url(path), b.url(destination))  // with the dates, as a mount has always copied
-        }
         guard let item = try from.item(at: path) else {
             throw FirmwareError(.internal, "copy: no \(path)")
         }

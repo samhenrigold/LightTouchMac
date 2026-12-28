@@ -336,24 +336,8 @@ final class N45Board: Board {
     nonisolated(nonsending) func volumes(_ c: Recipe.Context) async throws {
         let volume = c.work.appendingPathComponent("volume.img")
         self.volume = volume
-        try await UDIF.extractRootfs(dmg: c.decFile("rootfs.dmg"), to: volume)
-        try await VolumeMount.grow(volume, toBytes: bytes)
-        // Modern HFS checks reject the stock 1.x catalog's legacy folder counts.
-        // Normalize the private working volume before mounting/editing it, then verify it. (The offline writer
-        // keeps the counts as the catalog has them.)
-        if VolumeMount.backend == .kernel {
-            let device = try await VolumeMount.attach(volume)
-            let check: (ok: Bool, output: String)
-            do {
-                c.log(try await VolumeMount.run("/sbin/fsck_hfs", ["-fy", device]))
-                check = try await VolumeMount.check(device)
-            } catch {
-                await VolumeMount.cleanupDetach(device)
-                throw error
-            }
-            try await VolumeMount.detach(device)
-            guard check.ok else { throw FirmwareError(.internal, "1.x root filesystem repair failed: \(check.output)") }
-        }
+        try UDIF.extractRootfs(dmg: c.decFile("rootfs.dmg"), to: volume)
+        try HFSPlusWriter.grow(volume, toBytes: bytes)
         let newest: UInt32
         do {
             let v = try HFSPlusVolume(volume)
@@ -365,13 +349,15 @@ final class N45Board: Board {
             }
             newest = try v.newestDate()
         }
-        if major >= 2 { return try await bake2x(volume, c, newest: newest) }
+        if major >= 2 { return try bake2x(volume, c, newest: newest) }
         var owners: [(UInt32, String)] = [(0, kcPath), (0, SystemEdits.lockdownd)]
-        let (activation, removed) = try await Self.withJournaledRoot(
-            volume,
-            at: c.work.appendingPathComponent("mnt"),
-            date: newest
-        ) { v -> (Activation.Result, [String]) in
+        // One partition, so the root holds what a device keeps in its journaled /private/var: journaled, so a hard
+        // power-off is replayed at mount (the stock root is unjournaled and 1.x runs no fsck or update). The device's
+        // first mount initializes it.
+        let journal = try HFSPlusWriter(volume)
+        try journal.enableJournal()
+        try journal.close()
+        let (activation, removed) = try HFSPlusWriter.edit(volume, date: newest) { v -> (Activation.Result, [String]) in
             try v.put(Data(N72Board.fstabRW.utf8), at: SystemEdits.fstab)
             try v.makeDirectory((kcPath as NSString).deletingLastPathComponent)
             // 1.0 ships only the restore kernelcache in the IPSW (RestoreKernelCaches "kernelcache.restore.*");
@@ -461,10 +447,9 @@ final class N45Board: Board {
     /// 2.x and later: the iPod touch 2G's bake (N72Board.bake: the GL front end, the guest tools, AppSync, the web
     /// proxy, activation, the guest package), on this board's one partition. Unjournaled, as the 2G's: launchctl runs
     /// fsck on it at boot, and 3.x can't take the root read-write over a journal that is still to be initialized.
-    nonisolated(nonsending) private func bake2x(_ volume: URL, _ c: Recipe.Context, newest: UInt32) async throws {
+    private func bake2x(_ volume: URL, _ c: Recipe.Context, newest: UInt32) throws {
         var owners: [(UInt32, String)] = [(0, kcPath)]
-        let mount = c.work.appendingPathComponent("mnt")
-        let report = try await VolumeMount.withVolume(volume, at: mount, date: newest) { v -> [String: Any] in
+        let report = try HFSPlusWriter.edit(volume, date: newest) { v -> [String: Any] in
             try v.put(Data(N72Board.fstabRW.utf8), at: SystemEdits.fstab)
             try v.makeDirectory((kcPath as NSString).deletingLastPathComponent)
             // iBoot-320 verifies the kernelcache's SHSH raw (a memory image; it unwraps only the NOR's)
@@ -495,26 +480,6 @@ final class N45Board: Board {
             _ = try hfs.setOwner([path], uid: 0, gid: 0, mode: mode)
         }
         c.log("\(try hfs.normalize(after: newest, to: newest)) catalog records dated as of the IPSW's newest file")
-    }
-
-    /// `body` over the 1.x root (VolumeMount.withVolume), journaled first. One partition, so the root holds what a
-    /// device keeps in its journaled /private/var: journaled, so a hard power-off is replayed at mount (the stock root
-    /// is unjournaled and 1.x runs no fsck or update). FirmwareKit places the journal on the unmounted volume
-    /// (HFSPlusWriter.enableJournal, left for the device's first mount to initialize), not `diskutil enableJournal`
-    /// on the mount: the kernel put that journal after whatever it had allocated by then, fseventsd's event logs
-    /// included (removed with the junk before unmounting), and how many fseventsd had written varied by host and run,
-    /// so the journal moved a block or two. A mount keeps the journal where it is and puts its bytes back
-    /// (VolumeMount.withMounted).
-    nonisolated(nonsending) static func withJournaledRoot<T>(
-        _ volume: URL,
-        at mountPoint: URL,
-        date: UInt32,
-        _ body: (any VolumeFiles) async throws -> T
-    ) async throws -> T {
-        let w = try HFSPlusWriter(volume)
-        try w.enableJournal()
-        try w.close()
-        return try await VolumeMount.withVolume(volume, at: mountPoint, date: date, body)
     }
 
     /// ipod1g_device.bake over the 1.x system volume `v`: the GL front end if the stock OpenGLES exports exactly

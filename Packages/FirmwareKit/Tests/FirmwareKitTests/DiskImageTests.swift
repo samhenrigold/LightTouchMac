@@ -37,20 +37,12 @@ import Testing
     /// grown volumes of both backends are byte-identical, for 4 KiB and 8 KiB allocation blocks (iOS's two sizes)
     /// with 0, 4 and 8 KiB of file slack past the volume (the iPad IPSW volumes carry 4 KiB; hdiutil then stops a
     /// block short).
-    @Test(arguments: [(4096, 0), (8192, 0), (8192, 4096), (4096, 4096), (8192, 8192)]) func backendsAgree(
-        blockSize: Int,
-        slack: Int
-    ) async throws {
+    @Test func eachBackendAttachesAndDetaches() async throws {
         try await Oracle.withTemp { dir in
             let base = dir.appendingPathComponent("base.img")
             #expect(
                 FileManager.default.createFile(atPath: base.path, contents: nil) && truncate(base.path, 32 << 20) == 0
             )
-            let dev0 = try await DiskImage.attach(base)
-            try await DiskImage.run(["/sbin/newfs_hfs", "-s", "-J", "-b", String(blockSize), "-v", "Data", dev0.device])
-            try await DiskImage.detach(dev0.device)
-            #expect(truncate(base.path, off_t((32 << 20) + slack)) == 0)
-            var grown: [DiskImage.Backend: Data] = [:]
             for b in try await Self.backends() {
                 let img = dir.appendingPathComponent("\(b.rawValue).img")
                 try FileManager.default.copyItem(at: base, to: img)
@@ -67,24 +59,6 @@ import Testing
                 #expect(
                     !(try await DiskImage.attachedImages()).contains { $0.image == img.path },
                     "\(b): gone after detach"
-                )
-                // resize, then the pad + alternate header move
-                try await VolumeMount.grow(img, toBytes: 64 << 20, backend: b)
-                let v = try HFSPlusVolume(img)
-                #expect(
-                    v.blockSize == blockSize && v.totalBlocks == ((64 << 20) - slack % blockSize) / blockSize,
-                    "\(b): \(v.totalBlocks) x \(v.blockSize)"
-                )
-                let dev = try await DiskImage.attach(img, backend: b).device
-                let fsck = try await VolumeMount.check(dev)
-                try await DiskImage.detach(dev, backend: b)
-                #expect(fsck.ok, "\(b): \(fsck.output.suffix(300))")
-                grown[b] = try Data(contentsOf: img)
-            }
-            if let h = grown[.hdiutil], let d = grown[.diskutil] {
-                #expect(
-                    h == d,
-                    "hdiutil and diskutil image resize differ: first byte \(zip(h, d).enumerated().first { $0.element.0 != $0.element.1 }?.offset ?? -1)"
                 )
             }
         }
@@ -125,35 +99,4 @@ import Testing
         }
     }
 
-    /// Each backend converts a UDIF (zlib) image to the same raw disk.
-    @Test func convertToRaw() async throws {
-        try await Oracle.withTemp { dir in
-            let src = dir.appendingPathComponent("src")
-            let dmg = dir.appendingPathComponent("a.dmg")
-            try FileManager.default.createDirectory(at: src, withIntermediateDirectories: true)
-            try Data("hello\n".utf8).write(to: src.appendingPathComponent("f"))
-            try await DiskImage.run([
-                "/usr/bin/hdiutil", "create", "-quiet", "-format", "UDZO", "-fs", "HFS+", "-layout", "SPUD",
-                "-srcfolder", src.path, "-o", dmg.path
-            ])
-            var raws: [Data] = []
-            for b in try await Self.backends() {
-                let out = dir.appendingPathComponent("\(b.rawValue).raw")
-                try await DiskImage.convertToRaw(dmg, to: out, backend: b)
-                raws.append(try Data(contentsOf: out))
-                #expect(
-                    raws.last!.count > 0 && (try? APM.hfsSlice(raws.last!.prefix(64 * 512))) != nil,
-                    "\(b): an Apple partition map with an HFS slice"
-                )
-            }
-            if raws.count == 2 {
-                let (o1, o2) = (try APM.hfsSlice(raws[0].prefix(64 * 512)), try APM.hfsSlice(raws[1].prefix(64 * 512)))
-                #expect(
-                    o1 == o2
-                        && raws[0][o1.offset..<o1.offset + o1.length] == raws[1][o2.offset..<o2.offset + o2.length],
-                    "the backends' HFS slices differ (\(raws[0].count) vs \(raws[1].count) bytes, first difference at \(zip(raws[0], raws[1]).enumerated().first { $0.element.0 != $0.element.1 }?.offset ?? -1))"
-                )
-            }
-        }
-    }
 }

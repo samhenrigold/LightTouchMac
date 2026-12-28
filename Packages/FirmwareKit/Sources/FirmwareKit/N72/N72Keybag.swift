@@ -33,7 +33,7 @@ enum N72Keybag {
         log: (String) -> Void
     ) async throws {
         let fm = FileManager.default
-        let rd = try await Preparer.ramdiskWithHelper(ramdisk, helper: itKeybag, work: work)
+        let rd = try Preparer.ramdiskWithHelper(ramdisk, helper: itKeybag, work: work)
         let nor = work.appendingPathComponent("nor.rw")
         let serial = work.appendingPathComponent("keybag.log")
         try fm.copyItem(at: out.appendingPathComponent("nor.bin"), to: nor)

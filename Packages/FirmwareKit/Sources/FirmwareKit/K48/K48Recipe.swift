@@ -351,7 +351,7 @@ final class K48Board: Board {
         ramdisk = name
         let work = c.work
         let store = c.nand
-        let rd = try await Preparer.ramdiskWithHelper(
+        let rd = try Preparer.ramdiskWithHelper(
             source,
             helper: c.o.guestTools.appendingPathComponent(SystemEdits.Helpers.name("it_keybag", arch)),
             work: work

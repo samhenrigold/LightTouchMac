@@ -23,7 +23,7 @@ import Testing
         let base = device.appendingPathComponent("base")
         try fm.createDirectory(at: base, withIntermediateDirectories: true)
         let image = root.appendingPathComponent("volume.img")
-        try await VolumeMount.makeHFS(image, size: 32 << 20, name: "Edit metadata test")
+        try HFSPlusWriter.makeHFS(image, size: 32 << 20, name: "Edit metadata test")
         try await VolumeMount.withMounted(image, at: root.appendingPathComponent("initial")) { mount in
             try fm.createDirectory(
                 at: mount.appendingPathComponent("private/var/mobile/Media"),
@@ -148,13 +148,13 @@ import Testing
         let mbr = root.appendingPathComponent("mbr.bin")
         try K48NAND.makeMBR(geometry: geo, systemMiB: 8).write(to: mbr)
         let system = root.appendingPathComponent("system.img")
-        try await VolumeMount.makeHFS(system, size: 8 << 20, name: "System")
+        try HFSPlusWriter.makeHFS(system, size: 8 << 20, name: "System")
         try await VolumeMount.withMounted(system, at: root.appendingPathComponent("mnt-system")) {
             try fm.createDirectory(at: $0.appendingPathComponent("private/var"), withIntermediateDirectories: true)
         }
         let documents = "mobile/Applications/APP/Documents"
         let data = root.appendingPathComponent("data.img")
-        try await VolumeMount.makeHFS(data, size: 8 << 20)
+        try HFSPlusWriter.makeHFS(data, size: 8 << 20)
         try await VolumeMount.withMounted(data, at: root.appendingPathComponent("mnt-data")) {
             try fm.createDirectory(at: $0.appendingPathComponent(documents), withIntermediateDirectories: true)
             // files with attributes the Mac can't read back (6.x's, with their protection class): a log left alone,
