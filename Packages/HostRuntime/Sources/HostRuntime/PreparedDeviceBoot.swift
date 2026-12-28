@@ -22,6 +22,9 @@ public struct PreparedDeviceBoot {
     private let machine: [String: String]
     /// The unit's Wi-Fi MAC (identity.json), which the iPhone 5 boot gives its Wi-Fi device.
     private var wifiMAC: String? = nil
+    /// Jailbroken: AMFI leaves code signatures alone (amfi_get_out_of_my_way), as K48Board.bootArgs has it for the
+    /// K48 family. Else, from its second boot on, amfid waits on itself: Substrate is in launchd before amfid is up.
+    private var jailbreakArgs = ""
 
     public static func prepare(
         board: Board,
@@ -89,7 +92,8 @@ public struct PreparedDeviceBoot {
                     // Tweaks' Time Machine: the PMU's clock (and the agent's time sync) start at that moment.
                     .merging(clock.map { ["rtc-epoch": String(Int64($0.timeIntervalSince1970))] } ?? [:]) { $1 }
             ) { $1 },
-            wifiMAC: identity?["wifi-mac"] as? String
+            wifiMAC: identity?["wifi-mac"] as? String,
+            jailbreakArgs: lock?.jailbroken == true ? " amfi_get_out_of_my_way=1" : ""
         )
     }
 
@@ -318,6 +322,7 @@ public struct PreparedDeviceBoot {
         var config: BootConfig
         switch board.soc {
         case .s5l8900:
+            if let args = machine["boot-args"] { machine["boot-args"] = args + jailbreakArgs }
             config = BootRecipe.iPod1G(
                 .init(
                     bootrom: bootrom,
@@ -340,7 +345,7 @@ public struct PreparedDeviceBoot {
         case .s5l8720:
             config = BootRecipe.iPod(
                 .init(
-                    bootArgs: bootArgs,
+                    bootArgs: bootArgs + jailbreakArgs,
                     iBoot: strategy == "bootrom" ? "" : boot.path,
                     bootrom: bootrom,
                     nand: nand.path,
