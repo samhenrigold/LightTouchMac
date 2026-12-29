@@ -83,8 +83,7 @@ public struct MediaVideo: Sendable {
             let output = directory.appendingPathComponent("video.m4v")
             let cache =
                 cacheDirectory
-                ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("gold.samhenri.LightTouchMac/Converted Videos", isDirectory: true)
+                ?? IPSWStore.cachesDirectory.appendingPathComponent("Converted Videos", isDirectory: true)
             try FileManager.default.createDirectory(
                 at: cache,
                 withIntermediateDirectories: true,

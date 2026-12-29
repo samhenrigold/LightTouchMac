@@ -70,7 +70,9 @@ func features(_ args: FeaturesCheck) -> Never {
     var config = driverConfig(tools, work: work)
     var features: [String: Any] = [
         "entry": base.entryID, "ipa": ipa.path, "upgradeIPA": upgrade.path, "song": song.path, "tone": tone.path,
-        "question": question.path, "probes": probes.path
+        "question": question.path, "probes": probes.path,
+        // beside the shared tools, downloaded once
+        "cache": Tools.sharedTools.appendingPathComponent("cache").path
     ]
     if let ipsw = args.ipsw { features["ipsw"] = ipsw.path }
     if let only = args.only {
@@ -81,6 +83,9 @@ func features(_ args: FeaturesCheck) -> Never {
     config["timeout"] = timeout
     var environment = driverEnvironment(tools)
     environment["LTM_STATE_DIR"] = work.path
+    // The worker's sandbox runs only the usbmuxd beside it.
+    environment["LTM_HOST_SERVICE_WORKER"] =
+        app.deletingLastPathComponent().appendingPathComponent("LightTouchServices").path
     environment["LTM_WEB_PROXY_TRACE"] = "1"
     print("\(base.entryID): every feature, from \(base.url.path)")
     let started = Date()

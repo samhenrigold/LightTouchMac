@@ -127,23 +127,44 @@ extension FeatureRun {
         try await open(Self.safariApp, icon: "Safari")
         let count = page.reports.count
         if await page.wait(4, after: count, { _ in true }) != nil { return }
-        let fields = pad ? [0.047, 0.072] : isAtLeast("7.0") ? [0.075, 0.11] : [0.13, 0.18]
-        for field in fields {
+        // A phone's first Safari, to 6.x, opens on its Bookmarks: Done.
+        if !pad, !isAtLeast("7.0") {
+            await tap(0.91, 0.087)
+            await settle()
+        }
+        let field = pad ? 0.047 : isAtLeast("7.0") ? 0.075 : 0.125
+        // The Mac's keys; then, where a phone shows its own keyboard, that.
+        for onScreen in [false, true] where !onScreen || !board.canToggleHardwareKeyboard {
             await tap(0.35, field)
             try? await Task.sleep(for: .seconds(1.5))
-            shot("address-\(field)")
-            await type(GuestPage.address + "\n")
+            if onScreen { await touchType() } else { await type(GuestPage.address + "\n") }
             if await page.wait(20, after: count, { _ in true }) != nil {
                 await settle()
                 return
             }
+            shot("address-\(onScreen ? "on-screen" : "keys")")
         }
         shot("no-page")
         pageFailure = "typed its address and Safari never asked for it"
         throw Verdict.broken("Safari never opened the test page: " + pageFailure!)
     }
-    /// Text as the Mac's keys (EmulatorController.sendKey, the app's key path); taps on the screen's own keyboard where the
-    /// machine takes no keys.
+    /// The page's address and Go on a phone's own keyboard (iPhone OS 2 to 6, portrait), where no Mac key may reach the
+    /// guest: no USB host on the board.
+    func touchType() async {
+        await tap(0.12, 0.945)  // .?123
+        try? await Task.sleep(for: .seconds(1))
+        for character in GuestPage.address {
+            if character == "." {
+                await tap(0.33, 0.945)
+            } else if let digit = character.wholeNumberValue {
+                await tap((16 + 32 * Double((digit + 9) % 10)) / 320, 0.61)
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        shot("typed")
+        await tap(0.88, 0.945)  // Go
+    }
+    /// Text as the Mac's keys (EmulatorController.sendKey, the app's key path).
     func type(_ text: String) async {
         for character in text {
             guard let (code, shift) = character == "\n" ? (36, false) : GuestKeyboard.key(for: character) else {
@@ -315,7 +336,7 @@ extension FeatureRun {
     }
 
     func keyboard() async {
-        let words = "light touch 42"
+        let words = "light touch 4.2"
         await feature("keyboard") { [self] in
             try await openPage()
             try await focusField()
@@ -439,7 +460,7 @@ extension FeatureRun {
             _ = monitor.setMicrophone(c.tone)
             try? await Task.sleep(for: .seconds(6))
             shot("recording")
-            await tap(button.0, button.1)
+            await tap(isAtLeast("7.0") ? 0.5 : 0.875, button.1)
             var memo: DeviceFile?
             _ = await until(15) {
                 memo = ((try? await self.d.services.files(in: "Recordings")) ?? []).first {

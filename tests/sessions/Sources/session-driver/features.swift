@@ -28,6 +28,8 @@ struct FeaturesConfig: Decodable {
     var probes: String?
     /// The device's IPSW, which jailbreaking an A5 or A6 needs.
     var ipsw: String?
+    /// Where firmwarekit keeps what a jailbreak downloads: never the app's own caches.
+    var cache: String
     /// These features only (each boot still runs).
     var only: [String]?
 }

@@ -50,9 +50,11 @@ public nonisolated struct IPSWStore: Sendable {
         )
     }
 
-    /// ~/Library/Caches/<bundle>; also where the preparer keeps Decrypted/.
+    /// ~/Library/Caches/<bundle>, or under a test's own state (Bundled.stateOverride); also where the preparer keeps
+    /// Decrypted/.
     public static var cachesDirectory: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        if let state = Bundled.stateOverride { return state.appendingPathComponent("Caches", isDirectory: true) }
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(StorageLocations.bundleIdentifier, isDirectory: true)
     }
 

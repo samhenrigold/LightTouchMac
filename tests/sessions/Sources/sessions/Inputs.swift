@@ -142,7 +142,9 @@ struct Tools {
                 "-configuration", "Debug", "SYMROOT=\(symroot.path)", "OBJROOT=\(symroot.path)/obj",
                 // the helper under the App Sandbox unless the environment says NO (Configuration/Shared.xcconfig)
                 "LTM_HELPER_SANDBOX=\(ProcessInfo.processInfo.environment["LTM_HELPER_SANDBOX"] ?? "YES")",
-                "COMPILER_INDEX_STORE_ENABLE=NO", "build"
+                "COMPILER_INDEX_STORE_ENABLE=NO",
+                // Debug (its environment overrides), optimized: firmwarekit rewrites gigabytes of flash
+                "SWIFT_OPTIMIZATION_LEVEL=-O", "build"
             ],
             log: log
         )
@@ -253,7 +255,7 @@ struct Tools {
         let inputs = [
             trees, vendor.path, ProcessInfo.processInfo.environment["LTM_HELPER_SANDBOX"] ?? "YES", local,
             output("/usr/bin/xcodebuild", ["-version"]),
-            "layout 2"  // how bundle lays the tools out and signs them: a change here must not reuse an older bundle
+            "layout 3"  // how bundle lays the tools out and signs them: a change here must not reuse an older bundle
         ]
         return SHA256.hash(data: Data(inputs.joined(separator: "\n").utf8)).prefix(10)
             .map { String(format: "%02x", $0) }.joined()

@@ -170,7 +170,7 @@ extension FeatureRun {
             }
             let frames = AVAssetImageGenerator(asset: asset)
             (frames.requestedTimeToleranceBefore, frames.requestedTimeToleranceAfter) = (.zero, .zero)
-            let first = try await frames.image(at: .zero).image
+            let first = try await frames.image(at: CMTime(seconds: 1, preferredTimescale: 600)).image
             let last = try await frames.image(at: CMTime(seconds: seconds - 0.3, preferredTimescale: 600)).image
             guard let a = Picture(first), let b = Picture(last), b.changed(from: a) > 0.2 else {
                 throw Verdict.broken("Settings opened while it recorded, and the movie shows no change")
@@ -410,6 +410,7 @@ extension FeatureRun {
         guard let instance = host.instance(for: entry) else { throw Verdict.broken("the device's record is gone") }
         var failure: Error?
         let edits = DeviceFilesystemEdits(
+            cache: URL(fileURLWithPath: c.cache).appendingPathComponent("Decrypted"),
             ipsw: { [ipsw = c.ipsw] _ in ipsw.map { URL(fileURLWithPath: $0) } }, open: { _ in },
             presentError: { failure = $0 })
         guard edits.canPerform(.jailbreak, instance: instance) else {
