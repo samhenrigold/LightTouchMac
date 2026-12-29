@@ -432,7 +432,11 @@ extension String {
     static var requirement: String? { config.requirement }
     static var files: String { config.files }
 
-    var services: DeviceServices { DeviceServices(clientSocket: mux.clientSocket, session: serviceSession) }
+    /// By the UDID the app opens the device with: one the guest doesn't report fails here as it does there.
+    var services: DeviceServices {
+        DeviceServices(
+            clientSocket: mux.clientSocket, udid: profile.guestUDID(base: base), session: serviceSession)
+    }
 
     func brightness() -> Double? { process.link.frontSurface().map { FrameTools.brightness($0.surface) } }
     /// A gesture made on the guest's clock, so a busy Mac neither stretches nor squeezes it, and waited for until
