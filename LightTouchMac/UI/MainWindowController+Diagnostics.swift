@@ -29,10 +29,13 @@ extension MainWindowController {
         logWindow?.showWindow(sender)
     }
 
-    /// A device's own identity, scrubbed from what leaves the Mac (DiagnosticsExport.scrub): its record's UDID, die
-    /// ID and seed, and its lock's ECID, IMEI, MAC and UID options.
+    /// A device's own identity, scrubbed from what leaves the Mac (DiagnosticsExport.scrub): its record's UDID and
+    /// the one the guest reports, die ID and seed, and its lock's ECID, IMEI, MAC and UID options.
     static func identitySecrets(_ instance: DeviceInstance, lock: DeviceLock?) -> [String] {
-        [instance.identity?.udid, instance.identity?.dieID, instance.identity?.seed].compactMap { $0 }
+        [
+            instance.identity?.udid, instance.profile?.guestUDID(base: instance.paths.base), instance.identity?.dieID,
+            instance.identity?.seed
+        ].compactMap { $0 }
             + (lock?.machine ?? [:]).filter { $0.key.contains(/ecid|imei|iccid|meid|serial|mac|uid/) }
             .compactMap(\.value.optionText)
     }
