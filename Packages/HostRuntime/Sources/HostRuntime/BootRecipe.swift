@@ -413,7 +413,7 @@ public nonisolated enum BootRecipe {
     /// usb-kbd on the always-on EHCI becomes the active keyboard for key_mac. 20 mA: 4.x gives the
     /// dock's host side AAPL,power-supply 50 and refuses the default 100 mA device ("not enough power").
     private static func keyboard(_ d: IPad, _ hardware: DeviceInfo) -> [String] {
-        hardware.hasUSBHost && !d.oneShot ? ["-device", "usb-kbd,bus=usb-bus.0,max-power=20"] : []
+        hardware.hasUSBHost && !d.oneShot ? ["-device", "usb-kbd,bus=usb-bus.0,port=1,max-power=20"] : []
     }
 
     /// The iPhone 5 (-M iPhone-5, the S5L8950): kboot on its PPN store (the lock's ppn, camera and quiet-boot options),
