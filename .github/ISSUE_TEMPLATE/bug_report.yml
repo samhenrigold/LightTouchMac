@@ -2,6 +2,13 @@ name: Bug report
 description: Something doesn't work the way it should
 labels: [bug]
 body:
+  - type: checkboxes
+    id: conduct
+    attributes:
+      label: Before you start
+      options:
+        - label: I've read the [code of conduct](https://github.com/samhenrigold/LightTouchMac/blob/main/CODE_OF_CONDUCT.md).
+          required: true
   - type: input
     id: version
     attributes:
@@ -19,7 +26,7 @@ body:
     id: info
     attributes:
       label: Light Touch info
-      description: Choose Help ▸ Copy Bug Report Info in Light Touch, then paste here. It names the build, your Mac and macOS, and each device's setup and storage, with no personal details. Required.
+      description: Choose Help ▸ Copy Bug Report Info in Light Touch, then paste here. It names the build, your Mac and macOS, and each device's setup and storage, with no personal details. If Light Touch won't open, write that here with your macOS version.
       placeholder: Paste the block here.
     validations:
       required: true
