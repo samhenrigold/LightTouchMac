@@ -91,6 +91,13 @@ public enum IMG3 {
         }
         return try AESCBC.crypt(data[start..<start + n], iv: iv, key: key).prefix(dlen)
     }
+
+    /// The kernel in an encrypted kernelcache, and whether its firmware's img3s leave the last partial AES block in
+    /// plaintext (2.x's, and 3.0's on some devices): only the container's checksum tells.
+    public static func kernel(_ data: Data, iv: Data, key: Data) throws -> (kernel: Data, plainTail: Bool) {
+        if let kernel = try? LZSS.complzss(decrypt(data, iv: iv, key: key)) { return (kernel, false) }
+        return try (LZSS.complzss(decrypt(data, iv: iv, key: key, plainTail: true)), true)
+    }
 }
 
 /// CommonCrypto where the host has it; elsewhere swift-crypto's CryptoExtras (BoringSSL), which an Apple build leaves

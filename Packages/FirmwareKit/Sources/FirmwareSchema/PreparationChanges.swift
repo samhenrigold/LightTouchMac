@@ -336,6 +336,15 @@ nonisolated public enum PreparationChanges {
             boards: ["n81ap"],
             versions: ["4.2", "4.3"],
             what: "the device tree has no hsic-devices-info, so the USB host makes no root hub and no keyboard"
+        ),
+        Change(
+            serial: 23,
+            commit: "c0b46ab6",
+            landed: "2026-12-29T19:04:38Z",
+            boards: ["n90ap"],
+            versions: ["7"],
+            option: "jailbreak",
+            what: "its system volume is mounted read-only, so Cydia can't install a package"
         )
     ]
 }

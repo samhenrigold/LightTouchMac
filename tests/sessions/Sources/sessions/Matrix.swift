@@ -32,7 +32,8 @@ func preparedFlags(_ base: Base) -> [String] {
     guard let plan = try? LockedPreparation.plan(lock: base.lock, catalog: catalogEntries) else { return [] }
     var flags: [String] = []
     if plan.option("skip_setup") { flags.append("--skip-setup") }
-    if plan.option("jailbreak") { flags += ["--jailbreak", "--reboot"] }  // Substrate is in launchd from the second boot
+    // Substrate is in launchd from the second boot
+    if plan.option("jailbreak") { flags += ["--jailbreak", "--reboot"] }
     if let language = plan.language { flags += ["--language", language] }
     return flags
 }

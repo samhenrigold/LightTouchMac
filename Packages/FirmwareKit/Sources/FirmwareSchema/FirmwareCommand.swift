@@ -185,7 +185,8 @@ public enum FirmwareCommand {
             /// 1.x: --cert as a system anchor (begin, mount, the anchor row, commit).
             case trustAnchor = "trust-anchor"
             /// What the jailbreak option adds (begin, mount, the edits, commit): from 2.0 Cydia's bootstrap kept beside
-            /// the decrypt cache --cache; on 1.x Installer.app from the guest tools (--guest-tools).
+            /// the decrypt cache --cache; on 1.x Installer.app from the guest tools (--guest-tools). An iPhone 4s or 5 or
+            /// an iPad 3 or 4 has its System volume prepared again from --ipsw and restored over the old one, by --helper.
             case jailbreak
             /// 1.x: --prefs, a plist array of {domain, key, value} (no value: remove the key), into the user's
             /// Preferences (begin, mount, the plists, commit).
@@ -211,6 +212,10 @@ public enum FirmwareCommand {
         @Option(help: "A package's identifier, for uninstall-package.") public var identifier: String?
         @Option(help: "Default: the app bundle's packed guest tools (jailbreak on 1.x: its Installer.app).")
         public var guestTools: String?
+        @Option(help: "The device's firmware, for jailbreak on an iPhone 4s or 5 or an iPad 3 or 4.")
+        public var ipsw: String?
+        @Option(help: "LightTouchDevice, for that jailbreak's restore boot (default: the one beside firmwarekit).")
+        public var helper: String?
 
         public init() {}
         public init(
@@ -224,7 +229,8 @@ public enum FirmwareCommand {
             prefs: URL? = nil,
             guestTools: URL? = nil,
             package: URL? = nil,
-            identifier: String? = nil
+            identifier: String? = nil,
+            ipsw: URL? = nil
         ) {
             self.device = device.path
             self.action = action
@@ -237,6 +243,8 @@ public enum FirmwareCommand {
             self.guestTools = guestTools?.path
             self.package = package?.path
             self.identifier = identifier
+            self.ipsw = ipsw?.path
+            helper = nil
         }
 
         public var arguments: [String] {
@@ -245,7 +253,7 @@ public enum FirmwareCommand {
                     "device": device, "action": action.rawValue, "session": session,
                     "record-policy": recordPolicy.rawValue, "cert": cert, "mount-point": mountPoint, "cache": cache,
                     "prefs": prefs, "guest-tools": guestTools, "package": package,
-                    "identifier": identifier
+                    "identifier": identifier, "ipsw": ipsw, "helper": helper
                 ])
         }
     }

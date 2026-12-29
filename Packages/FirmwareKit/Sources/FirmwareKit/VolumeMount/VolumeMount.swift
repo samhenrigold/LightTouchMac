@@ -27,10 +27,7 @@ public enum VolumeMount {
         let dev = try await attach(image)
         let value: T
         do {
-            try await run(
-                "/usr/sbin/diskutil",
-                ["mount", "-mountOptions", "nobrowse,nosuid,nodev", "-mountPoint", mountPoint.path, dev]
-            )
+            try await mount(dev, at: mountPoint, options: "nobrowse,noowners,nosuid,nodev")
             try Task.checkCancellation()
             value = try await body(mountPoint)
             try Task.checkCancellation()
@@ -62,7 +59,7 @@ public enum VolumeMount {
             for name in junk { try? FileManager.default.removeItem(at: mountPoint.appendingPathComponent(name)) }
             var unmounted = false
             for _ in 0..<20 {
-                if (try? await run("/usr/sbin/diskutil", ["unmount", dev])) != nil {
+                if (try? await run("/sbin/umount", [mountPoint.path])) != nil {
                     unmounted = true
                     break
                 }
@@ -97,6 +94,17 @@ public enum VolumeMount {
     static let finderOptions = "noowners,quarantine,nosuid,nodev"
     static let hiddenOptions = "nobrowse," + finderOptions
 
+    /// mount(8), not diskutil: on a folder inside a volume mounted noowners (a data volume on its system volume's
+    /// private/var) diskutil fails on macOS 15, and on 27 asks for an administrator's password, with every other mount on
+    /// the Mac waiting for the answer. As diskutil does, a volume that wasn't unmounted cleanly is repaired first.
+    private static func mount(_ dev: String, at mountPoint: URL, options: String, readOnly: Bool = false) async throws {
+        if !readOnly, try await exec("/sbin/fsck_hfs", ["-q", dev]).0 != 0 {
+            try await run("/sbin/fsck_hfs", ["-y", dev])
+        }
+        try await run(
+            "/sbin/mount", ["-t", "hfs", "-o", options + (readOnly ? ",rdonly" : ""), dev, mountPoint.path])
+    }
+
     /// Attaches `image` and mounts it where Finder shows it (diskutil's /Volumes/<name>), with finderOptions.
     public static func attachVisible(_ image: URL, readOnly: Bool = false) async throws -> DiskImage.Attached {
         let dev = try await DiskImage.attach(image, readOnly: readOnly).device
@@ -129,20 +137,7 @@ public enum VolumeMount {
         let mountPoint = try DevicePath.real(mountPoint)
         let dev = try await DiskImage.attach(image, readOnly: readOnly).device
         do {
-            do {
-                try await run(
-                    "/usr/sbin/diskutil",
-                    ["mount"] + (readOnly ? ["readOnly"] : [])
-                        + ["-mountOptions", hiddenOptions, "-mountPoint", mountPoint.path, dev]
-                )
-            } catch {
-                // macOS 15's diskutil fails a mount point inside a volume mounted noowners (the data volume on the
-                // system volume's private/var: "Volume on diskN failed to mount"); mount(8) takes it.
-                try await run(
-                    "/sbin/mount",
-                    ["-t", "hfs", "-o", hiddenOptions + (readOnly ? ",rdonly" : ""), dev, mountPoint.path]
-                )
-            }
+            try await mount(dev, at: mountPoint, options: hiddenOptions, readOnly: readOnly)
         } catch {
             await cleanupDetach(dev, force: true)
             throw error

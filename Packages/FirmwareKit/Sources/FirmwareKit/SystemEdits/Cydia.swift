@@ -14,11 +14,12 @@
 // first boot. Its install script starts Substrate in launchd at once and, below iOS 7, for every later boot through
 // /etc/launchd.conf (bsexec .. cynject 1 SubstrateLauncher.dylib), so every job launchd starts, SpringBoard and the
 // apps among them, loads Substrate. Legacy iOS Kit adds it for 3.x to 5.x; 6.x takes the same package (its restores
-// leave Substrate to Cydia there). 7.x gets none: its root stays read-only (no dpkg at boot), and on 7.x the script
-// starts Substrate only from /etc/rc.d, which only a jailbreak's untether runs. On 3.x Cydia HTTPatch
-// (cydiahttpatch.tar, a Substrate extension) points Cydia at http, as 3.x's TLS can't reach its repositories.
-// Patcyh, a Substrate extension for lsd and installd that freeze.tar carries for iOS 8.3 and later, comes out, as
-// Legacy iOS Kit takes it out below 8.3.
+// leave Substrate to Cydia there). From 7.x on there is none: the script starts Substrate only from /etc/rc.d, which
+// only a jailbreak's untether runs. Nor on 2.x, whose kernel kills a process at its first changed page and can't be
+// patched where the iPod touch 2G's own boot chain checks it. On 3.x Cydia HTTPatch (cydiahttpatch.tar, a Substrate
+// extension) points Cydia at http, as 3.x's TLS can't reach its repositories; 2.x's Cydia is edited (cydiaForIPhoneOS2).
+// Patcyh, a Substrate extension for lsd and installd that freeze.tar carries for iOS 8.3 and later, comes out below
+// 8.3, as Legacy iOS Kit takes it out.
 //
 // Cydia's default sources are seeded as its own migration reads them (/var/lib/cydia/metadata.plist, Version 1, so
 // its first launch adds none of its own): BigBoss, and ModMyi and ZodTTD at the archives SaurikIT serves them from
@@ -41,11 +42,12 @@ extension SystemEdits {
         static let source =
             "https://raw.githubusercontent.com/LukeZGD/Legacy-iOS-Kit/4b0a582f4d53e105be373b495734c8ed639fd634/resources/jailbreak/"
         /// The bootstrap, then what Legacy iOS Kit adds beside it: Substrate (cydiasubstrate.tar) and Cydia HTTPatch
-        /// (cydiahttpatch.tar).
+        /// (cydiahttpatch.tar), and launchctl (launchctl.tar).
         static let files = [
             (name: "freeze.tar.gz", sha1: "c943e5ece72b7b71da589c22663a8f9b3b3d1190"),
             (name: "cydiasubstrate.tar", sha1: "264f47938acc09e6cc2890a3cc7c7988a6822da3"),
-            (name: "cydiahttpatch.tar", sha1: "3a1302c6294fe290c6d52186dd4fe56cda7fd661")
+            (name: "cydiahttpatch.tar", sha1: "3a1302c6294fe290c6d52186dd4fe56cda7fd661"),
+            (name: "launchctl.tar", sha1: "ee4ebb7d2ce6c8c3f7aee8a9c0b8f90d6cf11a1b")
         ]
         static let name = files[0].name, noStash = ".cydia_no_stash"
         static let metadata = "private/var/lib/cydia/metadata.plist"
@@ -58,6 +60,11 @@ extension SystemEdits {
             "http://zodttd.saurik.com/repo/cydia/"
         ]
         static let substrateMajors = 3...6
+        /// The Startup job as the bootstrap has it, and where iOS 8's and later launchd takes it from: its jobs come from
+        /// xpcd's cache (LaunchdCache), which has System's only.
+        static let startup = "Library/LaunchDaemons/com.saurik.Cydia.Startup.plist", systemStartup = "System/" + startup
+        static let executable = "Applications/Cydia.app/Cydia"
+        static let stagedVar = "usr/local/share/qemu/jailbreak-var"
         static let springBoardPrefs = "private/var/mobile/Library/Preferences/com.apple.springboard.plist"
         static let patcyh = [
             "Library/MobileSubstrate/DynamicLibraries/patcyh.dylib",
@@ -95,13 +102,76 @@ extension SystemEdits {
         }
     }
 
+    /// The jailbreak's files under /private/var (`paths`), on the prepared System volume `system` of a device whose Data
+    /// is in use and out of the Mac's reach (StoppedVolumeEdit.jailbreak's A5 and A6 route): a copy of them in System,
+    /// which Cydia's first-boot script copies over Data before anything else it does. SpringBoard's preferences are the
+    /// device's own, so the one key it needs is a managed preference instead, and a SpringBoard that read its preferences
+    /// before the script ran (the iPad 4's does) starts again.
+    static func stageJailbreakVar(_ paths: [String], in system: URL) throws {
+        let prefs = Cydia.springBoardPrefs
+        let managed = "Managed Preferences/mobile/com.apple.springboard.plist"
+        let volume = try HFSPlusVolume(system)
+        var wanted = Set<String>()
+        for path in paths where path != prefs {
+            var at = path
+            while at.count > "private/var".count, wanted.insert(at).inserted {
+                at = (at as NSString).deletingLastPathComponent
+            }
+        }
+        let items = try wanted.sorted().map { path in
+            let record = try volume.record(at: path)
+            return (
+                path: Cydia.stagedVar + path.dropFirst("private/var".count), record,
+                data: record.kind == .folder ? nil : try volume.contents(record)
+            )
+        }
+        let writer = try HFSPlusWriter(system)
+        do {
+            writer.owner = (0, 0)
+            try writer.makeDirectory(Cydia.stagedVar, mode: 0o755)
+            for (path, record, data) in items {
+                writer.owner = (record.uid, record.gid)
+                if let data, record.isSymlink {
+                    try writer.makeSymlink(path, to: String(decoding: data, as: UTF8.self))
+                } else if let data {
+                    try writer.put(data, at: path, mode: record.mode & 0o7777)
+                } else {
+                    try writer.makeDirectory(path, mode: record.mode & 0o7777)
+                }
+            }
+            writer.owner = (0, 0)
+            let key = Cydia.stagedVar + "/" + managed
+            try writer.makeDirectory((key as NSString).deletingLastPathComponent, mode: 0o755)
+            try writer.put(
+                PropertyListSerialization.data(
+                    fromPropertyList: ["SBShowNonDefaultSystemApps": true], format: .binary, options: 0),
+                at: key, mode: 0o644)
+            let script = "usr/libexec/cydia/startup"
+            let line = "export PATH=$PATH:/usr/sbin:/usr/bin:/sbin:/bin\n"
+            var startup = try String(decoding: writer.contents(at: script), as: UTF8.self)
+            guard let r = startup.range(of: line) else { throw FirmwareError(.unsupported, "Cydia: \(script) differs") }
+            startup.replaceSubrange(
+                r,
+                with: line
+                    + "v=/\(Cydia.stagedVar)\nif [[ -d ${v} ]]; then cp -a ${v}/. /var/; rm -rf ${v}; killall cfprefsd SpringBoard; fi\n"
+            )
+            try writer.put(Data(startup.utf8), at: script, mode: 0o755)
+            try writer.close()
+        } catch {
+            try? writer.close()
+            throw error
+        }
+    }
+
     /// What the jailbreak option leaves on the mounted system volume `m` (its data volume, if any, on private/var):
     /// afc2 (installAFC2) and Cydia with Substrate (installCydia from `bootstrap`). A preparation and a jailbreak of
     /// an existing device (StoppedVolumeEdit.jailbreak) both make these edits. `typeinBySubstrate` (the iPod touch 2G's
     /// guest helpers): it_typein, where the volume has it, loads into SpringBoard as a Substrate extension instead of
     /// through SpringBoard's DYLD_INSERT_LIBRARIES: 3.x hands that variable on to the apps SpringBoard launches, and
     /// cydo (Cydia's root helper) refuses a parent whose job has any DYLD_ variable, so Cydia could neither install
-    /// nor link its sources. Returns the log lines and the owners and modes to set, as installCydia's.
+    /// nor link its sources. 2.x hands it on too, where it_typein's thread, in every program Cydia runs, also stops them
+    /// from running another (execve's ENOTSUP); there is no Substrate there, so SpringBoard itself links it. Returns
+    /// the log lines and the owners and modes to set, as installCydia's.
     static func installJailbreak(_ v: any VolumeFiles, bootstrap: URL, typeinBySubstrate: Bool) throws -> (
         afc2: String, cydia: String, root: [String], mobile: [String], modes: [(path: String, mode: UInt16)]
     ) {
@@ -109,11 +179,24 @@ extension SystemEdits {
         let cydia = try installCydia(v, bootstrap: bootstrap)
         var root = afc2.root + cydia.root
         let typein = "usr/lib/it_typein.dylib"
-        if typeinBySubstrate, v.exists(typein) {
+        let major = majorVersion(v)
+        // the kernel lets a jailbroken device's launchd mount / read-write (RootMountPatch), which dpkg needs
+        if major >= 7 {
+            try v.put(Data(fstabRW.utf8), at: fstab)
+            root.append(fstab)
+        }
+        if typeinBySubstrate, major == 2 || Cydia.substrateMajors.contains(major), v.exists(typein) {
             try editSpringBoardJob(v) { env, _ in
                 let libs = (env["DYLD_INSERT_LIBRARIES"] as? String ?? "").split(separator: ":").map(String.init)
                     .filter { $0 != "/" + typein }
                 env["DYLD_INSERT_LIBRARIES"] = libs.isEmpty ? nil : libs.joined(separator: ":")
+            }
+            if major == 2 {
+                let springBoard = N72Board.springBoard
+                try v.put(
+                    SideloadTools.linking(v.contents(at: springBoard), library: "/" + typein), at: springBoard,
+                    mode: 0o755)
+                return (afc2.line, cydia.line, root + [springBoard], cydia.mobile, cydia.modes)
             }
             let dir = "Library/MobileSubstrate/DynamicLibraries"
             try v.makeDirectory(dir)
@@ -139,11 +222,12 @@ extension SystemEdits {
     ) {
         let exists = { (rel: String) in v.exists(rel) }
         let link = { (rel: String) in v.isSymlink(rel) }
-        // Substrate on 3.x to 6.x, HTTPatch on 3.x
+        // Substrate on 3.x to 6.x, HTTPatch on 3.x, and launchctl, which dpkg refuses to run without, on a firmware
+        // that has none (iOS 9)
         let major = majorVersion(v)
         let packages = [
             (Cydia.files[0].name, true), (Cydia.files[1].name, Cydia.substrateMajors.contains(major)),
-            (Cydia.files[2].name, major == 3)
+            (Cydia.files[2].name, major == 3), (Cydia.files[3].name, !exists("bin/launchctl"))
         ].filter(\.1).map { bootstrap.deletingLastPathComponent().appendingPathComponent($0.0) }
         var entries: [String] = []
         var special: [(path: String, mode: UInt16)] = []
@@ -158,18 +242,35 @@ extension SystemEdits {
         entries = entries.filter { !$0.isEmpty }
         let added = Set(entries.filter { !exists($0) })
         for p in packages { try v.extract(tar: p, excluding: [Cydia.excluded]) }
-        guard exists("Applications/Cydia.app/Cydia") else {
+        guard exists(Cydia.executable) else {
             throw FirmwareError(.internal, "Cydia bootstrap: no Applications/Cydia.app/Cydia after extracting")
         }
         // Patcyh (a Substrate extension for lsd and installd, for iOS 8.3 and later) out, as Legacy iOS Kit takes
-        // it out below 8.3: with Substrate it would load into installd beside AppSync.
-        for rel in Cydia.patcyh { try? v.remove(rel) }
-        for rel in ["private/var/lib/dpkg/status", "private/var/lib/dpkg/available"] {
+        // it out below 8.3: with Substrate it would load into installd beside AppSync. From 8.3 on Cydia's uikittools
+        // depends on it, and APT would take both out with the first package installed; nothing loads it there.
+        let version = v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductVersion"] as? String
+        let patcyh = (version ?? "").compare("8.3", options: .numeric) != .orderedAscending
+        if !patcyh { for rel in Cydia.patcyh { try? v.remove(rel) } }
+        for rel in ["private/var/lib/dpkg/status", "private/var/lib/dpkg/available"] where !patcyh {
             guard let text = (try? v.contents(at: rel)).flatMap({ String(data: $0, encoding: .utf8) }) else { continue }
             let kept = text.components(separatedBy: "\n\n").filter { !$0.hasPrefix("Package: com.saurik.patcyh\n") }
             try v.put(Data(kept.joined(separator: "\n\n").utf8), at: rel)
         }
-        entries.removeAll { Cydia.patcyh.contains($0) }
+        if !patcyh { entries.removeAll { Cydia.patcyh.contains($0) } }
+        if major == 2 {
+            try v.put(
+                Activation.signed(cydiaForIPhoneOS2(v.contents(at: Cydia.executable))), at: Cydia.executable,
+                mode: 0o755)
+        }
+        // iOS 10 gives every app a container's sandbox, where Cydia can't write its own files and quits, unless it says not
+        if major >= 10 {
+            guard let slice = MachO32.slice(try v.contents(at: Cydia.executable), arch: "armv6")?.image.b else {
+                throw FirmwareError(.unsupported, "Cydia: no armv6 code")
+            }
+            try v.put(
+                SideloadTools.granting("com.apple.private.security.no-container", to: Data(slice)),
+                at: Cydia.executable, mode: 0o755)
+        }
         // SpringBoard lists a system app outside its own set only with this key (the bootstrap's copy of the file
         // gives it, unless the firmware has the file already).
         let hadPrefs = exists(Cydia.springBoardPrefs)
@@ -194,6 +295,10 @@ extension SystemEdits {
             mode: 0o644
         )
         var root: [String] = [Cydia.noStash, Cydia.metadata]
+        if major >= 8 {
+            try v.put(v.contents(at: Cydia.startup), at: Cydia.systemStartup, mode: 0o644)
+            root.append(Cydia.systemStartup)
+        }
         var mobile: [String] = []
         for rel in entries where added.contains(rel) || link(rel) {
             if rel.hasPrefix("private/var/mobile/") { mobile.append(rel) } else { root.append(rel) }
@@ -205,6 +310,33 @@ extension SystemEdits {
             "Cydia: \(bootstrap.lastPathComponent), \(added.count) of \(entries.count) entries added", root, mobile,
             modes
         )
+    }
+
+    /// Cydia for iPhone OS 2, whose armv6 slice is the only one it runs, with three changes of the same length. Its pages
+    /// (cydia.saurik.com) come over http, as 2.x's TLS can't reach them and there is no Substrate for Cydia HTTPatch,
+    /// which does that on 3.x: the address is in three places, in two of them cut in fours and shuffled, so its `s://`
+    /// becomes `://@`, an address with an empty user. And its regular expressions match from the start of a string:
+    /// 1.1.30 passes ICU -1 for that, which 2.x's ICU refuses, so Cydia quit as it opened. And its lists' cells
+    /// ask isHighlighted, which 2.x's have only as isSelected, so it quit at its first list. Not signed again yet.
+    static func cydiaForIPhoneOS2(_ data: Data) throws -> Data {
+        guard var slice = MachO32.slice(data, arch: "armv6")?.image.b else {
+            throw FirmwareError(.unsupported, "Cydia: no armv6 code")
+        }
+        let addresses = ["https://cydia.saurik.com", "httpa.sas://cydiurik", "httpcydis://a.sa"].map {
+            ($0, "s://", "://@")
+        }
+        .map { (Array($0.utf8), Array($0.replacingOccurrences(of: $1, with: $2).utf8)) }
+        // ldr r0, [r5]; add r2, sp, #12; mvn r1, #0, then the call of uregex_matches; it becomes mov r1, #0
+        let load: [UInt8] = [0x00, 0x00, 0x95, 0xE5, 0x0C, 0x20, 0x8D, 0xE2]
+        let start = (load + [0x00, 0x10, 0xE0, 0xE3], load + [0x00, 0x10, 0xA0, 0xE3])
+        let cell = (Array("\0isHighlighted\0".utf8), Array("\0isSelected\0\0\0\0".utf8))
+        for (old, new) in addresses + [start, cell] {
+            guard let at = slice.firstRange(of: old) else {
+                throw FirmwareError(.unsupported, "Cydia: not the program known for iPhone OS 2")
+            }
+            slice.replaceSubrange(at, with: new)
+        }
+        return Data(slice)
     }
 
     /// A tar listing's member name as a volume path: no leading ./, no trailing /.

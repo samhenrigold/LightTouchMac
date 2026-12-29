@@ -356,7 +356,7 @@ import Testing
         for var b in Self.flipped(clean, in: 0..<clean.count, count: 2000, seed: 9) + Self.cut(clean, clean.count) {
             _ = try? IMG3.payload(Data(b))
             _ = try? IMG3.decrypt(Data(b), iv: key, key: key)
-            _ = try? SandboxPatch.rebuildIMG3(Data(b), data: [1, 2, 3])
+            _ = try? JailbreakKernel.rebuildIMG3(Data(b), data: [1, 2, 3])
             _ = try? N72NOR.type(of: Data(b))
             _ = try? N72NOR.wrapSHSH(&b, key: key)
         }

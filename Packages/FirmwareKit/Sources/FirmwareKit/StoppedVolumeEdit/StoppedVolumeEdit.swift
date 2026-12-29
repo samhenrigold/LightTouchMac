@@ -24,7 +24,7 @@ public enum StoppedVolumeEdit {
         /// Each volume and the suffix of its baseline files ("original.img", "metadata.json").
         var volumes: [(image: URL, suffix: String)] { [(image, "")] + (data.map { [($0, "-data")] } ?? []) }
     }
-    private static var fm: FileManager { .default }
+    static var fm: FileManager { .default }
 
     nonisolated(nonsending) public static func begin(
         device: URL,
@@ -347,7 +347,9 @@ public enum StoppedVolumeEdit {
     nonisolated(nonsending) private static func commitLegacy(edit: StorageGeneration, image: URL, log: (String) -> Void)
         async throws
     {
-        try HFSPlusVolume(image, writable: true).leaveJournalToDevice()
+        let volume = try HFSPlusVolume(image, writable: true)
+        try volume.leaveJournalToDevice()
+        let uses = try volume.usesBlock()
         let nand = edit.base.appendingPathComponent("nand")
         // an image store (format 2) is edited in the generation's live clone, made here if the device has none yet
         let live =
@@ -368,7 +370,9 @@ public enum StoppedVolumeEdit {
         while let chunk = try f.read(upToCount: ps), !chunk.isEmpty {
             let data = [UInt8](chunk) + [UInt8](repeating: 0, count: ps - chunk.count)
             let old = ftl.read(lpn: lpn)
-            if data != old?.data ?? [UInt8](repeating: 0, count: ps) {
+            // the device reads a page never written as ones: one the volume uses is written, zeros too
+            let block = (lpn - N45NAND.firstLBA) * ps / volume.blockSize
+            if old.map({ $0.data != data }) ?? (uses(block) || data.contains { $0 != 0 }) {
                 guard let p = ftl.location(lpn: lpn) else {
                     throw FirmwareError(.unsupported, "\(image.path): logical page \(lpn) is past the FTL's map")
                 }
@@ -562,13 +566,13 @@ public enum StoppedVolumeEdit {
             }
         }
     }
-    private static func object(_ url: URL) throws -> [String: Any] {
+    static func object(_ url: URL) throws -> [String: Any] {
         guard let value = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any] else {
             throw FirmwareError(.internal, "invalid device metadata")
         }
         return value
     }
-    private static func clone(_ source: URL, to destination: URL) throws {
+    static func clone(_ source: URL, to destination: URL) throws {
         try refuseLinks(source)
         guard clonefile(source.path, destination.path, UInt32(CLONE_NOFOLLOW)) == 0 else {
             throw FirmwareError(.internal, "clone staging: \(String(cString: strerror(errno)))")
@@ -584,7 +588,7 @@ public enum StoppedVolumeEdit {
             throw FirmwareError(.unsupported, "\(item.path) is a link; a stopped edit takes none from the device")
         }
     }
-    private static func makeWritable(_ directory: URL) throws {
+    static func makeWritable(_ directory: URL) throws {
         guard chflags(directory.path, 0) == 0, chmod(directory.path, 0o700) == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }

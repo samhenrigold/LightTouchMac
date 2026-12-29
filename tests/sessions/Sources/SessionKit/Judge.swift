@@ -109,7 +109,11 @@ public enum SessionJudge {
         let language = derived.string("language").map { String($0.prefix { $0 != "," }) } ?? "en"
         var frames: [String: FrameCheck.Verdict] = [:]
         for name in names where language == "en" && judgesFrames {
-            let ref = references.appendingPathComponent("\(entryID)-\(name).png")
+            var ref = references.appendingPathComponent("\(entryID)-\(name).png")
+            // 1.x, where nothing is installed between the boots: the second start's Home is the first's
+            if name == "home2", !hasAgent, !FileManager.default.fileExists(atPath: ref.path) {
+                ref = references.appendingPathComponent("\(entryID)-home.png")
+            }
             if FileManager.default.fileExists(atPath: ref.path), let path = shots[name]?.string("path") {
                 frames[name] = FrameCheck.verdict(capture: URL(fileURLWithPath: path), reference: ref)
             }

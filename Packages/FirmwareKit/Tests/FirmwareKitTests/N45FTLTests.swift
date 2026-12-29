@@ -35,8 +35,8 @@ import Testing
 
     /// What a booted guest leaves in the device's live NAND (the overlay's clone of the base's image), built by hand:
     /// the context moved to virtual block 3 (lower usnDec
-    /// than the prepared one), logical block 0 remapped to virtual block 30 with page 10 changed, and a log block
-    /// (virtual block 31) holding a newer copy of logical block 1's page 5. `clean: false` ends the context block
+    /// than the prepared one), logical block 0 remapped to virtual block 60 with page 10 changed, and a log block
+    /// (virtual block 61) holding a newer copy of logical block 1's page 5. `clean: false` ends the context block
     /// on a map page instead of the context.
     static func booted(_ ovl: URL, _ base: URL, clean: Bool = true, changeData: Bool = true) throws {
         try FileManager.default.createDirectory(at: ovl, withIntermediateDirectories: true)
@@ -53,11 +53,11 @@ import Testing
             [UInt8](repeating: 0, count: pp),
             N45NAND.cxtSpare(type: 0x43, index: 0, age: 0xFFFF_FFF0)
         )
-        for i in 0..<N45NAND.mapTables {  // the map, lbn 0 -> vbn 30
+        for i in 0..<N45NAND.mapTables {  // the map, lbn 0 -> vbn 60
             var page = [UInt8](repeating: 0xFF, count: pp)
             for j in 0..<pp / 2 {
                 let lbn = i * pp / 2 + j
-                if lbn < N45NAND.mappedLBNs { le(&page, 2 * j, lbn == 0 ? 30 : lbn + N45NAND.dataStart, 2) }
+                if lbn < N45NAND.mappedLBNs { le(&page, 2 * j, lbn == 0 ? 60 : lbn + N45NAND.dataStart, 2) }
             }
             try put(ovl, vpn: start + 1 + i, page, N45NAND.cxtSpare(type: 0x46, index: i, age: 0xFFFF_FFF0))
         }
@@ -75,7 +75,7 @@ import Testing
         var cxt = N45NAND.ftlMeta(banks: banks)
         for i in 0..<N45NAND.mapTables { le(&cxt, 0x38 + 4 * i, start + 1 + i, 4) }
         for i in 0..<offsetPages { le(&cxt, 0x110 + 4 * i, start + 5 + i, 4) }
-        le(&cxt, 0x1A4 + 4, 31, 2)
+        le(&cxt, 0x1A4 + 4, 61, 2)
         le(&cxt, 0x1A4 + 6, 1, 2)
         for i in 0..<3 { le(&cxt, 0x312 + 2 * i, ctxVB + i, 2) }
         let last = start + 5 + offsetPages
@@ -89,16 +89,16 @@ import Testing
                 N45NAND.cxtSpare(type: 0x46, index: 0, age: 0xFFFF_FFF0)
             )
         }
-        // logical block 0 copied to virtual block 30 with page 10 changed; the log page for lbn 1 offset 5
+        // logical block 0 copied to virtual block 60 with page 10 changed; the log page for lbn 1 offset 5
         for off in 0..<sb {
             guard let (d, s) = read(N45NAND.location(lpn: off, banks: banks)) else { continue }
-            try put(ovl, vpn: 30 * sb + off, off == 10 && changeData ? [UInt8](repeating: 0xA1, count: pp) : d, s)
+            try put(ovl, vpn: 60 * sb + off, off == 10 && changeData ? [UInt8](repeating: 0xA1, count: pp) : d, s)
         }
         let log =
             changeData
             ? [UInt8](repeating: 0xB2, count: pp)
             : read(N45NAND.location(lpn: sb + 5, banks: banks))!.data
-        try put(ovl, vpn: 31 * sb + 2, log, N45NAND.dataSpare(sb + 5))
+        try put(ovl, vpn: 61 * sb + 2, log, N45NAND.dataSpare(sb + 5))
     }
 
     /// The same device in format 1: the base image as bank<N> page files, and the live clone's records that differ
@@ -152,8 +152,8 @@ import Testing
         try Self.booted(ovl, base)
         let ftl = try N45FTL(base: base, overlay: ovl)
         #expect(ftl.logBlocksInUse == 1)
-        #expect(ftl.location(lpn: 10) == N45NAND.location(vpn: 30 * Self.sb + 10, banks: Self.banks))
-        #expect(ftl.location(lpn: Self.sb + 5) == N45NAND.location(vpn: 31 * Self.sb + 2, banks: Self.banks))
+        #expect(ftl.location(lpn: 10) == N45NAND.location(vpn: 60 * Self.sb + 10, banks: Self.banks))
+        #expect(ftl.location(lpn: Self.sb + 5) == N45NAND.location(vpn: 61 * Self.sb + 2, banks: Self.banks))
         #expect(ftl.location(lpn: Self.sb + 6) == N45NAND.location(lpn: Self.sb + 6, banks: Self.banks))
         let img = [UInt8](
             try Data(
@@ -207,7 +207,8 @@ import Testing
             volume: image,
             out: base.appendingPathComponent("nand"),
             filID: 0x4330_3030,
-            banks: Self.banks
+            banks: Self.banks,
+            allocatedOnly: true
         )
         let overlay = device.appendingPathComponent("overlay")
         try Self.booted(overlay, base.appendingPathComponent("nand"), changeData: false)
@@ -225,6 +226,7 @@ import Testing
             let app = mount.appendingPathComponent("Applications/Hello.app")
             try fm.createDirectory(at: app, withIntermediateDirectories: true)
             try Data("hello".utf8).write(to: app.appendingPathComponent("Hello"))
+            try Data(count: 4 << 20).write(to: app.appendingPathComponent("Zeros"))
         }
         try await StoppedVolumeEdit.commit(device: device, id: session.id)
 
@@ -245,6 +247,11 @@ import Testing
         let hello = try volume.record(at: "Applications/Hello.app/Hello")
         #expect(try volume.contents(hello) == Data("hello".utf8) && hello.uid == 0 && hello.gid == 80)
         #expect(try volume.contents(volume.record(at: "Applications/Stock")) == Data("stock".utf8))
+        let used = try volume.usesBlock()
+        let unwritten = (0..<volume.totalBlocks * volume.blockSize / Self.pp).filter {
+            used($0 * Self.pp / volume.blockSize) && ftl.read(lpn: N45NAND.firstLBA + $0) == nil
+        }
+        #expect(unwritten.isEmpty, "the device reads these pages of the volume as ones")
         #expect(try Self.tree(overlay) == before)  // the original generation is untouched
     }
 

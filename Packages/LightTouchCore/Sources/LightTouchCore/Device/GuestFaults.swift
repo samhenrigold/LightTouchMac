@@ -93,6 +93,13 @@ public nonisolated enum GuestFaults {
             }
     }
 
+    /// Whether `report` (a stacks+backboardd-*.ips, iOS 8) is the watchdog's early warning: backboardd was 10 s late with
+    /// a ping, as it is starting up on a busy Mac, and went on. One that never answers restarts the device.
+    public static func isWatchdogWarning(_ report: Data) -> Bool {
+        let text = String(decoding: report.prefix(2048), as: UTF8.self)
+        return text.contains("0xfaded322") && text.contains("Watchdog: ")
+    }
+
     /// iOS serves its crash reports over AFC (com.apple.crashreportcopymobile) from 3.0; 1.x and 2.x lockdownd refuse
     /// that service (2.2's says InvalidService) and have CrashReportCopyAgent (com.apple.crashreportcopy), a DeviceLink
     /// protocol, instead, which the services worker speaks for 2.x. 1.x's two boards, the iPhone 2G and iPod touch 1G,
@@ -106,12 +113,14 @@ public nonisolated enum GuestFaults {
     /// fault too), "stacks+MobileMail-…" (a hang's stackshot), "panic-full-2011-…" (a kernel panic). nil for what
     /// isn't one: LatestCrash-*.plist (links to the newest report of a process), 7.x's Sandbox-<process>-… (a sandbox
     /// violation the process survived), SystemLog_… (bug_type 116: a copy of the system log CrashReporter takes beside
-    /// another report, no process of its own), the logs beside them (DiagnosticLogs/*.log, MobileBackup.log) and
+    /// another report, no process of its own), stacks+timed-… (timed held its power assertion past the limit, waiting
+    /// for a time server; it goes on), the logs beside them (DiagnosticLogs/*.log, MobileBackup.log) and
     /// anything without ReportCrash's date.
     public static func process(report path: String) -> String? {
         let name = (path as NSString).lastPathComponent
         guard ["plist", "ips", "crash"].contains((name as NSString).pathExtension),
             !name.hasPrefix("LatestCrash"), !name.hasPrefix("Sandbox-"), !name.hasPrefix("SystemLog_"),
+            !name.hasPrefix("stacks+timed-"),
             let match = name.firstMatch(of: /^(.+?)[_-]\d{4}-\d{2}-\d{2}-\d{6}/)
         else { return nil }
         return String(match.1)

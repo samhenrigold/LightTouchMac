@@ -128,6 +128,12 @@ public final class HFSPlusVolume {
         try read(allocationFork, fileID: Self.allocationID, offset: 0, count: (totalBlocks + 7) / 8)
     }
 
+    /// Whether the volume uses an allocation block, as its allocation file says now.
+    func usesBlock() throws -> (Int) -> Bool {
+        let used = try allocation()
+        return { $0 / 8 < used.count && used[$0 / 8] & 0x80 >> UInt8($0 % 8) != 0 }
+    }
+
     // MARK: - Raw fork I/O
 
     /// The fork's extents in file order: the eight inline ones, then any in the extents overflow file.
@@ -741,12 +747,13 @@ public final class HFSPlusVolume {
     /// Hands the journal to the device: zeroes it and sets the info block's kJIJournalNeedInitMask, as newfs_hfs
     /// leaves it, so the device's kernel writes the header for its own block size at the first mount. A header
     /// the host wrote says 512-byte blocks, which a kernel that adopts the header's size (iPhone OS 1.x, on
-    /// 2048-byte NAND pages) then fails its I/O with.
+    /// 2048-byte NAND pages) then fails its I/O with. The first iPod touch's 3.1.3 system volume has no journal.
     public func leaveJournalToDevice() throws {
         guard writable else { throw FirmwareError(.internal, "\(url.lastPathComponent) is open read-only") }
         var vh = [UInt8](repeating: 0, count: 512)
-        guard let j = try journal(), pread(fd, &vh, 512, 1024) == 512 else {
-            throw FirmwareError(.internal, "\(url.lastPathComponent) has no journal in the volume")
+        guard let j = try journal() else { return }
+        guard pread(fd, &vh, 512, 1024) == 512 else {
+            throw FirmwareError(.internal, "read the volume header of \(url.lastPathComponent)")
         }
         let at = Int(try be32(vh, 12)) * blockSize
         var jib = [UInt8](repeating: 0, count: 52)  // flags, device_signature[8], offset, size

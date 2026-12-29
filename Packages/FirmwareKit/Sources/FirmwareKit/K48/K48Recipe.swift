@@ -82,8 +82,9 @@ final class K48Board: Board {
     /// A prepared base's boot files (in the writable `base`) given a jailbroken base's boot-args (bootArgs): kboot.bin's
     /// boot_args command line, found through its trailer; or, on the iboot path, the string iBoot32Patcher wrote into
     /// iBoot.bin, extended over the certificate text it put it in, as the patcher does for the longer one. Returns
-    /// the file it changed, nil when it already had them.
-    static func jailbreakBootFiles(base: URL) throws -> String? {
+    /// the file it changed, nil when it already had them. kboot.bin's kernel gets its patches for iOS `major` too
+    /// (JailbreakKernel), as when prepared jailbroken.
+    static func jailbreakBootFiles(base: URL, major: Int) throws -> String? {
         let fm = FileManager.default
         let kboot = base.appendingPathComponent("kboot.bin")
         if fm.fileExists(atPath: kboot.path) {
@@ -102,9 +103,7 @@ final class K48Board: Board {
             let new = Array((line + " " + jailbreakBootArg).utf8)
             guard new.count < 256 else { throw FirmwareError(.unsupported, "kboot.bin: boot-args too long") }
             b.replaceSubrange(at..<at + 256, with: new + [UInt8](repeating: 0, count: 256 - new.count))
-            // Without it Substrate's library is denied inside the app profiles (Safari crashes), as when prepared
-            // jailbroken; a kernel with no Seatbelt kext has nothing to patch.
-            _ = try? SandboxPatch.applyLoaded(&b, imageBytes: Int(try le32(b, t + 20)))
+            try JailbreakKernel.applyLoaded(&b, imageBytes: Int(try le32(b, t + 20)), major: major)
             try Data(b).write(to: kboot)
             return kboot.lastPathComponent
         }
@@ -200,13 +199,10 @@ final class K48Board: Board {
         let bootArgs = Self.bootArgs(jailbreak: c.cydia != nil)
         let kernel = try Data(contentsOf: c.decFile("kernelcache.mach"), options: .alwaysMapped)
         try FitCheck.checkBootArgs(c.fit, kernel: kernel, args: bootArgs)
-        // A jailbroken device's kernel is sandbox-patched so Substrate's inserted library loads inside the built-in
-        // app profiles; recorded here, applied to the boot kernel (kboot.bin below, or the iBoot kernelcache in volumes).
-        var jailbreakKernel: Data?
-        if c.cydia != nil {
-            try c.fit.check(FitCheck.sandboxPatch(kernel), required: false)
-            jailbreakKernel = (try? SandboxPatch.apply([UInt8](kernel)).kernel).map { Data($0) }
-        }
+        // A jailbroken device's kernel is patched (JailbreakKernel): checked here, applied to the boot kernel (kboot.bin
+        // below, or the iBoot kernelcache in volumes).
+        let major = Int(version.prefix { $0 != "." }) ?? 0
+        if c.cydia != nil { try FitCheck.checkJailbreakKernel(c.fit, kernel: kernel, major: major) }
         // both chains add it
         try c.fit.check(FitCheck.deviceTreeProperty(kernel, "arm-io/usb-complex", "hsic-enabled"), required: false)
         if iboot {
@@ -252,7 +248,7 @@ final class K48Board: Board {
         } else {
             try KBoot.write(
                 decrypted: c.decrypted(), to: c.file("kboot.bin"), identity: ident, bootArgs: bootArgs,
-                kernelOverride: jailbreakKernel
+                kernelOverride: c.cydia == nil ? nil : Data(JailbreakKernel.apply([UInt8](kernel), major: major))
             )
             if kbootNOR && !dataProtection { try Data(repeating: 0xFF, count: 1 << 20).write(to: c.file("nor.bin")) }
         }
@@ -280,7 +276,7 @@ final class K48Board: Board {
             }
             let raw = try c.ipsw.read(kc)
             kernelcacheImg3 =
-                try c.cydia == nil ? raw : SandboxPatch.jailbrokenKernelcache(c, member: kc, raw: raw) ?? raw
+                try c.cydia == nil ? raw : JailbreakKernel.jailbrokenKernelcache(c, member: kc, raw: raw)
         }
         var options = systemOptions
         options.cydia = c.cydia

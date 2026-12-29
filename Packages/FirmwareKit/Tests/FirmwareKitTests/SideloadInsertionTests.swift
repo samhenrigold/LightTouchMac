@@ -58,7 +58,7 @@ struct SideloadInsertionTests {
         var bytes = ActivationTests.syntheticMachO()
         bytes[4] = 12  // CPU_TYPE_ARM
         let before = Data(bytes)
-        let after = try SideloadTools.installationServiceLinking(before, library: "/usr/lib/libappsync.dylib")
+        let after = try SideloadTools.linking(before, library: "/usr/lib/libappsync.dylib")
         func word(_ offset: Int) -> Int { (0..<4).reduce(0) { $0 | Int(after[offset + $1]) << ($1 * 8) } }
         #expect(word(16) == 2 && word(20) == 16 + 52)
         #expect(word(44) == 0xC && word(48) == 52 && word(52) == 24)
@@ -67,7 +67,7 @@ struct SideloadInsertionTests {
         #expect(
             after[(ActivationTests.cd + 52)..<(ActivationTests.cd + 72)]
                 == Data(Insecure.SHA1.hash(data: after[0..<256])))
-        #expect(try SideloadTools.installationServiceLinking(after, library: "/usr/lib/libappsync.dylib") == after)
+        #expect(try SideloadTools.linking(after, library: "/usr/lib/libappsync.dylib") == after)
     }
 
     @Test func refusesToLinkOverHeaderBytesInUse() throws {
@@ -75,7 +75,7 @@ struct SideloadInsertionTests {
         bytes[4] = 12
         bytes[90] = 1
         #expect(throws: FirmwareError.self) {
-            try SideloadTools.installationServiceLinking(Data(bytes), library: "/usr/lib/libappsync.dylib")
+            try SideloadTools.linking(Data(bytes), library: "/usr/lib/libappsync.dylib")
         }
     }
 }

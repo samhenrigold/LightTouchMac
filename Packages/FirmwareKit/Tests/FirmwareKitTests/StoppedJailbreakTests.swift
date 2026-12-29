@@ -78,6 +78,7 @@ import Testing
         let base = fm.temporaryDirectory.appendingPathComponent("ltm-jb-kboot-\(UUID().uuidString)")
         defer { TemporaryTrees.remove(base) }
         try fm.createDirectory(at: base, withIntermediateDirectories: true)
+        // major 2, which patches no kernel: this image has none.
         // An image whose boot_args sit at +0x1000 (command line 56 bytes in), then the K48KBOOT trailer.
         var image = [UInt8](repeating: 0xAA, count: 0x2000)
         let line = Array(K48Board.bootArgs(jailbreak: false).utf8)
@@ -85,7 +86,7 @@ import Testing
         let trailer =
             Array("K48KBOOT".utf8) + [0x4000_0000, 0x4000_0100, 0x4000_1000, 0x2000].flatMap(K48IBoot.le32Bytes)
         try Data(image + trailer).write(to: base.appendingPathComponent("kboot.bin"))
-        #expect(try K48Board.jailbreakBootFiles(base: base) == "kboot.bin")
+        #expect(try K48Board.jailbreakBootFiles(base: base, major: 2) == "kboot.bin")
         let after = [UInt8](try Data(contentsOf: base.appendingPathComponent("kboot.bin")))
         let want = Array(K48Board.bootArgs(jailbreak: true).utf8)
         #expect(Array(after[0x1038..<0x1038 + want.count + 1]) == want + [0])
@@ -93,7 +94,7 @@ import Testing
             Array(after[0..<0x1038]) == Array(image[0..<0x1038])
                 && Array(after[0x1138...]) == Array(image[0x1138...]) + trailer
         )
-        #expect(try K48Board.jailbreakBootFiles(base: base) == nil, "already there: unchanged")
+        #expect(try K48Board.jailbreakBootFiles(base: base, major: 2) == nil, "already there: unchanged")
     }
 
     @Test func patchedIBootGrowsItsBootArgsIntoTheCertificateText() throws {
@@ -105,16 +106,16 @@ import Testing
             Data(repeating: 0x11, count: 64) + Data((K48Board.bootArgs(jailbreak: false) + "\0").utf8)
             + Data((text + "\0").utf8) + Data(repeating: 0x22, count: 64)
         try before.write(to: base.appendingPathComponent("iBoot.bin"))
-        #expect(try K48Board.jailbreakBootFiles(base: base) == "iBoot.bin")
+        #expect(try K48Board.jailbreakBootFiles(base: base, major: 2) == "iBoot.bin")
         let after = try Data(contentsOf: base.appendingPathComponent("iBoot.bin"))
         let grown = Data((K48Board.bootArgs(jailbreak: true) + "\0").utf8)
         #expect(after.count == before.count && after.range(of: grown)?.lowerBound == 64)
         #expect(after.suffix(after.count - 64 - grown.count) == before.suffix(before.count - 64 - grown.count))
-        #expect(try K48Board.jailbreakBootFiles(base: base) == nil)
+        #expect(try K48Board.jailbreakBootFiles(base: base, major: 2) == nil)
         // the string with nothing but NULs after it: no room
         try (Data((K48Board.bootArgs(jailbreak: false) + "\0").utf8) + Data(count: 64))
             .write(to: base.appendingPathComponent("iBoot.bin"))
-        #expect(throws: FirmwareError.self) { try K48Board.jailbreakBootFiles(base: base) }
+        #expect(throws: FirmwareError.self) { try K48Board.jailbreakBootFiles(base: base, major: 2) }
     }
 
     /// An N72 device (the generated store) with a user's file and a set-user-ID-less volume: after the jailbreak the

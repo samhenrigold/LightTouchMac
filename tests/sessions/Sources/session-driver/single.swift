@@ -227,8 +227,9 @@ nonisolated enum WiFiProbe {
     var poweredOn = Date()
     /// The reports the base already carries (baseCrashReports), read at the first listing: none of them is this run's.
     /// Where its data volume can't be read offline (the iPhone 5's: content-protected Data on a PPN flash, whose FTL and
-    /// keys VolumeRebuild doesn't have) and the boot leaves the guest's clock alone, the first listing's reports older
-    /// than this boot by the guest's own clock: its preparation's boot wrote them.
+    /// keys VolumeRebuild doesn't have), the first listing's reports older than this boot by the guest's own clock: its
+    /// preparation's boot wrote them. A dated build's clock starts at the same moment every boot and can't tell, so
+    /// there it is the whole first listing, and a crash before it goes unseen.
     var baseRead = false
     var inBase: [String]?
     func crashReports(_ generation: Int, _ when: String) async {
@@ -252,9 +253,9 @@ nonisolated enum WiFiProbe {
                 let uptime = Date().timeIntervalSince(poweredOn)
                 event = event.merging(["ages": ages, "uptime": uptime]) { $1 }
                 event["error"] = nil
-                if inBase == nil, lock?.pinsClock == false {
+                if inBase == nil {
                     // where the crash report service serves them from, as the base's own paths would name them
-                    inBase = ages.filter { $0.value > uptime }.map {
+                    inBase = ages.filter { lock?.pinsClock != false || $0.value > uptime }.map {
                         "/var/mobile/Library/Logs/CrashReporter/" + $0.key
                     }
                     .sorted()
@@ -262,21 +263,20 @@ nonisolated enum WiFiProbe {
                 if !whole, when != "booted",
                     !GuestFaults.crashedProcesses(listed: ages.keys, base: inBase ?? []).isEmpty
                 {
-                    let copy = Process()
-                    copy.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-                    copy.arguments = [
-                        "idevicecrashreport", "-e", "-k", d.dir.appendingPathComponent("crash-\(generation)").path
-                    ]
-                    copy.environment = ProcessInfo.processInfo.environment.merging(
-                        ["USBMUXD_SOCKET_ADDRESS": d.mux.clientSocket]
-                    ) { $1 }
-                    copy.standardOutput = FileHandle.nullDevice
-                    copy.standardError = FileHandle.nullDevice
-                    try? FileManager.default.createDirectory(
-                        at: d.dir.appendingPathComponent("crash-\(generation)"),
-                        withIntermediateDirectories: true
-                    )
-                    if (try? copy.run()) != nil {
+                    let copies = d.dir.appendingPathComponent("crash-\(generation)")
+                    try? FileManager.default.createDirectory(at: copies, withIntermediateDirectories: true)
+                    // twice: it can come away with nothing from a busy guest
+                    for _ in 0..<2
+                    where (try? FileManager.default.contentsOfDirectory(atPath: copies.path))?.isEmpty != false {
+                        let copy = Process()
+                        copy.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+                        copy.arguments = ["idevicecrashreport", "-e", "-k", copies.path]
+                        copy.environment = ProcessInfo.processInfo.environment.merging(
+                            ["USBMUXD_SOCKET_ADDRESS": d.mux.clientSocket]
+                        ) { $1 }
+                        copy.standardOutput = FileHandle.nullDevice
+                        copy.standardError = FileHandle.nullDevice
+                        guard (try? copy.run()) != nil else { break }
                         for _ in 0..<60 where copy.isRunning { try? await Task.sleep(for: .seconds(1)) }
                         if copy.isRunning { copy.terminate() }
                     }
@@ -599,7 +599,8 @@ nonisolated enum WiFiProbe {
             values["locale"] = global["AppleLocale"] as? String ?? ""
             values["language"] = (global["AppleLanguages"] as? [String])?.first ?? ""
             values["location"] =
-                (location["LocationServicesEnabledIn7.0"] ?? location["LocationServicesEnabled"]).map { "\($0)" } ?? ""
+                (location["LocationServicesEnabledIn8.0"] ?? location["LocationServicesEnabledIn7.0"]
+                ?? location["LocationServicesEnabled"]).map { "\($0)" } ?? ""
             emit("setupSeed", values)
         }
         if let image = s.developerImage, generation == 1 {
@@ -1173,7 +1174,9 @@ nonisolated enum WiFiProbe {
         if (lock?.productVersion ?? "").hasPrefix("1.") {
             await installer1x(d)  // jailbreak1x.swift: Installer.app, not Cydia
         } else {
-            await cydia(d, proxyCA: proxyCA, itpack: s.proxyItpack, network: s.network == true)
+            let early =
+                (lock?.productVersion ?? "3.1").compare("3.1", options: .numeric) == .orderedAscending
+            await cydia(d, proxyCA: proxyCA, itpack: s.proxyItpack, network: s.network == true, early: early)
             await substrate(d)
         }
     }
@@ -1221,6 +1224,7 @@ nonisolated enum WiFiProbe {
         }
         let apps = (try? await d.services.installedApps())?.map(\.id) ?? []
         emit("restartedApps", ["device": d.name, "has": apps.contains(config.bundleID)])
+        if s.jailbreak == true, !(lock?.productVersion ?? "").hasPrefix("1.") { await jailbreakKept(d) }
         await shutdown(2)
     }
     d.serial?.finish()
@@ -1628,11 +1632,20 @@ enum DockBand {
             let read = await read("Documents/\(file.name)")
             event["agentRead"] = read == bytes
         }
-        if jailbreak, let home {
+        if jailbreak {
             var root = d.services
             root.wholeFileSystem = true
-            let path = String(home.drop { $0 == "/" }) + "/Documents"
-            event["afc2"] = (try? await root.files(in: path).map(\.name).contains(file.name)) ?? false
+            // From iOS 8 installd keeps no such record: the container is the one with the file.
+            let apps = "private/var/mobile/Containers/Data/Application"
+            let homes =
+                if let home { [String(home.drop { $0 == "/" })] } else {
+                    ((try? await root.files(in: apps)) ?? []).map { "\(apps)/\($0.name)" }
+                }
+            var found = false
+            for home in homes where !found {
+                found = (try? await root.files(in: home + "/Documents").map(\.name).contains(file.name)) ?? false
+            }
+            event["afc2"] = found
         }
         try await services.rename("Documents/\(file.name)", to: "ltm-renamed.bin")
         let renamed = try await names("Documents")
@@ -1671,15 +1684,21 @@ nonisolated enum CydiaSources {
 /// and Home again. With `proxyCA` (the web proxy on, as the app turns it on: this CA trusted through the agent first)
 /// Cydia is online: its front page comes through the proxy (the CLI reads the proxy's trace), it refreshes its sources
 /// (the lists in its cache), and it installs a small package from Cydia's own repository through its own
-/// pages, which then runs. Emits `cydia`.
-@MainActor func cydia(_ d: Device, proxyCA: Data? = nil, itpack: String? = nil, network: Bool = false) async {
+/// pages, which then runs. `early`, before 3.1: SpringBoard answers no request for its icon state, which is read from its
+/// preferences, and the guest's ittrust doesn't run, nor is it needed: Cydia loads its pages over http there. Emits
+/// `cydia`.
+@MainActor func cydia(
+    _ d: Device, proxyCA: Data? = nil, itpack: String? = nil, network: Bool = false, early: Bool = false
+) async {
     // Online, bc from Cydia/Telesphoreo; else the fixture's package (CydiaFixture).
     let package = network ? "bc" : CydiaFixture.package
     let command = network ? ["/bin/sh", "-c", "echo 6*7 | /usr/bin/bc"] : CydiaFixture.command
     let id = "com.saurik.Cydia"
     var event: [String: Any] = ["device": d.name]
-    // The original iPad's panel lies on its side: its screenshot is turned upright to be read, and a tap turned back.
-    let sideways = d.profile == .k48
+    // An iPad's panel lies on its side: its screenshot is turned upright to be read, and a tap turned back (Device.tap
+    // turns the Retina iPads' itself).
+    let original = d.profile == .k48
+    let sideways = !d.profile.isPhone && (original || d.profile.isPPN)
     func labels(_ shot: String) -> [(text: String, x: Double, y: Double)] {
         guard sideways else { return CydiaSources.labels(shot) }
         let upright = shot.replacingOccurrences(of: ".png", with: "-upright.png")
@@ -1692,12 +1711,13 @@ nonisolated enum CydiaSources {
         return CydiaSources.labels(upright)
     }
     func tap(_ x: Double, _ y: Double) async {
-        await sideways ? d.tap(y, 1 - x) : d.tap(x, y)
+        await original ? d.tap(y, 1 - x) : d.tap(x, y)
     }
-    do { event["onHome"] = try await d.services.homeScreenOrder().contains(id) } catch {
-        event["homeError"] = "\(error)"
-    }
+    /// A touch on the status bar, which does nothing here but keep the device from locking itself while Cydia works
+    /// (after a minute, on a device without the guest package's Auto-Lock setting: an A5 or A6 one).
+    func stayAwake() async { await tap(0.5, 0.01) }
     let agent = GuestAgent(link: d.process.link, cache: GuestAgentCache())
+    do { event["onHome"] = try await cydiaOnHome(d, agent, early: early) } catch { event["homeError"] = "\(error)" }
     /// A command's output, or what it said as it failed.
     func run(_ argv: [String]) async -> String {
         do { return String(decoding: try await agent.spawn(argv), as: UTF8.self) } catch let e as GuestAgentError {
@@ -1705,7 +1725,7 @@ nonisolated enum CydiaSources {
         } catch { return "\(error)" }
     }
     if await agent.waitAlive(seconds: 20) {
-        if let proxyCA {
+        if let proxyCA, !early {
             let guest = GuestServices(agent: agent, packaged: d.process.status?.guestPackage != nil)
             func localTool(_ name: String) throws -> Data {
                 guard let itpack,
@@ -1732,6 +1752,7 @@ nonisolated enum CydiaSources {
         do { try await agent.launch(id) } catch { event["launchError"] = "\(error)" }
         for (i, wait) in [8, 12, 20].enumerated() {
             try? await Task.sleep(for: .seconds(wait))
+            await stayAwake()
             if let path = d.screenshot("cydia\(i + 1)") { event["shot\(i + 1)"] = path }
             event["frontmost\(i + 1)"] = (try? await agent.frontmost())?.bundleID ?? ""
         }
@@ -1756,6 +1777,7 @@ nonisolated enum CydiaSources {
                         asked.append(label)
                     }
                 }
+                await stayAwake()
                 try? await Task.sleep(for: .seconds(10))
             }
             event["lists"] = lists
@@ -1771,6 +1793,7 @@ nonisolated enum CydiaSources {
             for (n, label) in ["Install", "Confirm"].enumerated() {
                 for _ in 0..<12 {
                     try? await Task.sleep(for: .seconds(5))
+                    await stayAwake()
                     guard let shot = d.screenshot("cydia-install-\(n)") else { continue }
                     let labels = labels(shot)
                     // After its first refresh Cydia offers the bootstrap's essential upgrades; a user can
@@ -1778,6 +1801,12 @@ nonisolated enum CydiaSources {
                     if let later = labels.first(where: { $0.text.hasPrefix("Ignore") }) {
                         await tap(later.x, later.y)
                         taps.append("Ignore")
+                        continue
+                    }
+                    // The first refresh's own progress page, still over the package's on 3.x: a user closes it.
+                    if n == 0, let close = labels.first(where: { $0.text == "Close" }) {
+                        await tap(close.x, close.y)
+                        taps.append("Close")
                         continue
                     }
                     // The navigation bar's button, right of a title of the same word ("Confirm").
@@ -1790,6 +1819,7 @@ nonisolated enum CydiaSources {
             event["taps"] = taps
             var status = ""
             for _ in 0..<36 where !status.hasPrefix("install ok installed") {
+                await stayAwake()
                 try? await Task.sleep(for: .seconds(5))
                 status = await run(["/usr/bin/dpkg-query", "-W", "-f", "${Status}", package])
             }
@@ -1823,6 +1853,48 @@ nonisolated enum CydiaSources {
     try? await Task.sleep(for: .seconds(3))
 }
 
+/// Whether the Home screen has Cydia, given a minute for its icon to come.
+@MainActor func cydiaOnHome(_ d: Device, _ agent: GuestAgent, early: Bool) async throws -> Bool {
+    let id = "com.saurik.Cydia"
+    for n in 0..<12 {
+        if n > 0 { try? await Task.sleep(for: .seconds(5)) }
+        if early {
+            let prefs = try await agent.get(
+                "/var/mobile/Library/Preferences/com.apple.springboard.plist", limit: 1 << 20)
+            let plist =
+                try PropertyListSerialization.propertyList(from: prefs ?? Data(), format: nil) as? [String: Any]
+            if "\(plist?["iconState"] ?? "")".contains(id) { return true }
+        } else if try await d.services.homeScreenOrder().contains(id) {
+            return true
+        }
+    }
+    return false
+}
+
+/// The second boot of a jailbroken device: the package Cydia installed in the first still runs, and Safari (with
+/// Substrate from its first instant now, where there is one) and Cydia open and stay. Emits `jailbreakKept`.
+@MainActor func jailbreakKept(_ d: Device) async {
+    var event: [String: Any] = ["device": d.name]
+    let agent = GuestAgent(link: d.process.link, cache: GuestAgentCache())
+    if await agent.waitAlive(seconds: 60) {
+        event["ran"] = (try? await agent.spawn(CydiaFixture.command)).map {
+            String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        event["onHome"] = try? await cydiaOnHome(d, agent, early: !d.isAtLeast("3.1"))
+        for id in ["com.apple.mobilesafari", "com.saurik.Cydia"] {
+            try? await agent.launch(id)
+            try? await Task.sleep(for: .seconds(12))
+            event[id] = (try? await agent.frontmost())?.bundleID == id
+            if let path = d.screenshot("kept-\(id)") { event[id + ".shot"] = path }
+        }
+        d.process.link.send(.button(0, down: true))
+        try? await Task.sleep(for: .milliseconds(150))
+        d.process.link.send(.button(0, down: false))
+        try? await Task.sleep(for: .seconds(5))
+    }
+    emit("jailbreakKept", event)
+}
+
 /// A stock app's first launch on a fresh base (SingleConfig.firstLaunch): what is in front each second for 10 s, then
 /// Home. The iPod touch 2G's Music on 3.1 to 3.1.3 left after 4.6 s when it had to make its library (issue 141).
 @MainActor func firstLaunch(_ d: Device, _ id: String) async {
@@ -1846,7 +1918,9 @@ nonisolated enum CydiaSources {
 /// substrate-syslog.txt): SpringBoard, restarted by launchd through the guest agent, logs Substrate's injection and
 /// loads a probe extension filtered to it (LTMProbe: a plist and a link to CydiaSubstrate itself, removed again);
 /// Cydia, launched, loads the extensions filtered to it (HTTPatch on 3.x); no Safe Mode, and SpringBoard is back and
-/// unlocked. MobileSafety, Substrate's safe-mode extension, loads only in Safe Mode. Emits `substrate`.
+/// unlocked. Safari, launched from that SpringBoard, has Substrate too (its first launch, in cydia(), can come before
+/// Substrate is in SpringBoard) and stays. MobileSafety, Substrate's safe-mode extension, loads only in Safe Mode.
+/// Emits `substrate`.
 @MainActor func substrate(_ d: Device) async {
     var event: [String: Any] = ["device": d.name]
     let agent = GuestAgent(link: d.process.link, cache: GuestAgentCache())
@@ -1923,12 +1997,18 @@ nonisolated enum CydiaSources {
     await d.slideToUnlock(9, agent: agent)
     event["locked"] = (try? await agent.isLocked()) ?? true
     if let path = d.screenshot("substrate-unlocked") { event["shot"] = path }
-    try? await agent.launch("com.saurik.Cydia")
-    try? await Task.sleep(for: .seconds(10))
-    d.process.link.send(.button(0, down: true))
-    try? await Task.sleep(for: .milliseconds(150))
-    d.process.link.send(.button(0, down: false))
-    try? await Task.sleep(for: .seconds(3))
+    for id in ["com.saurik.Cydia", "com.apple.mobilesafari"] {
+        try? await agent.launch(id)
+        try? await Task.sleep(for: .seconds(10))
+        if id == "com.apple.mobilesafari" {
+            event["safari"] = (try? await agent.frontmost())?.bundleID ?? ""
+            if let path = d.screenshot("substrate-safari") { event["safariShot"] = path }
+        }
+        d.process.link.send(.button(0, down: true))
+        try? await Task.sleep(for: .milliseconds(150))
+        d.process.link.send(.button(0, down: false))
+        try? await Task.sleep(for: .seconds(3))
+    }
     syslog?.terminate()
     let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
     let lines = { (process: String) in text.split(separator: "\n").filter { $0.contains(" \(process)[") } }
@@ -1940,6 +2020,9 @@ nonisolated enum CydiaSources {
     event["injected"] = lines("SpringBoard").contains { $0.contains("MS:Notice: Injecting: com.apple.springboard") }
     event["loaded"] = loaded("SpringBoard")
     event["cydiaLoaded"] = loaded("Cydia")
+    event["safariInjected"] = lines("MobileSafari").contains {
+        $0.contains("MS:Notice: Injecting: com.apple.mobilesafari")
+    }
     event["errors"] = lines("SpringBoard").filter { $0.contains("MS:Error") }.map(String.init)
     event["safeMode"] = text.contains("MS:Warning: Entering Safe Mode")
     event["back"] = back

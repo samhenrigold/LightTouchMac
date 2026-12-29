@@ -3,13 +3,13 @@ import CryptoKit
 import Foundation
 
 extension SideloadTools {
-    /// The explicitly selected installation helper needs dyld's developer
-    /// environment on iOS 9. Keep every existing entitlement and all executable
-    /// instructions. A larger entitlement blob may extend the signing tail;
+    /// A system program with one more entitlement: the installation service with dyld's developer
+    /// environment on iOS 9 (get-task-allow), Cydia without an app's container on iOS 10. Keeps every existing
+    /// entitlement and all executable instructions. A larger entitlement blob may extend the signing tail;
     /// existing file offsets and the signed code limit stay fixed.
-    static func installationServiceAllowingEnvironment(_ input: Data) throws -> Data {
+    static func granting(_ entitlement: String, to input: Data) throws -> Data {
         func invalid() -> FirmwareError {
-            FirmwareError(.unsupported, "Unsupported installation-service entitlement allocation")
+            FirmwareError(.unsupported, "\(entitlement): unsupported entitlement allocation")
         }
         guard let signature = MachOSignature.codeSignature(in: input),
             signature.size >= 12, signature.offset >= 0,
@@ -43,12 +43,12 @@ extension SideloadTools {
             var entitlements = try PropertyListSerialization.propertyList(
                 from: Data(entries[entitlementIndex].blob.dropFirst(8)), format: nil) as? [String: Any]
         else { throw invalid() }
-        if let enabled = entitlements["get-task-allow"] as? NSNumber,
+        if let enabled = entitlements[entitlement] as? NSNumber,
             CFGetTypeID(enabled) == CFBooleanGetTypeID(), enabled.boolValue
         {
             return input
         }
-        entitlements["get-task-allow"] = true
+        entitlements[entitlement] = true
         let xml = try PropertyListSerialization.data(fromPropertyList: entitlements, format: .xml, options: 0)
         var entitlementBlob = Data(count: 8)
         put(0xfade_7171, &entitlementBlob, 0)

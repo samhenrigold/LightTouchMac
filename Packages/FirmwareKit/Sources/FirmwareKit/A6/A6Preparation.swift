@@ -15,6 +15,7 @@ public enum A6Preparation {
         ipsw: URL, decrypted: URL, helpers: URL, out: URL,
         language: String? = nil, keyboards: [String]? = nil, fit: FitCheck.Log = FitCheck.Log(),
         seed: String? = nil, setupFinished: Date? = nil, dated: Bool = false, phone: HostRuntime.Board = .n42,
+        cydia: URL? = nil,
         log: (String) -> Void = { _ in }
     ) async throws -> SystemEdits.Result {
         let fm = FileManager.default
@@ -36,6 +37,8 @@ public enum A6Preparation {
         options.keyboards = keyboards
         options.setupFinished = setupFinished
         options.dated = dated
+        options.jailbreak = cydia != nil
+        options.cydia = cydia
         let result = try await SystemEdits.buildK48(
             rootfs: decrypted.appendingPathComponent("rootfs.dmg"),
             work: out, systemBytes: Int(layout.systemBytes), dataBytes: Int64(layout.dataBytes),

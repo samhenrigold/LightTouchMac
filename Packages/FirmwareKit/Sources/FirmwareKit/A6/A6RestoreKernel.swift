@@ -14,7 +14,7 @@ public enum A6RestoreKernel {
         }
         guard let image = try? Image([UInt8](original)) else { throw invalid("not a kernel") }
         func word(_ position: Int) -> UInt32 { image.u32(position) }
-        guard let random = readRandom(image) else { throw invalid("no read_random") }
+        guard let random = image.symbol("_read_random") else { throw invalid("no read_random") }
         guard let load = image.kextLoadAddr(">com.apple.iokit.IOFlashStorage<"), let header = image.addrToOff(load),
             header + 28 <= original.count, word(header) == 0xfeed_face
         else { throw invalid("no IOFlashStorage") }
@@ -46,30 +46,5 @@ public enum A6RestoreKernel {
         result.replaceSubrange(slot..<(slot + 4), with: withUnsafeBytes(of: (load + 0x601).littleEndian) { Data($0) })
         log("temporary restore kernel: split IOFlashStorage random requests into native 512-byte calls")
         return result
-    }
-
-    /// The kernel's _read_random, from its symbol table.
-    private static func readRandom(_ image: Image) -> UInt32? {
-        let b = image.bytes
-        var command = 28
-        for _ in 0..<min(image.u32(16), 256) {
-            guard command + 24 <= b.count else { return nil }
-            if image.u32(command) == 2 {  // LC_SYMTAB
-                let (symbols, count, strings) = (
-                    Int(image.u32(command + 8)), Int(image.u32(command + 12)), Int(image.u32(command + 16))
-                )
-                guard symbols + 12 * count <= b.count else { return nil }
-                let name = Array("_read_random\0".utf8)
-                for at in stride(from: symbols, to: symbols + 12 * count, by: 12) {
-                    let string = strings + Int(image.u32(at))
-                    if string + name.count <= b.count, b[string..<(string + name.count)].elementsEqual(name) {
-                        return image.u32(at + 8)
-                    }
-                }
-                return nil
-            }
-            command += Int(image.u32(command + 4))
-        }
-        return nil
     }
 }

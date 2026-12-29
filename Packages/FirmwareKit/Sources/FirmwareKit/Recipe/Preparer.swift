@@ -317,9 +317,11 @@ public enum Preparer {
 
     /// The restore ramdisk `source` as a new volume at `out` with `spare` bytes free (at least `minimum` in all), open
     /// for what its caller adds: Apple's are case-insensitive, often compressed and full.
-    static func copyRamdisk(_ source: HFSPlusVolume, to out: URL, spare: Int, minimum: Int = 0) throws -> HFSPlusWriter
-    {
-        let items = try source.paths().filter { !$0.path.isEmpty }
+    static func copyRamdisk(
+        _ source: HFSPlusVolume, to out: URL, spare: Int, minimum: Int = 0, without: String? = nil
+    ) throws -> HFSPlusWriter {
+        let items = try source.paths()
+            .filter { item in !item.path.isEmpty && without.map { !item.path.hasPrefix($0) } ?? true }
             .sorted { $0.path.split(separator: "/").count < $1.path.split(separator: "/").count }
         let bytes = try items.reduce(spare) { total, item in
             total + (item.record.kind == .file ? (Int(try source.size(item.record)) + 4095) / 4096 * 4096 : 0)

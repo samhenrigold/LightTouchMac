@@ -128,6 +128,9 @@ public enum SystemEdits {
         public var engine: String?
         /// The seed package baked (GuestPackage.seed's record: the lock's guest_package).
         public var guestPackage: GuestPackage.Record?
+        /// What a jailbreak added under /private/var (volume paths), which a device already in use gets from System
+        /// (Cydia.stageVar).
+        public var jailbreakVar: [String] = []
         public var notes: [String] = []
     }
 
@@ -321,7 +324,8 @@ public enum SystemEdits {
             productMajor = majorVersion(v)
             productVersion =
                 v.plist(at: "System/Library/CoreServices/SystemVersion.plist")?["ProductVersion"] as? String
-            // 7.x's launchd cannot remount / rw (mount_hfs: Operation not permitted) and reboots; keep its stock ro root
+            // 7.x's launchd cannot remount / rw (mount_hfs: Operation not permitted) and reboots; keep its stock ro
+            // root (installJailbreak changes it)
             try v.put(Data((productMajor >= 7 ? fstabRO : fstabRW).utf8), at: fstab)
             if o.webProxy {
                 try fit.check(
@@ -373,6 +377,7 @@ public enum SystemEdits {
                 rootOwned += jb.root
                 mobileOwned += jb.mobile
                 rootModes += jb.modes
+                result.jailbreakVar = (jb.root + jb.mobile).filter { $0.hasPrefix("private/var/") }
             }
             for j in jobs { try v.put(contentsOf: try helper(j), at: daemons + "/" + j, mode: 0o644) }  // host file
             for (job, label) in quietJobs {
@@ -536,7 +541,7 @@ public enum SystemEdits {
                 // The environment reaches neither dyld nor, there, amfid, which the kernel asks about every app.
                 for path in [installd, amfid] {
                     try A6GuestAssets.keepStock(path, on: v)
-                    try edit(path) { try SideloadTools.installationServiceLinking($0, library: "/" + appsyncPath) }
+                    try edit(path) { try SideloadTools.linking($0, library: "/" + appsyncPath) }
                 }
             } else {
                 try rewritePlist(v, job) { dyldInsert($0, "/" + appsyncPath) }
@@ -573,24 +578,36 @@ public enum SystemEdits {
     /// 7.1's afcd (afc-218) takes neither --lockdown nor -d: it is only an XPC service at the media folder and exits
     /// on those options (Files: device connection lost). There afc2 is a copy of it, afc2d, serving "/" as its own
     /// XPC service com.apple.afc2 from a launchd job without the stock job's user (so as root); afcd's own sandbox
-    /// profile still applies, and the root extension it issues itself covers "/". Returns the log line and the files it added (root's).
+    /// profile still applies, and the root extension it issues itself covers "/". From iOS 8 the services
+    /// are in lockdownd itself (afc2Lockdownd). Returns the log line and the files it added (root's).
     static func installAFC2(_ v: any VolumeFiles) throws -> (line: String, root: [String]) {
         let stock = try v.contents(at: afcd)
         let oldStyle = stock.range(of: Data("--lockdown".utf8)) != nil
-        try rewritePlist(v, lockdownServices) { services in
-            guard services["com.apple.afc"] != nil else {
-                throw FirmwareError(.unsupported, "\(lockdownServices) has no com.apple.afc service")
+        if !v.exists(lockdownServices) {
+            guard !oldStyle else { throw FirmwareError(.unsupported, "no \(lockdownServices)") }
+            let stock = try v.contents(at: lockdownd)
+            // iOS 10's kernel trusts the edited file by the hash it finds here (A6GuestAssets)
+            if majorVersion(v) >= 10 { try A6GuestAssets.keepStock(lockdownd, on: v) }
+            try v.put(Activation.signed(afc2Lockdownd(stock)), at: lockdownd, mode: 0o755)
+        } else {
+            try rewritePlist(v, lockdownServices) { services in
+                guard services["com.apple.afc"] != nil else {
+                    throw FirmwareError(.unsupported, "\(lockdownServices) has no com.apple.afc service")
+                }
+                // an NSDictionary, not a bridged Swift one, whose key order (and so the binary plist's bytes) changes
+                // from run to run
+                services["com.apple.afc2"] = NSDictionary(
+                    dictionary: oldStyle
+                        ? [
+                            "AllowUnactivatedService": true, "Label": "com.apple.afc2",
+                            "ProgramArguments": ["/usr/libexec/afcd", "--lockdown", "-d", "/"]
+                        ]
+                        : [
+                            "AllowUnactivatedService": true, "Label": "com.apple.afc2",
+                            "XPCServiceName": "com.apple.afc2"
+                        ]
+                )
             }
-            // an NSDictionary, not a bridged Swift one, whose key order (and so the binary plist's bytes) changes
-            // from run to run
-            services["com.apple.afc2"] = NSDictionary(
-                dictionary: oldStyle
-                    ? [
-                        "AllowUnactivatedService": true, "Label": "com.apple.afc2",
-                        "ProgramArguments": ["/usr/libexec/afcd", "--lockdown", "-d", "/"]
-                    ]
-                    : ["AllowUnactivatedService": true, "Label": "com.apple.afc2", "XPCServiceName": "com.apple.afc2"]
-            )
         }
         if oldStyle { return ("afc2: com.apple.afc2 runs afcd at / (Lockdown/Services.plist)", []) }
         try v.put(try afc2Copy(stock), at: afc2d, mode: 0o755)
@@ -606,8 +623,32 @@ public enum SystemEdits {
         job.removeObject(forKey: "UserName")
         try v.put(PropertyListSerialization.data(fromPropertyList: job, format: .xml, options: 0), at: afc2Job)
         return (
-            "afc2: com.apple.afc2 is afc2d, afcd at / as an XPC service (Lockdown/Services.plist)", [afc2d, afc2Job]
+            "afc2: com.apple.afc2 is afc2d, afcd at / as an XPC service ("
+                + (v.exists(lockdownServices) ? "Lockdown/Services.plist" : "in lockdownd") + ")",
+            [afc2d, afc2Job] + (v.exists(lockdownServices) ? [] : [lockdownd])
         )
+    }
+
+    /// iOS 8's and later lockdownd, whose services are an XML plist in its own __TEXT, with com.apple.afc2 among them:
+    /// the space between the plist's tags makes the room, so nothing else moves. Not signed again yet.
+    static func afc2Lockdownd(_ lockdownd: Data) throws -> Data {
+        let afc = Data("<key>com.apple.afc</key>".utf8)
+        let last = Data("</dict>\n</plist>\n".utf8)
+        guard let key = lockdownd.range(of: afc),
+            lockdownd.range(of: afc, in: key.upperBound..<lockdownd.endIndex) == nil,
+            let start = lockdownd.range(
+                of: Data("<?xml".utf8), options: .backwards, in: lockdownd.startIndex..<key.lowerBound),
+            let end = lockdownd.range(of: last, in: key.upperBound..<lockdownd.endIndex)
+        else { throw FirmwareError(.unsupported, "lockdownd: no services with com.apple.afc") }
+        let old = start.lowerBound..<end.upperBound
+        var plist = String(decoding: lockdownd[start.lowerBound..<end.lowerBound], as: UTF8.self)
+            .replacing(/>\s+</, with: "><")
+        plist +=
+            "<key>com.apple.afc2</key><dict><key>AllowUnactivatedService</key><true/><key>Label</key><string>com.apple.afc2</string><key>XPCServiceName</key><string>com.apple.afc2</string></dict></dict></plist>"
+        guard plist.utf8.count <= old.count else { throw FirmwareError(.unsupported, "lockdownd: no room for afc2") }
+        var edited = lockdownd
+        edited.replaceSubrange(old, with: Data(plist.utf8) + Data(repeating: 0x0A, count: old.count - plist.utf8.count))
+        return edited
     }
 
     /// 7.1's afcd serving "/" as the XPC service com.apple.afc2: its root and service name replaced in place (each

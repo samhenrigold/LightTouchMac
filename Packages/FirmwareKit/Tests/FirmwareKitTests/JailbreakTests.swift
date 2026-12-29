@@ -141,6 +141,28 @@ struct JailbreakTests {
         #expect(mode == 0o755)
     }
 
+    /// iOS 8's and later lockdownd has its services in itself: com.apple.afc2 goes among them, in the plist's own bytes,
+    /// and nothing around it moves.
+    @Test func afc2OnIOS8IsInLockdownd() throws {
+        let plist = try PropertyListSerialization.data(
+            fromPropertyList: Dictionary(
+                uniqueKeysWithValues: (0..<20).map { ("com.apple.service\($0)", ["Label": "x"]) }
+                    + [("com.apple.afc", ["Label": "com.apple.afc"])]),
+            format: .xml, options: 0)
+        let (before, after) = (Data("\0code\0".utf8), Data("\0more</dict>\n".utf8))
+        let edited = try SystemEdits.afc2Lockdownd(before + plist + after)
+        #expect(edited.count == before.count + plist.count + after.count)
+        #expect(edited.starts(with: before) && edited.suffix(after.count) == after)
+        let services = try #require(
+            PropertyListSerialization.propertyList(
+                from: edited.dropFirst(before.count).dropLast(after.count), format: nil) as? [String: NSDictionary])
+        #expect(services.count == 22 && services["com.apple.afc"] == ["Label": "com.apple.afc"])
+        #expect(
+            services["com.apple.afc2"]
+                == ["AllowUnactivatedService": true, "Label": "com.apple.afc2", "XPCServiceName": "com.apple.afc2"])
+        #expect(throws: FirmwareError.self) { try SystemEdits.afc2Lockdownd(before + after) }
+    }
+
     /// An afcd with neither --lockdown nor the 7.1 strings is refused rather than given an entry that cannot run.
     @Test func afc2NeedsAnAfcdItKnows() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("ltm-afc2-\(UUID().uuidString)")
@@ -182,7 +204,8 @@ struct CydiaInstallTests {
         for (rel, text) in [
             ("Applications/Cydia.app/Cydia", "cydia"), ("bin/bash", "bash"),
             ("private/var/lib/dpkg/status", Self.status), ("private/var/lib/dpkg/available", Self.status),
-            ("usr/libexec/afcd", "not the firmware's"), ("private/var/Keychains/TrustStore.sqlite3", "roots")
+            ("usr/libexec/afcd", "not the firmware's"), ("private/var/Keychains/TrustStore.sqlite3", "roots"),
+            (SystemEdits.Cydia.startup, "job")
         ] + SystemEdits.Cydia.patcyh.map({ ($0, "patcyh") }) {
             let u = src.appendingPathComponent(rel)
             try fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -190,7 +213,8 @@ struct CydiaInstallTests {
         }
         for (tar, rel) in [
             ("cydiasubstrate.tar", "private/var/root/Media/Cydia/AutoInstall/mobilesubstrate_fix.deb"),
-            ("cydiahttpatch.tar", "private/var/root/Media/Cydia/AutoInstall/cydiahttpatch-1.0.deb")
+            ("cydiahttpatch.tar", "private/var/root/Media/Cydia/AutoInstall/cydiahttpatch-1.0.deb"),
+            ("launchctl.tar", "bin/launchctl")
         ] {
             let pkg = dir.appendingPathComponent("pkg-" + tar)
             let u = pkg.appendingPathComponent(rel)
@@ -230,7 +254,9 @@ struct CydiaInstallTests {
     /// `version`) SystemVersion.plist.
     func firmware(in dir: URL, prefs: [String: Any]?, version: String? = nil) throws -> URL {
         let m = dir.appendingPathComponent("volume")
-        for rel in ["private/etc", "usr/libexec", "private/var/mobile", "System/Library/CoreServices"] {
+        for rel in [
+            "private/etc", "usr/libexec", "private/var/mobile", "System/Library/CoreServices", SystemEdits.daemons
+        ] {
             try fm.createDirectory(at: m.appendingPathComponent(rel), withIntermediateDirectories: true)
         }
         if let version {
