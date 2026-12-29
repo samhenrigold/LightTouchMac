@@ -297,7 +297,12 @@ main() {
     step "release zip"
     local zip="$out/LightTouchMac-universal.zip"
     rm -f "$zip"
-    ditto -c -k --keepParent "$app" "$zip"
+    # Without extended attributes: ditto keeps them as ._ files, which unzip leaves in the app, and macOS then calls it damaged.
+    ditto -c -k --norsrc --noextattr --keepParent "$app" "$zip"
+    rm -rf "$WORK/unzipped"
+    unzip -q "$zip" -d "$WORK/unzipped" && codesign --verify --deep --strict "$WORK/unzipped/$(basename "$app")" \
+        || fail "release zip" "the app doesn't verify once unzipped"
+    rm -rf "$WORK/unzipped"
     (cd "$out" && shasum -a 256 "$(basename "$zip")" > SHA256SUMS)
     cat "$out/SHA256SUMS"
 
