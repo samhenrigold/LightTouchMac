@@ -16,18 +16,13 @@ func verifyKeysCommand(_ command: FirmwareCommand.VerifyKeys) -> Never {
         let entry = try FirmwareEntry.load(from: fileURL(command.entry))
         let ipsw = IPSWArchive(fileURL(command.ipsw))
         let names = try ipsw.names()
-        // 2.x img3s leave the last partial AES block in plaintext; decided once on the kernelcache as the decryptor does.
+        // decided once on the kernelcache, as the decryptor does
         var plainTail = false
         if let kc = entry.keys["kernelcache"],
             let m = names.first(where: { ($0 as NSString).lastPathComponent == kc.file }),
             let iv = kc.iv.flatMap({ Data(hex: $0) }), let key = Data(hex: kc.key)
         {
-            let raw = try ipsw.read(m)
-            if (try? LZSS.complzss(IMG3.decrypt(raw, iv: iv, key: key))) == nil,
-                (try? LZSS.complzss(IMG3.decrypt(raw, iv: iv, key: key, plainTail: true))) != nil
-            {
-                plainTail = true
-            }
+            plainTail = (try? IMG3.kernel(ipsw.read(m), iv: iv, key: key).plainTail) ?? false
         }
         for (component, k) in entry.keys.sorted(by: { $0.key.lowercased() < $1.key.lowercased() }) {
             var ok = false

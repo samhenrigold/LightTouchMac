@@ -40,20 +40,30 @@ import Foundation
         }
         if command.action == .jailbreak {  // Cydia's bootstrap beside the decrypt cache, as create keeps it (2.0 on)
             guard let cache = command.cache else { throw FirmwareError(.internal, "jailbreak requires --cache DIR") }
+            let guestTools = {  // as create finds them
+                try command.guestTools.map(fileURL)
+                    ?? Bundle.main.executableURL.flatMap {
+                        try GuestArchive.unpacked(
+                            resources: $0.resolvingSymlinksInPath().deletingLastPathComponent()
+                                .appendingPathComponent("../Resources").standardizedFileURL
+                        )?.appendingPathComponent("guest-tools")
+                    }
+            }
             try await StoppedVolumeEdit.jailbreak(
                 device: device,
                 bootstrap: try SystemEdits.Cydia.bootstrap(
                     in: fileURL(cache).deletingLastPathComponent().appendingPathComponent("Jailbreak"),
                     log: log
                 ),
-                guestTools: {  // 1.x's Installer.app, as create finds the guest tools
-                    try command.guestTools.map(fileURL)
-                        ?? Bundle.main.executableURL.flatMap {
-                            try GuestArchive.unpacked(
-                                resources: $0.resolvingSymlinksInPath().deletingLastPathComponent()
-                                    .appendingPathComponent("../Resources").standardizedFileURL
-                            )?.appendingPathComponent("guest-tools")
-                        }
+                guestTools: guestTools,  // 1.x's Installer.app is beside them
+                restore: {
+                    let helper =
+                        command.helper.map(fileURL)
+                        ?? Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent()
+                        .appendingPathComponent("LightTouchDevice")
+                    guard let helper, let tools = try guestTools() else { return nil }
+                    return .init(
+                        ipsw: command.ipsw.map(fileURL), helper: helper, guestTools: tools, cache: fileURL(cache))
                 },
                 policy: policy,
                 log: log

@@ -208,7 +208,7 @@ struct MalformedInputTests {
         let long = Self.img3([("ATAD", 28, 16, data), ("GABK", 0x1000, 8, [1, 0, 0, 0, 0, 1, 0, 0])])
         for bad in [cut, long] {
             #expect(throws: FirmwareError.self) { try IMG3.tags(Data(bad)) }
-            #expect(throws: FirmwareError.self) { try SandboxPatch.rebuildIMG3(Data(bad), data: [1, 2, 3]) }
+            #expect(throws: FirmwareError.self) { try JailbreakKernel.rebuildIMG3(Data(bad), data: [1, 2, 3]) }
         }
     }
 

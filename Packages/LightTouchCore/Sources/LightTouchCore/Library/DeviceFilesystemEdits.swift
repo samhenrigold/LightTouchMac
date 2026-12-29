@@ -14,6 +14,8 @@ public final class DeviceFilesystemEdits {
     private let state: URL, logs: URL
     /// The decrypt cache, beside which firmwarekit keeps Cydia's bootstrap (Jailbreak).
     private let cache: URL
+    /// The IPSW with a SHA-1, if it is still here (Jailbreak on an A5 or A6 device).
+    private let ipsw: (String) -> URL?
     /// Shows a mounted volume (Finder), and an error with nowhere else to go.
     private let open: (URL) -> Void, presentError: (any Error) -> Void
     /// Whether a folder is a mount point now (the edit's volume is still mounted on it).
@@ -27,6 +29,7 @@ public final class DeviceFilesystemEdits {
         state: URL = Bundled.stateDirectory,
         logs: URL = Bundled.logsDirectory,
         cache: URL = IPSWStore.cachesDirectory.appendingPathComponent("Decrypted", isDirectory: true),
+        ipsw: @escaping (String) -> URL? = { IPSWStore.shared.existing($0) },
         open: @escaping (URL) -> Void,
         presentError: @escaping (any Error) -> Void,
         isMounted: @escaping (URL) -> Bool = DeviceFilesystemEdits.isMountPoint,
@@ -37,6 +40,7 @@ public final class DeviceFilesystemEdits {
         self.state = state
         self.logs = logs
         self.cache = cache
+        self.ipsw = ipsw
         self.open = open
         self.presentError = presentError
         self.isMounted = isMounted
@@ -271,12 +275,21 @@ public final class DeviceFilesystemEdits {
                 }
                 if action == .commitFilesystem { try await waitForCopies(instance) }
                 if action == .jailbreak {
+                    // An A5's or A6's System volume is prepared again from its firmware (FirmwareKit N42Jailbreak).
+                    let replaced = instance.profile?.isPPN == true
+                    let firmware = replaced ? entry.source.sha1.flatMap(ipsw) : nil
+                    guard !replaced || firmware != nil else {
+                        throw DeviceToolsError.failed(
+                            "Jailbreaking this \(instance.profile?.marketingName ?? "device") needs its iOS \(entry.version) IPSW, which isn’t on this Mac anymore. Drop the IPSW on the window, then jailbreak again."
+                        )
+                    }
                     _ = try await FirmwareTool.run(
                         FirmwareCommand.Edit(
                             device: paths(instance).directory,
                             action: .jailbreak,
                             recordPolicy: .managed,
-                            cache: cache
+                            cache: cache,
+                            ipsw: firmware
                         ),
                         executable: executable
                     )

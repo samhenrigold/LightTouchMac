@@ -39,7 +39,7 @@ final class DevicePlaceholderViewController: NSViewController {
     private let space = NSTextField(wrappingLabelWithString: "")
     /// Before preparing an iOS 5 or later build: prepare it past Setup Assistant (FirmwareJobs.skipsSetup).
     private let skipSetup = NSButton(checkboxWithTitle: "Skip Setup Assistant", target: nil, action: nil)
-    /// Before preparing: prepare it jailbroken (FirmwareJobs.jailbreaks: on unless turned off; disabled where FirmwareJobs.jailbreakWorks says no).
+    /// Before preparing: prepare it jailbroken (FirmwareJobs.jailbreaks: on unless turned off).
     private let jailbreak = NSButton(checkboxWithTitle: "Jailbreak", target: nil, action: nil)
     /// The build's catalog note (where a beta came from), in a popover.
     private let info = NSButton(
@@ -221,11 +221,7 @@ final class DevicePlaceholderViewController: NSViewController {
             }
             if row.state != .bundled, let jailbreaks {
                 jailbreak.state = jailbreaks.get(entry.id) ? .on : .off
-                jailbreak.isEnabled = FirmwareJobs.jailbreakWorks(entry)
-                jailbreak.toolTip =
-                    jailbreak.isEnabled
-                    ? "Files shows the whole file system."
-                    : "Not available for this version yet: Safari crashes on a jailbroken device."
+                jailbreak.toolTip = "Files shows the whole file system."
                 jailbreak.isHidden = false
             }
             if !canDownload, let why = FirmwareJobs.shared.unavailableReason {

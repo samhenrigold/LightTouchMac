@@ -13,7 +13,7 @@ import HostRuntime
 public nonisolated enum DeviceAction: CaseIterable, Sendable {
     case start, stop, forceStop, downloadAndPrepare, importIPSW, cancel, erase, showInFinder, delete, prepareAgain
     case openFilesystem, commitFilesystem, discardFilesystem, recoverFilesystem
-    /// What the Jailbreak option adds, on a prepared device FirmwareJobs.jailbreakWorks allows that is stopped (DeviceFilesystemEdits).
+    /// What the Jailbreak option adds, on a prepared device that is stopped (DeviceFilesystemEdits).
     case jailbreak
 }
 
@@ -402,10 +402,8 @@ public nonisolated struct DeviceRow: Equatable, Sendable {
             return !isStartable && entry.status != .comingSoon && !working
         case .cancel: return !hasSession && primaryAction == .cancel
         case .erase: return instanceID != nil && !working
-        case .openFilesystem, .commitFilesystem, .discardFilesystem, .recoverFilesystem:
+        case .openFilesystem, .commitFilesystem, .discardFilesystem, .recoverFilesystem, .jailbreak:
             return instanceID != nil && !working && state != .running && state != .stopping
-        case .jailbreak:
-            return FirmwareJobs.jailbreakWorks(entry) && allows(.openFilesystem, canDownload: canDownload)
         case .showInFinder: return instanceID != nil && state != .deleting
         // Also with a shut-down or dead session: it lets go of the storage first (DeviceSessionHost.delete).
         case .delete: return instanceID != nil && !working && state != .running

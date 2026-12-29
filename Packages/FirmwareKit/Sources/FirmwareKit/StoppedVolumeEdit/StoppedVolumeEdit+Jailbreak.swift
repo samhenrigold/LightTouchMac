@@ -5,14 +5,16 @@ extension StoppedVolumeEdit {
     /// The jailbreak option on an existing, stopped device (firmwarekit edit --action jailbreak): the edits a
     /// jailbroken preparation makes (SystemEdits.installJailbreak from `bootstrap`, Cydia.bootstrap's; on 1.x
     /// installJailbreak1x with the Installer.app beside `guestTools`, and no bootstrap fetched), in one stopped edit, so the device keeps its
-    /// apps and data. The new generation's lock says `jailbroken` (DeviceLock.jailbroken), and on the K48 family its
-    /// boot files carry the jailbroken boot-args (K48Board.jailbreakBootFiles).
+    /// apps and data. The new generation's lock says `jailbroken` (DeviceLock.jailbroken), its kernel has the patches
+    /// of its version (JailbreakKernel: on the volume where the device's own iBoot loads it, else in kboot.bin), and on
+    /// the K48 family its boot files carry the jailbroken boot-args (K48Board.jailbreakBootFiles).
     nonisolated(nonsending) public static func jailbreak(
         device: URL,
         bootstrap: @autoclosure () throws -> URL,
         guestTools: () throws -> URL? = { nil },
+        restore: () throws -> Restore? = { nil },
         policy: StorageRecordPolicy = .standalone,
-        log: (String) -> Void = { _ in }
+        log: @escaping (String) -> Void = { _ in }
     ) async throws {
         let (lock, boot) = try {
             let owner = try OwnedStorageRecord.acquire(device: device, policy: policy)
@@ -37,6 +39,11 @@ extension StoppedVolumeEdit {
             )
         }
         let bootstrap = try bootstrap()
+        if let phone = HostRuntime.Board(rawValue: lock.board ?? ""), phone.isPPN {  // N42Jailbreak.swift
+            guard let restore = try restore() else { throw FirmwareError(.internal, "jailbreak: no restore inputs") }
+            return try await jailbreakPPN(
+                device: device, phone: phone, bootstrap: bootstrap, restore: restore, policy: policy, log: log)
+        }
         let session = try await begin(device: device, policy: policy, log: log)
         do {
             guard let point = try await mount(device: device, id: session.id, policy: policy).mountPoint else {
@@ -50,30 +57,39 @@ extension StoppedVolumeEdit {
             log(jb.afc2)
             log(jb.cydia)
             var iboot: Data?
-            if ["n72ap", "k48ap"].contains(lock.board), boot.count == 2 {
-                // its own iBoot loads the kernelcache from the volume, so the sandbox patch goes there, and iBoot no
-                // longer checks the signature that breaks (the iPad's never does)
+            // these machines boot every device with what Substrate needs; the K48 family's boot-args say it
+            let armv6 = ["n72ap", "n45ap", "m68ap"].contains(lock.board)
+            if SystemEdits.Cydia.substrateMajors.contains(major), boot.count == 2 {
+                // its own iBoot loads the kernelcache from the volume, so what its version needs patched goes there, and
+                // iBoot no longer checks the signature that breaks (the iPad's never does)
+                var found = false
                 let caches = URL(fileURLWithPath: point).appendingPathComponent(String(N72Board.kcPrefix.dropFirst()))
                 for name in try DevicePath.contents(caches) {
                     let file = caches.appendingPathComponent(name)
-                    guard try DevicePath.kind(file) == S_IFREG,
-                        let patched = try SandboxPatch.jailbrokenKernelcache(
-                            raw: DevicePath.read(file), blobs: boot[0])
+                    guard try DevicePath.kind(file) == S_IFREG else { continue }
+                    let raw = try DevicePath.read(file)
+                    guard
+                        let patched = try JailbreakKernel.jailbrokenKernelcache(raw: raw, blobs: boot[0], major: major)
                     else { continue }
-                    if lock.board == "n72ap" {
+                    found = true
+                    guard patched != raw else { continue }
+                    if armv6 {
                         iboot = try K48IBoot.patchIBoot(
                             boot[1], patcher: K48IBoot.patcher(helper: nil), bootArgs: nil, log: log)
                     }
                     try DevicePath.write(patched, file)  // in place: its catalog record keeps its owner
-                    log("\(name): sandbox patched")
+                    log("\(name): patched")
+                }
+                guard found else {
+                    throw FirmwareError(
+                        .unsupported, "jailbreak: no kernelcache on the volume that gid-blobs.bin has the key of")
                 }
             }
             var bootFile: String?
             try await commit(device: device, id: session.id, policy: policy, log: log) { system, base in
                 let volume = try HFSPlusVolume(system, writable: true)
                 for (path, mode) in jb.modes { try volume.setOwner([path], uid: 0, gid: 0, mode: mode) }
-                // The N72 machine boots every device with what Substrate needs; the K48 family's boot-args say it.
-                if lock.board != "n72ap" { bootFile = try K48Board.jailbreakBootFiles(base: base) }
+                if !armv6 { bootFile = try K48Board.jailbreakBootFiles(base: base, major: major) }
                 try iboot?.write(to: base.appendingPathComponent("iBoot.bin"))  // host file
                 return ["jailbroken": true]
             }

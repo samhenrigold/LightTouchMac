@@ -1,3 +1,4 @@
+import FirmwareSchema
 import Foundation
 import HostRuntime
 import Testing
@@ -323,10 +324,7 @@ import Testing
                 rmdir(mountPoint.deletingLastPathComponent().path)
             }
             #expect(!DeviceFilesystemEdits.isMountPoint(mountPoint))
-            _ = try run(
-                "/usr/sbin/diskutil",
-                ["mount", "-mountOptions", "nobrowse,noowners", "-mountPoint", mountPoint.path, dev]
-            )
+            _ = try run("/sbin/mount", ["-t", "hfs", "-o", "nobrowse,noowners", dev, mountPoint.path])
             #expect(
                 DeviceFilesystemEdits.isMountPoint(mountPoint),
                 "a volume mounted in the temporary directory isn't seen"
@@ -342,8 +340,41 @@ import Testing
             )
             try handle.close()
             #expect(await !DeviceFilesystemEdits.isBeingWritten(mountPoint))
-            _ = try run("/usr/sbin/diskutil", ["unmount", dev])
+            _ = try run("/sbin/umount", [mountPoint.path])
             #expect(!DeviceFilesystemEdits.isMountPoint(mountPoint))
+        }
+    }
+
+    /// Jailbreak… on an iPhone 5 (as on every A5 and A6 device) passes the firmware its System volume is prepared again
+    /// from, and says so when that isn't here.
+    @Test func jailbreakOnAnA6DeviceNeedsItsIPSW() async throws {
+        try await LibraryFixtures.withScratch { dir in
+            let state = dir.appendingPathComponent("state")
+            let entry = try #require(
+                try FirmwareCatalog.load(from: LibraryFixtures.shippedCatalog).entry(id: "n42ap-10B329"))
+            var errors: [String] = []
+            var firmware: URL?
+            let edits = DeviceFilesystemEdits(
+                preparer: try firmwarekit(dir), state: state, logs: dir.appendingPathComponent("logs"),
+                cache: dir.appendingPathComponent("Caches/Decrypted"),
+                ipsw: { $0 == entry.source.sha1 ? firmware : nil },
+                open: { _ in }, presentError: { errors.append("\($0)") })
+            let phone = try device("n42ap", state: state)
+            let library = DeviceLibrary(state: state)
+            let calls = dir.appendingPathComponent("calls")
+            for gate in ["gate", "hold"] {
+                FileManager.default.createFile(atPath: dir.appendingPathComponent(gate).path, contents: nil)
+            }
+            edits.perform(.jailbreak, entry: entry, instance: phone, library: library, releaseStopped: { true })
+            await wait { edits.activity[phone.id] == nil }
+            #expect(
+                errors.count == 1 && errors[0].contains("iPhone 5 needs its iOS \(entry.version) IPSW"), "\(errors)")
+            #expect(!FileManager.default.fileExists(atPath: calls.path))
+            firmware = dir.appendingPathComponent("iPhone5.ipsw")
+            edits.perform(.jailbreak, entry: entry, instance: phone, library: library, releaseStopped: { true })
+            await wait { edits.activity[phone.id] == nil }
+            #expect(try String(contentsOf: calls, encoding: .utf8).contains("--ipsw \(firmware!.path)"))
+            #expect(errors.count == 1, "\(errors)")
         }
     }
 

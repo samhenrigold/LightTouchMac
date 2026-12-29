@@ -171,7 +171,7 @@ extension FitCheck {
 
     /// The jailbreak sandbox patch (SandboxPatch): sb_evaluate located in the Seatbelt kext by the "bad opcode" string
     /// it reports, so a sandboxed app (MobileSafari, MobileMail) may read the Substrate library dyld inserts. Fits when
-    /// the patch site is found; "no effect here" on iOS before the prelinked Seatbelt kext (nothing to patch).
+    /// the patch site is found.
     public static func sandboxPatch(_ kernel: Data?) -> Fit {
         let piece = "sandbox patch (sb_evaluate)"
         guard let kernel else { return Fit(piece, fits: false, "no decrypted kernelcache to check it against") }
@@ -182,10 +182,25 @@ extension FitCheck {
                 "sb_evaluate at 0x\(String(f.address, radix: 16)) (\(f.original.hexString)), profile switch "
                     + (f.switchBit.map { "0x" + String($0, radix: 16) } ?? "not found")
             )
-        } catch SandboxPatch.Error.noSandboxKext, SandboxPatch.Error.noString {
-            return Fit(piece, fits: true, "no Seatbelt sandbox kext on this kernel: nothing to patch")
         } catch {
             return Fit(piece, fits: false, "\(error)")
+        }
+    }
+
+    /// The jailbreak's kernel patches for iOS `major` (JailbreakKernel), checked before anything is built: a kernel one
+    /// of them isn't found in stops the preparation.
+    static func checkJailbreakKernel(_ log: Log, kernel: Data, major: Int) throws {
+        if try JailbreakKernel.needsSandboxPatch(Image([UInt8](kernel)), major: major) {
+            try log.check(sandboxPatch(kernel), required: true)
+        }
+        if major >= 7 {
+            let piece = "root mount patch (__mac_mount)"
+            let fit: Fit
+            do {
+                let found = try RootMountPatch.locate(Image([UInt8](kernel)))
+                fit = Fit(piece, fits: true, "the read-only check's branch at 0x\(String(found.address, radix: 16))")
+            } catch { fit = Fit(piece, fits: false, "\(error)") }
+            try log.check(fit, required: true)
         }
     }
 

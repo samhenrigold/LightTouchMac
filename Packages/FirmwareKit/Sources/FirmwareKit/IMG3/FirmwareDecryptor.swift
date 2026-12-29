@@ -75,12 +75,7 @@ public enum FirmwareDecryptor {
             kernel = try LZSS.complzss(IMG3.payload(kcRaw))
         } else {
             let (kcIV, kcKey) = try img3Key(kcPath)
-            do {
-                kernel = try LZSS.complzss(IMG3.decrypt(kcRaw, iv: kcIV, key: kcKey))
-            } catch {
-                plainTail = true
-                kernel = try LZSS.complzss(IMG3.decrypt(kcRaw, iv: kcIV, key: kcKey, plainTail: true))
-            }
+            (kernel, plainTail) = try IMG3.kernel(kcRaw, iv: kcIV, key: kcKey)
         }
 
         // Components no recipe reads after this (the DFU stage, the ramdisks) are skipped without a key rather

@@ -10,15 +10,14 @@ struct SandboxPatchTests {
     /// result is stable (re-locating the patched kernel still points at the same prologue, now the patch bytes).
     static func check(_ kernel: [UInt8], _ label: String) throws {
         let found = try SandboxPatch.locate(kernel)
-        let (patched, f2) = try SandboxPatch.apply(kernel)
-        #expect(f2.address == found.address, "\(label): apply and locate agree")
+        var patched = kernel
+        try SandboxPatch.write(found, Image(kernel), into: &patched)
         let changed = zip(kernel, patched).enumerated().filter { $0.element.0 != $0.element.1 }.map(\.offset)
-        let n = SandboxPatch.patchSize
         let img = try Image(patched)
         let o = try #require(img.addrToOff(found.address))
-        let bytes = SandboxPatch.patch(switchBit: found.switchBit ?? 0)
-        #expect(Array(patched[o..<o + n]) == bytes, "\(label): the patch landed")
-        #expect(changed.allSatisfy { (o..<o + n).contains($0) }, "\(label): only the patch site changed")
+        let site = o..<o + found.patch.count
+        #expect(Array(patched[site]) == found.patch, "\(label): the patch landed")
+        #expect(changed.allSatisfy(site.contains), "\(label): only the patch site changed")
     }
 
     /// The verdict lets the execve hook switch profiles: an errno of 0 at +0, the hook's flag in the byte at +4, and
@@ -52,10 +51,10 @@ struct SandboxPatchTests {
         let bytes = Int(try le32(stock, t + 20))
         let args = Int(try le32(stock, t + 16)) - Int(try le32(stock, t + 8)) + 56
         let before = zip(stock, jailbroken).filter { $0 != $1 }.count
-        let found = try SandboxPatch.applyLoaded(&stock, imageBytes: bytes)
+        try JailbreakKernel.applyLoaded(&stock, imageBytes: bytes, major: 4)
         let different = zip(stock, jailbroken).enumerated().filter { $0.element.0 != $0.element.1 }.map(\.offset)
         print(
-            "kboot: \(before) bytes differed, \(different.count) now; sb_evaluate \(String(found.address, radix: 16))")
+            "kboot: \(before) bytes differed, \(different.count) now")
         #expect(different.allSatisfy { (args..<args + 256).contains($0) })
     }
 
@@ -91,10 +90,69 @@ struct SandboxPatchTests {
         put(0x2010, 0xE92D_40F0, 0xE28D_700C, 0xE352_0001, 0x159F_0010)  // push, add, cmp, ldrne r0, [pc, #0x10]
         put(0x2034, 0x8000_2200, 0x8000_2220)
         put(0x2040, 0xE92D_40F0, 0xE313_0008, 0x051F_6018)  // push, tst r3, #8, ldreq r6, [pc, #-0x18]
-        let (patched, found) = try SandboxPatch.apply(b)
+        let found = try SandboxPatch.locate(b)
+        let patched = try JailbreakKernel.apply(b, major: 4)
         #expect(found.address == 0x8000_2010 && found.isARM && found.switchBit == 8)
         put(0x2010, 0xE3A0_1000, 0xE580_1000, 0xE3A0_1008, 0xE5C0_1004, 0xE12F_FF1E)
         #expect(patched == b)
+    }
+
+    /// A one-segment Mach-O of `size` bytes at 0x80000000, `words` put at their offsets.
+    static func kernel(size: Int, text: Range<Int>, _ words: [(Int, [UInt16])]) -> [UInt8] {
+        var b = [UInt8](repeating: 0, count: size)
+        func put(_ o: Int, _ v: UInt32) { for k in 0..<4 { b[o + k] = UInt8(truncatingIfNeeded: v >> (8 * k)) } }
+        for (i, v) in [0xFEED_FACE, 12, 0, 2, 1, 124, 0, 1, 124].enumerated() { put(4 * i, UInt32(v)) }
+        b.replaceSubrange(36..<42, with: "__TEXT".utf8)
+        for (i, v) in [0x8000_0000, size, 0, size, 7, 7, 1, 0].enumerated() { put(52 + 4 * i, UInt32(v)) }
+        b.replaceSubrange(84..<90, with: "__text".utf8)
+        b.replaceSubrange(100..<106, with: "__TEXT".utf8)
+        for (i, v) in [0x8000_0000 + text.lowerBound, text.count, text.lowerBound].enumerated() {
+            put(116 + 4 * i, UInt32(v))
+        }
+        for (at, halves) in words {
+            for (i, h) in halves.enumerated() {
+                b[at + 2 * i] = UInt8(truncatingIfNeeded: h)
+                b[at + 2 * i + 1] = UInt8(h >> 8)
+            }
+        }
+        return b
+    }
+
+    /// iOS 7's and later's refusal to mount / read-write, in each shape its compilers gave it: the branch after the test
+    /// of MNT_RDONLY no longer refuses. None, or two, refuse the kernel.
+    @Test func theRootMountsReadWrite() throws {
+        // ldrb.w r0, [r6, #0x2c]; tst.w r0, #1; beq; ldr.w r0, [r6, #0x84]; ldrb.w r0, [r0, #n]; tst.w r0, #0x40
+        func root(_ flags: UInt16) -> [UInt16] {
+            [0xF896, 0x002C, 0xF010, 0x0F01, 0xD014, 0xF8D6, 0x0084, 0xF890, flags, 0xF010, 0x0F40]
+        }
+        let past: [UInt16] = [0xD008]
+        let readOnly: [UInt16] = [0xF01B, 0x0F01]
+        // the branch's offset from 0x1200, and the bytes there
+        let shapes: [([(Int, [UInt16])], Int, [UInt8])] = [
+            ([(0x1200, root(0x3D) + past + readOnly + [0xF001, 0x8022])], 28, [0x00, 0xBF, 0x00, 0xBF]),  // 7
+            ([(0x1200, root(0x3D) + past + readOnly + [0xD103])], 28, [0x03, 0xE0]),  // 8, 9.1 on
+            ([(0x1200, root(0x39) + past + readOnly + [0xD13B])], 28, [0x3B, 0xE0]),  // 10
+            ([(0x1200, root(0x3D) + [0xD105]), (0x1224, readOnly + [0xD1AA])], 40, [0xAA, 0xE7])  // 9.0: out of line
+        ]
+        for (words, at, bytes) in shapes {
+            var b = Self.kernel(size: 0x4000, text: 0x1000..<0x2000, words)
+            let patched = try JailbreakKernel.apply(b, major: 7)
+            b.replaceSubrange(0x1200 + at..<0x1200 + at + bytes.count, with: bytes)
+            #expect(patched == b, "\(bytes)")
+        }
+        let twice = Self.kernel(
+            size: 0x4000, text: 0x1000..<0x2000, [0x1200, 0x1400].map { ($0, shapes[1].0[0].1) })
+        let none = Self.kernel(size: 0x4000, text: 0x1000..<0x2000, [])
+        for kernel in [twice, none] {
+            #expect(throws: RootMountPatch.Error.self) { try JailbreakKernel.apply(kernel, major: 7) }
+        }
+    }
+
+    /// A kernel a patch of its version isn't found in is refused; 2.x's needs none.
+    @Test func anUnknownKernelIsRefused() throws {
+        let kernel = Self.kernel(size: 0x4000, text: 0x1000..<0x2000, [])
+        for major in 3...10 { #expect(throws: (any Error).self) { try JailbreakKernel.apply(kernel, major: major) } }
+        #expect(try JailbreakKernel.apply(kernel, major: 2) == kernel)
     }
 
     /// A kernel laid out by address maps each address to its place, not the file offset its load commands name.
@@ -119,4 +177,47 @@ struct SandboxPatchTests {
         #expect(throws: SandboxPatch.Error.self) { try Image(loaded: [UInt8](repeating: 0, count: 0x2000)) }
     }
 
+    /// Every decrypted kernelcache under LTM_SANDBOX_KERNELS (a directory tree of .mach files: the Decrypted cache's
+    /// kernelcache.mach) takes the patches of its version (JailbreakKernel), one line each. Opt-in, as no kernel is in
+    /// the repository; `swift test -c release -Xswiftc -enable-testing` goes through hundreds in a minute.
+    @Test func everyCachedKernelTakesItsPatches() async {
+        guard let root = ProcessInfo.processInfo.environment["LTM_SANDBOX_KERNELS"] else { return }
+        let files =
+            FileManager.default.enumerator(at: URL(fileURLWithPath: root), includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "mach" }.sorted { $0.path < $1.path } ?? []
+        #expect(!files.isEmpty)
+        await withTaskGroup(of: Void.self) { group in
+            for file in files {
+                group.addTask { Self.patchCached(file, name: String(file.path.dropFirst(root.count))) }
+            }
+        }
+    }
+
+    static func patchCached(_ file: URL, name: String) {
+        do {
+            let data = try Data(contentsOf: file, options: .alwaysMapped)
+            let version = try #require(data.range(of: Data("Darwin Kernel Version ".utf8)))
+            // Darwin 9: iPhone OS 2; 10: 3; 11 and 13: 4 to 6; 14 and 15: 7 to 9; 16: 10
+            let darwin = Int(String(decoding: data[version.upperBound...].prefix { $0 != 0x2E }, as: UTF8.self)) ?? 0
+            let major = darwin == 9 ? 2 : darwin < 14 ? 3 : darwin == 16 ? 10 : 7
+            let kernel = [UInt8](data)
+            _ = try JailbreakKernel.apply(kernel, major: major)
+            var line = "OK \(name) Darwin \(darwin)"
+            if major > 2, let f = try? SandboxPatch.locate(kernel) {
+                try check(kernel, name)
+                line +=
+                    " sandbox=" + String(f.address, radix: 16)
+                    + " switch=\(f.switchBit.map { String($0, radix: 16) } ?? "none")"
+            }
+            if major >= 7 {
+                let f = try RootMountPatch.locate(Image(kernel))
+                line += " mount=" + String(f.address, radix: 16) + ":" + f.patch.hexString
+                if major == 10 { line += try " setid=\(SetIDPatch.locate(Image(kernel)).count)" }
+            }
+            print(line)
+        } catch {
+            print("MISS \(name) \(error)")
+            Issue.record("\(name): \(error)")
+        }
+    }
 }

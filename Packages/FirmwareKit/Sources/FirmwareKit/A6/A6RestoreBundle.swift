@@ -17,11 +17,17 @@ public enum A6RestoreBundle {
         public var activationPlan: URL?
         public var guestAssetsSystem: URL?
         public var extraBootArgs = ""
+        /// Only the stream: the RAM disk without MobileKeyBag, which the initializer looks for before it touches Data. Not
+        /// finding it, it halts the device cleanly with the stream written (keybagMissing).
+        public var streamOnly = false
         public init(decrypted: URL, initializer: URL) {
             self.decrypted = decrypted
             self.initializer = initializer
         }
     }
+
+    static let keybagFramework = "System/Library/PrivateFrameworks/MobileKeyBag.framework"
+    static let keybagMissing = "IOKit / MobileKeyBag symbols missing"
 
     /// Writes `work`/restore-ramdisk.hfs and `work`/kboot-restore.bin; returns the restore's guest assets, if any.
     @discardableResult
@@ -60,7 +66,8 @@ public enum A6RestoreBundle {
             )
         }
         let rd = work.appendingPathComponent("restore-ramdisk.hfs")
-        let writer = try Preparer.copyRamdisk(source, to: rd, spare: 32 << 20, minimum: 64 << 20)
+        let writer = try Preparer.copyRamdisk(
+            source, to: rd, spare: 32 << 20, minimum: 64 << 20, without: i.streamOnly ? keybagFramework : nil)
         do {
             try writer.put(contentsOf: i.initializer, at: "usr/local/bin/restored_external", mode: 0o755)
             if let dataSeed = i.dataSeed { try stageSeed(dataSeed, base: i.seedBaseSystem, into: writer) }

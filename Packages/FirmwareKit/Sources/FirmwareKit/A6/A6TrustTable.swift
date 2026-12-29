@@ -128,6 +128,22 @@ struct A6TrustTable {
         return nil
     }
 
+    /// `kernel` whose lookup finds every hash: the jailbreak on iOS 10, where launchd runs only platform binaries (a job
+    /// of any other panics) and AMFI takes no boot-arg's word for a file it has no hash of. The table has no room for
+    /// the bootstrap's 150 files, nor could it know what Cydia installs. The lookup's last act, `and r0, rN, #1` of what
+    /// its comparisons found, becomes `movs r0, #1`.
+    func trustingAll(in kernel: Data) throws -> Data {
+        let start = kernel.startIndex + kext.lowerBound + directoryLiteral.pc
+        func half(_ i: Int) -> Int { Int(kernel[i]) | Int(kernel[i + 1]) << 8 }
+        let ends = stride(from: start, to: start + 160, by: 2).filter {
+            half($0) & 0xFFF0 == 0xF000 && half($0 + 2) == 0x0001 && half($0 + 4) == 0xE8BD  // and.w; pop.w
+        }
+        guard ends.count == 1 else { throw Self.invalid("\(ends.count) ends of the lookup, not one") }
+        var result = kernel
+        result.replaceSubrange(ends[0]..<(ends[0] + 4), with: [0x01, 0x20, 0x00, 0xBF])
+        return result
+    }
+
     /// `kernel` with `owned` in the table, in place of `replaced`, the stock files' that `owned`'s were made from. Where
     /// that makes it longer, the directory moves to the padding, and the catalog, whole, starts where the directory
     /// was, which makes room for 53 more. No code changes, only then the lookup's two literals.

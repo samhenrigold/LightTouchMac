@@ -74,7 +74,7 @@ public nonisolated enum BugReportInfo {
                 let proof = fit["proof"]?.string
             else { return }
             sandboxPatch =
-                fit["fits"]?.bool != true ? "not found" : proof.hasPrefix("sb_evaluate at") ? "applied" : "not needed"
+                fit["fits"]?.bool != true ? "not found" : proof.hasPrefix("no Seatbelt") ? "not needed" : "applied"
         }
 
         /// The device's settings that change what it does: its notices, a web proxy other than direct, the tweaks

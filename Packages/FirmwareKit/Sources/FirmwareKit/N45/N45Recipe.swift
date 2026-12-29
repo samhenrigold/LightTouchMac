@@ -280,6 +280,10 @@ final class N45Board: Board {
         guard let kc = try BuildComponents.load(ipsw, board: c.e.board)["KernelCache"] else {
             throw FirmwareError(.unsupported, "\(c.e.id): the IPSW names no KernelCache")
         }
+        if c.cydia != nil {
+            let kernel = try Data(contentsOf: c.decFile("kernelcache.mach"), options: .alwaysMapped)  // host file
+            try FitCheck.checkJailbreakKernel(c.fit, kernel: kernel, major: major)
+        }
         kcMember = kc
         prefix = "Firmware/all_flash/all_flash.\(c.e.board).production/"
         var img3: (types: [String], blobs: [String])?
@@ -453,7 +457,7 @@ final class N45Board: Board {
             try v.put(Data(N72Board.fstabRW.utf8), at: SystemEdits.fstab)
             try v.makeDirectory((kcPath as NSString).deletingLastPathComponent)
             // iBoot-320 verifies the kernelcache's SHSH raw (a memory image; it unwraps only the NOR's)
-            try v.put(member: kcMember, of: c.ipsw, at: kcPath)
+            try N72Board.putKernelcache(v, c, member: kcMember, at: kcPath, major: major)
             var report = try N72Board.bake(v, c, options: recipe.options, owners: &owners)
             let prefs = N72Board.prefs + "/com.apple.springboard.plist"
             if try Self.bakeNoIdleSleep(v, prefs: prefs) {

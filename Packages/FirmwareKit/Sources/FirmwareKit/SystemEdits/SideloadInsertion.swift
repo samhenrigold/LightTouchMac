@@ -49,15 +49,16 @@ extension SideloadTools {
 }
 
 extension SideloadTools {
-    /// The installation service links `library` itself: an LC_LOAD_DYLIB appended to its load commands, in the
-    /// header's zero padding before its first section, then the pages hashed again. From iOS 10 neither way of
-    /// inserting it by environment reaches dyld: launchd drops a job's DYLD_ variables ("Disallowing environment
-    /// variable"), and dyld drops them for a process the kernel enforces code signing on unless it may be debugged
-    /// (dyld-433 configureProcessRestrictions). dyld registers the interposing of every image it loads at launch, not
-    /// only inserted ones, and applies it to the shared cache too. Unchanged when it already links `library`.
-    static func installationServiceLinking(_ input: Data, library: String) throws -> Data {
+    /// A program of the system's (`input`: the installation service, iPhone OS 2's SpringBoard) that links `library`
+    /// itself: an LC_LOAD_DYLIB appended to its load commands, in the header's zero padding before its first section,
+    /// then the pages hashed again. From iOS 10 neither way of inserting it by environment reaches dyld: launchd drops
+    /// a job's DYLD_ variables ("Disallowing environment variable"), and dyld drops them for a process the kernel
+    /// enforces code signing on unless it may be debugged (dyld-433 configureProcessRestrictions). dyld registers the
+    /// interposing of every image it loads at launch, not only inserted ones, and applies it to the shared cache too.
+    /// Unchanged when it already links `library`.
+    static func linking(_ input: Data, library: String) throws -> Data {
         func unsupported(_ why: String) -> FirmwareError {
-            FirmwareError(.unsupported, "Installation service: \(why)")
+            FirmwareError(.unsupported, "\(library) in a system program: \(why)")
         }
         guard let parsed = MachOSignature.images(input), !parsed.fat,
             parsed.images.count == 1, let image = parsed.images.first,

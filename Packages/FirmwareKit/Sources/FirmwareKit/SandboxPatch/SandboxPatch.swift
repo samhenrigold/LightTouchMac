@@ -30,6 +30,9 @@ public enum SandboxPatch {
         [0xE3A0_1000, 0xE580_1000, 0xE3A0_1000 | UInt32(switchBit), 0xE5C0_1004, 0xE12F_FF1E].flatMap(le)
     }
 
+    /// `return 0`: movs r0, #0; bx lr.
+    static let zero: [UInt8] = [0x00, 0x20, 0x70, 0x47]
+
     /// The execve hook's report when a sandboxed process may not switch to the exec'd program's own profile. BTServer
     /// runs BlueTool that way, so without the flag this message's test wants, BTServer was killed at every start of a
     /// jailbroken device and launchd restarted it all session.
@@ -58,7 +61,8 @@ public enum SandboxPatch {
         /// The function is ARM code (ARMv6), not Thumb.
         public var isARM = false
         var patch: [UInt8] {
-            isARM ? SandboxPatch.patchARM(switchBit: switchBit ?? 0) : SandboxPatch.patch(switchBit: switchBit ?? 0)
+            isARM
+                ? SandboxPatch.patchARM(switchBit: switchBit ?? 0) : SandboxPatch.patch(switchBit: switchBit ?? 0)
         }
     }
 
@@ -187,118 +191,15 @@ public enum SandboxPatch {
             switchBit: switchBit(references: switchRefs, flagTests: flagTests), isARM: true)
     }
 
-    /// Apply the patch in place, returning the patched kernelcache and where it landed.
-    public static func apply(_ kernel: [UInt8]) throws -> (kernel: [UInt8], found: Found) {
-        let found = try locate(kernel)
-        var out = kernel
-        guard let o = try Image(kernel).addrToOff(found.address), o + found.patch.count <= out.count else {
+    /// Writes the patch into `kernel`, which `img` was read from.
+    static func write(_ found: Found, _ img: Image, into kernel: inout [UInt8]) throws {
+        guard let o = img.addrToOff(found.address), o + found.patch.count <= img.bytes.count else {
             throw Error.badPatchSite
         }
-        out.replaceSubrange(o..<o + found.patch.count, with: found.patch)
-        return (out, found)
-    }
-
-    /// Apply the patch inside a kboot.bin, whose `0..<imageBytes` is the kernel laid out by address (KBoot.build), for a
-    /// stopped device being jailbroken: preparation patches the Mach-O before that layout, and the Mach-O is gone by now.
-    public static func applyLoaded(_ kboot: inout [UInt8], imageBytes: Int) throws -> Found {
-        guard imageBytes > 0, imageBytes <= kboot.count else { throw Error.notMachO }
-        let img = try Image(loaded: Array(kboot[0..<imageBytes]))
-        let found = try locate(img)
-        guard let o = img.addrToOff(found.address), o + found.patch.count <= imageBytes else {
-            throw Error.badPatchSite
-        }
-        kboot.replaceSubrange(o..<o + found.patch.count, with: found.patch)
-        return found
-    }
-
-    // MARK: - The real-iBoot kernelcache (k48, n72)
-
-    /// The kernelcache `member` (`raw`) for a jailbroken device whose own iBoot loads it: sandbox-patched, and back in
-    /// its IMG3 re-encrypted with the component's key, so iBoot decrypts it as it does the stock one. An unresolved
-    /// kernel stays the stock one (nil); the recipe's sandbox-patch fit records it.
-    static func jailbrokenKernelcache(_ c: Recipe.Context, member: String, raw: Data) throws -> Data? {
-        let k = try c.e.key(forPath: member)
-        guard let ivHex = k.iv, let iv = Data(hex: ivHex), let key = Data(hex: k.key),
-            let plain = try? Data(contentsOf: c.decFile("kernelcache.mach")),
-            let patched = try? rewrapKernelcache(original: raw, plaintextKernel: [UInt8](plain), iv: iv, key: key)
-        else { return nil }
-        c.log(
-            "[sandbox] kernelcache re-wrapped with sb_evaluate patched at 0x\(String(patched.found.address, radix: 16))"
-        )
-        return patched.img3
-    }
-
-    /// `jailbrokenKernelcache` for a device already prepared, whose kernelcache `raw` is on its volume and whose AES
-    /// engine's table `blobs` (gid-blobs.bin: rows of KBAG, IV and key) has the key: nil for a kernel the patch doesn't
-    /// resolve on, or a table without it.
-    static func jailbrokenKernelcache(raw: Data, blobs: Data) throws -> Data? {
-        // the iPad's has a development KBAG after the production one, both AES-256
-        let kbags = try IMG3.tagList(raw).filter { $0.magic == "KBAG" }.compactMap {
-            try N72Board.productionKBAG(raw, $0, name: "kernelcache")
-                ?? N72Board.productionKBAG(raw, $0, name: "kernelcache", bits: 256)
-        }
-        guard let kbag = kbags.first else { return nil }
-        let size = kbag.count
-        let row = stride(from: blobs.startIndex, to: blobs.endIndex, by: 2 * size)
-            .first { blobs[$0...].prefix(size).elementsEqual(kbag) && blobs.endIndex - $0 >= 2 * size }
-        guard let row else { return nil }
-        let (iv, key) = (Data(blobs[row + size..<row + size + 16]), Data(blobs[row + size + 16..<row + 2 * size]))
-        let plain = try LZSS.complzss(IMG3.decrypt(raw, iv: iv, key: key))
-        return try? rewrapKernelcache(original: raw, plaintextKernel: [UInt8](plain), iv: iv, key: key).img3
-    }
-
-    /// Patch the plaintext kernel, then put it back in the IMG3 the fsboot iBoot loads: complzss-wrap and re-encrypt
-    /// with the component's own key so iBoot decrypts it through the same KBAG as the stock one, and rebuild the IMG3
-    /// around the original's tags (TYPE/KBAG/SHSH/… unchanged). The patched iBoot does not check the signature.
-    public static func rewrapKernelcache(
-        original raw: Data, plaintextKernel kernel: [UInt8], iv: Data, key: Data
-    ) throws -> (img3: Data, found: Found) {
-        let patched = try apply(kernel)
-        var payload = complzssWrap(patched.kernel)
-        if payload.count % 16 != 0 { payload.append(contentsOf: repeatElement(0, count: 16 - payload.count % 16)) }
-        let cipher = try AESCBC.crypt(Data(payload), iv: iv, key: key, decrypt: false)
-        return (try rebuildIMG3(raw, data: [UInt8](cipher)), patched.found)
-    }
-
-    /// The complzss container a decrypted kernelcache is (LZSS.complzss reads it back): "complzss", adler32, ulen,
-    /// clen big-endian in a 0x180 header, the LZSS body after it.
-    static func complzssWrap(_ kernel: [UInt8]) -> Data {
-        let body = LZSS.compress(kernel)
-        var h = [UInt8](repeating: 0, count: 0x180)
-        h.replaceSubrange(0..<8, with: "complzss".utf8)
-        func beAt(_ o: Int, _ v: UInt32) { for k in 0..<4 { h[o + k] = UInt8(truncatingIfNeeded: v >> (8 * (3 - k))) } }
-        beAt(8, Adler32.checksum(Data(kernel)))
-        beAt(12, UInt32(kernel.count))
-        beAt(16, UInt32(body.count))
-        return Data(h) + Data(body)
-    }
-
-    /// Rebuild an IMG3 with a new DATA payload, every other tag kept, the header sizes recomputed.
-    static func rebuildIMG3(_ raw: Data, data newData: [UInt8]) throws -> Data {
-        let d = [UInt8](raw)
-        var body: [UInt8] = []
-        var signedEnd = 0  // tags before SHSH are the signed area
-        for t in try IMG3.tagList(d) {
-            if t.magic == "DATA" {
-                var tag = Array(d[t.offset..<t.offset + 4])  // file magic bytes, as stored
-                tag += le(UInt32(12 + newData.count)) + le(UInt32(newData.count)) + newData
-                body += tag
-            } else {
-                body += Array(d[t.offset..<t.offset + t.total])
-            }
-            if t.magic != "SHSH" && t.magic != "CERT" { signedEnd = body.count }
-        }
-        var out = Array(d[0..<IMG3.headerSize])
-        putLE(&out, 4, UInt32(0x14 + body.count))  // fullSize
-        putLE(&out, 8, UInt32(body.count))  // size without the header
-        putLE(&out, 12, UInt32(signedEnd))  // signed area (tags up to SHSH)
-        return Data(out + body)
+        kernel.replaceSubrange(o..<o + found.patch.count, with: found.patch)
     }
 
     private static func le(_ v: UInt32) -> [UInt8] { (0..<4).map { UInt8(truncatingIfNeeded: v >> (8 * $0)) } }
-    private static func putLE(_ b: inout [UInt8], _ o: Int, _ v: UInt32) {
-        for k in 0..<4 { b[o + k] = UInt8(truncatingIfNeeded: v >> (8 * k)) }
-    }
 
     /// A literal-pool word at `la` that is `target`'s address: a reference to it from `at`.
     private static func literal(_ img: Image, la: UInt32, target: UInt32?, at: UInt32, refs: inout [UInt32]) {
@@ -324,6 +225,8 @@ public enum SandboxPatch {
 struct Image {
     let bytes: [UInt8]
     let segs: [MachO.Segment]
+    /// Where its header is, and how far a layout by address moved __LINKEDIT from its place in the file.
+    let header: Int, linkedit: Int
 
     init(_ b: [UInt8]) throws {
         guard let load = try? parsing(b, "kernelcache", { s in try MachO.load(&s) }), load.cputype == 12 else {
@@ -331,6 +234,8 @@ struct Image {
         }
         bytes = b
         segs = load.segments
+        header = 0
+        linkedit = 0
     }
 
     /// A kernel laid out by address (KBoot.build): its header on a page near the start, each segment at its vmaddr less
@@ -349,6 +254,9 @@ struct Image {
             let lowest = load.segments.filter({ $0.vmsize > 0 && $0.vmaddr > 0 }).map(\.vmaddr).min()
         else { throw SandboxPatch.Error.notMachO }
         let base = lowest & 0xF000_0000
+        self.header = header
+        linkedit =
+            load.segments.first { $0.name == "__LINKEDIT" }.map { Int($0.vmaddr &- base) - Int($0.fileoff) } ?? 0
         bytes = b
         segs = load.segments.compactMap { segment in
             guard segment.vmaddr >= base, segment.vmsize > 0 else { return nil }
@@ -378,6 +286,32 @@ struct Image {
     func offToAddr(_ o: Int) -> UInt32? {
         for s in segs where o >= Int(s.fileoff) && o < Int(s.fileoff) + Int(s.filesize) {
             return s.vmaddr &+ UInt32(o - Int(s.fileoff))
+        }
+        return nil
+    }
+
+    /// `name`'s value in its symbol table (LC_SYMTAB).
+    func symbol(_ name: String) -> UInt32? {
+        var command = header + 28
+        for _ in 0..<min(u32(header + 16), 256) {
+            guard command + 24 <= bytes.count else { return nil }
+            if u32(command) == 2 {
+                let symbols = linkedit + Int(u32(command + 8))
+                let count = Int(u32(command + 12))
+                let strings = linkedit + Int(u32(command + 16))
+                guard symbols >= 0, strings >= 0, symbols + 12 * count <= bytes.count else { return nil }
+                let wanted = Array((name + "\0").utf8)
+                for at in stride(from: symbols, to: symbols + 12 * count, by: 12) {
+                    let string = strings + Int(u32(at))
+                    if string + wanted.count <= bytes.count,
+                        bytes[string..<(string + wanted.count)].elementsEqual(wanted)
+                    {
+                        return u32(at + 8)
+                    }
+                }
+                return nil
+            }
+            command += Int(u32(command + 4))
         }
         return nil
     }

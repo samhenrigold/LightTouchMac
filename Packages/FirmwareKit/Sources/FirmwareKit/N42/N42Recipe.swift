@@ -48,7 +48,7 @@ final class N42Board: Board {
     }
 
     let phone: HostRuntime.Board
-    let recipe: FirmwareEntry.Recipe
+    let recipe: FirmwareEntry.Recipe, major: Int
     var helper: URL?, hardware: DeviceInfo?, ident: UnitIdentity?
     var vols: SystemEdits.Result?, records: URL?
     var restoreRamdisk: String?
@@ -61,6 +61,7 @@ final class N42Board: Board {
         self.phone = phone
         guard let recipe = o.entry.recipe else { throw FirmwareError(.unsupported, "\(o.entry.id): no recipe") }
         self.recipe = recipe
+        major = Int(o.entry.version.prefix { $0 != "." }) ?? 0
         needsSeal = Self.needsSeal(version: o.entry.version)
     }
 
@@ -109,6 +110,7 @@ final class N42Board: Board {
     func bootFiles(_ c: Recipe.Context) throws {
         let kernel = try Data(contentsOf: c.decFile("kernelcache.mach"), options: .alwaysMapped)
         try FitCheck.checkBootArgs(c.fit, kernel: kernel, args: Self.bootArgs)
+        if c.cydia != nil { try FitCheck.checkJailbreakKernel(c.fit, kernel: kernel, major: major) }
     }
 
     /// A6Preparation's System and Data, left in work/ as system.img and data.img (--stop-after volumes keeps them);
@@ -129,6 +131,7 @@ final class N42Board: Board {
             setupFinished: c.e.released.flatMap { ISO8601DateFormatter().date(from: $0 + "T12:00:00Z") },
             dated: recipe.rtcEpoch != nil,
             phone: phone,
+            cydia: c.cydia,
             log: c.log
         )
         let fm = FileManager.default
@@ -166,24 +169,53 @@ final class N42Board: Board {
         inputs.guestAssetsSystem = vols.system
         try A6RestoreBundle.write(inputs, work: work, identity: ident, log: c.log)
         restoreRamdisk = "restore-ramdisk.hfs"
-        // the normal boot's kernel, while the System image is here to read the staged helpers from
-        let assets = try A6GuestAssets.prepare(
-            kernel: Data(contentsOf: c.decFile("kernelcache.mach"), options: .alwaysMapped),
-            system: vols.system
-        )
-        try KBoot.write(
-            decrypted: c.decrypted(), to: c.file("kboot.bin"), identity: ident, bootArgs: bootArgs,
-            kernelOverride: assets.kernel, rootDevice: "disk0s1"
-        )
+        try bootImage(c, system: vols.system)
         try? fm.removeItem(at: vols.system)
         try? fm.removeItem(at: vols.data)
+        try restoreBoot(c, stream: stream, nand: c.nand, done: Preparer.keybagDone)
+    }
 
+    /// kboot.bin, the normal boot, whose kernel trusts the helpers staged in the System image `system` (and has a
+    /// jailbroken device's patches).
+    private func bootImage(_ c: Recipe.Context, system: URL) throws {
+        var kernel = try Data(contentsOf: c.decFile("kernelcache.mach"), options: .alwaysMapped)
+        if c.cydia != nil { kernel = try Data(JailbreakKernel.apply([UInt8](kernel), major: major)) }
+        let assets = try A6GuestAssets.prepare(kernel: kernel, system: system)
+        try KBoot.write(
+            decrypted: c.decrypted(), to: c.file("kboot.bin"), identity: ident.filled("the identity"),
+            bootArgs: bootArgs, kernelOverride: assets.kernel, rootDevice: "disk0s1"
+        )
+    }
+
+    /// A System volume, prepared as `volumes` leaves it, over the one of a device already in use, whose flash is `nand`
+    /// (writable): the same restore boot, but only `stream`'s blocks (A6RestoreBundle.streamOnly), so Data, its keybag
+    /// and the flash's own tables stay. Then the kboot.bin that goes with it.
+    func replaceSystem(_ c: Recipe.Context, nand: URL) throws {
+        let vols = try self.vols.filled("the volumes")
+        let empty = c.work.appendingPathComponent("empty")
+        let stream = c.work.appendingPathComponent("system.a6di")
+        try Data().write(to: empty)
+        var options = A6RestoreStream.Options()
+        options.allocatedOnly = true
+        try A6RestoreStream.writeDelta(base: empty, image: vols.system, output: stream, options: options)
+        var inputs = A6RestoreBundle.Inputs(
+            decrypted: try c.decrypted(), initializer: c.o.guestTools.appendingPathComponent(Self.initializer))
+        inputs.streamOnly = true
+        inputs.guestAssetsSystem = vols.system
+        try A6RestoreBundle.write(inputs, work: c.work, identity: ident.filled("the identity"), log: c.log)
+        try bootImage(c, system: vols.system)
+        try restoreBoot(c, stream: stream, nand: nand, done: A6RestoreBundle.keybagMissing)
+    }
+
+    /// One boot of kboot-restore.bin with `stream` for its initializer, to its clean halt: `done` is the last thing it says.
+    private func restoreBoot(_ c: Recipe.Context, stream: URL, nand: URL, done: String) throws {
+        let work = c.work
         let serial = work.appendingPathComponent("restore.log")
         var options = machineOptions
         options["restore-image"] = stream.path
         var phone = BootRecipe.IPad(
             boot: .kernel(image: work.appendingPathComponent("kboot-restore.bin").path, writableNOR: nil),
-            nand: c.nand.path,
+            nand: nand.path,
             overlay: nil,
             dieID: nil,
             usbAddress: nil,
@@ -209,14 +241,14 @@ final class N42Board: Board {
             stop: nil,
             timeout: restoreTimeout,
             work: work,
-            grants: [.init(c.o.out, .readWrite)],
+            grants: [.init(c.o.out, .readWrite), .init(nand, .readWrite)],
             log: c.log
         )
         for line in text.split(separator: "\n")
         where line.contains("A6RESTORE") || line.contains("A6NATIVE") || line.contains("it_keybag:") {
             c.log(String(line))
         }
-        guard r.exited, text.contains(Self.restoreDone), text.contains(Preparer.keybagDone) else {
+        guard r.exited, text.contains(Self.restoreDone), text.contains(done) else {
             let why =
                 text.split(separator: "\n").lazy.compactMap { line -> String? in
                     for marker in ["A6RESTORE FAIL", "it_keybag: FAILED", "panic("] {
@@ -227,8 +259,8 @@ final class N42Board: Board {
                 ?? (r.exited ? "halted without the keybag" : "no halt after \(Int(r.seconds)) s")
             throw FirmwareError(.oneshotFailed, "restore boot: \(why)")
         }
-        for n in ["initial.a6di", "restore-ramdisk.hfs", "kboot-restore.bin"] {
-            try? fm.removeItem(at: work.appendingPathComponent(n))
+        for file in [stream] + ["restore-ramdisk.hfs", "kboot-restore.bin"].map(work.appendingPathComponent) {
+            try? FileManager.default.removeItem(at: file)
         }
     }
 

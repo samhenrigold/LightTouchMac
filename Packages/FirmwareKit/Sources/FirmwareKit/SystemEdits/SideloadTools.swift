@@ -15,7 +15,7 @@ public enum SideloadTools {
         // debugged.
         if [8, 9].contains(major) {
             let before = try v.contents(at: SystemEdits.installd)
-            let after = try installationServiceAllowingEnvironment(before)
+            let after = try granting("get-task-allow", to: before)
             if after != before { try v.put(after, at: SystemEdits.installd, mode: 0o755) }
         }
         try v.makeDirectory("usr/local/bin", mode: 0o755)
@@ -65,9 +65,12 @@ public enum SideloadTools {
                 job["ExecuteAllowed"] = true
             }
         }
+        // what a jailbreak adds (installJailbreak): afc2, as its own XPC service, and Cydia's first-boot job
+        let jailbreak = [SystemEdits.afc2Job, SystemEdits.Cydia.systemStartup].filter(v.exists)
+        if major >= 9 { for job in jailbreak { try SystemEdits.rewritePlist(v, job) { $0["ExecuteAllowed"] = true } } }
         try LaunchdCache.refresh(
             v,
-            jobs: [
+            jobs: jailbreak + [
                 "System/Library/LaunchDaemons/com.qemu.it-agent.plist",
                 "System/Library/LaunchDaemons/com.qemu.it-pbd.plist",
                 "System/Library/LaunchDaemons/com.apple.SpringBoard.plist",

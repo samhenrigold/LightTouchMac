@@ -147,7 +147,7 @@ final class N72Board: Board {
         kcMember = kc
         // the machine boots every n72 device with the AMFI pair (qemu-ios ipod_touch_2g.c; N72Keybag.bootArgs)
         let kernel = try Data(contentsOf: c.decFile("kernelcache.mach"), options: .alwaysMapped)
-        if c.cydia != nil { try c.fit.check(FitCheck.sandboxPatch(kernel), required: false) }
+        if c.cydia != nil { try FitCheck.checkJailbreakKernel(c.fit, kernel: kernel, major: major) }
         try FitCheck.checkBootArgs(
             c.fit,
             kernel: kernel,
@@ -222,18 +222,7 @@ final class N72Board: Board {
             v -> [String: Any] in
             try v.put(Data(Self.fstabRW.utf8), at: SystemEdits.fstab)
             try v.makeDirectory((kcPath as NSString).deletingLastPathComponent)
-            if c.cydia != nil,
-                let patched = try SandboxPatch.jailbrokenKernelcache(c, member: kcMember, raw: c.ipsw.read(kcMember))
-            {
-                // iBoot checks the kernelcache's signature, which the patch broke: its own copy no longer does, as K48's
-                let iboot = try K48IBoot.patchIBoot(
-                    Data(contentsOf: c.decFile("iBoot.bin")), patcher: K48IBoot.patcher(helper: helper), bootArgs: nil,
-                    log: c.log)
-                try iboot.write(to: c.file("iBoot.bin"))
-                try v.put(patched, at: kcPath)
-            } else {
-                try v.put(member: kcMember, of: c.ipsw, at: kcPath)
-            }
+            try Self.putKernelcache(v, c, member: kcMember, at: kcPath, major: major)
             return try Self.bake(v, c, options: recipe.options, owners: &owners)
         }
         c.activation = report["activation"] as? Activation.Result
@@ -248,6 +237,21 @@ final class N72Board: Board {
             _ = try hfs.setOwner([path], uid: 0, gid: 0, mode: mode)
         }
         c.log("\(try hfs.normalize(after: newest, to: newest)) catalog records dated as of the IPSW's newest file")
+    }
+
+    /// The kernelcache where iBoot loads it. A jailbroken device's has what its version needs patched (JailbreakKernel),
+    /// and iBoot checks the signature that breaks: its own copy no longer does, as K48's.
+    static func putKernelcache(_ v: any VolumeFiles, _ c: Recipe.Context, member: String, at path: String, major: Int)
+        throws
+    {
+        let raw = try c.ipsw.read(member)
+        let kernelcache = c.cydia == nil ? raw : try JailbreakKernel.jailbrokenKernelcache(c, member: member, raw: raw)
+        try v.put(kernelcache, at: path)
+        guard kernelcache != raw else { return }
+        try K48IBoot.patchIBoot(
+            Data(contentsOf: c.decFile("iBoot.bin")), patcher: K48IBoot.patcher(helper: c.o.helper), bootArgs: nil,
+            log: c.log
+        ).write(to: c.file("iBoot.bin"))
     }
 
     nonisolated(nonsending) func store(_ c: Recipe.Context) async throws {
