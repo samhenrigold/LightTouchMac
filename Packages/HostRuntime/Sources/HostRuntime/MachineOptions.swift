@@ -56,9 +56,6 @@ private let declaredMachineOptions: [String: Set<String>] = [
         "x-change-vmfd-on-reset"
     ],
     "k48ap": [
-        "accel-pitch",
-        "accel-pose",
-        "accel-roll",
         "agent-cancel",
         "agent-request",
         "agent-result",
@@ -127,9 +124,6 @@ private let declaredMachineOptions: [String: Set<String>] = [
         "x-change-vmfd-on-reset"
     ],
     "m68ap": [
-        "accel-pitch",
-        "accel-pose",
-        "accel-roll",
         "agent-cancel",
         "agent-request",
         "agent-result",
@@ -294,9 +288,6 @@ private let declaredMachineOptions: [String: Set<String>] = [
         "x-change-vmfd-on-reset"
     ],
     "n45ap": [
-        "accel-pitch",
-        "accel-pose",
-        "accel-roll",
         "agent-cancel",
         "agent-request",
         "agent-result",
@@ -420,9 +411,6 @@ private let declaredMachineOptions: [String: Set<String>] = [
         "x-change-vmfd-on-reset"
     ],
     "n81ap": [
-        "accel-pitch",
-        "accel-pose",
-        "accel-roll",
         "agent-cancel",
         "agent-request",
         "agent-result",
@@ -552,9 +540,6 @@ private let declaredMachineOptions: [String: Set<String>] = [
         "x-change-vmfd-on-reset"
     ],
     "n90ap": [
-        "accel-pitch",
-        "accel-pose",
-        "accel-roll",
         "agent-cancel",
         "agent-request",
         "agent-result",
