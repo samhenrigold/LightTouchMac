@@ -122,56 +122,11 @@ func preparedBoot(_ p: Scenario.Prepared, hardware: DeviceInfo?) throws -> BootC
     }
     let sounds = scenario.steps.filter { $0.hasPrefix("mic ") }.map { String($0.dropFirst(4)) }
     if !sounds.isEmpty {
-        config.argv += ["-qmp", "tcp:127.0.0.1:\(qmpPort),server=on,wait=off"]
+        config.argv += monitor.arguments
         config.files?.readOnly += sounds
     }
     if let socket = p.debugPort { config.argv += DebugPort.arguments(socket: socket) }
     return config
-}
-
-/// QEMU's monitor, for the `mic` step alone: a loopback port that was free, as a sandboxed helper binds no path.
-let qmpPort: UInt16 = {
-    let fd = socket(AF_INET, SOCK_STREAM, 0)
-    defer { close(fd) }
-    var address = loopback(0)
-    var size = socklen_t(MemoryLayout<sockaddr_in>.size)
-    _ = withUnsafeMutablePointer(to: &address) {
-        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-            bind(fd, $0, size) == 0 && getsockname(fd, $0, &size) == 0
-        }
-    }
-    return UInt16(bigEndian: address.sin_port)
-}()
-func loopback(_ port: UInt16) -> sockaddr_in {
-    var address = sockaddr_in()
-    address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-    address.sin_family = sa_family_t(AF_INET)
-    address.sin_port = port.bigEndian
-    address.sin_addr.s_addr = inet_addr("127.0.0.1")
-    return address
-}
-/// The guest's microphone hears `path` (a 16-bit PCM WAV) once, from now: the machine's mic-file. QEMU's answer.
-func setMicrophone(_ path: String) -> String {
-    let fd = socket(AF_INET, SOCK_STREAM, 0)
-    let monitor = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-    var address = loopback(qmpPort)
-    let connected = withUnsafePointer(to: &address) {
-        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-            connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
-        }
-    }
-    guard connected else { return "no monitor" }
-    let file: [String: Any] = ["path": "/machine", "property": "mic-file", "value": path]
-    var answer = ""
-    for command: [String: Any] in [
-        ["execute": "qmp_capabilities"], ["execute": "qom-set", "arguments": file, "id": "mic"]
-    ] {
-        try? monitor.write(contentsOf: JSONSerialization.data(withJSONObject: command) + Data("\n".utf8))
-    }
-    while !answer.contains("\"mic\""), case let part = monitor.availableData, !part.isEmpty {
-        answer += String(decoding: part, as: UTF8.self)
-    }
-    return answer.split(separator: "\n").last.map(String.init) ?? ""
 }
 
 /// The usbmuxd `prepared.usbmuxd` starts, with session-driver's sockets (Mux): in the services worker's
@@ -219,6 +174,8 @@ let scenario = try! JSONDecoder().decode(
 )
 let dumpDir = opts.dump
 let queue = DispatchQueue(label: "driver.link")
+/// QEMU's monitor, for the `mic` step alone.
+let monitor = Monitor()
 
 var logFD: Int32 = -1
 if let log = opts.log { logFD = open(log, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0o644) }
@@ -614,7 +571,7 @@ Thread.detachNewThread {
                 ]
             )
         case "mic":  // mic WAV: the guest's microphone hears it, once, from now
-            let answer = setMicrophone(String(step.dropFirst(4)))
+            let answer = monitor.setMicrophone(String(step.dropFirst(4)))
             emit("mic", ["ok": answer.contains("\"return\""), "answer": answer])
         case "button":  // button N [S]: pressed for S (0.15) seconds
             link.send(.button(Int(v[0]), down: true))

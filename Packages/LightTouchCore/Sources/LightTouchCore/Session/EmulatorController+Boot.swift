@@ -131,7 +131,7 @@ extension EmulatorController {
             cycle.begin()
             logEmulatorBuild()
         }
-        return config
+        return config.map(EmulatorHostServices.current.bootConfiguration)
     }
 
     /// Storage preparation and argv assembly are shared with headless callers.

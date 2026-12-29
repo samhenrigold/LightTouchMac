@@ -81,7 +81,8 @@ struct Sessions: ParsableCommand {
             firmwarekit are built (cached in .build/sessions-xcode) and scripts/vendor's directory supplies the rest.
             """,
         subcommands: [
-            SingleCheck.self, PairCheck.self, ProxyTrustCheck.self, LocalNetworkCheck.self, HelperCheck.self,
+            SingleCheck.self, FeaturesCheck.self, PairCheck.self, ProxyTrustCheck.self, LocalNetworkCheck.self,
+            HelperCheck.self,
             HelperBootCheck.self, PhoneCheck.self, RotationCheck.self, KeyboardCheck.self, FlickCheck.self,
             ScrollTopCheck.self, MatrixCheck.self, AffectedCheck.self, ListingsCheck.self, ResumeCheck.self,
             TweaksCheck.self, RespringCheck.self, ClipboardCheck.self, ToldCheck.self, SiriCheck.self, BasesCheck.self,

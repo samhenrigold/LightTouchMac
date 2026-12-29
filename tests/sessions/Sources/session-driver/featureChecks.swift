@@ -1,0 +1,637 @@
+// What `features` uses and how it judges each (features.swift runs them).
+import AVFoundation
+import DeviceRuntime
+import FirmwareSchema
+import Foundation
+import HostRuntime
+import HostServiceClient
+import HostServiceWire
+import SessionKit
+
+@testable import LightTouchCore
+
+extension FeatureRun {
+    static let settingsApp = "com.apple.Preferences", safariApp = "com.apple.mobilesafari"
+
+    // MARK: Screen and buttons
+
+    func firstScreen() async {
+        await feature("Setup or Home", 600) { [self] in
+            await unlock()
+            if emulator.expectsSetup {
+                guard await until(60, { await self.front()?.bundleID == Setup5.bundleID }) else {
+                    throw Verdict.broken("Setup expected, \(await front()?.bundleID ?? "nothing") is in front")
+                }
+                guard let agent else { throw Verdict.unjudged("Setup without a guest agent") }
+                let (ok, detail) =
+                    board == .k48
+                    ? await Setup5.walk(d) : await SetupPhone.walk(d, agent: agent, generation: emulator.bootGeneration)
+                guard ok else { throw Verdict.broken(detail) }
+                return detail
+            }
+            await settle()
+            if agent == nil {
+                // No agent to name the screen: the Home screen has its Settings icon.
+                guard let image = image(), TextReader.read(image).contains(where: { $0.text.contains("Settings") })
+                else { throw Verdict.broken("no Settings icon on the screen after the slide to unlock") }
+                homePicture = Picture(image)
+                return "the Home screen, by its Settings icon (no guest agent)"
+            }
+            guard await goHome() else {
+                throw Verdict.broken("\(await front().map { "\($0.bundleID) / \($0.name)" } ?? "no answer") in front")
+            }
+            await settle()
+            homePicture = try look()
+            return "the Home screen, unlocked"
+        }
+    }
+
+    func buttons() async {
+        await feature("Home") { [self] in
+            try await open(Self.settingsApp, icon: "Settings")
+            emulator.pressHome()
+            guard await until(8, { await self.isHome() }) else { throw Verdict.broken("Settings is still in front") }
+            return "Settings left the front"
+        }
+        await feature("Lock and Wake") { [self] in
+            emulator.pressLock()
+            guard await until(10, { self.emulator.isSleeping }) else {
+                throw Verdict.broken("Lock left the display on")
+            }
+            if let agent, (try? await agent.isLocked()) == false,
+                !(await until(5) { (try? await agent.isLocked()) == true })
+            {
+                throw Verdict.broken("the display slept unlocked")
+            }
+            emulator.pressHome()
+            guard await until(8, { !self.emulator.isSleeping }) else { throw Verdict.broken("Home didn't wake it") }
+            await unlock()
+            guard await until(10, { await self.isHome() }) else { throw Verdict.broken("it didn't unlock to Home") }
+            return "slept, woke and unlocked"
+        }
+        await feature("double-press Home") { [self] in
+            guard isAtLeast("4.0") else { throw Verdict.notOffered("the app switcher arrived with 4.0") }
+            try await open(Self.settingsApp, icon: "Settings")
+            let before = try look()
+            emulator.pressHome()
+            try? await Task.sleep(for: .milliseconds(200))
+            emulator.pressHome()
+            try? await Task.sleep(for: .seconds(2))
+            await settle()
+            let now = try look()
+            shot("switcher")
+            let (moved, home) = (now.changed(from: before), homePicture.map { now.changed(from: $0) } ?? 1)
+            await goHome()
+            guard moved > 0.08, home > 0.15 else {
+                throw Verdict.broken(String(format: "no switcher (%.2f from the app, %.2f from Home)", moved, home))
+            }
+            return String(format: "the app switcher (%.0f%% of the screen changed)", moved * 100)
+        }
+        await feature("Volume Up and Down") { [self] in
+            await settle()
+            let before = try look()
+            let middle = 0.25...0.75
+            @MainActor func overlay(_ press: () -> Void) async throws -> Picture {
+                press()
+                guard await until(4, { (try? self.look().changed(from: before, rows: middle)) ?? 0 > 0.03 }) else {
+                    throw Verdict.broken("no volume overlay")
+                }
+                try? await Task.sleep(for: .milliseconds(400))
+                return try look()
+            }
+            let up = try await overlay { emulator.pressVolumeUp() }
+            shot("volume-up")
+            for _ in 0..<3 {
+                emulator.pressVolumeDown()
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            let down = try await overlay {}
+            shot("volume-down")
+            _ = await until(6) { (try? self.look().changed(from: before, rows: middle)) ?? 1 < 0.01 }
+            for _ in 0..<3 {
+                emulator.pressVolumeUp()
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            guard down.changed(from: up, rows: middle, tolerance: 12) > 0 else {
+                throw Verdict.broken("the overlay reads the same after Volume Down three times")
+            }
+            return "the overlay came up and its level moved"
+        }
+    }
+
+    // MARK: Safari's page: touch, turns, keys
+
+    /// The test page in Safari, typed into its address field.
+    func openPage() async throws {
+        if let pageFailure { throw Verdict.unjudged("the test page never opened: \(pageFailure)") }
+        try await open(Self.safariApp, icon: "Safari")
+        let count = page.reports.count
+        if await page.wait(4, after: count, { _ in true }) != nil { return }
+        let fields = pad ? [0.047, 0.072] : isAtLeast("7.0") ? [0.075, 0.11] : [0.13, 0.18]
+        for field in fields {
+            await tap(0.35, field)
+            try? await Task.sleep(for: .seconds(1.5))
+            shot("address-\(field)")
+            await type(GuestPage.address + "\n")
+            if await page.wait(20, after: count, { _ in true }) != nil {
+                await settle()
+                return
+            }
+        }
+        shot("no-page")
+        pageFailure = "typed its address and Safari never asked for it"
+        throw Verdict.broken("Safari never opened the test page: " + pageFailure!)
+    }
+    /// Text as the Mac's keys (EmulatorController.sendKey, the app's key path); taps on the screen's own keyboard where the
+    /// machine takes no keys.
+    func type(_ text: String) async {
+        for character in text {
+            guard let (code, shift) = character == "\n" ? (36, false) : GuestKeyboard.key(for: character) else {
+                continue
+            }
+            if shift { emulator.sendKey(macKeyCode: 56, down: true) }
+            emulator.sendKey(macKeyCode: code, down: true)
+            try? await Task.sleep(for: .milliseconds(60))
+            emulator.sendKey(macKeyCode: code, down: false)
+            if shift { emulator.sendKey(macKeyCode: 56, down: false) }
+            try? await Task.sleep(for: .milliseconds(90))
+        }
+    }
+    /// The screen's height in the page's points, as it stands.
+    func screenPoints() throws -> (width: Double, height: Double) {
+        guard let picture = image(), let width = page.last["w"].flatMap(Double.init) else {
+            throw Verdict.broken("the page stopped answering")
+        }
+        return (width, width * Double(picture.height) / Double(picture.width))
+    }
+    /// Where the page says a tap at (`u`, `v`) on the window's picture landed, in its points.
+    func landed(_ u: Double, _ v: Double) async throws -> (x: Double, y: Double) {
+        let count = page.reports.count
+        await click(u, v)
+        guard let report = await page.wait(6, after: count, { $0["k"] == "touch" }),
+            let x = report["x"].flatMap(Double.init), let y = report["cy"].flatMap(Double.init)
+        else { throw Verdict.broken(String(format: "no touch reached the page from a tap at %.2f, %.2f", u, v)) }
+        return (x, y)
+    }
+    /// The page's text field, focused.
+    func focusField() async throws {
+        let (_, height) = try screenPoints()
+        let count = page.reports.count
+        await tap(0.4, (pageTop + 28) / height)
+        guard await page.wait(6, after: count, { $0["k"] == "focus" }) != nil else {
+            throw Verdict.broken("a tap on the page's field didn't focus it")
+        }
+    }
+
+    func safari() async {
+        await feature("Safari and Wi-Fi", 120) { [self] in
+            try await openPage()
+            return "Safari opened the driver's page over Wi-Fi"
+        }
+        await feature("touch") { [self] in
+            try await openPage()
+            let (width, height) = try screenPoints()
+            let top = pad ? 0.2 : 0.35
+            let bottom = pad ? 0.97 : 0.84
+            var tops: [Double] = []
+            for (u, v) in [(0.03, top), (0.97, top), (0.5, 0.6), (0.03, bottom), (0.97, bottom)] {
+                let (x, y) = try await landed(u, v)
+                guard abs(x - u * width) < 6 else {
+                    throw Verdict.broken(String(format: "a tap at %.2f, %.2f landed at x %.0f of %.0f", u, v, x, width))
+                }
+                tops.append(v * height - y)
+            }
+            pageTop = tops[2]
+            guard tops.max()! - tops.min()! < 8 else {
+                throw Verdict.broken("taps land unevenly down the screen: \(tops)")
+            }
+            return "four corners and the center land within 6 points"
+        }
+        await feature("scroll") { [self] in
+            try await openPage()
+            let count = page.reports.count
+            // The trackpad's scroll as DisplayView sends it (ScrollDrag), over the picture as shown.
+            var drag = ScrollDrag()
+            let start = touchPoint(shown: 0.5, 0.6, turns: turns)
+            let next = touchPoint(shown: 0.5, 0.58, turns: turns)
+            let step = CGVector(dx: next.0 - start.0, dy: next.1 - start.1)
+            for i in 0...16 {
+                let phase: ScrollDrag.Phase = i == 0 ? .began : i == 16 ? .ended : .changed
+                for touch in drag.scroll(phase: phase, delta: step, start: CGPoint(x: start.0, y: start.1)) {
+                    let phase = [.begin: 0, .update: 1, .end: 2][touch.phase] ?? 2
+                    emulator.link?.send(.touch(slot: 0, phase: phase, x: touch.point.x, y: touch.point.y))
+                }
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+            guard let down = await page.wait(8, after: count, { Double($0["y"] ?? "") ?? 0 > 60 }) else {
+                throw Verdict.broken("the page didn't scroll")
+            }
+            await settle()
+            let again = page.reports.count
+            await tap(0.5, 0.012)
+            guard await page.wait(8, after: again, { Double($0["y"] ?? "") ?? 99 < 5 }) != nil else {
+                throw Verdict.broken("scrolled, but a tap on the status bar didn't return to the top")
+            }
+            return "scrolled to \(down["y"] ?? "") and back to the top from the status bar"
+        }
+        await feature("pinch") { [self] in
+            guard isAtLeast("2.0") else { throw Verdict.unjudged("Safari tells a page of no pinch before 2.0") }
+            try await openPage()
+            let count = page.reports.count
+            @MainActor func fingers(_ phase: Int, _ apart: Double) {
+                let a = touchPoint(shown: 0.5 - apart, 0.6, turns: turns)
+                let b = touchPoint(shown: 0.5 + apart, 0.6, turns: turns)
+                emulator.link?.send(.touch(slot: 0, phase: phase, x: a.0, y: a.1))
+                emulator.link?.send(.touch2(phase: phase, x: b.0, y: b.1))
+            }
+            fingers(0, 0.1)
+            for i in 1...12 {
+                try? await Task.sleep(for: .milliseconds(40))
+                fingers(1, 0.1 + 0.02 * Double(i))
+            }
+            fingers(2, 0.34)
+            guard let pinch = await page.wait(6, after: count, { $0["k"] == "pinch" }) else {
+                throw Verdict.broken("the page saw no pinch")
+            }
+            guard let scale = pinch["s"].flatMap(Double.init), scale > 1.5 else {
+                throw Verdict.broken("fingers moved 3.4 times apart read as \(pinch["s"] ?? "")")
+            }
+            return String(format: "two fingers spread read as a scale of %.1f", scale)
+        }
+        await rotation()
+        await keyboard()
+        await clipboards()
+    }
+
+    func rotation() async {
+        /// The page's word for the way the interface stands with the shell at `degrees` clockwise.
+        @MainActor func orientation(_ degrees: Int) -> String { [90: "-90", 180: "180", 270: "90"][degrees] ?? "0" }
+        await feature("rotation", 120) { [self] in
+            try await openPage()
+            var seen: [String] = []
+            // Right through all four, then left and back.
+            for clockwise in [true, true, true, true, false, true] {
+                emulator.rotate(clockwise: clockwise)
+                let degrees = emulator.rotationDegrees
+                // A phone's Safari doesn't stand upside down.
+                if degrees == 180, !pad {
+                    try? await Task.sleep(for: .seconds(1))
+                    continue
+                }
+                let count = page.reports.count
+                guard await page.wait(12, after: max(0, count - 1), { $0["o"] == orientation(degrees) }) != nil else {
+                    shot("turned-\(degrees)")
+                    throw Verdict.broken(
+                        "turned \(clockwise ? "right" : "left") to \(degrees)°, Safari stands at \(page.last["o"] ?? "?"), "
+                            + "not \(orientation(degrees)) (after \(seen.joined(separator: ", ")))")
+                }
+                await settle()
+                shot("turned-\(degrees)")
+                // The picture as shown is that way up too: a tap on it lands across the page where it was aimed.
+                let (width, _) = try screenPoints()
+                let (x, _) = try await landed(0.8, 0.6)
+                guard abs(x - 0.8 * width) < 8 else {
+                    throw Verdict.broken("at \(degrees)° a tap at 0.8 across lands at \(Int(x)) of \(Int(width))")
+                }
+                seen.append("\(degrees)°")
+            }
+            return "Safari turned with it, taps landing: " + seen.joined(separator: ", ")
+        }
+        while emulator.rotationDegrees != 0 {
+            emulator.rotate(clockwise: emulator.rotationDegrees != 270 ? false : true)
+        }
+        await feature("tilt") { [self] in
+            try await openPage()
+            for degrees in [90, 0] {
+                emulator.setTilt(angle: ChassisTilt.layerAngle(degrees))
+                let count = page.reports.count
+                guard await page.wait(12, after: max(0, count - 1), { $0["o"] == orientation(degrees) }) != nil else {
+                    emulator.setTilt(angle: 0)
+                    throw Verdict.broken("tilted to \(degrees)°, Safari stands at \(page.last["o"] ?? "?")")
+                }
+            }
+            return "tilted on its side, Safari turned, and back"
+        }
+    }
+
+    func keyboard() async {
+        let words = "light touch 42"
+        await feature("keyboard") { [self] in
+            try await openPage()
+            try await focusField()
+            await type(words)
+            guard let report = await page.wait(8, after: 0, { $0["v"] == words }) else {
+                throw Verdict.broken("typed “\(words)”, the field holds “\(page.last["v"] ?? "")”")
+            }
+            return "the page's field holds “\(report["v"] ?? "")”"
+        }
+        await feature("Connect Hardware Keyboard") { [self] in
+            guard board.canToggleHardwareKeyboard else { throw Verdict.notOffered("no USB keyboard on this board") }
+            try await openPage()
+            emulator.toggleHardwareKeyboard()
+            defer { if !emulator.hardwareKeyboardConnected { emulator.toggleHardwareKeyboard() } }
+            try? await Task.sleep(for: .seconds(2))
+            await tap(0.5, 0.7)
+            _ = await until(3) { self.page.last["k"] == "blur" }
+            await settle()
+            let before = try look()
+            try await focusField()
+            guard await until(6, { (try? self.look().changed(from: before, rows: 0.7...0.95)) ?? 0 > 0.6 }) else {
+                throw Verdict.broken("off, no on-screen keyboard in a text field")
+            }
+            await settle()
+            shot("on-screen-keyboard")
+            emulator.toggleHardwareKeyboard()
+            try? await Task.sleep(for: .seconds(3))
+            let count = page.reports.count
+            await type("k")
+            guard await page.wait(8, after: count, { $0["v"]?.contains("k") == true }) != nil else {
+                throw Verdict.broken("off showed the on-screen keyboard; on again, a key doesn't type")
+            }
+            return "off, the on-screen keyboard came up; on again, a key types"
+        }
+        await feature("shake") { [self] in
+            guard isAtLeast("3.0") else { throw Verdict.unjudged("nothing on 2.x or earlier answers a shake") }
+            try await openPage()
+            if page.last["v"]?.isEmpty != false { throw Verdict.unjudged("nothing typed for Shake to Undo") }
+            await settle()
+            let before = try look()
+            emulator.shake()
+            guard await until(6, { (try? self.look().changed(from: before)) ?? 0 > 0.2 }) else {
+                throw Verdict.broken("no Undo alert after a shake in a text field")
+            }
+            await settle()
+            shot("shake")
+            await goHome()
+            return "Shake to Undo's alert came up"
+        }
+    }
+
+    func clipboards() async {
+        await feature("clipboard, device to Mac", 90) { [self] in
+            guard ClipboardSync.supported(iosVersion: version) else {
+                throw Verdict.notOffered("3.0 brought the pasteboard")
+            }
+            guard agent != nil else { throw Verdict.notOffered("no guest agent to carry it") }
+            let text = "Copied on the device: ü 🍎 \(Int.random(in: 1000...9999))"
+            // The agent's clipboard starts 40 s after it does, and tells of no copy made before.
+            for _ in 0..<6 where !copies.contains(text) {
+                _ = try await spawn(probe: "it_pbtool", ["set", "…"])
+                try? await Task.sleep(for: .seconds(1))
+                _ = try await spawn(probe: "it_pbtool", ["set", text])
+                _ = await until(10) { self.copies.contains(text) }
+            }
+            guard copies.contains(text) else { throw Verdict.broken("a copy on the device never reached the app") }
+            return "a copy on the device reached the app"
+        }
+        await feature("clipboard, Mac to device (Paste Text)") { [self] in
+            guard ClipboardSync.supported(iosVersion: version) else {
+                throw Verdict.notOffered("3.0 brought the pasteboard")
+            }
+            guard agent != nil else { throw Verdict.notOffered("no guest agent to carry it") }
+            let text = "From the Mac: é ✓ 漢字 \(Int.random(in: 1000...9999))"
+            emulator.pasteToGuest(text)
+            var held = ""
+            for _ in 0..<15 where held != text {
+                try? await Task.sleep(for: .seconds(1))
+                held = try await spawn(probe: "it_pbtool", ["get"])
+            }
+            guard held == text else { throw Verdict.broken("the device's pasteboard holds “\(held.prefix(80))”") }
+            return "the device's pasteboard holds the Mac's text"
+        }
+    }
+
+    // MARK: Sound, microphone, phone
+
+    func sound() async {
+        await feature("sound out", 120) { [self] in
+            await goHome()
+            let file = await d.systemFile(
+                ["System/Library/Audio/UISounds/lock.caf", "System/Library/CoreServices/SpringBoard.app/lock.aiff"],
+                agent: agent)
+            guard let file else { throw Verdict.unjudged("the guest's own lock sound can't be read") }
+            let heard = await d.lockSound(references: [file], wav: wav.path, label: "lock-sound")
+            await unlock()
+            guard heard.loud > 0 else { throw Verdict.broken("locking made no sound") }
+            guard heard.support >= 2 else {
+                throw Verdict.unjudged(
+                    String(format: "heard, but not matched to %@ (%.2f)", heard.reference, heard.match))
+            }
+            guard abs(heard.scale - 1) < 0.02 else {
+                throw Verdict.broken(String(format: "the lock sound played at %.2f times its speed", heard.scale))
+            }
+            return String(format: "the lock sound at %.2f times its speed", heard.scale)
+        }
+        await feature("microphone", 90) { [self] in
+            guard board.microphone != .none else { throw Verdict.notOffered("this device records from nothing") }
+            guard !pad else {
+                throw Verdict.unjudged("no app on an iPad records sound by itself (Siri does, where it has it)")
+            }
+            guard isAtLeast("3.0") else { throw Verdict.unjudged("Voice Memos arrived with 3.0") }
+            // The machine hears the file and nothing else from here on: the Mac's microphone is never opened.
+            guard monitor.setMicrophone(c.tone).contains("return") else { throw Verdict.unjudged("no monitor") }
+            if board.microphone == .headset, !emulator.microphoneEnabled { emulator.toggleMicrophone() }
+            let known = Set(((try? await d.services.files(in: "Recordings")) ?? []).map(\.name))
+            try await open("com.apple.VoiceMemos", icon: "Voice Memos")
+            let button = isAtLeast("7.0") ? (0.5, 0.62) : (0.13, 0.91)
+            await tap(button.0, button.1)
+            try? await Task.sleep(for: .milliseconds(300))
+            _ = monitor.setMicrophone(c.tone)
+            try? await Task.sleep(for: .seconds(6))
+            shot("recording")
+            await tap(button.0, button.1)
+            var memo: DeviceFile?
+            _ = await until(15) {
+                memo = ((try? await self.d.services.files(in: "Recordings")) ?? []).first {
+                    !known.contains($0.name) && $0.name.hasSuffix(".m4a") && $0.size > 1000
+                }
+                return memo != nil
+            }
+            guard let memo else { throw Verdict.broken("Voice Memos made no recording") }
+            try? await Task.sleep(for: .seconds(2))
+            let local = d.dir.appendingPathComponent("memo.m4a")
+            try? FileManager.default.removeItem(at: local)
+            try await d.services.download(memo, to: local) { _ in }
+            let pitch = try dominantPitch(local)
+            guard abs(pitch - 1000) < 30 else {
+                throw Verdict.broken(String(format: "a 1000 Hz tone was recorded as %.0f Hz", pitch))
+            }
+            return String(format: "Voice Memos recorded the 1000 Hz tone (%.0f Hz)", pitch)
+        }
+        await goHome()
+        await feature("compass") { [self] in
+            guard emulator.hasCompass else { throw Verdict.notOffered("no magnetometer the emulator models") }
+            emulator.setCompassHeading(90)
+            guard await until(3, { self.emulator.compassHeading == 90 }) else {
+                throw Verdict.broken("the machine refused the heading")
+            }
+            let said: String
+            do { said = try await spawn(probe: "it_heading", []) } catch let error as GuestAgentError {
+                throw Verdict.unjudged("the heading was taken; the probe doesn't run here (\(error.status))")
+            }
+            guard let match = said.matches(of: #/magnetic ([-0-9.]+)/#).last, let heading = Double(match.1) else {
+                throw Verdict.broken("CoreLocation gives no heading: \(said.suffix(120))")
+            }
+            guard abs(heading - 90) < 5 else { throw Verdict.broken("set to 90°, CoreLocation reads \(heading)°") }
+            return "CoreLocation reads \(heading)° for 90°"
+        }
+    }
+
+    /// The pitch of the loudest second of a recording, by its zero crossings.
+    func dominantPitch(_ url: URL) throws -> Double {
+        let file = try AVAudioFile(forReading: url)
+        guard file.length > 0,
+            let buffer = AVAudioPCMBuffer(
+                pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))
+        else { throw Verdict.broken("the recording is empty") }
+        try file.read(into: buffer)
+        guard let channel = buffer.floatChannelData?[0] else { throw Verdict.broken("the recording can't be read") }
+        let samples = Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+        let second = Int(file.processingFormat.sampleRate)
+        let loudest = stride(from: 0, to: max(1, samples.count - second), by: second / 4).max {
+            energy(samples, $0, second) < energy(samples, $1, second)
+        }
+        let part = Array(samples[(loudest ?? 0)..<min(samples.count, (loudest ?? 0) + second)])
+        guard (part.map(abs).max() ?? 0) > 0.01 else { throw Verdict.broken("the recording is silent") }
+        let crossings = zip(part, part.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count
+        return Double(crossings) * Double(second) / Double(part.count)
+    }
+    private func energy(_ x: [Float], _ start: Int, _ count: Int) -> Float {
+        x[start..<min(x.count, start + count)].reduce(0) { $0 + $1 * $1 }
+    }
+
+    func modem() async -> ModemStatus? {
+        // the status as of the previous poll
+        for _ in 0..<2 {
+            let status = await withCheckedContinuation { done in emulator.modemStatus { done.resume(returning: $0) } }
+            try? await Task.sleep(for: .milliseconds(200))
+            if status == nil { return nil }
+        }
+        return await withCheckedContinuation { done in emulator.modemStatus { done.resume(returning: $0) } }
+    }
+
+    func phone() async {
+        await feature("carrier and signal", 180) { [self] in
+            guard emulator.hasCellular else { throw Verdict.notOffered("no modem") }
+            var settings = emulator.carrierSettings
+            (settings.carrier, settings.bars) = ("Testnet", 2)
+            guard emulator.setCarrierSettings(settings) else { throw Verdict.broken("the settings were refused") }
+            guard
+                await until(
+                    150,
+                    {
+                        let m = await self.modem()
+                        return m?.carrier == "Testnet" && m?.registered == true
+                    })
+            else { throw Verdict.broken("the modem never registered: \(await modem().map { "\($0)" } ?? "no status")") }
+            // The guest's own status bar, read from the picture's top.
+            guard await until(45, { self.statusBar().contains("Testnet") }) else {
+                throw Verdict.broken("the status bar reads “\(statusBar())”, not Testnet")
+            }
+            return "registered, and the status bar shows Testnet"
+        }
+        await feature("incoming text", 90) { [self] in
+            guard emulator.hasCellular else { throw Verdict.notOffered("no modem") }
+            guard agent != nil else { throw Verdict.unjudged("no guest agent to read the message store") }
+            let text = "hello from features \(Int.random(in: 1000...9999))"
+            emulator.modem("incoming-sms", "+15555550100|\(text)")
+            let stores = ["", "-wal"].map { "/var/mobile/Library/SMS/sms.db" + $0 }
+            guard
+                await until(
+                    75,
+                    {
+                        for store in stores where await self.guestFile(store)?.range(of: Data(text.utf8)) != nil {
+                            return true
+                        }
+                        return false
+                    })
+            else { throw Verdict.broken("the message store never got it") }
+            return "the text is in the device's messages"
+        }
+        await recover()
+        await feature("incoming call", 90) { [self] in
+            guard emulator.hasCellular else { throw Verdict.notOffered("no modem") }
+            let before = try look()
+            emulator.modem("incoming-call", "15555550100")
+            guard await until(20, { (try? self.look().changed(from: before)) ?? 0 > 0.4 }) else {
+                emulator.modem("remote-hangup", "1")
+                throw Verdict.broken("no call screen: the modem says \(await modem()?.callState ?? "nothing")")
+            }
+            let state = await modem()?.callState ?? ""
+            shot("call")
+            let start = Date()
+            let sounding = await until(10) { emulator.status?.vibrating == true }
+            emulator.modem("remote-hangup", "1")
+            guard await until(20, { await self.modem()?.callState == "idle" }) else {
+                throw Verdict.broken("it didn't hang up")
+            }
+            guard sounding else {
+                throw Verdict.broken("the call screen came up (\(state)), and the phone never vibrated")
+            }
+            return "rang (\(state)), vibrated after \(Int(Date().timeIntervalSince(start))) s, hung up"
+        }
+    }
+    func statusBar() -> String {
+        guard let image = image(),
+            let strip = image.cropping(to: CGRect(x: 0, y: 0, width: image.width, height: image.height * 5 / 100))
+        else { return "" }
+        return TextReader.read(strip, languageCorrection: false).map(\.text).joined(separator: " ")
+    }
+
+    // MARK: Network
+
+    func network() async {
+        /// Whether the page could load the picture at `url`.
+        @MainActor func loads(_ name: String, _ url: String, _ seconds: Double = 30) async throws -> Bool {
+            try await openPage()
+            let count = page.reports.count
+            page.run("net('\(name)','\(url)?\(Int.random(in: 1000...999999))')")
+            let report = await page.wait(seconds, after: count) { $0["k"] == "net" && $0["n"] == name }
+            return report?["ok"] == "1"
+        }
+        await feature("internet", 90) {
+            guard try await loads("internet", "http://www.google.com/favicon.ico", 60) else {
+                throw Verdict.broken("Safari can't load http://www.google.com/favicon.ico")
+            }
+            return "Safari loaded a picture from the internet"
+        }
+        await feature("proxy", 120) { [self] in
+            guard emulator.webProxyAvailable else { throw Verdict.broken("the app says its proxy is unavailable") }
+            guard await until(60, { ![.waiting, .applying].contains(self.emulator.webProxyStatus) }) else {
+                throw Verdict.broken("the app is still setting it up: \(emulator.webProxyStatus)")
+            }
+            guard emulator.webProxyStatus == .ready else {
+                throw Verdict.broken("the app says \(emulator.webProxyStatus)")
+            }
+            guard try await loads("https", "https://www.google.com/favicon.ico", 45) else {
+                throw Verdict.broken("ready, and Safari can't load a picture over https through it")
+            }
+            let log =
+                (try? String(
+                    contentsOf: emulator.instance.paths.logs.appendingPathComponent("native.log"), encoding: .utf8))
+                ?? ""
+            guard
+                log.split(separator: "\n").contains(where: {
+                    $0.contains("web-proxy: ") && $0.contains("www.google.com")
+                })
+            else { throw Verdict.broken("Safari's https went past the proxy") }
+            return "Safari's https picture came through the proxy"
+        }
+        await feature("Attach to Local Network", 90) { [self] in
+            guard let address = PageServer.lanAddress,
+                let lan = PageServer(address: address, page: { _ in ("image/svg+xml", "") })
+            else { throw Verdict.unjudged("this Mac has no local network now") }
+            defer { lan.stop() }
+            let url = "http://\(address):\(lan.port)/lan.gif"
+            _ = try await loads("lan-off", url, 10)
+            guard lan.hits.isEmpty else { throw Verdict.broken("off, the guest reached this Mac's network address") }
+            // The option's own toggle asks macOS for Local Network access; this is what it then sends.
+            emulator.link?.send(.netLocalNetwork(true))
+            defer { emulator.link?.send(.netLocalNetwork(false)) }
+            try? await Task.sleep(for: .seconds(1))
+            _ = try await loads("lan-on", url, 20)
+            guard !lan.hits.isEmpty else { throw Verdict.broken("on, the guest still can't reach it") }
+            return "refused while off, reached once on"
+        }
+    }
+}
