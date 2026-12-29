@@ -399,24 +399,26 @@ public nonisolated enum BootRecipe {
             radio
             ? (netdev.map { ["-netdev", $0.replacingOccurrences(of: "id=wifi0", with: "id=cell0")] } ?? [])
                 + d.cellular.globals : []
-        // usb-kbd on the always-on EHCI becomes the active keyboard for key_mac. 20 mA: 4.x gives the
-        // dock's host side AAPL,power-supply 50 and refuses the default 100 mA device ("not enough power").
         var argv: [String] = ["LightTouchMac", "-M", machine, "-display", "none"]
         argv += d.oneShot ? ["-monitor", "none", "-no-reboot"] : ["-no-shutdown"]
         argv += audio
         argv += ["-serial", serial]
-        if hardware.hasUSBHost && !d.oneShot {
-            argv += ["-device", "usb-kbd,bus=usb-bus.0,max-power=20"]
-        }
+        argv += keyboard(d, hardware)
         if let netdev { argv += ["-netdev", netdev] }
         argv += cellular
         argv += restore
         return BootConfig(argv: argv, machine: board)
     }
 
+    /// usb-kbd on the always-on EHCI becomes the active keyboard for key_mac. 20 mA: 4.x gives the
+    /// dock's host side AAPL,power-supply 50 and refuses the default 100 mA device ("not enough power").
+    private static func keyboard(_ d: IPad, _ hardware: DeviceInfo) -> [String] {
+        hardware.hasUSBHost && !d.oneShot ? ["-device", "usb-kbd,bus=usb-bus.0,max-power=20"] : []
+    }
+
     /// The iPhone 5 (-M iPhone-5, the S5L8950): kboot on its PPN store (the lock's ppn, camera and quiet-boot options),
     /// the modem always (baseband=on, its cell0 netdev and IMEI), Wi-Fi a BCM4334 on the HSIC port (the machine has no
-    /// wifi=) with the unit's MAC, and no die-id or USB keyboard. Its four cores run multi-threaded TCG, the A6
+    /// wifi=) with the unit's MAC, the USB keyboard, and no die-id. Its four cores run multi-threaded TCG, the A6
     /// machine's qualified configuration.
     public static func iPhone5(
         _ d: IPad,
@@ -438,7 +440,7 @@ public nonisolated enum BootRecipe {
             ? [
                 "-device",
                 // the root port the board's device tree has its wlan node on
-                "usb-bcm-hsic,bus=usb-bus.0,port=\(["n94ap": 3, "j1ap": 2, "p101ap": 2][hardware.board] ?? 4)"
+                "usb-bcm-hsic,bus=usb-bus.\(hardware.board == "j1ap" ? 1 : 0),port=\(["n94ap": 3, "j1ap": 2, "p101ap": 2][hardware.board] ?? 4)"
                     + (d.wifiMAC.map { ",mac=\($0)" } ?? "")
             ] : []
         // Without an explicit wifi0 the machine makes none (the iPad's makes its own): one off the LAN, as theirs.
@@ -450,6 +452,7 @@ public nonisolated enum BootRecipe {
         argv += d.oneShot ? ["-monitor", "none", "-no-reboot"] : ["-no-shutdown"]
         argv += audio
         argv += ["-serial", serial]
+        argv += keyboard(d, hardware)
         argv += wifi
         argv += ["-netdev", wifi0]
         argv += cellular
