@@ -659,7 +659,7 @@ final class AudioPump: @unchecked Sendable {
             emit(.audio(generation: generation, seconds: seconds, pcm: Data(buffer[0..<Int(n)])))
             if n == 0 { break }
         }
-        if let stopAt, Date() >= stopAt { finish(failed: false) }
+        if let stopAt, Date() > stopAt { finish(failed: false) }  // not >=: main.swift's poweringDown
     }
 
     private func finish(failed: Bool) {
