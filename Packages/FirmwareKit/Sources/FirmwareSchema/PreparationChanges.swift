@@ -328,6 +328,14 @@ nonisolated public enum PreparationChanges {
                 its first Home screen says "iPhone is activated", and on 1.1.1 lockdownd locks a modem of the wrong \
                 version (No Service)
                 """
+        ),
+        Change(
+            serial: 22,
+            commit: "5fc6e47e",
+            landed: "2026-12-29T02:20:37Z",
+            boards: ["n81ap"],
+            versions: ["4.2", "4.3"],
+            what: "the device tree has no hsic-devices-info, so the USB host makes no root hub and no keyboard"
         )
     ]
 }
