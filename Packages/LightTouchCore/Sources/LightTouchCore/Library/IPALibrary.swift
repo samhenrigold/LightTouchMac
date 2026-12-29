@@ -361,7 +361,7 @@ public enum IPALibrary {
         try StorageLocations.privateDirectory(dir)
         let temporary = dir.appendingPathComponent(".\(UUID().uuidString).ipa")
         defer { try? fm.removeItem(at: temporary) }
-        try PlatformFS.cloneFile(from: source, to: temporary)
+        try PlatformFS.copyFileClone(from: source.resolvingSymlinksInPath(), to: temporary)
         guard rename(temporary.path, destination.path) == 0 else { throw StorageLocations.posixError() }
     }
 }

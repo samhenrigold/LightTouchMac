@@ -1,14 +1,16 @@
 import Foundation
 import SessionKit
 
-/// `sessions keyboard BASE [--overlay DIR]` (an n81ap or n90ap base): the Mac's keyboard types into the guest (the
+/// `sessions keyboard BASE [--overlay DIR]` (any board with a USB keyboard): the Mac's keyboard types into the guest (the
 /// app's key path: .key -> key_mac -> the usb-kbd the boot attaches): a new note in Notes takes a word typed as Mac
 /// keys, and the guest agent reads it back from Notes' store. A 5.x-7.x base sits in Setup on its first boot: prepare
 /// it with --skip-setup, or pass --overlay, the overlay of a boot that walked Setup, cloned.
 func keyboardCheck(_ args: KeyboardCheck) -> Never {
     let base = Base(args.base, args.inputs)
-    // ponytail: the iPad (k48ap) has the keyboard too, but where its Notes puts + is unmeasured.
-    guard ["n81ap", "n90ap"].contains(base.board) else { die("keyboard boots an n81ap or n90ap base") }
+    let iPad = ["k48ap", "j1ap", "p101ap"].contains(base.board)
+    guard iPad || ["n81ap", "n90ap", "n94ap", "n42ap"].contains(base.board) else {
+        die("\(base.board) has no USB keyboard")
+    }
     let work = workDirectory(args.inputs, "keyboard")
     let tools = Tools.resolve(args.inputs, work: work)
     let r = Report()
@@ -22,7 +24,8 @@ func keyboardCheck(_ args: KeyboardCheck) -> Never {
     } else if base.bootsIntoSetup {
         die("a \(base.version) base is in Setup on its first boot: prepare it with --skip-setup or pass --overlay")
     }
-    let slide = "dragshown 0.18 0.9 0.92 0.9"
+    let slide = iPad ? "dragshown 0.36 0.935 0.8 0.935" : "dragshown 0.18 0.9 0.92 0.9"
+    let new = iPad ? "tapshown 0.95 0.045" : "tapshown 0.92 0.088"
     let word = "lighttouch"
     let d = HelperDriver(
         "keyboard",
@@ -41,8 +44,8 @@ func keyboardCheck(_ args: KeyboardCheck) -> Never {
                 "wait 4"
             ],
             steps: [
-                "agentop launch com.apple.mobilenotes", "wait 10", "tapshown 0.92 0.088", "wait 4",
-                "keys \(word)", "wait 2", "button 0", "wait 6",
+                "agentop launch com.apple.mobilenotes", "wait 10", "shot notes", new, "wait 4",
+                "keys \(word)", "wait 2", "shot typed", "button 0", "wait 6",
                 "agentget notes.sqlite /var/mobile/Library/Notes/notes.sqlite",
                 "agentget notes.sqlite-wal /var/mobile/Library/Notes/notes.sqlite-wal",
                 "quit", "expectExit 60"

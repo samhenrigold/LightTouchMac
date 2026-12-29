@@ -450,7 +450,8 @@ func homeIsUp(_ report: String) -> Bool {
                 }
                 free(text)
             }
-            if let at = poweringDown, Date() >= at {
+            // > and not >=: Foundation has its own >= and <= for Date from 27.2, and an early 27.2 lacks them (a crash).
+            if let at = poweringDown, Date() > at {
                 poweringDown = .distantFuture  // asked once; the guest's halt ends the boot
                 DispatchQueue.main.async { qemu.powerdown() }
             }
