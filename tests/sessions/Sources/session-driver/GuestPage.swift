@@ -71,7 +71,9 @@ nonisolated final class GuestPage: @unchecked Sendable {
         document.addEventListener('gestureend',function(e){r('pinch','&s='+e.scale)},false);
         window.onscroll=function(){r('scroll')};window.onorientationchange=function(){r('turn')};
         i.onkeyup=function(){r('key')};i.oninput=i.onkeyup;i.onfocus=function(){r('focus')};
-        i.onblur=function(){r('blur')};setInterval(function(){r('tick')},1000);r('load');
+        i.onblur=function(){r('blur')};var shaken=0;window.ondevicemotion=function(e){
+        var a=e.accelerationIncludingGravity,g=a&&Math.sqrt(a.x*a.x+a.y*a.y+a.z*a.z);
+        if(g>16&&new Date()-shaken>1000){shaken=new Date();r('shake','&g='+g)}};setInterval(function(){r('tick')},1000);r('load');
         </script></body></html>
         """
 }

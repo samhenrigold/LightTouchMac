@@ -22,7 +22,7 @@ struct FeaturesCheck: ParsableCommand {
     )
     var probes: URL?
     @Option(help: "The device's IPSW, which jailbreaking an A5 or A6 needs.", transform: path) var ipsw: URL?
-    @Option(help: "Only these features, comma-separated, by their names; every boot still runs.") var only: String?
+    @Option(help: "Only these features of the first boot's, comma-separated, by their names.") var only: String?
     @Option(transform: path) var ipa: URL?
     @OptionGroup var inputs: Inputs
 

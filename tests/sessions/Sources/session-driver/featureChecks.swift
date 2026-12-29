@@ -310,7 +310,7 @@ extension FeatureRun {
                 shot("turned-\(degrees)")
                 // The picture as shown is that way up too: a tap on it lands across the page where it was aimed.
                 let (width, _) = try screenPoints()
-                let (x, _) = try await landed(0.8, 0.6)
+                let (x, _) = try await landed(0.8, 0.85)
                 guard abs(x - 0.8 * width) < 8 else {
                     throw Verdict.broken("at \(degrees)° a tap at 0.8 across lands at \(Int(x)) of \(Int(width))")
                 }
@@ -374,18 +374,30 @@ extension FeatureRun {
         await feature("shake") { [self] in
             guard isAtLeast("3.0") else { throw Verdict.unjudged("nothing on 2.x or earlier answers a shake") }
             try await openPage()
-            if page.last["v"]?.isEmpty != false { throw Verdict.unjudged("nothing typed for Shake to Undo") }
+            try await focusField()
+            await settle()
+            // Something to undo, typed on the screen's own keyboard where there is one.
+            if board.canToggleHardwareKeyboard {
+                await type("ab")
+            } else {
+                for key in [0.25, 0.35] { await tap(key, 0.73) }
+            }
             await settle()
             let before = try look()
+            let count = page.reports.count
             emulator.shake()
-            guard await until(6, { (try? self.look().changed(from: before)) ?? 0 > 0.2 }) else {
-                throw Verdict.broken("no Undo alert after a shake in a text field")
+            // A page is told of it from 4.2; Shake to Undo's alert dims the screen from 3.0.
+            let shaken = await until(8) {
+                self.page.reports.dropFirst(count).contains { $0["k"] == "shake" }
+                    || (try? self.look().changed(from: before)) ?? 0 > 0.2
             }
             await settle()
             shot("shake")
-            await goHome()
-            return "Shake to Undo's alert came up"
+            guard shaken else { throw Verdict.broken("no Undo alert after a shake in a text field") }
+            let alert = try look().changed(from: before) > 0.2
+            return alert ? "Shake to Undo's alert came up" : "Safari felt the shake"
         }
+        await goHome()
     }
 
     func clipboards() async {
@@ -468,7 +480,7 @@ extension FeatureRun {
                 }
                 return memo != nil
             }
-            guard let memo else { throw Verdict.broken("Voice Memos made no recording") }
+            guard let memo else { throw Verdict.broken("Voice Memos kept no recording after its Stop") }
             try? await Task.sleep(for: .seconds(2))
             let local = d.dir.appendingPathComponent("memo.m4a")
             try? FileManager.default.removeItem(at: local)

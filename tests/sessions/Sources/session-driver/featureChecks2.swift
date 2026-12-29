@@ -127,7 +127,9 @@ extension FeatureRun {
         let before = try await count(file.deletingPathExtension().lastPathComponent)
         let job = AppInstaller.startMedia(file, with: emulator, presenting: nil)
         try await finish(job, 110)
-        guard try await count(job.name) > (library == "Photos" ? before : 0) else {
+        // A copy of the database taken while the guest writes it reads as nothing: again.
+        let want = library == "Photos" ? before : 0
+        guard await until(20, { ((try? await count(job.name)) ?? 0) > want }) else {
             throw Verdict.broken("“\(job.status)”, and the device's library doesn't have “\(job.name)”")
         }
         return "“\(job.name)” is in the device's \(library)"

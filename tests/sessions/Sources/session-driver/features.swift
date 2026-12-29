@@ -30,7 +30,7 @@ struct FeaturesConfig: Decodable {
     var ipsw: String?
     /// Where firmwarekit keeps what a jailbreak downloads: never the app's own caches.
     var cache: String
-    /// These features only (each boot still runs).
+    /// These features only, in the first boot.
     var only: [String]?
 }
 
@@ -150,9 +150,9 @@ enum Verdict: Error {
         }
     }
     /// A tap where the window shows (`u`, `v`), on the guest's clock.
-    func tap(_ u: Double, _ v: Double) async {
+    func tap(_ u: Double, _ v: Double, hold: Int64 = 80) async {
         let (x, y) = touchPoint(shown: u, v, turns: turns)
-        await d.gesture(HostInputAutomation.tap(x, y), "tap")
+        await d.gesture(HostInputAutomation.tap(x, y, hold: hold), "tap")
     }
     /// The same as the window's mouse makes it.
     func click(_ u: Double, _ v: Double) async {
@@ -178,6 +178,10 @@ enum Verdict: Error {
             if await until(4, { await self.isHome() }) { return true }
         }
         return false
+    }
+    func isLockedOrAsleep() async -> Bool {
+        if emulator.isSleeping { return true }
+        return (try? await agent?.isLocked()) == true
     }
     func unlock() async {
         if emulator.isSleeping || d.displaySleeping == true {
@@ -242,11 +246,13 @@ enum Verdict: Error {
 
     /// Uses one feature; whatever it throws is its verdict, and the device is brought back to Home after a failure.
     func feature(_ name: String, _ seconds: Double = 60, _ body: @escaping @MainActor () async throws -> String) async {
-        guard c.only?.contains(name) != false else { return }
+        guard c.only?.contains(name) != false || name.hasPrefix("ready") || name == "Setup or Home" else { return }
         let start = Date()
         var (verdict, evidence) = ("works", "")
         do {
             guard !emulator.isDead else { throw Verdict.broken("the device isn't running: \(emulator.statusLine)") }
+            // It locks itself between features that don't touch it.
+            if emulator.state == .running, await isLockedOrAsleep() { await unlock() }
             let result = await withSoftDeadline(seconds) { @MainActor () -> Result<String, Error> in
                 do { return .success(try await body()) } catch { return .failure(error) }
             }
@@ -322,7 +328,7 @@ enum Verdict: Error {
         await content()
         await capture()
         await settings()
-        await machine()
+        if c.only == nil { await machine() }
         for (name, why) in [
             ("camera", "being built on the camera branches; its check goes here"),
             ("Play on Phone", "needs a second device's browser"),
