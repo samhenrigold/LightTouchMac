@@ -126,7 +126,11 @@ extension FeatureRun {
         if let pageFailure { throw Verdict.unjudged("the test page never opened: \(pageFailure)") }
         try await open(Self.safariApp, icon: "Safari")
         let count = page.reports.count
-        if await page.wait(4, after: count, { _ in true }) != nil { return }
+        if await page.wait(4, after: count, { _ in true }) != nil {
+            page.run("window.scrollTo(0,0)")
+            _ = await page.wait(3, after: count) { $0["y"] == "0" }
+            return
+        }
         // A phone's first Safari, to 6.x, opens on its Bookmarks: Done.
         if !pad, !isAtLeast("7.0") {
             await tap(0.91, 0.087)
@@ -185,23 +189,32 @@ extension FeatureRun {
         }
         return (width, width * Double(picture.height) / Double(picture.width))
     }
-    /// Where the page says a tap at (`u`, `v`) on the window's picture landed, in its points.
+    /// Where the page says a tap at (`u`, `v`) on the window's picture landed: how far across it (0...1), and its points
+    /// down.
     func landed(_ u: Double, _ v: Double) async throws -> (x: Double, y: Double) {
         let count = page.reports.count
         await click(u, v)
         guard let report = await page.wait(6, after: count, { $0["k"] == "touch" }),
-            let x = report["x"].flatMap(Double.init), let y = report["cy"].flatMap(Double.init)
+            let x = report["x"].flatMap(Double.init), let y = report["cy"].flatMap(Double.init),
+            let width = report["w"].flatMap(Double.init), width > 0
         else { throw Verdict.broken(String(format: "no touch reached the page from a tap at %.2f, %.2f", u, v)) }
-        return (x, y)
+        return (x / width, y)
     }
     /// The page's text field, focused.
     func focusField() async throws {
         let (_, height) = try screenPoints()
         let count = page.reports.count
-        await tap(0.4, (pageTop + 28) / height)
-        guard await page.wait(6, after: count, { $0["k"] == "focus" }) != nil else {
+        var focused = false
+        for _ in 0..<2 where !focused {
+            await tap(0.4, (pageTop + 28) / height)
+            focused = await page.wait(5, after: count, { $0["k"] == "focus" }) != nil
+        }
+        guard focused else {
             throw Verdict.broken("a tap on the page's field didn't focus it")
         }
+        // A key pressed while the page still moves up to the field is lost, as a person's would be.
+        try? await Task.sleep(for: .seconds(1))
+        await settle(5)
     }
 
     func safari() async {
@@ -211,14 +224,14 @@ extension FeatureRun {
         }
         await feature("touch") { [self] in
             try await openPage()
-            let (width, height) = try screenPoints()
+            let (_, height) = try screenPoints()
             let top = pad ? 0.2 : 0.35
             let bottom = pad ? 0.97 : 0.84
             var tops: [Double] = []
             for (u, v) in [(0.03, top), (0.97, top), (0.5, 0.6), (0.03, bottom), (0.97, bottom)] {
                 let (x, y) = try await landed(u, v)
-                guard abs(x - u * width) < 6 else {
-                    throw Verdict.broken(String(format: "a tap at %.2f, %.2f landed at x %.0f of %.0f", u, v, x, width))
+                guard abs(x - u) < 0.02 else {
+                    throw Verdict.broken(String(format: "a tap at %.2f, %.2f landed %.2f across", u, v, x))
                 }
                 tops.append(v * height - y)
             }
@@ -226,7 +239,7 @@ extension FeatureRun {
             guard tops.max()! - tops.min()! < 8 else {
                 throw Verdict.broken("taps land unevenly down the screen: \(tops)")
             }
-            return "four corners and the center land within 6 points"
+            return "four corners and the center land where they were aimed"
         }
         await feature("scroll") { [self] in
             try await openPage()
@@ -250,6 +263,10 @@ extension FeatureRun {
             await settle()
             let again = page.reports.count
             await tap(0.5, 0.012)
+            if isAtLeast("7.0") {  // the first only brings Safari's own bars back
+                try? await Task.sleep(for: .seconds(1))
+                await tap(0.5, 0.012)
+            }
             guard await page.wait(8, after: again, { Double($0["y"] ?? "") ?? 99 < 5 }) != nil else {
                 throw Verdict.broken("scrolled, but a tap on the status bar didn't return to the top")
             }
@@ -309,10 +326,9 @@ extension FeatureRun {
                 await settle()
                 shot("turned-\(degrees)")
                 // The picture as shown is that way up too: a tap on it lands across the page where it was aimed.
-                let (width, _) = try screenPoints()
                 let (x, _) = try await landed(0.8, 0.85)
-                guard abs(x - 0.8 * width) < 8 else {
-                    throw Verdict.broken("at \(degrees)° a tap at 0.8 across lands at \(Int(x)) of \(Int(width))")
+                guard abs(x - 0.8) < 0.03 else {
+                    throw Verdict.broken(String(format: "at %d° a tap 0.80 across lands %.2f across", degrees, x))
                 }
                 seen.append("\(degrees)°")
             }
@@ -363,10 +379,15 @@ extension FeatureRun {
             await settle()
             shot("on-screen-keyboard")
             emulator.toggleHardwareKeyboard()
-            try? await Task.sleep(for: .seconds(3))
-            let count = page.reports.count
-            await type("k")
-            guard await page.wait(8, after: count, { $0["v"]?.contains("k") == true }) != nil else {
+            var typed = false
+            // The guest takes a moment to find it again.
+            for _ in 0..<6 where !typed {
+                try? await Task.sleep(for: .seconds(2))
+                let count = page.reports.count
+                await type("k")
+                typed = await page.wait(2, after: count, { $0["v"]?.contains("k") == true }) != nil
+            }
+            guard typed else {
                 throw Verdict.broken("off showed the on-screen keyboard; on again, a key doesn't type")
             }
             return "off, the on-screen keyboard came up; on again, a key types"
@@ -401,7 +422,7 @@ extension FeatureRun {
     }
 
     func clipboards() async {
-        await feature("clipboard, device to Mac", 90) { [self] in
+        await feature("clipboard to the Mac", 90) { [self] in
             guard ClipboardSync.supported(iosVersion: version) else {
                 throw Verdict.notOffered("3.0 brought the pasteboard")
             }
@@ -417,7 +438,7 @@ extension FeatureRun {
             guard copies.contains(text) else { throw Verdict.broken("a copy on the device never reached the app") }
             return "a copy on the device reached the app"
         }
-        await feature("clipboard, Mac to device (Paste Text)") { [self] in
+        await feature("clipboard and Paste Text to the device") { [self] in
             guard ClipboardSync.supported(iosVersion: version) else {
                 throw Verdict.notOffered("3.0 brought the pasteboard")
             }
@@ -466,13 +487,22 @@ extension FeatureRun {
             if board.microphone == .headset, !emulator.microphoneEnabled { emulator.toggleMicrophone() }
             let known = Set(((try? await d.services.files(in: "Recordings")) ?? []).map(\.name))
             try await open("com.apple.VoiceMemos", icon: "Voice Memos")
-            let button = isAtLeast("7.0") ? (0.5, 0.62) : (0.13, 0.91)
-            await tap(button.0, button.1)
-            try? await Task.sleep(for: .milliseconds(300))
+            let button = isAtLeast("7.0") ? (0.5, 0.815) : (0.13, 0.91)
+            let seven = isAtLeast("7.0")
+            // The clock over the microphone, or above the button from 7.0, starts.
+            try await press(button.0, button.1, shows: seven ? 0.55...0.65 : 0.06...0.12, "Voice Memos' Record")
             _ = monitor.setMicrophone(c.tone)
             try? await Task.sleep(for: .seconds(6))
             shot("recording")
-            await tap(isAtLeast("7.0") ? 0.5 : 0.875, button.1)
+            await tap(seven ? 0.5 : 0.875, button.1)
+            if seven {
+                try? await Task.sleep(for: .seconds(1))
+                await tap(0.75, button.1)  // Done, then the sheet that names it
+                await settle()
+                shot("memo-name")
+                let save = image().flatMap { TextReader.read($0).last { $0.text.contains("Save") || $0.text == "OK" } }
+                if let save { await tap(save.x, save.y) }
+            }
             var memo: DeviceFile?
             _ = await until(15) {
                 memo = ((try? await self.d.services.files(in: "Recordings")) ?? []).first {
@@ -497,6 +527,10 @@ extension FeatureRun {
             emulator.setCompassHeading(90)
             guard await until(3, { self.emulator.compassHeading == 90 }) else {
                 throw Verdict.broken("the machine refused the heading")
+            }
+            guard !isAtLeast("7.0") else {
+                throw Verdict.unjudged(
+                    "the heading was taken; locationd lets the probe in only from /usr/, read only here")
             }
             let said: String
             do { said = try await spawn(probe: "it_heading", []) } catch let error as GuestAgentError {

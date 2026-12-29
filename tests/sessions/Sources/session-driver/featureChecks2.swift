@@ -224,25 +224,23 @@ extension FeatureRun {
                 try? await Task.sleep(for: .milliseconds(500))
                 return emulator.accessibilityOn ?? []
             }
-            // As the menu sets each (EmulatorController.setAccessibility waits 3 s of its own to read them back).
-            @MainActor func set(_ value: Bool) async throws -> Set<AccessibilityFeature> {
+            /// Each as the menu sets it, one after the other; those the guest doesn't show.
+            @MainActor func set(_ value: Bool) async throws -> [String] {
+                var refused: [String] = []
                 for feature in AccessibilityFeature.allCases {
                     try await emulator.services.setAccessibility(feature, on: value)
+                    if !(await until(15) { await on().contains(feature) == value }) { refused.append("\(feature)") }
                 }
-                let want = Set(value ? AccessibilityFeature.allCases : [])
-                _ = await until(20) { await on() == want }
-                return want.symmetricDifference(await on())
+                return refused
             }
             let missing = try await set(true)
             await settle(4)
             let inverted = try look().changed(from: normal)
             shot("accessibility")
             let left = try await set(false)
-            guard missing.isEmpty else {
-                throw Verdict.broken("set on, still off: \(missing.map { "\($0)" }.sorted())")
-            }
+            guard missing.isEmpty else { throw Verdict.broken("set on, still off: \(missing)") }
             guard inverted > 0.5 else { throw Verdict.broken("all on, and the colors aren't inverted") }
-            guard left.isEmpty else { throw Verdict.broken("set off, still on: \(left.map { "\($0)" }.sorted())") }
+            guard left.isEmpty else { throw Verdict.broken("set off, still on: \(left)") }
             return "all five on and off again, the colors inverted meanwhile"
         }
         await recover()

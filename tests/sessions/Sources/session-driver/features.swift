@@ -70,6 +70,7 @@ enum Verdict: Error {
 
     init(_ c: FeaturesConfig) {
         self.c = c
+        Machines.helper = DeviceLink.Configuration.bundledHelper  // as the app's launch: what each board has
         guard let entry = FirmwareCatalog.bundled.entry(id: c.entry), let board = entry.profile else {
             fail("no catalog entry \(c.entry)")
         }
@@ -162,6 +163,17 @@ enum Verdict: Error {
         emulator.link?.send(.touch(slot: 0, phase: 2, x: x, y: y))
     }
 
+    /// A tap that must show in `rows` of the picture, made again if it doesn't: a guest still busy with the last thing
+    /// can miss one, as it can a person's.
+    func press(_ u: Double, _ v: Double, shows rows: ClosedRange<Double>, _ what: String) async throws {
+        let before = try look()
+        for _ in 0..<3 {
+            await tap(u, v)
+            if await until(4, { (try? self.look().changed(from: before, rows: rows)) ?? 0 > 0.003 }) { return }
+        }
+        throw Verdict.broken("\(what) did nothing, tapped three times")
+    }
+
     func front() async -> (bundleID: String, name: String)? { try? await agent?.frontmost() }
     func isHome() async -> Bool {
         if agent != nil {
@@ -235,10 +247,12 @@ enum Verdict: Error {
         guard let local, let bytes = try? Data(contentsOf: local) else {
             throw Verdict.unjudged("no \(probe) (--probes)")
         }
-        let remote = "/usr/local/bin/ltm-\(probe)"
-        do {
-            if (try? await agent.get(remote, limit: 1 << 20)) == nil { try await agent.put(remote, mode: 0o755, bytes) }
-        } catch { throw Verdict.unjudged("\(probe) can't be put on this system: \(error)") }
+        // locationd lets in without a prompt what is under /usr/, which from 7.0 is read only.
+        var remote = "/usr/local/bin/ltm-\(probe)"
+        do { try await agent.put(remote, mode: 0o755, bytes) } catch {
+            remote = "/tmp/ltm-\(probe)"
+            try await agent.put(remote, mode: 0o755, bytes)
+        }
         return String(decoding: try await agent.spawn([remote] + arguments), as: UTF8.self)
     }
 
@@ -332,12 +346,17 @@ enum Verdict: Error {
         for (name, why) in [
             ("camera", "being built on the camera branches; its check goes here"),
             ("Play on Phone", "needs a second device's browser"),
-            ("Include Device Bezel, zoom, Select Text on Screen, Special Trick", "they are the window's own drawing"),
+            (
+                "bezels and zoom and Live Text",
+                "the window draws them: Include Device Bezel, Select Text on Screen, Special Trick"
+            ),
             ("free-form screen", "a boot of its own: sessions single --panel WxH")
         ] {
             emit("feature", ["name": name, "verdict": "can't judge", "evidence": why, "seconds": 0])
         }
         await emulator.halt().value
+        let said = page.reports.compactMap { try? JSONSerialization.data(withJSONObject: $0, options: .sortedKeys) }
+        try? Data(said.joined(separator: Data("\n".utf8))).write(to: work.appendingPathComponent("page.jsonl"))
         emit("done")
         exit(0)
     }
