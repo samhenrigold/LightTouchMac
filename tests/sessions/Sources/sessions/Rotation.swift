@@ -29,7 +29,7 @@ func rotationCheck(_ args: RotationCheck) -> Never {
         run("/bin/cp", ["-cR", source.path, overlay.path])  // a clone: the source stays as it was
     }
     // The lock screen's slider and Safari's address field as the window shows them (the iPad's panel lies on its side).
-    let iPad = base.board == "k48ap"
+    let iPad = ["k48ap", "j1ap", "p101ap"].contains(base.board)
     let slide = iPad ? "dragshown 0.36 0.935 0.8 0.935" : "dragshown 0.18 0.9 0.92 0.9"
     let field = iPad ? "tapshown 0.4 0.072" : "tapshown 0.4 0.18"
     let d = HelperDriver(
