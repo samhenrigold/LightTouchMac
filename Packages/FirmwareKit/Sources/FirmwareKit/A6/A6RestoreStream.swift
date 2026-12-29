@@ -13,6 +13,8 @@ public enum A6RestoreStream {
         /// Initial media has no meaningful base contents. Restore every used
         /// filesystem block, including zeroes, without copying free space.
         public var allocatedOnly = false
+        /// What the guest's raw disk takes a write in.
+        public var sectorBytes = 4096
         public init() {}
     }
 
@@ -26,7 +28,10 @@ public enum A6RestoreStream {
     private struct Allocation {
         let bitmap: Data
         let volumeBlocks: Int
-        func used(_ index: Int) -> Bool {
+        /// How many 4 KiB pages an allocation block is.
+        let pages: Int
+        func used(_ page: Int) -> Bool {
+            let index = page / pages
             guard index < volumeBlocks else { return false }
             return index == 0 || index == volumeBlocks - 1 || bitmap[index / 8] & (0x80 >> (index % 8)) != 0
         }
@@ -60,7 +65,8 @@ public enum A6RestoreStream {
         guard header[0] == 0x48, header[1] == 0x2b || header[1] == 0x58 else { return nil }
         let blockSize = UInt64(try be32(header, 40))
         let blocks = UInt64(try be32(header, 44))
-        guard blockSize == 4096, blocks > 0, blocks <= bytes / 4096 else {
+        // 8 KiB on the iPad 2; the stream's records are 4 KiB on every device
+        guard blockSize == 4096 || blockSize == 8192, blocks > 0, blocks <= bytes / blockSize else {
             throw invalid("unsupported HFS+ allocation geometry")
         }
         let logical = try be64(header, 112)
@@ -76,12 +82,12 @@ public enum A6RestoreStream {
                 throw invalid("allocation extent outside volume")
             }
             if bitmap.count < Int(logical) {
-                try file.seek(toOffset: start * 4096)
-                bitmap.append(try read(file, min(Int(count * 4096), Int(logical) - bitmap.count)))
+                try file.seek(toOffset: start * blockSize)
+                bitmap.append(try read(file, min(Int(count * blockSize), Int(logical) - bitmap.count)))
             }
         }
         guard bitmap.count == Int(logical) else { throw invalid("allocation bitmap needs overflow extents") }
-        return Allocation(bitmap: bitmap, volumeBlocks: Int(blocks))
+        return Allocation(bitmap: bitmap, volumeBlocks: Int(blocks), pages: Int(blockSize / 4096))
     }
 
     /// Write a new, exclusive A6DI stream. Newly allocated zero blocks must be
@@ -99,10 +105,11 @@ public enum A6RestoreStream {
         let baseSize = try source.seekToEnd()
         let size = try target.seekToEnd()
         let offset = options.partitionOffset
-        guard size > 0, baseSize <= size, baseSize % 4096 == 0, size % 4096 == 0,
-            offset >= 4096, offset % 4096 == 0,
+        let step = options.sectorBytes
+        guard [4096, 8192].contains(step), size > 0, baseSize <= size, baseSize % UInt64(step) == 0,
+            size % UInt64(step) == 0, offset >= UInt64(step), offset % UInt64(step) == 0,
             options.mediaBytes > 0, options.mediaBytes <= 1 << 40,
-            options.mediaBytes % 4096 == 0, size <= options.mediaBytes,
+            options.mediaBytes % UInt64(step) == 0, size <= options.mediaBytes,
             offset <= options.mediaBytes - size
         else {
             throw invalid("unaligned or out-of-range image/partition")
@@ -146,17 +153,18 @@ public enum A6RestoreStream {
                 beforeHash.update(data: old)
                 afterHash.update(data: new)
                 var run: Int?
-                for index in stride(from: 0, through: amount, by: 4096) {
+                for index in stride(from: 0, through: amount, by: step) {
                     var changed = false
                     if index < amount {
-                        changed = index >= oldSize || old[index..<(index + 4096)] != new[index..<(index + 4096)]
+                        changed = index >= oldSize || old[index..<(index + step)] != new[index..<(index + step)]
                         if let allocation = targetUsed {
                             let block = Int(position / 4096) + index / 4096
-                            let used = allocation.used(block)
-                            let newlyUsed = used && !(baseUsed?.used(block) ?? false)
+                            let pages = block..<block + step / 4096
+                            let used = pages.contains(where: allocation.used)
+                            let newlyUsed = used && !(baseUsed.map { pages.contains(where: $0.used) } ?? false)
                             let repair =
                                 used && options.repairAllocatedZeroes
-                                && new[index..<(index + 4096)].allSatisfy { $0 == 0 }
+                                && new[index..<(index + step)].allSatisfy { $0 == 0 }
                             if (newlyUsed || repair) && !changed { forced += 1 }
                             changed =
                                 (options.verifyAllocated || options.allocatedOnly)
@@ -222,6 +230,7 @@ public enum A6RestoreStream {
             options.mediaBytes = layout.mediaBytes
             options.partitionOffset = pair.1
             options.allocatedOnly = true
+            options.sectorBytes = Int(layout.sectorBytes)
             let part = scratch.appendingPathComponent("part\(i)")
             pieces.append((part, try writeDelta(base: empty, image: pair.0, output: part, options: options)))
         }

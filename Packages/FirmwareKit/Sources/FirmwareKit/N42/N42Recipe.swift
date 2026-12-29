@@ -1,5 +1,5 @@
 // N42Board: the iPhone 5's (n42ap, recipe "n42", -M iPhone-5) side of Recipe.create, and those of the iPhone 4s (n94ap,
-// "n94"), iPad 3 (j1ap, "j1") and iPad 4 (p101ap, "p101"), whose flash and restore are the same. Its store isn't written on
+// "n94"), iPad 2 (k93ap, "k93"), iPad 3 (j1ap, "j1") and iPad 4 (p101ap, "p101"), whose flash and restore are the same. Its store isn't written on
 // the Mac: the volumes step is A6Preparation's bake, and the store step formats new PPN media and restores it in
 // the guest, as a restore does: a factory NAND (A6NAND), the volumes as an allocated-block restore stream
 // (A6RestoreStream), and one LightTouchDevice one-shot of the IPSW's own restore ramdisk with qemu-ios's
@@ -14,8 +14,8 @@ import HostRuntime
 
 final class N42Board: Board {
     let arch = "armv7"
-    var seedPrefix: String { [.n94: "iphone4s", .j1: "ipad3", .p101: "ipad4"][phone] ?? "iphone5" }
-    var kboot: KBoot.Board { [.n94: .n94, .j1: .j1, .p101: .p101][phone] ?? .n42 }
+    var seedPrefix: String { [.n94: "iphone4s", .k93: "ipad2", .j1: "ipad3", .p101: "ipad4"][phone] ?? "iphone5" }
+    var kboot: KBoot.Board { [.n94: .n94, .k93: .k93, .j1: .j1, .p101: .p101][phone] ?? .n42 }
     let bootStep = "Writing the identity"
     let volumesStep = "Building the system and data volumes"
     let storeStep = restoreStep
@@ -154,8 +154,10 @@ final class N42Board: Board {
         let ident = try self.ident.filled("the identity")
         let work = c.work
         let stream = work.appendingPathComponent("initial.a6di")
-        try A6RestoreStream.writeInitial(system: vols.system, data: vols.data, output: stream)
-        try A6NAND.create(at: c.nand, major: c.e.version.hasPrefix("5.") ? 0 : 1)
+        try A6RestoreStream.writeInitial(
+            system: vols.system, data: vols.data, output: stream,
+            layout: A6StorageLayout(sectorBytes: UInt64(phone.flash.sectorBytes)))
+        try A6NAND.create(at: c.nand, major: c.e.version.hasPrefix("5.") ? 0 : 1, chip: phone.flash)
         var inputs = A6RestoreBundle.Inputs(
             decrypted: try c.decrypted(),
             initializer: c.o.guestTools.appendingPathComponent(Self.initializer)
@@ -197,6 +199,7 @@ final class N42Board: Board {
         try Data().write(to: empty)
         var options = A6RestoreStream.Options()
         options.allocatedOnly = true
+        options.sectorBytes = phone.flash.sectorBytes
         try A6RestoreStream.writeDelta(base: empty, image: vols.system, output: stream, options: options)
         var inputs = A6RestoreBundle.Inputs(
             decrypted: try c.decrypted(), initializer: c.o.guestTools.appendingPathComponent(Self.initializer))
@@ -329,4 +332,8 @@ final class N42Board: Board {
             "machine": machineOptions
         ]
     }
+}
+
+extension HostRuntime.Board {
+    var flash: A6NAND.Chip { self == .k93 ? .iPad2 : .ppn }
 }

@@ -19,6 +19,7 @@ public enum Board: String, Sendable, CaseIterable, Codable {
     case n90 = "n90ap"
     case n94 = "n94ap"
     case n42 = "n42ap"
+    case k93 = "k93ap"
     case j1 = "j1ap"
     case p101 = "p101ap"
 
@@ -185,6 +186,18 @@ public enum Board: String, Sendable, CaseIterable, Codable {
                 abbreviatedName: "iPhone 5",
                 guestTools: true,
                 art: art("shell-iphone5", nil, (762, 1599), (65, 236, 640, 1136), home: 140, inset: 47, ppi: 326)
+            )
+        // Prepared as the iPhone 4s is, on the same chip (qemu-ios s5l8950.c's board_k93).
+        // shortcut: the original iPad's 2D frame, whose bezel is wider than its, until it has art of its own.
+        case .k93:
+            return Facts(
+                soc: .s5l8940,
+                kind: .iPad,
+                productType: "iPad2,1",
+                marketingName: "iPad 2",
+                abbreviatedName: "iPad 2",
+                guestTools: true,
+                art: art("ipad-frame", nil, (852, 1108), (42, 42, 768, 1024), home: 31, inset: 9, ppi: 132)
             )
         // The Retina iPads, prepared as the iPhone 4s and 5 are (qemu-ios s5l8950.c's board_j1 and board_p101).
         // shortcut: the original iPad's 2D frame, whose bezel is wider than theirs, until they have art of their own.
