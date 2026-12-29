@@ -229,6 +229,17 @@ public enum Board: String, Sendable, CaseIterable, Codable {
         self = board
     }
 
+    /// Emulation on an Intel Mac (this app's x86_64 slice, native or under Rosetta) takes several times the
+    /// CPU time of Apple silicon for the same boot. 2026-09-30, iPod 3.1.3 to its Home screen: 28–34 s of
+    /// CPU on an M4 Max, 124 s for the x86_64 slice under Rosetta on it, 122–309 s to the first lit frame on
+    /// a 2018 Intel MacBook Pro. A boot's time limits, preparation's too, scale by it, or an Intel Mac's boot is
+    /// stopped while it's still starting.
+    #if arch(x86_64)
+        public static let hostSlowdown: TimeInterval = 5
+    #else
+        public static let hostSlowdown: TimeInterval = 1
+    #endif
+
     public var soc: SoC { facts.soc }
 
     /// What the device records with: its own microphone, a headset's (the emulator plugs one in), or nothing.
