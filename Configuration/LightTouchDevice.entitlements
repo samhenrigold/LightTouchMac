@@ -5,11 +5,14 @@
      (tcg/region.c; split-wx is off), the only executable memory it makes. Library validation stays on: the helper
      loads only Contents/Frameworks/libqemu-arm.dylib and the bundle's other dylibs, all signed with the app's team.
      device.audio-input: the guest's microphone is the Mac's (libqemu-arm's coreaudio.m opens it while the guest records).
+     device.camera: and its camera (ios-camera.m, while the guest uses one).
      Debug builds use LightTouchDevice-Debug.entitlements. -->
 <dict>
     <key>com.apple.security.cs.allow-jit</key>
     <true/>
     <key>com.apple.security.device.audio-input</key>
+    <true/>
+    <key>com.apple.security.device.camera</key>
     <true/>
 </dict>
 </plist>

@@ -12,6 +12,8 @@ extension EmulatorController {
     public func toggleLocalNetwork() { options.toggleLocalNetwork() }
     public var microphoneEnabled: Bool { options.microphoneEnabled }
     public func toggleMicrophone() { options.toggleMicrophone() }
+    public var cameraEnabled: Bool { options.cameraEnabled }
+    public func toggleCamera() { options.toggleCamera() }
     public var debugPortEnabled: Bool { options.debugPortEnabled }
     public func toggleDebugPort() { options.toggleDebugPort() }
     public var debugSocket: String? { options.debugSocket }

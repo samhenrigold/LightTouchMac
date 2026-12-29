@@ -30,6 +30,8 @@ public nonisolated struct DeviceSettings: Codable, Equatable {
     public var localNetwork: Bool?
     /// Use Mac’s Microphone, or Connect Headset; nil is on for a device with its own microphone.
     public var microphone: Bool?
+    /// Use Mac’s Camera; nil is on.
+    public var camera: Bool?
     /// Device ▸ Tweaks… (DeviceTweaks); nil is none.
     public var tweaks: TweakSettings?
 

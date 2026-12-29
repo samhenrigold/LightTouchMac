@@ -48,6 +48,26 @@ struct DeviceOptionsTests {
         }
     }
 
+    /// The Mac's camera goes to each boot of a device whose cameras work, until turned off, and to no other.
+    @Test(arguments: [("n42ap", true), ("k48ap", false)])
+    func theCameraIsSentToEachBootThatHasOne(board: String, has: Bool) throws {
+        try withTemporaryDirectory { directory in
+            let link = RecordingLink()
+            let options = DeviceOptions(
+                settings: DeviceSettingsFile(directory: directory),
+                board: board,
+                link: { link }
+            )
+            options.applyCamera()
+            #expect(link.commands == (has ? [.camera(true)] : []))
+            options.toggleCamera()
+            #expect(link.commands.last == .camera(false) && DeviceSettings.load(directory).camera == false)
+            let sent = link.commands.count
+            options.applyCamera()
+            #expect(link.commands.count == sent)
+        }
+    }
+
     @Test func aDebugPortOnlyWhenOnAndBooting() throws {
         try withTemporaryDirectory { directory in
             let options = DeviceOptions(

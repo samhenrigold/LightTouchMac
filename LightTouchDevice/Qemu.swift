@@ -184,6 +184,7 @@ final class Qemu: @unchecked Sendable {
     )
     lazy var netLAN = optionalSym("qemu_ios_ui_net_lan", (@convention(c) (UnsafePointer<CChar>, Bool) -> Void).self)
     lazy var microphone = optionalSym("qemu_ios_ui_microphone", (@convention(c) (Bool) -> Void).self)  // API 2.7
+    lazy var camera = optionalSym("qemu_ios_ui_camera", (@convention(c) (Bool) -> Void).self)  // API 2.9
     lazy var speexDecode = optionalSym(
         "qemu_ios_speex_decode",
         (@convention(c) (Int32, UnsafePointer<UInt8>?, Int32, UnsafeMutablePointer<Int16>, Int32) -> Int32).self

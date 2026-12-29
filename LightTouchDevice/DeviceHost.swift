@@ -376,6 +376,7 @@ final class DeviceHost: @unchecked Sendable {
             webProxy?.localNetwork = allowed
             "".withCString { p in qemu.netLAN?(p, allowed) }  // every user netdev: an iPhone's cell0 with wifi0
         case .microphone(let allowed): qemu.microphone?(allowed)
+        case .camera(let allowed): qemu.camera?(allowed)
         }
     }
 

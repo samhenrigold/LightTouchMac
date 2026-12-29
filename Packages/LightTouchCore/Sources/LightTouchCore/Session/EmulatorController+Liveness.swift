@@ -16,6 +16,7 @@ extension EmulatorController {
             control(.battery(level: 100, charging: 0))
             keyboard.applyHardware()
             options.applyMicrophone()
+            options.applyCamera()
         }
     }
 

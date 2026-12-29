@@ -4,7 +4,8 @@ PRODUCT_BUNDLE_IDENTIFIER = gold.samhenri.LightTouchMac.LightTouchDevice
 MARKETING_VERSION = 1.0
 INFOPLIST_FILE = Configuration/LightTouchDevice-Info.plist
 CREATE_INFOPLIST_SECTION_IN_BINARY = YES
-// As the app's (App.xcconfig): this is the process that opens the microphone.
+// As the app's (App.xcconfig): this is the process that opens the microphone and the camera.
+INFOPLIST_KEY_NSCameraUsageDescription = A device’s camera shows what this Mac’s sees.
 INFOPLIST_KEY_NSMicrophoneUsageDescription = A device hears this Mac’s microphone while it records.
 SKIP_INSTALL = YES
 ENABLE_DEBUG_DYLIB = NO

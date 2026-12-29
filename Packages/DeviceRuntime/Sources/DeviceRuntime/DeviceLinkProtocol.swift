@@ -69,6 +69,9 @@ nonisolated public enum LinkCommand: Codable, Sendable, Equatable {
     /// qemu_ios_ui_microphone (API 2.7): whether the guest may record from the Mac's default input, which is open only
     /// while it records; off until the first one. On an iPod whose microphone is a headset's, plugs one in or out.
     case microphone(Bool)
+    /// qemu_ios_ui_camera (API 2.9): whether the guest's cameras show the Mac's, which is open only while the guest uses
+    /// one; off, and showing a test pattern, until the first one.
+    case camera(Bool)
     /// Whether the app shows this device's screen (its window on screen: not occluded, minimized or hidden).
     /// Hidden, or with the guest's display asleep, the helper publishes frames at a few Hz and lets the Mac
     /// idle-sleep; shown again, the next frame goes at once. Until the first one, shown.
