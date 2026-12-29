@@ -678,6 +678,12 @@ public enum KBoot {
         if !board.isPPN { try graftNOR(&dt) }
         // Host nubs (EHCI, OHCI0) up at arbitrator start, next to device mode (qemu-ios docs/ipad1/usb-keyboard.md).
         if dt.contains("arm-io/usb-complex") { try dt.add("arm-io/usb-complex", "hsic-enabled") }
+        // With them up, 4.2 to 4.3.5's EHCI makes no root hub without this, so no keyboard; only the iPod touch 4's tree
+        // lacks it.
+        let ehci = "arm-io/usb-complex/usb-ehci"
+        if board == .n81, dt.contains(ehci), dt.value(ehci, "hsic-devices-info") == nil {
+            try dt.add(ehci, "hsic-devices-info")
+        }
         let dtLen = dt.data.count
         var top = page(end)
         let rdVA = top
