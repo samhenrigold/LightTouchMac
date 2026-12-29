@@ -241,7 +241,7 @@ public enum N45NAND {
             throw FirmwareError(.unsupported, "a \(size)-byte volume is larger than the NAND's mapped logical blocks")
         }
         let hfs = allocatedOnly ? try HFSPlusVolume(volume) : nil
-        let used = try hfs?.allocation()
+        let uses = try hfs?.usesBlock()
         let blockPages = (hfs?.blockSize ?? page) / page
         let store = try PageNANDImage.Store(create: out, .s5l8900(banks: banks))
         let meta = metadataPages(fsPages: fsPages, filID: filID, banks: banks, bbtMap: bbtMap)
@@ -259,7 +259,7 @@ public enum N45NAND {
             for i in 0..<pagesPerSuperblock - skip {
                 let lpn = first + skip + i
                 let block = (lpn - firstLBA) / blockPages
-                if let used, block / 8 >= used.count || used[block / 8] & 0x80 >> UInt8(block % 8) == 0 { continue }
+                if let uses, !uses(block) { continue }
                 try store.write(
                     location(lpn: lpn, banks: banks),
                     Array(bytes[i * page..<(i + 1) * page]) + dataSpare(lpn)
