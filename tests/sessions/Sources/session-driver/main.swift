@@ -454,7 +454,7 @@ extension String {
     func home() async { await gesture(HostInputAutomation.press(0), "home") }
     /// iOS 10's lock screen opens with Home, where a slide shows the widgets; the earlier ones slide.
     private(set) lazy var homeOpensLock = isAtLeast("10.0")
-    private func isAtLeast(_ version: String) -> Bool {
+    func isAtLeast(_ version: String) -> Bool {
         (((try? DeviceLock.read(base: base)) ?? nil)?.productVersion ?? "")
             .compare(version, options: .numeric) != .orderedAscending
     }

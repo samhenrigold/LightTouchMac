@@ -381,24 +381,22 @@ func single(_ args: SingleCheck) -> Never {
             cydia.bool("onHome"),
             "\(d): Cydia on the Home screen" + (cydia.string("homeError").map { ": \($0)" } ?? "")
         )
-        if base.major >= 4 {  // where the jailbreak is offered (FirmwareJobs.jailbreakWorks)
-            let safari = cydia.string("safari") ?? ""
-            r.check(safari == "com.apple.mobilesafari", "\(d): Safari opens on a jailbroken device (\(safari))")
-        }
+        let safari = cydia.string("safari") ?? ""
+        r.check(safari == "com.apple.mobilesafari", "\(d): Safari opens on a jailbroken device (\(safari))")
         let fronts = (1...3).map { cydia.string("frontmost\($0)") ?? "" }
         r.check(
             fronts.allSatisfy { $0 == "com.saurik.Cydia" },
             "\(d): Cydia launched and stayed frontmost (\(fronts.joined(separator: ", ")))"
                 + (cydia.string("launchError").map { ": \($0)" } ?? "")
         )
-        // Online through the web proxy (on, its CA trusted): the front page and what it loads came through it
-        // (over http on 3.x, where Cydia HTTPatch points Cydia there).
+        // Online through the web proxy: the front page and what it loads came through it, with its CA trusted, or over
+        // http on 2.x and 3.x (FirmwareKit's Cydia there, and Cydia HTTPatch; ittrust itself runs only from 3.1).
         let native = (try? String(contentsOf: work.appendingPathComponent("\(d)/native.log"), encoding: .utf8)) ?? ""
         let front = native.split(separator: "\n").filter {
             $0.contains("web-proxy: GET http") && $0.contains("://cydia.saurik.com")
         }
         r.check(
-            cydia.bool("trusted") && front.contains { $0.contains("/home/") } && front.count > 1,
+            (base.major < 4 || cydia.bool("trusted")) && front.contains { $0.contains("/home/") } && front.count > 1,
             "\(d): Cydia's front page and \(max(front.count - 1, 0)) of its resources through the web proxy"
                 + (cydia.string("trustError").map { ": \($0)" } ?? "")
         )
@@ -416,6 +414,14 @@ func single(_ args: SingleCheck) -> Never {
                 + (args.network ? "" : " (local)")
                 + " (\((cydia["taps"] as? [String] ?? []).joined(separator: ", "))) and it runs: 6*7 = \(cydia.string("ran") ?? "")"
         )
+        if args.reboot {
+            let kept = events.one("jailbreakKept", ["device": d])
+            r.check(
+                (args.network || kept.string("ran") == CydiaFixture.output) && kept.bool("com.apple.mobilesafari")
+                    && kept.bool("com.saurik.Cydia") && kept.bool("onHome"),
+                "\(d): after a restart the installed package runs (\(kept.string("ran") ?? "no")), Safari and Cydia open, and Cydia is on the Home screen (\(kept.bool("onHome")))"
+            )
+        }
         if (3...6).contains(base.major) {  // Substrate where FirmwareKit's jailbreak installs it
             let ms = events.one("substrate", ["device": d])
             let loaded = ms["loaded"] as? [String] ?? []
@@ -432,6 +438,11 @@ func single(_ args: SingleCheck) -> Never {
                 "\(d): Substrate loads into SpringBoard with its extension (\(loaded.joined(separator: ", "))), no "
                     + "Safe Mode, SpringBoard back and unlocked"
                     + ((ms.string("error") ?? errors.first).map { ": \($0)" } ?? "")
+            )
+            let front = ms.string("safari") ?? ""
+            r.check(
+                ms.bool("safariInjected") && front == "com.apple.mobilesafari",
+                "\(d): Safari opens with Substrate in it (\(front)\(ms.bool("safariInjected") ? "" : ", not injected"))"
             )
             if base.major == 3 {
                 let cydia = ms["cydiaLoaded"] as? [String] ?? []
@@ -580,7 +591,7 @@ func single(_ args: SingleCheck) -> Never {
         (1...3).contains {
             FileManager.default.contents(
                 atPath: copies.appendingPathComponent("crash-\($0)/\((path as NSString).lastPathComponent)").path
-            ).map(GuestFaults.isIdleJetsam) == true
+            ).map { GuestFaults.isIdleJetsam($0) || GuestFaults.isWatchdogWarning($0) } == true
         }
     }
     let crashed = Set(

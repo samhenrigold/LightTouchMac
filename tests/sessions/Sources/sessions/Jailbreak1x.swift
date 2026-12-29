@@ -17,7 +17,11 @@ func jailbreak1x(_ r: Report, _ events: Events, _ d: String) {
 /// `--managed --jailbreak` on a base prepared stock: the device jailbroken while stopped, as Device ▸ Jailbreak… does
 /// (firmwarekit edit --action jailbreak, the bundled guest tools), before its first boot.
 func jailbreakStopped(_ managed: DeviceInstance, base: Base, tools: Tools, work: URL) {
-    guard (try? DeviceLock.read(base: base.url))??.jailbroken != true else { return }
+    let lock = try? DeviceLock.read(base: base.url)
+    guard lock?.jailbroken != true else { return }
+    // the IPSW the base was made from, which an iPhone 4s's, iPhone 5's, iPad 3's and iPad 4's jailbreak prepares System
+    // from again
+    let ipsw = lock?.inputs?["ipsw"]?["path"]?.string.map { ["--ipsw", $0] } ?? []
     let log = work.appendingPathComponent("jailbreak-edit.log")
     let status = run(
         tools.firmwarekit.path,
@@ -25,7 +29,7 @@ func jailbreakStopped(_ managed: DeviceInstance, base: Base, tools: Tools, work:
             "edit", "--device", managed.paths(state: work, logs: work).directory.path, "--action", "jailbreak",
             "--record-policy", "managed", "--cache", work.appendingPathComponent("cache/Decrypted").path,
             "--guest-tools", tools.guest.appendingPathComponent("guest-tools").path
-        ],
+        ] + ipsw,
         log: log,
         environment: ProcessInfo.processInfo.environment.merging(["LTM_STATE_DIR": work.path]) { $1 }
     )
