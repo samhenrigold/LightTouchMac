@@ -3,6 +3,13 @@ description: A change to Light Touch on the Mac for a device it already runs
 labels: [enhancement]
 body:
   - type: checkboxes
+    id: conduct
+    attributes:
+      label: Before you start
+      options:
+        - label: I've read the [code of conduct](https://github.com/samhenrigold/LightTouchMac/blob/main/CODE_OF_CONDUCT.md).
+          required: true
+  - type: checkboxes
     id: scope
     attributes:
       label: Scope
