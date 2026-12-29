@@ -134,29 +134,11 @@ extension EmulatorController {
         return config
     }
 
+    /// The UDID the guest reports over USB (Board.guestUDID), or the record's for a base without one.
+    public var guestUDID: String? { profile.guestUDID(base: instance.paths.base) ?? instance.identity?.udid }
+
     /// Storage preparation and argv assembly are shared with headless callers.
     /// DeviceProcess already holds the storage lease when this hello callback runs.
-    /// The UDID the guest reports: for iPhone 5 (n42ap), the ECID-based UDID (including bases prepared before it was
-    /// recorded); for older kboot iPhones prepared before their identity carried an IMEI (n90/n88 recipe 1), the one
-    /// their seed-derived IMEI makes; otherwise the record's.
-    public var guestUDID: String? {
-        if profile.isPPN,
-            let data = try? Data(contentsOf: instance.paths.base.appendingPathComponent("identity.json")),
-            let identity = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let udid = IPhoneIdentity.ecidUDID(from: identity)
-        {
-            return udid
-        }
-        if profile.kbootPhone,
-            let data = try? Data(contentsOf: instance.paths.base.appendingPathComponent("identity.json")),
-            let identity = try? JSONSerialization.jsonObject(with: data) as? [String: Any], identity["imei"] == nil,
-            let upgraded = IPhoneIdentity.upgraded(identity)
-        {
-            return upgraded.udid
-        }
-        return instance.identity?.udid
-    }
-
     private func preparedBootConfiguration(hardware: DeviceInfo?) -> BootConfig? {
         let prepared: PreparedDeviceBoot
         let machine: DeviceInfo
