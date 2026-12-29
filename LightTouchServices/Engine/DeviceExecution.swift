@@ -187,7 +187,7 @@ nonisolated final class SyncBox: @unchecked Sendable {
         defer { cond.unlock() }
         while terminal == nil {
             let wake = min(lastActivity.addingTimeInterval(idle), hardDeadline)
-            if wake <= Date() { return nil }
+            if wake < Date() { return nil }  // not <=: missing from an early macOS 27.2
             cond.wait(until: wake)
         }
         return terminal

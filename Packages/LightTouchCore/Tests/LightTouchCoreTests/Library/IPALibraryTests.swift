@@ -43,6 +43,32 @@ extension SharedState {
             }
         }
 
+        /// An app on another volume, where clonefile(2) fails, is copied.
+        @Test func anAppOnAnotherVolumeIsCopied() throws {
+            let fm = FileManager.default
+            let work = fm.temporaryDirectory.appendingPathComponent("ipa-volume-\(UUID().uuidString)")
+            let mount = work.appendingPathComponent("mount")
+            try fm.createDirectory(at: mount, withIntermediateDirectories: true)
+            defer { try? fm.removeItem(at: work) }
+            func hdiutil(_ arguments: String...) throws {
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+                process.arguments = arguments + ["-quiet"]
+                try process.run()
+                process.waitUntilExit()
+                try #require(process.terminationStatus == 0)
+            }
+            let image = work.appendingPathComponent("volume.dmg").path
+            try hdiutil("create", "-size", "8m", "-fs", "HFS+", image)
+            try hdiutil("attach", "-nobrowse", "-mountpoint", mount.path, image)
+            defer { try? hdiutil("detach", "-force", mount.path) }
+            let source = mount.appendingPathComponent("App.ipa")
+            let copy = work.appendingPathComponent("library/App.ipa")
+            try Data("app".utf8).write(to: source)
+            try IPALibrary.clone(source, to: copy)
+            #expect(bytes(copy) == Data("app".utf8))
+        }
+
         @Test func blobsCopiesUninstallReuseAndSweep() async throws {
             let a = FakeDevice("a")
             let b = FakeDevice("b")
