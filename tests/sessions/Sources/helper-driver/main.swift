@@ -120,16 +120,17 @@ func preparedBoot(_ p: Scenario.Prepared, hardware: DeviceInfo?) throws -> BootC
     if let restore = p.restore {
         config.files?.readOnly.append(URL(fileURLWithPath: restore).deletingLastPathComponent().path)
     }
-    let sounds = scenario.steps.filter { $0.hasPrefix("mic ") }.map { String($0.dropFirst(4)) }
-    if !sounds.isEmpty {
+    let inputs = scenario.steps.filter { $0.hasPrefix("mic ") || $0.hasPrefix("camera ") }
+        .map { String($0.drop { $0 != " " }.dropFirst()) }
+    if !inputs.isEmpty {
         config.argv += ["-qmp", "tcp:127.0.0.1:\(qmpPort),server=on,wait=off"]
-        config.files?.readOnly += sounds
+        config.files?.readOnly += inputs
     }
     if let socket = p.debugPort { config.argv += DebugPort.arguments(socket: socket) }
     return config
 }
 
-/// QEMU's monitor, for the `mic` step alone: a loopback port that was free, as a sandboxed helper binds no path.
+/// QEMU's monitor, for the `mic` and `camera` steps alone: a loopback port that was free, as a sandboxed helper binds no path.
 let qmpPort: UInt16 = {
     let fd = socket(AF_INET, SOCK_STREAM, 0)
     defer { close(fd) }
@@ -150,8 +151,9 @@ func loopback(_ port: UInt16) -> sockaddr_in {
     address.sin_addr.s_addr = inet_addr("127.0.0.1")
     return address
 }
-/// The guest's microphone hears `path` (a 16-bit PCM WAV) once, from now: the machine's mic-file. QEMU's answer.
-func setMicrophone(_ path: String) -> String {
+/// Sets a property of the machine: "mic-file" (the guest's microphone hears a 16-bit PCM WAV once, from now) or
+/// "camera-file" (its cameras see a picture). QEMU's answer.
+func setMachine(_ property: String, _ path: String) -> String {
     let fd = socket(AF_INET, SOCK_STREAM, 0)
     let monitor = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
     var address = loopback(qmpPort)
@@ -161,14 +163,14 @@ func setMicrophone(_ path: String) -> String {
         }
     }
     guard connected else { return "no monitor" }
-    let file: [String: Any] = ["path": "/machine", "property": "mic-file", "value": path]
+    let file: [String: Any] = ["path": "/machine", "property": property, "value": path]
     var answer = ""
     for command: [String: Any] in [
-        ["execute": "qmp_capabilities"], ["execute": "qom-set", "arguments": file, "id": "mic"]
+        ["execute": "qmp_capabilities"], ["execute": "qom-set", "arguments": file, "id": "set"]
     ] {
         try? monitor.write(contentsOf: JSONSerialization.data(withJSONObject: command) + Data("\n".utf8))
     }
-    while !answer.contains("\"mic\""), case let part = monitor.availableData, !part.isEmpty {
+    while !answer.contains("\"set\""), case let part = monitor.availableData, !part.isEmpty {
         answer += String(decoding: part, as: UTF8.self)
     }
     return answer.split(separator: "\n").last.map(String.init) ?? ""
@@ -614,8 +616,11 @@ Thread.detachNewThread {
                 ]
             )
         case "mic":  // mic WAV: the guest's microphone hears it, once, from now
-            let answer = setMicrophone(String(step.dropFirst(4)))
+            let answer = setMachine("mic-file", String(step.dropFirst(4)))
             emit("mic", ["ok": answer.contains("\"return\""), "answer": answer])
+        case "camera":  // camera PICTURE: the guest's cameras see it from now
+            let answer = setMachine("camera-file", String(step.dropFirst(7)))
+            emit("camera", ["ok": answer.contains("\"return\""), "answer": answer])
         case "button":  // button N [S]: pressed for S (0.15) seconds
             link.send(.button(Int(v[0]), down: true))
             usleep(UInt32((v.count > 1 ? v[1] : 0.15) * 1e6))

@@ -82,7 +82,8 @@ struct Sessions: ParsableCommand {
             """,
         subcommands: [
             SingleCheck.self, PairCheck.self, ProxyTrustCheck.self, LocalNetworkCheck.self, HelperCheck.self,
-            HelperBootCheck.self, PhoneCheck.self, RotationCheck.self, KeyboardCheck.self, FlickCheck.self,
+            HelperBootCheck.self, PhoneCheck.self, RotationCheck.self, KeyboardCheck.self, CameraCheck.self,
+            FlickCheck.self,
             ScrollTopCheck.self, MatrixCheck.self, AffectedCheck.self, ListingsCheck.self, ResumeCheck.self,
             TweaksCheck.self, RespringCheck.self, ClipboardCheck.self, ToldCheck.self, SiriCheck.self, BasesCheck.self,
             ReprepareCheck.self, PerfCheck.self
@@ -330,6 +331,20 @@ struct RotationCheck: ParsableCommand {
     @OptionGroup var inputs: Inputs
 
     func run() { rotationCheck(self) }
+}
+
+struct CameraCheck: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "camera",
+        abstract:
+            "Photos taken in the guest's Camera app, back and front, show the picture put in the Mac's camera's place."
+    )
+    @Argument var base: String
+    @Option(help: "The overlay of a boot that walked Setup (5.x-7.x without --skip-setup), cloned.", transform: path)
+    var overlay: URL?
+    @OptionGroup var inputs: Inputs
+
+    func run() { cameraCheck(self) }
 }
 
 struct KeyboardCheck: ParsableCommand {
