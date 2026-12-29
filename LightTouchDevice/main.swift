@@ -397,7 +397,9 @@ func homeIsUp(_ report: String) -> Bool {
     let host = DeviceHost(qemu: qemu, status: StatusBlock.create())
     guard takeLease(launch.lease) else { exit(75) }
     installBootStorageAuthority(host)
-    let start = Date()
+    // Time asleep doesn't count: a lid closed on a boot isn't a boot that hangs.
+    let start = SuspendingClock.now
+    @Sendable func seconds() -> Double { (SuspendingClock.now - start) / .seconds(1) }
     /// Whether the serial log showed the stop marker, and whether we asked QEMU to stop: set on the watch thread and
     /// the main queue, read wherever QEMU's exit lands.
     struct Flags { var marker = false, stopping = false, home = false }
@@ -408,7 +410,7 @@ func homeIsUp(_ report: String) -> Bool {
         emit([
             "event": "oneshot", "exited": exited, "exitCode": code, "marker": marker,
             "home": flags.withLock { $0.home },
-            "seconds": Date().timeIntervalSince(start)
+            "seconds": seconds()
         ])
         exit(marker ? 0 : exited ? code : 124)
     }
@@ -432,27 +434,26 @@ func homeIsUp(_ report: String) -> Bool {
         qemu.quit()
     }
     Thread.detachNewThread {
-        var poweringDown: Date?
+        var poweringDown: Double?  // in seconds()
         var reportSerial: UInt64 = 0
         while !host.hasExited {
             usleep(500_000)
             if let marker = config.powerdownMarker, poweringDown == nil,
                 let text = try? String(contentsOfFile: config.serialLog, encoding: .isoLatin1), text.contains(marker)
             {
-                poweringDown = Date().addingTimeInterval(config.powerdownDelay ?? 0)
+                poweringDown = seconds() + (config.powerdownDelay ?? 0)
             }
             // The app's link reads the report on the frame pump, which a one-shot doesn't run.
             if config.powerdownAtHome == true, poweringDown == nil, let text = qemu.agentReport?(&reportSerial) {
                 if homeIsUp(String(cString: text)) {
-                    helperLog("one-shot: the Home screen is up after \(Int(Date().timeIntervalSince(start))) s")
+                    helperLog("one-shot: the Home screen is up after \(Int(seconds())) s")
                     flags.withLock { $0.home = true }
-                    poweringDown = Date().addingTimeInterval(config.powerdownDelay ?? 0)
+                    poweringDown = seconds() + (config.powerdownDelay ?? 0)
                 }
                 free(text)
             }
-            // > and not >=: Foundation has its own >= and <= for Date from 27.2, and an early 27.2 lacks them (a crash).
-            if let at = poweringDown, Date() > at {
-                poweringDown = .distantFuture  // asked once; the guest's halt ends the boot
+            if let at = poweringDown, seconds() >= at {
+                poweringDown = .infinity  // asked once; the guest's halt ends the boot
                 DispatchQueue.main.async { qemu.powerdown() }
             }
             if config.stopMarker != nil || config.stopPattern != nil,
@@ -465,7 +466,7 @@ func homeIsUp(_ report: String) -> Bool {
                     flags.withLock { $0.marker = true }
                 }
             }
-            if flags.withLock({ $0.marker }) || Date().timeIntervalSince(start) > config.timeout {
+            if flags.withLock({ $0.marker }) || seconds() > config.timeout {
                 flags.withLock { $0.stopping = true }
                 qemu.quit()
                 let deadline = Date().addingTimeInterval(5)
