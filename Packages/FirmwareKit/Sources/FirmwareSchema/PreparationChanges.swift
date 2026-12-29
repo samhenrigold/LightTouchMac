@@ -345,6 +345,14 @@ nonisolated public enum PreparationChanges {
             versions: ["7"],
             option: "jailbreak",
             what: "its system volume is mounted read-only, so Cydia can't install a package"
+        ),
+        Change(
+            serial: 24,
+            commit: "4507b4b4",
+            landed: "2026-12-29T19:28:40Z",
+            boards: ["p101ap", "n42ap"],
+            builds: ["12B435", "12B440", "12B466", "12D508"],
+            what: "its activation answer reads as no (the true object's address ends in 00), so it stays in Setup"
         )
     ]
 }
