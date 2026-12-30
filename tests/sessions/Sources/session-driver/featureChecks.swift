@@ -259,8 +259,12 @@ extension FeatureRun {
         let count = page.reports.count
         page.run("i.blur()")
         let blurred = await page.wait(2.5, after: count) { $0["k"] == "blur" } != nil
-        // 1.0's keeps the focus an earlier tap gave it.
-        if !blurred, page.reports.last(where: { ["focus", "blur"].contains($0["k"]) })?["k"] == "focus" { return }
+        // 1.0's keeps the focus an earlier tap gave it; a later one's blur may only be slow to come.
+        if !blurred, !isAtLeast("2.0"),
+            page.reports.last(where: { ["focus", "blur"].contains($0["k"]) })?["k"] == "focus"
+        {
+            return
+        }
         await settle(4)
         // Safari's bars come and go: where the page's top stands now, by a tap on it.
         // 1.x tells a page of no tap.

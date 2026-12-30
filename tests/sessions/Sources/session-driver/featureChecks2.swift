@@ -526,6 +526,7 @@ extension FeatureRun {
             try? await joinWiFi()
             // The first hold after a boot may only open it.
             for attempt in 0..<3 {
+                await unlock()  // asleep by now, it would only wake
                 let before = try look()
                 emulator.openSiri()
                 // On an iPad to 6.x it is a small panel at the foot of the screen.
