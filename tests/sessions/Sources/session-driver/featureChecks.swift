@@ -402,7 +402,7 @@ extension FeatureRun {
     }
 
     func keyboard() async {
-        let words = "light touch 4.2"
+        let words = "light touch 4.2, A_b [7:5]? c'd/#1%"
         await feature("keyboard") { [self] in
             try await openPage()
             try await focusField()
@@ -410,14 +410,14 @@ extension FeatureRun {
             func held(_ seconds: Double) async -> Bool {
                 await page.wait(seconds, after: 0, { $0["v"] == words }) != nil
             }
-            if await !held(8) {
+            if await !held(20) {
                 let fast = page.last["v"] ?? ""
                 page.run("i.value=''")
                 try? await Task.sleep(for: .seconds(2))
                 await type(words, slowly: 5)
                 throw Verdict.broken(
                     "typed “\(words)” at 7 keys a second, the field holds “\(fast)”; at 1.3 a second, "
-                        + (await held(8) ? "all of it" : "“\(page.last["v"] ?? "")”"))
+                        + (await held(20) ? "all of it" : "“\(page.last["v"] ?? "")”"))
             }
             return "the page's field holds “\(words)”"
         }
