@@ -15,12 +15,6 @@ struct FeaturesCheck: ParsableCommand {
             """
     )
     @Argument var base: String
-    @Option(
-        help:
-            "it_pbtool, it_heading and httpget for the guest, in armv6/ and armv7/ (default: the qemu-ios checkout's builds).",
-        transform: path
-    )
-    var probes: URL?
     @Option(help: "The device's IPSW, which jailbreaking an A5 or A6 needs.", transform: path) var ipsw: URL?
     @Option(help: "Only these features of the first boot's, comma-separated, by their names.") var only: String?
     @Option(transform: path) var ipa: URL?
@@ -63,14 +57,17 @@ func features(_ args: FeaturesCheck) -> Never {
     let upgrade = files.appendingPathComponent("upgrade.ipa")
     guard newerVersion(of: ipa, at: upgrade) else { die("can't make a newer version of \(ipa.path)", code: 3) }
 
-    let probes =
-        args.probes?.appendingPathComponent(base.armv7 ? "armv7" : "armv6")
-        ?? checkout("qemu-ios").appendingPathComponent(base.armv7 ? "build/ipad1-guest" : "contrib/it-pasteboard")
+    let qemu = checkout("qemu-ios")
     let app = driverApp(tools, args.inputs, work: work)
     var config = driverConfig(tools, work: work)
     var features: [String: Any] = [
         "entry": base.entryID, "ipa": ipa.path, "upgradeIPA": upgrade.path, "song": song.path, "tone": tone.path,
-        "question": question.path, "probes": probes.path,
+        "question": question.path,
+        "pbtool": qemu.appendingPathComponent(
+            base.armv7 ? "build/ipad1-guest/it_pbtool" : "contrib/it-pasteboard/it_pbtool"
+        ).path,
+        "heading": qemu.appendingPathComponent("contrib/it-heading/it_heading").path,
+        "httpget": httpget(args.inputs, major: base.major).path,
         // beside the shared tools, downloaded once
         "cache": Tools.sharedTools.appendingPathComponent("cache").path
     ]

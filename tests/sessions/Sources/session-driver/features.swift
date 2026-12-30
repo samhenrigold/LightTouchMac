@@ -24,8 +24,11 @@ struct FeaturesConfig: Decodable {
     /// What the guest's microphone hears: a 1 kHz tone, and "What time is it?".
     var tone: String
     var question: String
-    /// it_pbtool, it_heading and httpget built for the guest's architecture.
-    var probes: String?
+    /// The guest's HTTP client (contrib/it-proxy), which says when Wi-Fi has joined.
+    var httpget: String
+    /// The guest's pasteboard and CoreLocation's heading, read by a tool of ours.
+    var pbtool: String
+    var heading: String
     /// The device's IPSW, which jailbreaking an A5 or A6 needs.
     var ipsw: String?
     /// Where firmwarekit keeps what a jailbreak downloads: never the app's own caches.
@@ -241,16 +244,15 @@ enum Verdict: Error {
         guard let data = await guestFile("\(GuestServices.preferences)/\(domain).plist") else { return [:] }
         return (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] ?? [:]
     }
-    func spawn(probe: String, _ arguments: [String]) async throws -> String {
-        guard let agent else { throw Verdict.unjudged("no guest agent to run \(probe)") }
-        let local = c.probes.map { URL(fileURLWithPath: $0).appendingPathComponent(probe) }
-        guard let local, let bytes = try? Data(contentsOf: local) else {
-            throw Verdict.unjudged("no \(probe) (--probes)")
+    func spawn(probe: String, _ arguments: [String] = []) async throws -> String {
+        let local = URL(fileURLWithPath: probe)
+        guard let agent, let bytes = try? Data(contentsOf: local) else {
+            throw Verdict.unjudged(agent == nil ? "no guest agent" : "no \(probe): build it (its build.sh)")
         }
         // locationd lets in without a prompt what is under /usr/, which from 7.0 is read only.
-        var remote = "/usr/local/bin/ltm-\(probe)"
+        var remote = "/usr/local/bin/ltm-\(local.lastPathComponent)"
         do { try await agent.put(remote, mode: 0o755, bytes) } catch {
-            remote = "/tmp/ltm-\(probe)"
+            remote = "/tmp/ltm-\(local.lastPathComponent)"
             try await agent.put(remote, mode: 0o755, bytes)
         }
         return String(decoding: try await agent.spawn([remote] + arguments), as: UTF8.self)

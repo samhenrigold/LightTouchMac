@@ -124,6 +124,19 @@ extension FeatureRun {
     /// The test page in Safari, typed into its address field.
     func openPage() async throws {
         if let pageFailure { throw Verdict.unjudged("the test page never opened: \(pageFailure)") }
+        // A phone goes over 3G until Wi-Fi joins, and an iPod asks for a network.
+        if let agent, page.reports.isEmpty, let client = try? Data(contentsOf: URL(fileURLWithPath: c.httpget)) {
+            let joined = await until(60) {
+                guard let tool = try? await agent.httpget(client),
+                    let said = try? await agent.spawn([tool, "http://\(GuestPage.address)/"])
+                else { return false }
+                return String(decoding: said, as: UTF8.self).contains("HTTP 200")
+            }
+            guard joined else {
+                pageFailure = "Wi-Fi never joined"
+                throw Verdict.broken("no Wi-Fi after a minute: the guest can't fetch from wifi0")
+            }
+        }
         try await open(Self.safariApp, icon: "Safari")
         let count = page.reports.count
         if await page.wait(4, after: count, { _ in true }) != nil {
@@ -204,6 +217,8 @@ extension FeatureRun {
     func focusField() async throws {
         let (_, height) = try screenPoints()
         let count = page.reports.count
+        page.run("i.blur()")
+        _ = await page.wait(2.5, after: count) { $0["k"] == "blur" }
         var focused = false
         for _ in 0..<2 where !focused {
             await tap(0.4, (pageTop + 28) / height)
@@ -368,8 +383,8 @@ extension FeatureRun {
             emulator.toggleHardwareKeyboard()
             defer { if !emulator.hardwareKeyboardConnected { emulator.toggleHardwareKeyboard() } }
             try? await Task.sleep(for: .seconds(2))
-            await tap(0.5, 0.7)
-            _ = await until(3) { self.page.last["k"] == "blur" }
+            page.run("i.blur()")
+            try? await Task.sleep(for: .seconds(2))
             await settle()
             let before = try look()
             try await focusField()
@@ -430,9 +445,9 @@ extension FeatureRun {
             let text = "Copied on the device: ü 🍎 \(Int.random(in: 1000...9999))"
             // The agent's clipboard starts 40 s after it does, and tells of no copy made before.
             for _ in 0..<6 where !copies.contains(text) {
-                _ = try await spawn(probe: "it_pbtool", ["set", "…"])
+                _ = try await spawn(probe: c.pbtool, ["set", "…"])
                 try? await Task.sleep(for: .seconds(1))
-                _ = try await spawn(probe: "it_pbtool", ["set", text])
+                _ = try await spawn(probe: c.pbtool, ["set", text])
                 _ = await until(10) { self.copies.contains(text) }
             }
             guard copies.contains(text) else { throw Verdict.broken("a copy on the device never reached the app") }
@@ -448,7 +463,7 @@ extension FeatureRun {
             var held = ""
             for _ in 0..<15 where held != text {
                 try? await Task.sleep(for: .seconds(1))
-                held = try await spawn(probe: "it_pbtool", ["get"])
+                held = try await spawn(probe: c.pbtool, ["get"])
             }
             guard held == text else { throw Verdict.broken("the device's pasteboard holds “\(held.prefix(80))”") }
             return "the device's pasteboard holds the Mac's text"
@@ -533,7 +548,7 @@ extension FeatureRun {
                     "the heading was taken; locationd lets the probe in only from /usr/, read only here")
             }
             let said: String
-            do { said = try await spawn(probe: "it_heading", []) } catch let error as GuestAgentError {
+            do { said = try await spawn(probe: c.heading) } catch let error as GuestAgentError {
                 throw Verdict.unjudged("the heading was taken; the probe doesn't run here (\(error.status))")
             }
             guard let match = said.matches(of: #/magnetic ([-0-9.]+)/#).last, let heading = Double(match.1) else {
