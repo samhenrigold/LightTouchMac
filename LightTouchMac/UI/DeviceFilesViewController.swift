@@ -323,7 +323,16 @@ final class DeviceFilesViewController: NSViewController, NSBrowserDelegate, NSMe
         tasks.append(
             Task { [weak self] in
                 do {
-                    let entries = try await services.files(in: path)
+                    // A device just erased has so much to do that its first answer can take over a minute.
+                    var answer: [DeviceFile]?
+                    for attempt in 1...6 where answer == nil {
+                        do {
+                            answer = try await services.files(in: path)
+                        } catch DeviceError.timedOut where attempt < 6 {
+                            continue
+                        }
+                    }
+                    let entries = answer ?? []
                     guard let self, generation == revision, !Task.isCancelled else { return }
                     directories[path] =
                         showHidden
