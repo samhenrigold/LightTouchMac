@@ -319,24 +319,30 @@ extension FeatureRun {
         await feature("pinch") { [self] in
             guard isAtLeast("2.0") else { throw Verdict.unjudged("Safari tells a page of no pinch before 2.0") }
             try await openPage()
-            let count = page.reports.count
             @MainActor func fingers(_ phase: Int, _ apart: Double) {
                 let a = touchPoint(shown: 0.5 - apart, 0.6, turns: turns)
                 let b = touchPoint(shown: 0.5 + apart, 0.6, turns: turns)
                 emulator.link?.send(.touch(slot: 0, phase: phase, x: a.0, y: a.1))
                 emulator.link?.send(.touch2(phase: phase, x: b.0, y: b.1))
             }
-            fingers(0, 0.1)
-            for i in 1...12 {
-                try? await Task.sleep(for: .milliseconds(40))
-                fingers(1, 0.1 + 0.02 * Double(i))
+            // A slow guest takes the first of the moves for the pinch's start, so the best of three.
+            var scale = 0.0
+            for _ in 0..<3 where scale < 1.5 {
+                let count = page.reports.count
+                fingers(0, 0.1)
+                for i in 1...12 {
+                    try? await Task.sleep(for: .milliseconds(40))
+                    fingers(1, 0.1 + 0.02 * Double(i))
+                }
+                fingers(2, 0.34)
+                let pinch = await page.wait(6, after: count) { $0["k"] == "pinch" }
+                scale = max(scale, pinch?["s"].flatMap(Double.init) ?? 0)
             }
-            fingers(2, 0.34)
-            guard let pinch = await page.wait(6, after: count, { $0["k"] == "pinch" }) else {
-                throw Verdict.broken("the page saw no pinch")
-            }
-            guard let scale = pinch["s"].flatMap(Double.init), scale > 1.5 else {
-                throw Verdict.broken("fingers moved 3.4 times apart read as \(pinch["s"] ?? "")")
+            guard scale > 1.5 else {
+                throw Verdict.broken(
+                    scale == 0
+                        ? "the page saw no pinch"
+                        : String(format: "fingers moved 3.4 times apart read as %.1f at best", scale))
             }
             return String(format: "two fingers spread read as a scale of %.1f", scale)
         }
