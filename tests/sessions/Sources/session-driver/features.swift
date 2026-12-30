@@ -308,7 +308,9 @@ enum Verdict: Error {
         if emulator.isPoweredOff { return }  // stopped on purpose
         if emulator.isPaused { emulator.resume() }
         if emulator.isDead {
-            return await boot("restarted after a failure") { self.host.restart(self.host.session(for: self.entry)!) }
+            // Let go for a jailbreak that failed: the next boot starts it.
+            guard let session = host.session(for: entry) else { return }
+            return await boot("restarted after a failure") { self.host.restart(session) }
         }
         await unlock()
         _ = await goHome()
