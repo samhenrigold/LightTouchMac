@@ -26,7 +26,7 @@ func cameraCheck(_ args: CameraCheck) -> Never {
     }
     let picture = work.appendingPathComponent("corners.png")
     writeCorners(picture)
-    let iPad = ["j1ap", "p101ap"].contains(base.board)
+    let iPad = ["k93ap", "j1ap", "p101ap"].contains(base.board)
     let unlock =
         base.major >= 10
         ? "wake home 120" : iPad ? "wakeshown 0.36 0.935 0.8 0.935 120" : "wakeshown 0.18 0.9 0.92 0.9 120"
@@ -37,8 +37,12 @@ func cameraCheck(_ args: CameraCheck) -> Never {
         : base.major < 7 ? "tapshown 0.88 0.04" : base.major < 10 ? "tapshown 0.93 0.04" : "tapshown 0.88 0.93"
     let shutter = base.major < 5 ? "tapshown 0.5 0.93" : "button 2"
     // A first launch asks about location, twice where it is off, iCloud, Siri and the computer.
-    let alerts = (["OK", "Cancel", "Cancel"] + (base.major < 7 ? ["Later", "Dismiss"] : ["Allow", "Trust"]))
+    let alerts =
+        (["OK", "Cancel", "Cancel"] + (base.major < 7 ? ["Later", "Dismiss"] : ["Allow", "Trust"]))
         .flatMap { ["tapword \($0)", "wait 2"] }
+        + (iPad && base.major == 7 ? ["tapshown 0.588 0.567", "wait 2"] : [])  // an OK too small to read
+    // iOS 4's Camera is Photos under another name.
+    let launch = base.major < 5 ? "tapword Camera" : "agentop launch com.apple.camera"
     let photos = "/var/mobile/Media/DCIM/100APPLE/IMG_000"
     let d = HelperDriver(
         "camera",
@@ -52,7 +56,7 @@ func cameraCheck(_ args: CameraCheck) -> Never {
             inputs: args.inputs,
             cold: ["boot", "lit 0.03 300", "waitagent 240", unlock, "wait 4"],
             steps: [
-                "camera \(picture.path)", "agentop launch com.apple.camera", "wait 10"
+                "camera \(picture.path)", launch, "wait 10"
             ] + alerts + [
                 "shot back", shutter, "wait 20", other, "wait 15", "shot front", shutter, "wait 20", "shot after",
                 "agentget back.jpg \(photos)1.JPG", "agentget front.jpg \(photos)2.JPG",
