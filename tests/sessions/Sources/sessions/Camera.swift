@@ -38,10 +38,12 @@ func cameraCheck(_ args: CameraCheck) -> Never {
         : base.major < 7 ? "tapshown 0.88 0.04" : base.major < 10 ? "tapshown 0.93 0.04" : "tapshown 0.88 0.93"
     let shutter = base.major < 5 ? "tapshown 0.5 0.93" : "button 2"
     // A first launch asks about location, twice where it is off, iCloud, Siri and the computer.
+    let again = ["tapshown 0.588 0.56", "wait 3"]
     let alerts =
         (["OK", "Cancel", "Cancel"] + (base.major < 7 ? ["Later", "Dismiss"] : ["Allow", "Trust"]))
         .flatMap { ["tapword \($0)", "wait 2"] }
-        + (iPad && base.major == 7 ? ["tapshown 0.588 0.567", "wait 2"] : [])  // an OK too small to read
+        // An iPad's are too small to read: Dismiss (iOS 6); OK, then Don't Trust in its place (7).
+        + (!iPad ? [] : base.major == 6 ? ["tapshown 0.5 0.552", "wait 2"] : base.major == 7 ? again + again : [])
     // iOS 4's Camera is Photos under another name: its icon, top right.
     let launch = base.major < 5 ? "tapshown 0.857 0.13" : "agentop launch com.apple.camera"
     let photos = "/var/mobile/Media/DCIM/100APPLE/IMG_000"
