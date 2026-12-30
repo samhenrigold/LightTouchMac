@@ -12,6 +12,7 @@ struct AppInstallPipelineTests {
     final class Services: AppInstallServices, @unchecked Sendable {
         private let lock = NSLock()
         private var log: [String] = []
+        private(set) var sentDevices: [String]?
         let answersFrom: Int?, otherError: Bool
         init(answersFrom: Int?, otherError: Bool = false) {
             self.answersFrom = answersFrom
@@ -28,7 +29,11 @@ struct AppInstallPipelineTests {
             throw DeviceError.timedOut(operation: "free space")
         }
         func stage(_ ipa: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> String {
-            lock.withLock { log.append("stage") }
+            let info = await AppMetadataCache.info(of: ipa)
+            lock.withLock {
+                log.append("stage")
+                sentDevices = info?["UISupportedDevices"] as? [String]
+            }
             return "s"
         }
         func removeStaged(_ path: String) async {}
@@ -61,6 +66,7 @@ struct AppInstallPipelineTests {
                 services: services,
                 agent: NoAgent(),
                 deviceOS: os,
+                productType: "iPhone3,1",
                 soc: .s5l8930,
                 afcReadyTimeout: timeout
             )
@@ -68,6 +74,22 @@ struct AppInstallPipelineTests {
                 try await pipeline.install(ipa) { phrases.add($0) }
                 return (services, phrases, nil)
             } catch { return (services, phrases, error) }
+        }
+    }
+
+    /// Minecraft's copy, thinned for the iPad 2, was refused by every other device.
+    @Test func aCopyThinnedForOtherModelsIsSentWithoutItsList() async throws {
+        for (devices, sent) in [(["iPad2,1"], nil), (["iPad2,1", "iPhone3,1"], ["iPad2,1", "iPhone3,1"])] {
+            try await withTemporaryState { dir in
+                let ipa = dir.appendingPathComponent("x.ipa")
+                try makeIPA(at: ipa, info: ["UISupportedDevices": devices])
+                let services = Services(answersFrom: 1)
+                let pipeline = AppInstallPipeline(
+                    services: services, agent: NoAgent(), deviceOS: "10.3.4", productType: "iPhone3,1", soc: .s5l8930)
+                try await pipeline.install(ipa)
+                #expect(services.calls.contains("install") && services.sentDevices == sent)
+                #expect(await AppMetadataCache.info(of: ipa)?["UISupportedDevices"] as? [String] == devices)
+            }
         }
     }
 

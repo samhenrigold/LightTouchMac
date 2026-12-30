@@ -6,6 +6,7 @@
 // idevicesyslog and idevicecrashreport on PATH.
 
 import Foundation
+import HostRuntime
 import LightTouchCore
 
 @MainActor func appsSurvey(_ d: Device, list: String) async {
@@ -29,8 +30,11 @@ import LightTouchCore
         let start = Date()
         if parts[0] != "-" {
             do {
-                let staged = try await d.services.stage(ipa) { _ in }
-                try await d.services.install(ipa, staged: staged, bundleID: id) { _, _ in }
+                _ = try await AppInstallPipeline(
+                    services: d.services, agent: agent,
+                    deviceOS: (try? DeviceLock.read(base: d.base))?.productVersion ?? "",
+                    productType: d.profile.productType, soc: d.profile.soc
+                ).install(ipa)
                 event["installSeconds"] = Date().timeIntervalSince(start)
             } catch {
                 event["installError"] = "\(error)"
@@ -38,7 +42,18 @@ import LightTouchCore
                 continue
             }
         }
-        do { try await agent.launch(id) } catch { event["launchError"] = "\(error)" }
+        let locked = try? await agent.isLocked()
+        // The installs outlast Auto-Lock.
+        if d.displaySleeping == true || locked == true { await d.slideToUnlock(1, agent: agent) }
+        // SpringBoard may learn of the app a moment after installd is done.
+        for attempt in 1...5 {
+            do {
+                try await agent.launch(id)
+                event["launchError"] = nil
+                break
+            } catch { event["launchError"] = "\(error)" }
+            try? await Task.sleep(for: .seconds(attempt))
+        }
         var tapped: [String] = []
         for (label, wait) in [("10s", 10), ("30s", 20)] {
             try? await Task.sleep(for: .seconds(wait))

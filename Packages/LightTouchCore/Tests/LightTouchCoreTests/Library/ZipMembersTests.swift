@@ -35,6 +35,22 @@ struct ZipMembersTests {
         }
     }
 
+    @Test func aReplacedMemberLeavesAnArchiveUnzipAccepts() async throws {
+        try await withTemporaryState { dir in
+            let url = try zip(in: dir, count: 100_000)
+            try ZipMembers.replace("big", with: Data("new".utf8), in: url)
+            #expect(ZipMembers.data(url, "big") == Data("new".utf8))
+            let unzip = Process()
+            unzip.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+            unzip.arguments = ["-tq", url.path]
+            unzip.standardOutput = FileHandle.nullDevice
+            try unzip.run()
+            unzip.waitUntilExit()
+            #expect(unzip.terminationStatus == 0)
+            #expect(throws: CocoaError.self) { try ZipMembers.replace("absent", with: Data(), in: url) }
+        }
+    }
+
     @Test func aRangeOfAMemberIsItsBytesAndEndsWithTheMember() async throws {
         try await withTemporaryState { dir in
             let url = try zip(in: dir, count: 100_000)

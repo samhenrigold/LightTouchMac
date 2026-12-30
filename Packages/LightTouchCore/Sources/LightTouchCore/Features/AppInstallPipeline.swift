@@ -34,12 +34,14 @@ public struct AppInstallPipeline: Sendable {
         services: any AppInstallServices,
         agent: any InstallPlaceholderAgent,
         deviceOS: String = "3.1.3",
+        productType: String,
         soc: Board.SoC,
         afcReadyTimeout: Duration = .seconds(300)
     ) {
         self.services = services
         self.agent = agent
         self.deviceOS = deviceOS
+        self.productType = productType
         self.soc = soc
         self.afcReadyTimeout = afcReadyTimeout
     }
@@ -47,6 +49,8 @@ public struct AppInstallPipeline: Sendable {
     public let agent: any InstallPlaceholderAgent
     /// The device's iOS version (its catalog entry), which MinimumOSVersion is checked against.
     public var deviceOS = "3.1.3"
+    /// The device's model ("iPhone5,2"), which the app's UISupportedDevices is checked against.
+    public let productType: String
     /// The device's processor, which the app's binary is checked against (AppBinary).
     public let soc: Board.SoC
     /// iOS 7 only: how long the first AFC request may keep timing out before the install gives up. 7.x
@@ -134,7 +138,9 @@ public struct AppInstallPipeline: Sendable {
             // shape (Cube Runner among them) regressed on the default image.
             let repaired = try await Self.execBitRepaired(ipa)
             defer { if let repaired { try? FileManager.default.removeItem(at: repaired) } }
-            let ipa = repaired ?? ipa
+            let adapted = try await Self.adapted(repaired ?? ipa, productType: productType, deviceOS: deviceOS)
+            defer { if let adapted { try? FileManager.default.removeItem(at: adapted) } }
+            let ipa = adapted ?? repaired ?? ipa
             try Task.checkCancellation()
             let bytes = (try? FileManager.default.attributesOfItem(atPath: ipa.path)[.size] as? Int) ?? 0
             let free = try await freeSpaceOnceAFCAnswers(progress)
@@ -214,6 +220,46 @@ public struct AppInstallPipeline: Sendable {
         }
         succeeded = true
         logEvent("install: \(member) archived non-executable — repacked 0755")
+        return out
+    }
+
+    /// A clone with what would stop this app here put right, or nil when nothing would: a list of other models the App
+    /// Store thinned it for, which installd refuses though its binary runs (AppBinary.problem, checked above), and, for
+    /// iOS 10, the page hashes a decrypted copy left wrong (AppBinary.resealed).
+    @concurrent private static func adapted(_ ipa: URL, productType: String, deviceOS: String) async throws -> URL? {
+        let members = ZipMembers.paths(ipa)
+        guard let root = IPAMembers.appRoot(members) else { return nil }
+        var changes: [(member: String, data: Data)] = []
+        if let data = ZipMembers.data(ipa, root + "Info.plist"),
+            var info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+            let devices = info["UISupportedDevices"] as? [String], !devices.contains(productType)
+        {
+            info["UISupportedDevices"] = nil
+            let plist = try PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0)
+            changes.append((root + "Info.plist", plist))
+        }
+        if deviceOS.compare("10", options: .numeric) != .orderedAscending {
+            for member in members
+            where member.hasPrefix(root) && ["", "dylib"].contains((member as NSString).pathExtension) {
+                try Task.checkCancellation()
+                guard let magic = ZipMembers.data(ipa, member, range: 0..<4),
+                    [Data([0xce, 0xfa, 0xed, 0xfe]), Data([0xca, 0xfe, 0xba, 0xbe])].contains(magic),
+                    let binary = ZipMembers.data(ipa, member, limit: 1 << 30), let sealed = AppBinary.resealed(binary)
+                else { continue }
+                changes.append((member, sealed))
+            }
+        }
+        guard !changes.isEmpty else { return nil }
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("ltm-adapted-\(UUID().uuidString).ipa")
+        do {
+            try IPALibrary.clone(ipa, to: out)
+            for change in changes { try ZipMembers.replace(change.member, with: change.data, in: out) }
+        } catch {
+            try? FileManager.default.removeItem(at: out)
+            logEvent("install: couldn't adapt the app: \(error)")
+            return nil
+        }
+        logEvent("install: adapted \(changes.map(\.member).joined(separator: ", "))")
         return out
     }
 
