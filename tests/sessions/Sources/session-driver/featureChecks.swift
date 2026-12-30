@@ -173,8 +173,10 @@ extension FeatureRun {
             await settle()
         }
         let field = pad ? 0.047 : isAtLeast("7.0") ? 0.075 : 0.125
-        // The Mac's keys; then, where a phone shows its own keyboard, that.
-        for onScreen in [false, true] where !onScreen || !board.canToggleHardwareKeyboard {
+        // The Mac's keys; where they don't work, which has a check of its own, the screen's keyboard.
+        for onScreen in [false, true] where !onScreen || pad || !isAtLeast("7.0") {
+            if onScreen, board.canToggleHardwareKeyboard { emulator.toggleHardwareKeyboard() }
+            defer { if !emulator.hardwareKeyboardConnected { emulator.toggleHardwareKeyboard() } }
             await tap(0.35, field)
             try? await Task.sleep(for: .seconds(1.5))
             if onScreen { await touchType() } else { await type(GuestPage.address + "\n") }
@@ -188,21 +190,26 @@ extension FeatureRun {
         pageFailure = "typed its address and Safari never asked for it"
         throw Verdict.broken("Safari never opened the test page: " + pageFailure!)
     }
-    /// The page's address and Go on a phone's own keyboard (iPhone OS 2 to 6, portrait), where no Mac key may reach the
-    /// guest: no USB host on the board.
+    /// The page's address and Go on the screen's own keyboard, upright: a phone's to 6.x, or an iPad's.
     func touchType() async {
-        await tap(0.12, 0.945)  // .?123
+        // .?123, the digits' row and pitch, the period, Go
+        let (plane, digits, pitch, period, go) =
+            pad
+            ? ((0.06, 0.964), (0.046, 0.775), 0.0903, (0.33, 0.9), (0.92, 0.839))
+            : ((0.12, 0.945), (0.05, 0.61), 0.1, (0.33, 0.945), (0.88, 0.945))
+        await tap(plane.0, plane.1)
         try? await Task.sleep(for: .seconds(1))
+        shot("digits")
         for character in GuestPage.address {
             if character == "." {
-                await tap(0.33, 0.945)
+                await tap(period.0, period.1)
             } else if let digit = character.wholeNumberValue {
-                await tap((16 + 32 * Double((digit + 9) % 10)) / 320, 0.61)
+                await tap(digits.0 + pitch * Double((digit + 9) % 10), digits.1)
             }
             try? await Task.sleep(for: .milliseconds(300))
         }
         shot("typed")
-        await tap(0.88, 0.945)  // Go
+        await tap(go.0, go.1)
     }
     /// Text as the Mac's keys (EmulatorController.sendKey, the app's key path).
     func type(_ text: String, slowly: Double = 1) async {
