@@ -34,7 +34,7 @@ func features(_ args: FeaturesCheck) -> Never {
     let ipa =
         args.ipa
         ?? checkout("qemu-ios").appendingPathComponent(
-            "contrib/it-harness/build/" + (base.major >= 10 ? "Harness-armv7.ipa" : "Harness.ipa"))
+            "contrib/it-harness/build/" + (base.major >= 8 ? "Harness-armv7.ipa" : "Harness.ipa"))
     guard FileManager.default.fileExists(atPath: ipa.path) else { die("no test IPA at \(ipa.path) (--ipa)") }
 
     let device: DeviceInstance
