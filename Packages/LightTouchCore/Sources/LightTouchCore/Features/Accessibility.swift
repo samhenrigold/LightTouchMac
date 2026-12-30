@@ -99,7 +99,8 @@ extension DeviceServices {
         let result = try await Self.lockdownChild(
             tool,
             ["lockdown-ax", "\(feature.iTunesKey)=\(on ? 1 : 0)"],
-            socket: clientSocket
+            socket: clientSocket,
+            timeout: 120  // from 9.3 the first notification_proxy after a boot answers late: 16 to 47 s seen
         )
         guard result.status == 0 else {
             throw DeviceToolsError.failed("The device didn’t take the accessibility change: \(result.error)")
