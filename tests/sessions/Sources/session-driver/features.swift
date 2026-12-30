@@ -104,7 +104,12 @@ enum Verdict: Error {
 
     // MARK: The device
 
-    var emulator: EmulatorController { host.session(for: entry)!.emulator }
+    /// The device's controller, or its last one while it has none (stopped, being jailbroken).
+    var emulator: EmulatorController {
+        if let now = host.session(for: entry)?.emulator { controller = now }
+        return controller
+    }
+    private var controller: EmulatorController!
     /// This boot's helper, with the driver's gestures.
     var d: Device {
         if fresh == nil || fresh?.controller !== emulator || fresh?.process == nil {
@@ -300,6 +305,7 @@ enum Verdict: Error {
         if verdict == "broken" { await recover() }
     }
     func recover() async {
+        if emulator.isPoweredOff { return }  // stopped on purpose
         if emulator.isPaused { emulator.resume() }
         if emulator.isDead {
             return await boot("restarted after a failure") { self.host.restart(self.host.session(for: self.entry)!) }
