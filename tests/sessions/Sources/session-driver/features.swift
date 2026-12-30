@@ -67,7 +67,7 @@ enum Verdict: Error {
     var installedID: String?
     var neverReady = false
     /// This run jailbroke the stopped device.
-    var jailbroken = false
+    var isJailbroken = false
     var fresh: Device?
 
     init(_ c: FeaturesConfig) {

@@ -356,7 +356,9 @@ extension FeatureRun {
         }
         if !emulator.debugPortEnabled { emulator.toggleDebugPort() }
         restricted = true
-        await feature("Jailbreak", 420) { [self] in try await jailbreak() }
+        // The first iPhone's and iPod's flash takes an edit only after a clean shutdown.
+        let afterShutDown = board.soc == .s5l8900
+        if !afterShutDown { await feature("Jailbreak", 420) { [self] in try await jailbreak() } }
         await boot("Start after Force Stop") { self.host.start(self.entry) }
         await unlock()
         await feature("state kept by Force Stop and Start", 90) { [self] in try await stateKept() }
@@ -374,6 +376,7 @@ extension FeatureRun {
             else { throw Verdict.broken("the device stayed stopped after the debugger left") }
             return "QEMU's stub answered \(answer.prefix(12))"
         }
+        if !afterShutDown { await jailbroken() }
         await siri()
         await feature("uninstall an app", 90) { [self] in
             guard let installedID, let app = try await installed(installedID) else {
@@ -398,6 +401,11 @@ extension FeatureRun {
             return "the guest powered itself off in \(Int(Date().timeIntervalSince(start))) s"
         }
         restricted = false
+        if afterShutDown {
+            await feature("Jailbreak", 420) { [self] in try await jailbreak() }
+            await boot("Start after Shut Down") { self.host.start(self.entry) }
+            await jailbroken()
+        }
         await boot("Erase All Content and Settings") { self.emulator.requestFactoryReset() }
         await feature("erased", 120) { [self] in
             await unlock()
@@ -438,7 +446,7 @@ extension FeatureRun {
         else {
             throw Verdict.broken("done, and its record doesn't say so")
         }
-        jailbroken = true
+        isJailbroken = true
         return "the stopped device's record says so; it starts with it next"
     }
 
@@ -462,9 +470,9 @@ extension FeatureRun {
         return String(text.drop { $0 != "$" })
     }
 
-    func siri() async {
+    func jailbroken() async {
         await feature("jailbroken") { [self] in
-            guard jailbroken else { throw Verdict.unjudged("it wasn't jailbroken in this run") }
+            guard isJailbroken else { throw Verdict.unjudged("it wasn't jailbroken in this run") }
             try await usb()
             var root = try emulator.services
             root.wholeFileSystem = true
@@ -478,6 +486,9 @@ extension FeatureRun {
             }
             return "\(app) is there, and Files shows the whole disk"
         }
+    }
+
+    func siri() async {
         await goHome()
         await feature("Siri", 240) { [self] in
             guard board.hasSiri else { throw Verdict.notOffered("no Siri on this device") }
