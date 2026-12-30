@@ -33,6 +33,7 @@ extension FeatureRun {
         let managed = entry.managesApps
         await feature("install an app", 200) { [self] in
             guard managed else { throw Verdict.notOffered("iPhone OS 1 has no installation service") }
+            try await usb()
             guard let id = await AppMetadataCache.bundleID(of: URL(fileURLWithPath: c.ipa)) else {
                 throw Verdict.unjudged("no test app at \(c.ipa)")
             }
@@ -78,6 +79,7 @@ extension FeatureRun {
             return "version \(old.version) to \(new.version), its file kept"
         }
         await feature("Files", 90) { [self] in
+            try await usb()
             let services = try emulator.services
             let (local, back) = (d.dir.appendingPathComponent(Self.marker), d.dir.appendingPathComponent("back.bin"))
             try Self.markerBytes.write(to: local)
@@ -112,6 +114,7 @@ extension FeatureRun {
     /// One file through Import Media's queue, then the guest's own library read back.
     func imported(_ file: URL, _ library: String) async throws -> String {
         if let why = MediaSupport.refusal(library, on: emulator.mediaFirmware) { throw Verdict.notOffered(why) }
+        try await usb()
         @MainActor func count(_ title: String) async throws -> Int {
             if FirstGenLibrary.usesBinaryDatabase(iosVersion: version) {
                 let device = FirstGenLibrary(services: try emulator.services, guest: emulator.guest)
@@ -187,6 +190,7 @@ extension FeatureRun {
         }
         await feature("Home and Lock screenshot") { [self] in
             guard isAtLeast("2.0") else { throw Verdict.notOffered("iPhone OS 1 takes none") }
+            try await usb()
             let services = try emulator.services
             @MainActor func pictures() async -> Int {
                 var count = 0
@@ -299,6 +303,7 @@ extension FeatureRun {
 
     /// What must outlive a restart: the file and the app.
     func stateKept() async throws -> String {
+        try await usb()
         guard let file = try await emulator.services.files(in: "").first(where: { $0.name == Self.marker }) else {
             throw Verdict.broken("the file copied over before is gone")
         }
@@ -459,6 +464,7 @@ extension FeatureRun {
     func siri() async {
         await feature("jailbroken") { [self] in
             guard jailbroken else { throw Verdict.unjudged("it wasn't jailbroken in this run") }
+            try await usb()
             var root = try emulator.services
             root.wholeFileSystem = true
             let top = try await root.files(in: "").map(\.name)

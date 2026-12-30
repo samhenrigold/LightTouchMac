@@ -63,10 +63,9 @@ enum Verdict: Error {
     var homePicture: Picture?
     /// Why Safari never showed the page: what it judges can't be judged.
     var pageFailure: String?
-    /// Where the page's top stands, in points under the screen's.
-    var pageTop = 0.0
     var movie: URL?
     var installedID: String?
+    var neverReady = false
     /// This run jailbroke the stopped device.
     var jailbroken = false
     var fresh: Device?
@@ -244,6 +243,12 @@ enum Verdict: Error {
         guard let data = await guestFile("\(GuestServices.preferences)/\(domain).plist") else { return [:] }
         return (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] ?? [:]
     }
+    /// Throws where the device doesn't answer over USB, which each of the app's services needs.
+    func usb() async throws {
+        guard await until(10, { await self.emulator.deviceReady() }) else {
+            throw Verdict.broken("the device doesn't answer over USB")
+        }
+    }
     func spawn(probe: String, _ arguments: [String] = []) async throws -> String {
         let local = URL(fileURLWithPath: probe)
         guard let agent, let bytes = try? Data(contentsOf: local) else {
@@ -316,12 +321,18 @@ enum Verdict: Error {
         pageFailure = nil
         await feature("ready (\(what))", board.bootBudget + 120) { [self] in
             let start = Date()
+            // One that waited out its first start in vain gets half a minute on the screen at the later ones.
+            var painted: Date?
             _ = await until(board.bootBudget + 60) {
-                emulator.deviceReachable == true || emulator.readinessFailure != nil || emulator.isDead
+                if emulator.isPainting, neverReady { painted = painted ?? Date() }
+                if let painted, Date().timeIntervalSince(painted) > 30 { return true }
+                return
+                    emulator.deviceReachable == true || emulator.readinessFailure != nil || emulator.isDead
                     || emulator.deviceNotice != nil && !emulator.preparingDevice && emulator.state == .running
             }
             let e = emulator
             guard e.deviceReachable == true, e.isRunning else {
+                neverReady = true
                 throw Verdict.broken(
                     "the app never called it ready: \(e.statusLine), stage \(e.bootStage)"
                         + (e.deviceNotice.map { ", notice “\($0)”" } ?? "") + (e.isPainting ? ", the screen is up" : "")

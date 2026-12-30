@@ -56,7 +56,9 @@ extension FeatureRun {
         await feature("Lock and Wake") { [self] in
             emulator.pressLock()
             guard await until(10, { self.emulator.isSleeping }) else {
-                throw Verdict.broken("Lock left the display on")
+                let dark = try look().brightness < 0.02
+                throw Verdict.broken(
+                    dark ? "the screen went dark, and the app still takes it for awake" : "Lock left the display on")
             }
             if let agent, (try? await agent.isLocked()) == false,
                 !(await until(5) { (try? await agent.isLocked()) == true })
@@ -88,6 +90,9 @@ extension FeatureRun {
             return String(format: "the app switcher (%.0f%% of the screen changed)", moved * 100)
         }
         await feature("Volume Up and Down") { [self] in
+            guard board != .n45 else {
+                throw Verdict.notOffered("this iPod has no volume buttons, though the app's menu has them")
+            }
             await settle()
             let before = try look()
             let middle = 0.25...0.75
@@ -126,22 +131,28 @@ extension FeatureRun {
         if let pageFailure { throw Verdict.unjudged("the test page never opened: \(pageFailure)") }
         // A phone goes over 3G until Wi-Fi joins, and an iPod asks for a network.
         if let agent, page.reports.isEmpty, let client = try? Data(contentsOf: URL(fileURLWithPath: c.httpget)) {
+            var said = ""
             let joined = await until(60) {
-                guard let tool = try? await agent.httpget(client),
-                    let said = try? await agent.spawn([tool, "http://\(GuestPage.address)/"])
-                else { return false }
-                return String(decoding: said, as: UTF8.self).contains("HTTP 200")
+                do {
+                    let tool = try await agent.httpget(client)
+                    said = String(
+                        decoding: try await agent.spawn([tool, "http://\(GuestPage.address)/"]), as: UTF8.self)
+                } catch { said = "\(error)" }
+                return said.contains("HTTP 200")
             }
             guard joined else {
-                pageFailure = "Wi-Fi never joined"
-                throw Verdict.broken("no Wi-Fi after a minute: the guest can't fetch from wifi0")
+                pageFailure = "the guest can't fetch it"
+                throw Verdict.broken("a minute on, the guest can't fetch from wifi0: \(said.suffix(160))")
             }
         }
         try await open(Self.safariApp, icon: "Safari")
         let count = page.reports.count
         if await page.wait(4, after: count, { _ in true }) != nil {
-            page.run("window.scrollTo(0,0)")
-            _ = await page.wait(3, after: count) { $0["y"] == "0" }
+            if page.last["y"] != "0" {
+                page.run("window.scrollTo(0,0)")
+                _ = await page.wait(3, after: count) { $0["y"] == "0" }
+                await settle()
+            }
             return
         }
         // A phone's first Safari, to 6.x, opens on its Bookmarks: Done.
@@ -219,6 +230,9 @@ extension FeatureRun {
         let count = page.reports.count
         page.run("i.blur()")
         _ = await page.wait(2.5, after: count) { $0["k"] == "blur" }
+        await settle(4)
+        // Safari's bars come and go: where the page's top stands now, by a tap on it.
+        let pageTop = try await 0.6 * height - landed(0.9, 0.6).y
         var focused = false
         for _ in 0..<2 where !focused {
             await tap(0.4, (pageTop + 28) / height)
@@ -250,7 +264,6 @@ extension FeatureRun {
                 }
                 tops.append(v * height - y)
             }
-            pageTop = tops[2]
             guard tops.max()! - tops.min()! < 8 else {
                 throw Verdict.broken("taps land unevenly down the screen: \(tops)")
             }
@@ -409,9 +422,15 @@ extension FeatureRun {
         }
         await feature("shake") { [self] in
             guard isAtLeast("3.0") else { throw Verdict.unjudged("nothing on 2.x or earlier answers a shake") }
-            try await openPage()
-            try await focusField()
-            await settle()
+            // Before a page is told of a shake (4.2), Notes: its field offers to undo, Safari's don't.
+            if isAtLeast("4.2") {
+                try await openPage()
+                try await focusField()
+            } else {
+                try await open("com.apple.mobilenotes", icon: "Notes")
+                await tap(pad ? 0.95 : 0.92, pad ? 0.045 : 0.088)  // a new note
+                await settle()
+            }
             // Something to undo, typed on the screen's own keyboard where there is one.
             if board.canToggleHardwareKeyboard {
                 await type("ab")
