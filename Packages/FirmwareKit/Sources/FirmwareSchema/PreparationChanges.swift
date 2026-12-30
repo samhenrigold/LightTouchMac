@@ -353,6 +353,14 @@ nonisolated public enum PreparationChanges {
             boards: ["p101ap", "n42ap"],
             builds: ["12B435", "12B440", "12B466", "12D508"],
             what: "its activation answer reads as no (the true object's address ends in 00), so it stays in Setup"
+        ),
+        Change(
+            serial: 25,
+            commit: "98011ed9",
+            landed: "2026-12-30T09:30:00Z",
+            boards: ["m68ap", "n45ap"],
+            versions: ["1"],
+            what: "nothing flushes its disk, so a Force Stop loses every file made since the boot"
         )
     ]
 }
