@@ -414,7 +414,11 @@ extension FeatureRun {
             try await focusField()
             await type(words)
             func held(_ seconds: Double) async -> Bool {
-                await page.wait(seconds, after: 0, { $0["v"] == words }) != nil
+                // 1.x capitalizes after "?", whatever the page says
+                let whole = isAtLeast("2.0") ? words : words.lowercased()
+                return await page.wait(seconds, after: 0) {
+                    (isAtLeast("2.0") ? $0["v"] : $0["v"]?.lowercased()) == whole
+                } != nil
             }
             if await !held(20) {
                 let fast = page.last["v"] ?? ""
