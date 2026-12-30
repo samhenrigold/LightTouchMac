@@ -35,6 +35,7 @@ import Testing
         // What 1.x's configd writes there at first boot (measured on 1A543a): its own AirPort service on en0, and
         // no known networks.
         try Fixtures.makeVolume(image, size: 16 << 20, name: "SC step test") { v in
+            try v.makeDirectory(SystemEdits.daemons)
             try v.makeDirectory(Self.scPrefs)
             let service: [String: Any] = [
                 "Interface": ["DeviceName": "en0", "Hardware": "AirPort", "Type": "Ethernet"],
@@ -206,10 +207,10 @@ import Testing
             "storage": ["key": "old", "overlay": overlay.path, "snapshot": "old-snapshot"]
         ]
         try DeviceRecord.data(record).write(to: device.appendingPathComponent(DeviceRecord.name))
-        try lock(version: "1.1.4", serial: 15)
-        #expect(try N45Migration.pending(device: device, policy: .standalone) == nil, "prepared with the fix")
-        try lock(version: "1.1", serial: 14)
-        #expect(try N45Migration.pending(device: device, policy: .standalone) == nil, "1.1 reads root's home")
+        try lock(version: "1.1.4", serial: 25)
+        #expect(try N45Migration.pending(device: device, policy: .standalone) == nil, "prepared with all of it")
+        try lock(version: "2.0", serial: 14)
+        #expect(try N45Migration.pending(device: device, policy: .standalone) == nil, "2.0 has its own")
         try lock(version: "1.1.4", serial: 14)
         #expect(try N45Migration.pending(device: device, policy: .standalone) == 3)
 
@@ -234,6 +235,7 @@ import Testing
         )
         #expect((try? volume.record(at: systemSC + "/preferences.plist")) != nil)
         #expect((try? volume.record(at: Self.scPrefs + "/com.apple.wifi.plist")) == nil, "root's copy removed")
+        #expect((try? volume.record(at: SystemEdits.daemons + "/" + N45Board.updateJob)) != nil, "the disk is flushed")
         #expect(try N45Migration.pending(device: device, policy: .standalone) == nil, "stamped")
     }
 
