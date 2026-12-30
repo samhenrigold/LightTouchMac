@@ -518,6 +518,7 @@ extension FeatureRun {
             guard held.contains(text) else {
                 throw Verdict.broken("the device's pasteboard holds “\(held.prefix(80))”")
             }
+            guard !copies.contains(text) else { throw Verdict.broken("the device told the Mac's own text back to it") }
             return "the device's pasteboard holds the Mac's text"
         }
     }

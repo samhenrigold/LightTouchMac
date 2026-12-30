@@ -209,7 +209,7 @@ swift run --package-path tests/sessions sessions listings [ROW …] [--record]
 # pause, restart, stop, jailbreak, Siri, erase. Each works, is broken, isn't offered, or can't be judged, with the
 # evidence, in features.json; the guest's Safari answers from a page the driver serves it, so a board with no agent is
 # judged too. Prepare 5.x and later with --skip-setup; an A5 or A6 is jailbroken from its --ipsw. Its guest tools
-# are the qemu-ios checkout's it_pbtool and it_heading, as sessions clipboard's and phone's
+# are the qemu-ios checkout's it_pbtool (contrib/it-pasteboard, build/ipad1-guest) and it_heading
 swift run --package-path tests/sessions sessions features BASE [--ipsw IPSW] [--only NAME,NAME]
 # snapshot resume (an n72ap base): Home saved after a cold boot, booted again from it, and a tap that opens Settings
 # shown on the screen (since snapshot version 7, qemu-ios e501163a03, keeps each GL surface's page list); a check of
