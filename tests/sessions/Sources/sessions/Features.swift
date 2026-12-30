@@ -99,6 +99,8 @@ func features(_ args: FeaturesCheck) -> Never {
         events.any("done") && status == 0,
         "the run went to its end (exit \(status.map(String.init) ?? "timeout"), after \(found.last?.string("name") ?? "nothing"))"
             + (events.one("fail").string("why").map { ": \($0)" } ?? ""))
+    let pipes = events.find("text", ["text": "SIGPIPE"]).count
+    r.check(pipes == 0, "the app's code got no SIGPIPE, which would end the app (\(pipes); where, in driver.jsonl)")
     let table: [String: Any] = [
         "device": base.board, "version": base.version, "build": base.build, "entry": base.entryID,
         "seconds": Int(Date().timeIntervalSince(started)), "finished": events.any("done"),

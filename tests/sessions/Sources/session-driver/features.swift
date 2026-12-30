@@ -349,6 +349,13 @@ enum Verdict: Error {
     }
 
     func run() async {
+        // It would end the app, which doesn't ignore it: where, for `sessions` to report, and on.
+        signal(SIGPIPE) { _ in
+            var frames = [UnsafeMutableRawPointer?](repeating: nil, count: 40)
+            let count = backtrace(&frames, 40)
+            _ = write(STDOUT_FILENO, "SIGPIPE\n", 8)
+            backtrace_symbols_fd(&frames, count, STDOUT_FILENO)
+        }
         host.library.reload()
         // Straight to wifi0: the app's proxy, which an A5's or A6's guest sends everything through, refuses the page's
         // private address. The proxy has its own check.
