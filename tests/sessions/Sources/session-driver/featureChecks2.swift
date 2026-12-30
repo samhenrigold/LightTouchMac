@@ -359,7 +359,7 @@ extension FeatureRun {
         // The first iPhone's and iPod's flash takes an edit only after a clean shutdown.
         let afterShutDown = board.soc == .s5l8900
         if !afterShutDown { await feature("Jailbreak", 420) { [self] in try await jailbreak() } }
-        await boot("Start after Force Stop") { self.host.start(self.entry) }
+        await boot("Start after Force Stop") { self.start() }
         await unlock()
         await feature("state kept by Force Stop and Start", 90) { [self] in try await stateKept() }
         await feature("debug port") { [self] in
@@ -403,7 +403,7 @@ extension FeatureRun {
         restricted = false
         if afterShutDown {
             await feature("Jailbreak", 420) { [self] in try await jailbreak() }
-            await boot("Start after Shut Down") { self.host.start(self.entry) }
+            await boot("Start after Shut Down") { self.start() }
             await jailbroken()
         }
         await boot("Erase All Content and Settings") { self.emulator.requestFactoryReset() }
@@ -418,6 +418,11 @@ extension FeatureRun {
             }
             return "back at \(first?.name ?? "its first screen"), the old content gone"
         }
+    }
+
+    /// Start on a stopped device: the controller it still has powers on, as the menu's does; a jailbreak let it go.
+    func start() {
+        if host.session(for: entry) != nil { emulator.powerOn() } else { host.start(entry) }
     }
 
     func jailbreak() async throws -> String {
