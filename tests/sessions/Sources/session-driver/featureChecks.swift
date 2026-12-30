@@ -500,7 +500,12 @@ extension FeatureRun {
                 await tap(0.5, 0.6)
                 _ = await until(15) { self.copies.contains(text) }
             }
-            guard copies.contains(text) else { throw Verdict.broken("a copy on the device never reached the app") }
+            guard copies.contains(text) else {
+                let there = try await spawn(probe: c.pbtool, ["get"]).contains(text)
+                throw Verdict.broken(
+                    "a copy on the device never reached the app (the device's own pasteboard \(there ? "has" : "lacks") it)"
+                )
+            }
             return "a copy on the device reached the app"
         }
         await feature("clipboard and Paste Text to the device") { [self] in
