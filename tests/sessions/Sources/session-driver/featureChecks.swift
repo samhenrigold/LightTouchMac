@@ -178,9 +178,11 @@ extension FeatureRun {
         for onScreen in [false, true] where !onScreen || pad || !isAtLeast("7.0") {
             if onScreen, board.canToggleHardwareKeyboard { emulator.toggleHardwareKeyboard() }
             defer { if !emulator.hardwareKeyboardConnected { emulator.toggleHardwareKeyboard() } }
-            await tap(0.35, field)
+            try? await press(0.35, field, shows: 0...0.2, "Safari's address field")
             try? await Task.sleep(for: .seconds(1.5))
             if onScreen { await touchType() } else { await type(GuestPage.address + "\n") }
+            // A key the guest drops is the keyboard check's to report: Return again.
+            if !onScreen, await page.wait(6, after: count, { _ in true }) == nil { await type("\n") }
             if await page.wait(20, after: count, { _ in true }) != nil {
                 await settle()
                 return
@@ -524,10 +526,26 @@ extension FeatureRun {
                     "a copy on the device never reached the app: set by a tool of ours, the device's pasteboard "
                         + (await kept(text)))
             }
-            guard isAtLeast("10.0") else { return "a copy on the device reached the app" }
-            // Safari itself copies there, asked by a tap, and names its text's type otherwise than an app does.
+            guard isAtLeast("9.0") else { return "a copy on the device reached the app" }
+            // An app's own copy: 9.x's pasteboard answers no tool, which goes by its file as the agent does, and 10.x's
+            // Safari names its text's type otherwise than our tool.
             try await openPage()
             let copied = "Copied in Safari: é \(Int.random(in: 1000...9999))"
+            guard isAtLeast("10.0") else {
+                try await focusField()
+                page.run("i.value='\(copied)'")
+                try? await Task.sleep(for: .seconds(2))
+                for key in ["a", "c"] {
+                    monitor.pressCommand(key)
+                    try? await Task.sleep(for: .seconds(1))
+                }
+                guard await until(15, { self.copies.contains(copied) }) else {
+                    throw Verdict.broken(
+                        "a tool's copy reached the app; Safari's didn't, and the device's pasteboard "
+                            + (await kept(copied)))
+                }
+                return "copies by a tool and in Safari reached the app"
+            }
             page.run(
                 "document.ontouchend=function(){i.value='\(copied)';i.focus();i.setSelectionRange(0,99);"
                     + "r('copy','&c='+document.execCommand('copy'));document.ontouchend=null}")
@@ -558,6 +576,17 @@ extension FeatureRun {
                 throw Verdict.broken("the device's pasteboard holds “\(held.prefix(80))”")
             }
             guard !copies.contains(text) else { throw Verdict.broken("the device told the Mac's own text back to it") }
+            if isAtLeast("9.0"), !isAtLeast("10.0") {  // the tool reads the file it goes by; an app must have it too
+                try await openPage()
+                try await focusField()
+                page.run("i.value=''")
+                try? await Task.sleep(for: .seconds(2))
+                let count = page.reports.count
+                monitor.pressCommand("v")
+                guard await page.wait(10, after: count, { $0["v"] == text }) != nil else {
+                    throw Verdict.broken("pasted in Safari, the field holds “\(page.last["v"] ?? "")”")
+                }
+            }
             return "the device's pasteboard holds the Mac's text"
         }
     }
@@ -606,8 +635,9 @@ extension FeatureRun {
                 }
             }
             // The clock over the microphone, or above the button from 7.0, starts.
+            // The first start can take seconds, and a second tap would stop it.
             try await press(
-                button.0, button.1, shows: seven ? 264 / height...312 / height : 29 / height...58 / height,
+                button.0, button.1, shows: seven ? 264 / height...312 / height : 29 / height...58 / height, within: 15,
                 "Voice Memos' Record")
             _ = monitor.setMachine("mic-file", c.tone)
             try? await Task.sleep(for: .seconds(6))
@@ -659,6 +689,7 @@ extension FeatureRun {
                     "locationd lets the probe that would read it in only from /usr/, read only here")
             }
             var read: [Int: Double] = [:]
+            var uncalibrated = true
             for degrees in [90, 180] {
                 emulator.setCompassHeading(degrees)
                 guard await until(3, { self.emulator.compassHeading == degrees }) else {
@@ -669,9 +700,15 @@ extension FeatureRun {
                     throw Verdict.broken("CoreLocation gives no heading: \(said.suffix(120))")
                 }
                 read[degrees] = heading
+                uncalibrated = uncalibrated && !said.contains(#/accuracy [0-9]/#)
             }
             let what = "for 90° and 180° CoreLocation reads \(read[90] ?? -1)° and \(read[180] ?? -1)°"
-            guard read.allSatisfy({ abs(Double($0) - $1) < 5 }) else { throw Verdict.broken(what) }
+            let right = read.allSatisfy { abs(Double($0) - $1) < 5 }
+            // 4.0 gives one heading, without the tilt, until it has been turned about enough to calibrate.
+            if !right, uncalibrated, version.hasPrefix("4.0") {
+                throw Verdict.unjudged("\(what), uncalibrated: 4.0 learns its compass by being turned")
+            }
+            guard right else { throw Verdict.broken(what) }
             return what
         }
     }
