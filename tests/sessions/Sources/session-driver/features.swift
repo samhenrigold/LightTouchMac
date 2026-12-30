@@ -304,12 +304,16 @@ enum Verdict: Error {
         )
         if verdict == "broken" { await recover() }
     }
+    private var recovering = false
     func recover() async {
         if emulator.isPoweredOff { return }  // stopped on purpose
         if emulator.isPaused { emulator.resume() }
         if emulator.isDead {
             // Let go for a jailbreak that failed: the next boot starts it.
-            guard let session = host.session(for: entry) else { return }
+            // One that still doesn't start is what it is.
+            guard let session = host.session(for: entry), !recovering else { return }
+            recovering = true
+            defer { recovering = false }
             return await boot("restarted after a failure") { self.host.restart(session) }
         }
         await unlock()

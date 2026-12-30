@@ -169,10 +169,11 @@ extension FeatureRun {
         }
         // A phone's first Safari, to 6.x, opens on its Bookmarks: Done.
         if !pad, !isAtLeast("7.0") {
+            await settle()
             await tap(0.91, 0.087)
             await settle()
         }
-        let field = pad ? 0.047 : isAtLeast("7.0") ? 0.075 : 0.125
+        let field = pad ? (isAtLeast("4.0") ? 0.047 : 0.056) : isAtLeast("7.0") ? 0.075 : 0.125
         // The Mac's keys; where they don't work, which has a check of its own, the screen's keyboard.
         for onScreen in [false, true] where !onScreen || pad || !isAtLeast("7.0") {
             if onScreen, board.canToggleHardwareKeyboard { emulator.toggleHardwareKeyboard() }
@@ -247,10 +248,15 @@ extension FeatureRun {
         _ = await page.wait(2.5, after: count) { $0["k"] == "blur" }
         await settle(4)
         // Safari's bars come and go: where the page's top stands now, by a tap on it.
-        let (_, top, height) = try await landed(0.9, 0.6)
+        // 1.x tells a page of no tap.
+        var v = 0.24
+        if isAtLeast("2.0") {
+            let (_, top, height) = try await landed(0.9, 0.6)
+            v = (top + 28) / height
+        }
         var focused = false
         for _ in 0..<2 where !focused {
-            await tap(0.4, (top + 28) / height)
+            await tap(0.4, v)
             focused = await page.wait(5, after: count, { $0["k"] == "focus" }) != nil
         }
         guard focused else {
@@ -403,7 +409,7 @@ extension FeatureRun {
 
     func keyboard() async {
         let words = "light touch 4.2, A_b [7:5]? c'd/#1%"
-        await feature("keyboard") { [self] in
+        await feature("keyboard", 120) { [self] in
             try await openPage()
             try await focusField()
             await type(words)
