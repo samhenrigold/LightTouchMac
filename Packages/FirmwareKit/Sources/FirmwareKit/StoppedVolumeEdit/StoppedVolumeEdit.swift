@@ -389,7 +389,7 @@ public enum StoppedVolumeEdit {
             let chunk = try f.read(upToCount: ps) ?? Data()
             let data = [UInt8](chunk) + [UInt8](repeating: 0, count: ps - chunk.count)
             let old = ftl.read(lpn: lpn)
-            // A flash block with holes, as bases were written before preparation serial 26, is filled here.
+            // A flash block with holes, as bases were written before preparation serial 27, is filled here.
             if old.map({ $0.data != data }) ?? (holds(lpn) || data.contains { $0 != 0 }) {
                 guard let p = ftl.location(lpn: lpn) else {
                     throw FirmwareError(.unsupported, "\(image.path): logical page \(lpn) is past the FTL's map")
