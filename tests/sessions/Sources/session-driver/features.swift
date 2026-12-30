@@ -157,6 +157,8 @@ enum Verdict: Error {
             return now.changed(from: last, rows: 0...1) == 0
         }
     }
+    /// A phone's screen's height in points of 320 across: bars and keyboards keep theirs on a taller one.
+    var height: Double { 320 * board.uprightScreenPixels.height / board.uprightScreenPixels.width }
     /// A tap where the window shows (`u`, `v`), on the guest's clock.
     func tap(_ u: Double, _ v: Double, hold: Int64 = 80) async {
         let (x, y) = touchPoint(shown: u, v, turns: turns)
@@ -310,12 +312,16 @@ enum Verdict: Error {
         )
         if verdict == "broken" { await recover() }
     }
+    private var recovering = false
     func recover() async {
         if emulator.isPoweredOff { return }  // stopped on purpose
         if emulator.isPaused { emulator.resume() }
         if emulator.isDead {
             // Let go for a jailbreak that failed: the next boot starts it.
-            guard let session = host.session(for: entry) else { return }
+            // One that still doesn't start is what it is.
+            guard let session = host.session(for: entry), !recovering else { return }
+            recovering = true
+            defer { recovering = false }
             return await boot("restarted after a failure") { self.host.restart(session) }
         }
         await unlock()

@@ -169,10 +169,11 @@ extension FeatureRun {
         }
         // A phone's first Safari, to 6.x, opens on its Bookmarks: Done.
         if !pad, !isAtLeast("7.0") {
-            await tap(0.91, 0.087)
+            await settle()
+            await tap(0.91, 42 / height)
             await settle()
         }
-        let field = pad ? 0.047 : isAtLeast("7.0") ? 0.075 : 0.125
+        let field = pad ? (isAtLeast("4.0") ? 0.047 : 0.056) : (isAtLeast("7.0") ? 40 : 60) / height
         // The Mac's keys; where they don't work, which has a check of its own, the screen's keyboard.
         for onScreen in [false, true] where !onScreen || pad || !isAtLeast("7.0") {
             if onScreen, board.canToggleHardwareKeyboard { emulator.toggleHardwareKeyboard() }
@@ -196,7 +197,10 @@ extension FeatureRun {
         let (plane, digits, pitch, period, go) =
             pad
             ? ((0.06, 0.964), (0.046, 0.775), 0.0903, (0.84, 0.903), (0.92, 0.839))
-            : ((0.12, 0.945), (0.05, 0.61), 0.1, (0.33, 0.945), (0.88, 0.945))
+            : (
+                (0.12, 1 - 26 / height), (0.05, 1 - 187 / height), 0.1, (0.33, 1 - 26 / height),
+                (0.88, 1 - 26 / height)
+            )
         await tap(plane.0, plane.1)
         try? await Task.sleep(for: .seconds(1))
         shot("digits")
@@ -247,10 +251,15 @@ extension FeatureRun {
         _ = await page.wait(2.5, after: count) { $0["k"] == "blur" }
         await settle(4)
         // Safari's bars come and go: where the page's top stands now, by a tap on it.
-        let (_, top, height) = try await landed(0.9, 0.6)
+        // 1.x tells a page of no tap.
+        var v = 0.24
+        if isAtLeast("2.0") {
+            let (_, top, height) = try await landed(0.9, 0.6)
+            v = (top + 28) / height
+        }
         var focused = false
         for _ in 0..<2 where !focused {
-            await tap(0.4, (top + 28) / height)
+            await tap(0.4, v)
             focused = await page.wait(5, after: count, { $0["k"] == "focus" }) != nil
         }
         guard focused else {
@@ -402,22 +411,25 @@ extension FeatureRun {
     }
 
     func keyboard() async {
-        let words = "light touch 4.2"
-        await feature("keyboard") { [self] in
+        let words = "light touch 4.2, A_b [7:5]? c'd/#1%"
+        await feature("keyboard", 120) { [self] in
             try await openPage()
             try await focusField()
             await type(words)
+            let capitals = isAtLeast("2.0")  // 1.x capitalizes after "?", whatever the page says
             func held(_ seconds: Double) async -> Bool {
-                await page.wait(seconds, after: 0, { $0["v"] == words }) != nil
+                await page.wait(seconds, after: 0) {
+                    capitals ? $0["v"] == words : $0["v"]?.lowercased() == words.lowercased()
+                } != nil
             }
-            if await !held(8) {
+            if await !held(20) {
                 let fast = page.last["v"] ?? ""
                 page.run("i.value=''")
                 try? await Task.sleep(for: .seconds(2))
                 await type(words, slowly: 5)
                 throw Verdict.broken(
                     "typed “\(words)” at 7 keys a second, the field holds “\(fast)”; at 1.3 a second, "
-                        + (await held(8) ? "all of it" : "“\(page.last["v"] ?? "")”"))
+                        + (await held(20) ? "all of it" : "“\(page.last["v"] ?? "")”"))
             }
             return "the page's field holds “\(words)”"
         }
@@ -504,28 +516,31 @@ extension FeatureRun {
                 _ = await until(10) { self.copies.contains(text) }
             }
             // Whether the device's own pasteboard has it, as the agent looks for it.
-            @MainActor func kept() async -> String {
+            @MainActor func kept(_ text: String) async -> String {
                 (try? await spawn(probe: c.pbtool, ["get"]).contains(text)) == true ? "has it" : "has no such text"
             }
-            var tried = ""
-            if !copies.contains(text) { tried = "set by a tool of ours, the device's pasteboard \(await kept())" }
-            if !copies.contains(text), isAtLeast("10.0") {
-                // Safari itself copies there, asked by a tap.
-                try await openPage()
-                page.run(
-                    "document.ontouchend=function(){i.value='\(text)';i.focus();i.setSelectionRange(0,99);"
-                        + "r('copy','&c='+document.execCommand('copy'));document.ontouchend=null}")
-                try? await Task.sleep(for: .seconds(2))
-                let count = page.reports.count
-                await tap(0.5, 0.6)
-                let said = await page.wait(5, after: count) { $0["k"] == "copy" }?["c"] ?? "nothing"
-                _ = await until(15) { self.copies.contains(text) }
-                tried += "; copied in Safari (which said \(said)), it \(await kept())"
-            }
             guard copies.contains(text) else {
-                throw Verdict.broken("a copy on the device never reached the app: \(tried)")
+                throw Verdict.broken(
+                    "a copy on the device never reached the app: set by a tool of ours, the device's pasteboard "
+                        + (await kept(text)))
             }
-            return "a copy on the device reached the app"
+            guard isAtLeast("10.0") else { return "a copy on the device reached the app" }
+            // Safari itself copies there, asked by a tap, and names its text's type otherwise than an app does.
+            try await openPage()
+            let copied = "Copied in Safari: é \(Int.random(in: 1000...9999))"
+            page.run(
+                "document.ontouchend=function(){i.value='\(copied)';i.focus();i.setSelectionRange(0,99);"
+                    + "r('copy','&c='+document.execCommand('copy'));document.ontouchend=null}")
+            try? await Task.sleep(for: .seconds(2))
+            let count = page.reports.count
+            await tap(0.5, 0.6)
+            let said = await page.wait(5, after: count) { $0["k"] == "copy" }?["c"] ?? "nothing"
+            guard await until(15, { self.copies.contains(copied) }) else {
+                throw Verdict.broken(
+                    "a tool's copy reached the app; Safari's (which said \(said)) didn't, and the device's pasteboard "
+                        + (await kept(copied)))
+            }
+            return "copies by a tool and in Safari reached the app"
         }
         await feature("clipboard and Paste Text to the device") { [self] in
             guard ClipboardSync.supported(iosVersion: version) else {
@@ -568,7 +583,7 @@ extension FeatureRun {
             }
             return String(format: "the lock sound at %.2f times its speed", heard.scale)
         }
-        await feature("microphone", 90) { [self] in
+        await feature("microphone", 150) { [self] in
             guard board.microphone != .none else { throw Verdict.notOffered("this device records from nothing") }
             guard !pad else {
                 throw Verdict.unjudged("no app on an iPad records sound by itself (Siri does, where it has it)")
@@ -582,35 +597,38 @@ extension FeatureRun {
             let known = Set(((try? await d.services.files(in: "Recordings")) ?? []).map(\.name))
             try await open("com.apple.VoiceMemos", icon: "Voice Memos")
             let seven = isAtLeast("7.0")
-            // From 7.0 the button is 391 points down on every phone, tall or not.
-            let points = image().map { 320 * Double($0.height) / Double($0.width) } ?? 480
-            let button = seven ? (0.5, 391 / points) : (0.13, 0.91)
+            // From 7.0 the recorder keeps its height over a taller screen's list, before it the bar its foot.
+            let button = seven ? (0.5, 391 / height) : (0.13, 1 - 43 / height)
+            // From 7.0 its first launch takes a while to draw the recorder, which would pass for the tap's doing.
             if seven {
-                // A tap while the app still fades in is lost, and its clock coming up would pass for a start.
                 _ = await until(20) {
-                    self.image().map { TextReader.read($0).contains { $0.text.contains("New Recording") } } ?? false
+                    self.image().map { TextReader.read($0).contains { $0.text.contains("00:00") } } ?? false
                 }
-                await settle()
             }
             // The clock over the microphone, or above the button from 7.0, starts.
-            let clock = seven ? 264 / points...312 / points : 0.06...0.12
             // The first start can take seconds, and a second tap would stop it.
-            try await press(button.0, button.1, shows: clock, within: 15, "Voice Memos' Record")
+            try await press(
+                button.0, button.1, shows: seven ? 264 / height...312 / height : 29 / height...58 / height, within: 15,
+                "Voice Memos' Record")
             _ = monitor.setMachine("mic-file", c.tone)
             try? await Task.sleep(for: .seconds(6))
             shot("recording")
             await tap(seven ? 0.5 : 0.875, button.1)
             if seven {
                 try? await Task.sleep(for: .seconds(1))
-                await tap(0.75, button.1)  // Done, then the sheet that names it, which an A5 takes a while to show
-                _ = await until(20) {
-                    let words = self.image().map { TextReader.read($0) } ?? []
-                    guard let save = words.last(where: { ["Save", "OK"].contains($0.text) }) else { return false }
-                    await settle()
-                    shot("memo-name")
-                    await tap(save.x, save.y)
-                    return true
+                await tap(0.75, button.1)  // Done, then the sheet that names it
+                var save: TextReader.Line?
+                _ = await until(15) {
+                    save = self.image().flatMap {
+                        TextReader.read($0).last {
+                            $0.text.contains("Save") && !$0.text.contains("Memo") || $0.text == "OK"
+                        }
+                    }
+                    return save != nil
                 }
+                await settle()  // it takes no tap while it comes up
+                shot("memo-name")
+                if let save { await tap(save.x, save.y) }
             }
             var memo: DeviceFile?
             _ = await until(15) {
@@ -619,8 +637,12 @@ extension FeatureRun {
                 }
                 return memo != nil
             }
-            guard let memo else { throw Verdict.broken("Voice Memos kept no recording after its Stop") }
+            guard let kept = memo else { throw Verdict.broken("Voice Memos kept no recording after its Stop") }
+            // It is listed while the guest still writes it.
             try? await Task.sleep(for: .seconds(2))
+            guard let memo = try await d.services.files(in: "Recordings").first(where: { $0.name == kept.name }) else {
+                throw Verdict.broken("Voice Memos' recording is gone two seconds after its Stop")
+            }
             let local = d.dir.appendingPathComponent("memo.m4a")
             try? FileManager.default.removeItem(at: local)
             try await d.services.download(memo, to: local) { _ in }
