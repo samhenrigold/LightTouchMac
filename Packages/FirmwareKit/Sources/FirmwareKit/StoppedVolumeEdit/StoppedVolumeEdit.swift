@@ -364,7 +364,6 @@ public enum StoppedVolumeEdit {
     {
         let volume = try HFSPlusVolume(image, writable: true)
         try volume.leaveJournalToDevice()
-        let uses = try volume.usesBlock()
         let nand = edit.base.appendingPathComponent("nand")
         // an image store (format 2) is edited in the generation's live clone, made here if the device has none yet
         let live =
@@ -372,26 +371,30 @@ public enum StoppedVolumeEdit {
             ? nil
             : try PageNANDImage.Store(PreparedDeviceBoot.liveNAND(base: nand, overlay: edit.overlay), writable: true)
         let ftl = try N45FTL(base: nand, overlay: edit.overlay)
+        let holds = try N45NAND.holding(volume, banks: ftl.banks)
         let f = try FileHandle(forReadingFrom: image)
         defer { try? f.close() }
         let ps = N45NAND.page
         let room = (ftl.logicalPages - N45NAND.firstLBA) * ps
-        guard try f.seekToEnd() <= room else {
+        let size = Int(try f.seekToEnd())
+        guard size <= room else {
             throw FirmwareError(.unsupported, "\(image.path) is larger than the \(room) bytes the FTL maps")
         }
         try f.seek(toOffset: 0)
         var changed = 0
         var lpn = N45NAND.firstLBA
-        while let chunk = try f.read(upToCount: ps), !chunk.isEmpty {
+        // to the end of the volume's last flash block
+        let (pages, whole) = (N45NAND.firstLBA + (size + ps - 1) / ps, N45NAND.superblock(ftl.banks))
+        while lpn < (pages + whole - 1) / whole * whole {
+            let chunk = try f.read(upToCount: ps) ?? Data()
             let data = [UInt8](chunk) + [UInt8](repeating: 0, count: ps - chunk.count)
             let old = ftl.read(lpn: lpn)
-            // the device reads a page never written as ones: one the volume uses is written, zeros too
-            let block = (lpn - N45NAND.firstLBA) * ps / volume.blockSize
-            if old.map({ $0.data != data }) ?? (uses(block) || data.contains { $0 != 0 }) {
+            // A flash block with holes, as bases were written before preparation serial 26, is filled here.
+            if old.map({ $0.data != data }) ?? (holds(lpn) || data.contains { $0 != 0 }) {
                 guard let p = ftl.location(lpn: lpn) else {
                     throw FirmwareError(.unsupported, "\(image.path): logical page \(lpn) is past the FTL's map")
                 }
-                let record = data + (old?.spare ?? N45NAND.dataSpare(lpn))
+                let record = data + (old?.spare ?? N45NAND.dataSpare(lpn, banks: ftl.banks))
                 if let live {
                     try live.write(p, record)
                 } else {
