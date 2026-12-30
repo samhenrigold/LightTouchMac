@@ -444,9 +444,11 @@ extension String {
     static var requirement: String? { config.requirement }
     static var files: String { config.files }
 
+    /// By the UDID the app opens the device with: one the guest doesn't report fails here as it does there.
     var services: DeviceServices {
         if let controller, let services = try? controller.services { return services }
-        return DeviceServices(clientSocket: mux?.clientSocket ?? "", session: serviceSession)
+        return DeviceServices(
+            clientSocket: mux?.clientSocket ?? "", udid: profile.guestUDID(base: base), session: serviceSession)
     }
 
     func brightness() -> Double? { process.link.frontSurface().map { FrameTools.brightness($0.surface) } }

@@ -19,6 +19,7 @@ public enum Board: String, Sendable, CaseIterable, Codable {
     case n90 = "n90ap"
     case n94 = "n94ap"
     case n42 = "n42ap"
+    case k93 = "k93ap"
     case j1 = "j1ap"
     case p101 = "p101ap"
 
@@ -186,6 +187,18 @@ public enum Board: String, Sendable, CaseIterable, Codable {
                 guestTools: true,
                 art: art("shell-iphone5", nil, (762, 1599), (65, 236, 640, 1136), home: 140, inset: 47, ppi: 326)
             )
+        // Prepared as the iPhone 4s is, on the same chip (qemu-ios s5l8950.c's board_k93).
+        // shortcut: the original iPad's 2D frame, whose bezel is wider than its, until it has art of its own.
+        case .k93:
+            return Facts(
+                soc: .s5l8940,
+                kind: .iPad,
+                productType: "iPad2,1",
+                marketingName: "iPad 2",
+                abbreviatedName: "iPad 2",
+                guestTools: true,
+                art: art("ipad-frame", nil, (852, 1108), (42, 42, 768, 1024), home: 31, inset: 9, ppi: 132)
+            )
         // The Retina iPads, prepared as the iPhone 4s and 5 are (qemu-ios s5l8950.c's board_j1 and board_p101).
         // shortcut: the original iPad's 2D frame, whose bezel is wider than theirs, until they have art of their own.
         case .j1:
@@ -215,6 +228,17 @@ public enum Board: String, Sendable, CaseIterable, Codable {
         guard let board = Self.allCases.first(where: { $0.facts.productType == productType }) else { return nil }
         self = board
     }
+
+    /// Emulation on an Intel Mac (this app's x86_64 slice, native or under Rosetta) takes several times the
+    /// CPU time of Apple silicon for the same boot. 2026-09-30, iPod 3.1.3 to its Home screen: 28–34 s of
+    /// CPU on an M4 Max, 124 s for the x86_64 slice under Rosetta on it, 122–309 s to the first lit frame on
+    /// a 2018 Intel MacBook Pro. A boot's time limits, preparation's too, scale by it, or an Intel Mac's boot is
+    /// stopped while it's still starting.
+    #if arch(x86_64)
+        public static let hostSlowdown: TimeInterval = 5
+    #else
+        public static let hostSlowdown: TimeInterval = 1
+    #endif
 
     public var soc: SoC { facts.soc }
 

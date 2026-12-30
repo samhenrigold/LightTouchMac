@@ -160,6 +160,22 @@
   "screenWidth": 640
  },
  {
+  "board": "k93ap",
+  "defaultOrientation": 1,
+  "hasCellular": false,
+  "hasCompass": false,
+  "hasUSBHost": true,
+  "machine": "iPad-2",
+  "panelMaxHeight": 1024,
+  "panelMaxPixels": 786432,
+  "panelMaxWidth": 1024,
+  "panelMin": 768,
+  "panelWidthStep": 16,
+  "screenHeight": 768,
+  "screenScale": 1,
+  "screenWidth": 1024
+ },
+ {
   "board": "j1ap",
   "defaultOrientation": 1,
   "hasCellular": false,

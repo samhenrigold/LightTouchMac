@@ -69,6 +69,28 @@ public enum IPhoneIdentity {
     }
 }
 
+extension Board {
+    /// The UDID the guest reports over USB, which the services helper opens the device by, from its base's
+    /// identity.json. That names another one for some bases: the first iPod touch's from 2.0 on, where lockdownd
+    /// (_synthesize_deviceID) hashes a zero Wi-Fi MAC for iPod1,1; the iPhone 5's from before its ECID's; and the
+    /// iPhone 4's and 3GS's from before their identity had an IMEI (recipe 1).
+    public func guestUDID(base: URL) -> String? {
+        guard let data = try? Data(contentsOf: base.appendingPathComponent("identity.json")),
+            let identity = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return nil }
+        if self == .n45, let serial = identity["serial-number"] as? String,
+            let version = (try? DeviceLock.read(base: base))?.productVersion, !version.hasPrefix("1.")
+        {
+            return IPhoneIdentity.udid(serial: serial, imei: "", wifiMAC: "00:00:00:00:00:00", btMAC: "")
+        }
+        if isPPN, let udid = IPhoneIdentity.ecidUDID(from: identity) { return udid }
+        if kbootPhone, identity["imei"] == nil, let upgraded = IPhoneIdentity.upgraded(identity) {
+            return upgraded.udid
+        }
+        return identity["udid"] as? String
+    }
+}
+
 /// What a unit's identity seed decides beyond the IMEI, shared by FirmwareKit's UnitIdentity (which writes it into
 /// identity.json) and DeviceLock (which derives it for bases whose identity predates the field).
 public enum UnitSeed {

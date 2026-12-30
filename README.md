@@ -33,6 +33,7 @@ unzip it, and move **Light Touch.app** to Applications.
 | iPod touch (3rd gen) | iPhone OS 3.1.1 to iOS 5.1.1 |
 | iPod touch (4th gen) | iOS 4.1 to 6.1.6 |
 | iPad | iPhone OS 3.2 to iOS 5.1.1 |
+| iPad 2 (iPad2,1) | iOS 5.0 to 9.3.5 |
 | iPad (3rd gen) | iOS 5.1 to 9.3.5 |
 | iPad (4th gen) | iOS 6.0 to 10.3.3 |
 

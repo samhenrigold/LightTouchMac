@@ -319,7 +319,8 @@ struct Base {
     var driverBoard: String {
         [
             "n72ap": "ipod", "k48ap": "ipad", "n45ap": "ipod1g", "m68ap": "iphone2g", "n81ap": "ipod4g",
-            "n90ap": "iphone4", "n94ap": "iphone4s", "n42ap": "iphone5", "j1ap": "ipad3", "p101ap": "ipad4",
+            "n90ap": "iphone4", "n94ap": "iphone4s", "n42ap": "iphone5", "k93ap": "ipad2", "j1ap": "ipad3",
+            "p101ap": "ipad4",
             "n18ap": "ipod3g", "n88ap": "iphone3gs"
         ][board] ?? board
     }
@@ -327,12 +328,12 @@ struct Base {
         [
             "n72ap": "iPod2,1", "k48ap": "iPad1,1", "n45ap": "iPod1,1", "m68ap": "iPhone1,1", "n81ap": "iPod4,1",
             "n90ap": "iPhone3,1", "n94ap": "iPhone4,1", "n18ap": "iPod3,1", "n88ap": "iPhone2,1", "n42ap": "iPhone5,2",
-            "j1ap": "iPad3,1", "p101ap": "iPad3,4"
+            "k93ap": "iPad2,1", "j1ap": "iPad3,1", "p101ap": "iPad3,4"
         ][board] ?? ""
     }
     /// The kboot boards boot as the iPad does (an armv7 offer); the rest take the armv6 package.
     var armv7: Bool {
-        ["k48ap", "n81ap", "n90ap", "n18ap", "n88ap", "n94ap", "n42ap", "j1ap", "p101ap"].contains(board)
+        ["k48ap", "n81ap", "n90ap", "n18ap", "n88ap", "n94ap", "n42ap", "k93ap", "j1ap", "p101ap"].contains(board)
     }
     var firstGeneration: Bool { major == 1 }
     /// Its first boot sits in Setup until Setup is walked: 5.x and later on the armv7 boards, unless prepared

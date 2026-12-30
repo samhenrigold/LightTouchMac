@@ -826,6 +826,4351 @@
   "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 3799310312, "seconds": 90}
  },
  {
+  "id": "k93ap-9A334",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "5.0",
+  "build": "9A334",
+  "released": "2011-10-12",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iPhone4/041-9618.20111012.Zxb22/iPad2,1_5.0_9A334_Restore.ipsw",
+   "sha1": "c9ec1f15890c5956847cc2318b166fbdf06fe972",
+   "bytes": 741493281
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "3142e0b239006fab33c6e03f81ccf7eb",
+    "key": "4117e24eb6e8dd1c09c9e19d6fcc940f0da2c92dc93c4feb4a1c386d4ef4afc4"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "2dbd3a0cbf86c8304987cf4b9533bcd3",
+    "key": "fc1fbaeab036a8711063b111637763b7a30deab000cc6ab9a94de90d6422d8a1"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "0b20dc60e3e630352947cf68046dccad",
+    "key": "06a6dc553bdd9238a69d622e03e90c3cc721690747f3b1c00e53c6de54f8b111"
+   },
+   "BatteryFull": {
+    "file": "batteryfull.s5l8940x.img3",
+    "iv": "af2e07be4d2cf0142f38cee4a70ab1c8",
+    "key": "1d32619098432f110ac92bd278c3f63f00d479a4243415b2639b53a110dbb99d"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0.s5l8940x.img3",
+    "iv": "69c3aa8df90307ff308a80ec5c5504bd",
+    "key": "41cd8c1240e7110c24b17fa7baeaf89797c7c867199dd353b1214e5eefc511bc"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1.s5l8940x.img3",
+    "iv": "697ff7e000227372c590fc74c1e1ccfc",
+    "key": "db1c8a6185d0e5688137e32d6e76bee36714d38e7d4ce7269832b7cdf9adc9c9"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "3c8a2e1fefeb8eddb3fc7454d4d57eda",
+    "key": "b603df69615d6338b945b1a48f706cac06d4cac0e3ca2bd82b692189297ffc58"
+   },
+   "GlyphCharging": {
+    "file": "glyphcharging.s5l8940x.img3",
+    "iv": "bd383d2043fae19a0da57ffebf444586",
+    "key": "592b32d40eded3ea558620d8db794488f593a49ad6a82121a3baeaac803f3a2e"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin.s5l8940x.img3",
+    "iv": "6edb41d0ebe08407b6eee250663101a3",
+    "key": "d87c65ea119b24dc1313f508684777083edfce4a1da81b92c3d50b60d1971af7"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "53adf6ba4bf200514f93a2303fd09a8a",
+    "key": "bf9073583e6232a2fb0ff0335c240be62897e820f42fec2f500b8e2ef1a546c5"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "57f5d2eaa05dd9ffe25af38fd0d03c26",
+    "key": "a0a70095fd56fe46cf5cb84b25d4ec97b55dd1b79017a6835eb1c1a2db4522c1"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "60aec881c98b2abebb326d4251213713",
+    "key": "89eff2b11975a16d419394552fb7aaafe6d752f9df1c6c5209e00b3e63a64013"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "75603790903e57e37738d2a3d68fa037",
+    "key": "47ad1d1fdd796adfa1d9506ea4c9797a6cec697b5dc1cbf1263061d32e4aa1a8"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "c110c61c2fe5ac073193dee696424d98",
+    "key": "790ededc1e1d2c3fa00638db48f84dca855d89c20c1030eaa0c877b8810b8412"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode-768x1024.s5l8940x.img3",
+    "iv": "ed3172eb140a30fce545b7020091716a",
+    "key": "f2c0d5690f7f479c2a0c3f2d53837e9cb383289d7729855677ed0390a9904121"
+   },
+   "RestoreRamDisk": {
+    "file": "018-8012-343.dmg",
+    "iv": "c176e84c408ba20dac492adfc83f586f",
+    "key": "4e5616f67be0a557eace84b04e6d5fa0a3f7700e7693aafb15ac9f593689357f"
+   },
+   "rootfs": {
+    "file": "038-2708-006.dmg",
+    "key": "1ec97d29a75aabb87da22687c815fad5d61c831ba1055bfb6718dd7c1117f9eee1449b34"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "k93ap-9A405",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "5.0.1",
+  "build": "9A405",
+  "released": "2011-11-10",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iPhone4/041-3310.20111109.Cfp76/iPad2,1_5.0.1_9A405_Restore.ipsw",
+   "sha1": "f33caa9c22d9737ea211e571c9014ff971ee69c3",
+   "bytes": 758693514
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "d13fac0e06ba655b932d115c3867da7a",
+    "key": "061a37f84c46e63965f45bcc5658b4918128e53987fd06cb21221c5ab3d75c78"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "ad97760c0f61e36653581d99c3748581",
+    "key": "f89289f16e25fb5a4262b19cb84627bc8f3d20def44e034bd8fa31ae7c58ecb1"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "9d2b0568a42da2d425804284bc376473",
+    "key": "9e173ca01143484d1c7d0cabc25f97a876eb37cab89855c1b485afefcc4c4f1e"
+   },
+   "BatteryFull": {
+    "file": "batteryfull.s5l8940x.img3",
+    "iv": "c3c141cb9e834896cdb5e46f13c490a6",
+    "key": "a6e02c966e3496a0a546564d488cf4c1157a762993a373765b4121f2fbb31a68"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0.s5l8940x.img3",
+    "iv": "6bac6d0abe33fe54fec15f6b3ceb9cb5",
+    "key": "2818fda4952d6254b97a8142c617dfa1db24f7cc71ca08c92e72f5d65f8c0190"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1.s5l8940x.img3",
+    "iv": "294787428339a4f27d89d3377ec95402",
+    "key": "9cdc4a85ae09289b4ad1424503cb4477037ad75b16fbf7c7ab22c5d34088ed74"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "e84ac1bb38a3ea40cebeb31e9dae4b7f",
+    "key": "3b14a2723d3a1d2a0179fc3883a5fee068d7aab88b390f7e439138410f888787"
+   },
+   "GlyphCharging": {
+    "file": "glyphcharging.s5l8940x.img3",
+    "iv": "8d9a9f35a83da6118a5e4f5a1dec06d4",
+    "key": "1ea271c531b1761d6407cbd7c0b6afa99182fef5d92160b606b1e41b78763a1d"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin.s5l8940x.img3",
+    "iv": "7907b8d75ffe41d1bb2a088da650872d",
+    "key": "5a09f26e5bdd5e484b1fb554c44e51d1e7b6bf7b14338a25fe20e0c8f68b6d78"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "40d71127da0c22085ed1b997e9870c8c",
+    "key": "7b987bd43a399ce19f8b3349f13040a0a1c30edd2cd4392cee13e76c5ce0a458"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "7eae8516b967aee5e2e275b4fbb4b54d",
+    "key": "aeda74b351fa39f42f475ba4766cfc98a588d93b6e8faf97aa73a4fd7e4f7f12"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "26042d7e6d63e59fc517659deb1b47a2",
+    "key": "b274d327edff9ab3c09b298f5907dc8f2eae581bd8a43670fd2daf6c9516d6ab"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "efb9fd3c6761dd22d453982c16f5c857",
+    "key": "9176f5b2a9ce2fc2f00807b4cd0f9c4ce23b2c54fb302ee93f7485b46e983350"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "313409879b952ddd2e25fb44f45b5d27",
+    "key": "bae59a2c15476c67a9a0f4f64024487d4fa7eb808d386989fd7573c09c40aa37"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode-768x1024.s5l8940x.img3",
+    "iv": "b1389c1cf3e7648ebf787adfe2bab27e",
+    "key": "ee45ca243c4d4f5b1076e6213b811b7e57bfffdee7435e2fd2f3bd16e1e1326b"
+   },
+   "RestoreRamDisk": {
+    "file": "038-3718-001.dmg",
+    "iv": "32909ac1b0ad81592b48e3138ac3e9dc",
+    "key": "5140a0ad97913ebc60874c10f718099a824f13f249e52190636026e7b6595446"
+   },
+   "rootfs": {
+    "file": "038-3701-001.dmg",
+    "key": "bca4f26aec46e818da0def825f63c5e6c6b2cedd60f30c9d49d32e569dbd62358947c055"
+   },
+   "UpdateRamDisk": {
+    "file": "038-3712-001.dmg",
+    "iv": "d95e8a487c2160a02cd5f1a3c7ce8e8c",
+    "key": "c7b5e7d391a124b9848fc2529ffb3ff603ce95703797d1ab76b80dc121075e8e"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "k93ap-9B176",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "5.1",
+  "build": "9B176",
+  "released": "2012-03-05",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS5/041-1539.20120307.JwD8A/iPad2,1_5.1_9B176_Restore.ipsw",
+   "sha1": "9ad05caa469906f91bec4627a25132e9f9859720",
+   "bytes": 764320555
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "4483b5408a57951012116e8b752d2da4",
+    "key": "f49f103199ae215f3266332584dc070f14ec847ec85f7b7535e1891859c849a7"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "0b7b8096f234b3838d47c0124b39ad48",
+    "key": "90f674d33f96697883e013c421e84fdaa37bf4fc2f3eab5e993a304b3704d97d"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "af02cef31cfa73854db69585e8c3142c",
+    "key": "f8476e536ee66b032a2813d2950f24824c23dd4d53fdf082771aea791784f164"
+   },
+   "BatteryFull": {
+    "file": "batteryfull.s5l8940x.img3",
+    "iv": "b784d1ca483b6cbc9154aa61cde05089",
+    "key": "382c4585a9cfdf8cdc21e37ca36090eea482d58c5997d90f8816b6346b0fc021"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0.s5l8940x.img3",
+    "iv": "a8d4c66ecda5d1f88aaaa2fe08e1c45c",
+    "key": "30ab108a760352c3321e76cbd19445062b963ae7aa0d5ff7e74755f06e078ae8"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1.s5l8940x.img3",
+    "iv": "e3d209ba3f83bf609ec926a4604e8e5f",
+    "key": "c28defbbae14c9ea9107c87f6615c536a707e0838fd5573f9bdf77ea46618279"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "4d62676379bbfb41dae17613393b9fd2",
+    "key": "996da65388c534a5c45ad9c70b86b53566b12aec042440f306233578e3fc9e47"
+   },
+   "GlyphCharging": {
+    "file": "glyphcharging.s5l8940x.img3",
+    "iv": "bd6b3f0e7b7e27d33db60a13cdecceeb",
+    "key": "c507adb2965c19c6a47f4f8c3c4445e95116b5a724461dde5b6b08c3f35dbc6a"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin.s5l8940x.img3",
+    "iv": "1f0a80aaab365156049ba8ae757649a7",
+    "key": "b5e7e7d0cbaa025e6135d8cf2110d647f66a598b4b1832c33d753f97e2fc7585"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "4fd409576c40af9ddcd6680d079cf927",
+    "key": "b4cb7e925528ccac592177f1ac55bd3d0c834f4c40d5c932d25ffeed585459b7"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "06e6620d6e329ea60b81cd5de96228cb",
+    "key": "e11ab2970023bb7c6667d705d431e860570849c052c1b26dd6dedad6f7827b13"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "b01622db5cd6258a325f1b934ca15c18",
+    "key": "cfe3e2de3e2172557ddf6bad5d2aa044d0d8d47e87bc0b63c3fe9f951feaeca3"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "9f09c6219788c18e0c6bfdac89b051ed",
+    "key": "5417467c039c5d610aa933982b843baaa10c452ff04236bbf71d2d61db786858"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "9602fd58e2c3770100f1084349923df6",
+    "key": "d088940b7bf79ff9f074000d7c0191a59bd0909bcf2076ea521fff1d613ab7fe"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad.s5l8940x.img3",
+    "iv": "00f8f5a6f10c6b04a4ff1eabce97e27a",
+    "key": "9730cf37aa96d7356a443f3ba1f301c2d2616f7e624d4aef0561c7d75bddbd47"
+   },
+   "RestoreRamDisk": {
+    "file": "038-1868-186.dmg",
+    "iv": "7bab65ebb69b68dc53ae8c9832fe02ff",
+    "key": "39d6850fddb67b3baceab998821e56421699039f5c56888960259bea122cdabb"
+   },
+   "rootfs": {
+    "file": "038-1769-169.dmg",
+    "key": "1a993d638a8ad881535ff6f6914a782a5bc7bb0debf112a1776e43b8d839e3cb6d11dd81"
+   },
+   "UpdateRamDisk": {
+    "file": "038-1801-168.dmg",
+    "iv": "0fa8cc4022fd6f2f16b1d0a5828b944f",
+    "key": "8da3447366d063e4e35375417b3bbfc97f6448fa45337a6b9655bde542e16777"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "k93ap-9B206",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "5.1.1",
+  "build": "9B206",
+  "released": "2012-05-07",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS5.1.1/041-4294.20120427.Pp5qM/iPad2,1_5.1.1_9B206_Restore.ipsw",
+   "sha1": "1c3c34fedb7b41b7eeb0773c0871be05fa236fee",
+   "bytes": 764332929
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "4483b5408a57951012116e8b752d2da4",
+    "key": "f49f103199ae215f3266332584dc070f14ec847ec85f7b7535e1891859c849a7"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "0b7b8096f234b3838d47c0124b39ad48",
+    "key": "90f674d33f96697883e013c421e84fdaa37bf4fc2f3eab5e993a304b3704d97d"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "af02cef31cfa73854db69585e8c3142c",
+    "key": "f8476e536ee66b032a2813d2950f24824c23dd4d53fdf082771aea791784f164"
+   },
+   "BatteryFull": {
+    "file": "batteryfull.s5l8940x.img3",
+    "iv": "b784d1ca483b6cbc9154aa61cde05089",
+    "key": "382c4585a9cfdf8cdc21e37ca36090eea482d58c5997d90f8816b6346b0fc021"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0.s5l8940x.img3",
+    "iv": "a8d4c66ecda5d1f88aaaa2fe08e1c45c",
+    "key": "30ab108a760352c3321e76cbd19445062b963ae7aa0d5ff7e74755f06e078ae8"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1.s5l8940x.img3",
+    "iv": "e3d209ba3f83bf609ec926a4604e8e5f",
+    "key": "c28defbbae14c9ea9107c87f6615c536a707e0838fd5573f9bdf77ea46618279"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "4d62676379bbfb41dae17613393b9fd2",
+    "key": "996da65388c534a5c45ad9c70b86b53566b12aec042440f306233578e3fc9e47"
+   },
+   "GlyphCharging": {
+    "file": "glyphcharging.s5l8940x.img3",
+    "iv": "bd6b3f0e7b7e27d33db60a13cdecceeb",
+    "key": "c507adb2965c19c6a47f4f8c3c4445e95116b5a724461dde5b6b08c3f35dbc6a"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin.s5l8940x.img3",
+    "iv": "1f0a80aaab365156049ba8ae757649a7",
+    "key": "b5e7e7d0cbaa025e6135d8cf2110d647f66a598b4b1832c33d753f97e2fc7585"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "4fd409576c40af9ddcd6680d079cf927",
+    "key": "b4cb7e925528ccac592177f1ac55bd3d0c834f4c40d5c932d25ffeed585459b7"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "06e6620d6e329ea60b81cd5de96228cb",
+    "key": "e11ab2970023bb7c6667d705d431e860570849c052c1b26dd6dedad6f7827b13"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "b01622db5cd6258a325f1b934ca15c18",
+    "key": "cfe3e2de3e2172557ddf6bad5d2aa044d0d8d47e87bc0b63c3fe9f951feaeca3"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "31585a3d70bc1a862ef67a3889bbf358",
+    "key": "5d9211636f8c075ec6f753443ec56e9d5666e601fb1a32b82fcc2dffe30b7ad7"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "9602fd58e2c3770100f1084349923df6",
+    "key": "d088940b7bf79ff9f074000d7c0191a59bd0909bcf2076ea521fff1d613ab7fe"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad.s5l8940x.img3",
+    "iv": "00f8f5a6f10c6b04a4ff1eabce97e27a",
+    "key": "9730cf37aa96d7356a443f3ba1f301c2d2616f7e624d4aef0561c7d75bddbd47"
+   },
+   "RestoreRamDisk": {
+    "file": "038-4352-023.dmg",
+    "iv": "684cd5c2ca236b474a590643bfc68a15",
+    "key": "42cb7b70f24dbdb8ec8959cb5dac93e8d687691039f14ea1d8ae8295055e0a20"
+   },
+   "rootfs": {
+    "file": "038-4293-006.dmg",
+    "key": "1592f908a94a87119996de158296e384338688fda5202bcacdab46c34c05d6d11277e946"
+   },
+   "UpdateRamDisk": {
+    "file": "038-4343-021.dmg",
+    "iv": "a7711548d3b82a618a6cdc3bedb3bae7",
+    "key": "6c697ccb7fee1b9ec1b085842f0f89f7edb631b3b7d2d0d0729ae8227ef63551"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "k93ap-10A403",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "6.0",
+  "build": "10A403",
+  "released": "2012-09-19",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS6/Restore/041-0804.20120919.9SgHU/iPad2,1_6.0_10A403_Restore.ipsw",
+   "sha1": "d839f59f3f605f6d39304e44ff783758eaed7ee3",
+   "bytes": 829223862
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "59b1370f8388da94f98b8590e71aedd8",
+    "key": "b458fd27963f8393b5e15f1efcfc4fde8098d3ba626d119d3445d7b22bdfa0e9"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "b587e0de6a66bceaa3bd2197fae00e5a",
+    "key": "c10cba064a74227b90af24f948b52d94c96dc60100f6e1228cef521f0422906d"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "2dfd61e2a501690ed5b3780891b8617f",
+    "key": "6d080b99c2a1514454c58901774ecd05f470a7b44ffb8a6101dd11b2b46886f5"
+   },
+   "BatteryFull": {
+    "file": "batteryfull.s5l8940x.img3",
+    "iv": "e0f01f36e7bf2cf3bcb7e286e6361fb4",
+    "key": "875302039272f1cdba379625b003dfd11d1bb0c3173db692509416c178b932ba"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0.s5l8940x.img3",
+    "iv": "2ed8002e2c065a5c367d1eaf9ee67e36",
+    "key": "ef6abddd5ee04395d37104efd35f1cdc93c6d1d54fbfe56ce73f39dab7479cda"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1.s5l8940x.img3",
+    "iv": "6a7b15b9f3a873eb2c67eb968347c835",
+    "key": "cad4cf9afe1c20afe4fcfd65feee2494b19bcc240891e7220f1f19d70ffeec3d"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "b3e34896d5cd906d0e003b31e8a0771b",
+    "key": "27ac9f003f59ff1664613609d3f1d58bae83c7a2b796690a14bf9ee54544fa12"
+   },
+   "GlyphCharging": {
+    "file": "glyphcharging.s5l8940x.img3",
+    "iv": "d71d41430fe8628d3b84d1d3c6d6c512",
+    "key": "e7519fdb5add15125467c584ebd9e11825512791692413d871a2299abebcf4fa"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin.s5l8940x.img3",
+    "iv": "e4fee48bdbb1b21222c229e2f0fcc590",
+    "key": "fac3192e6543c10fd98d6d056a6f2d2934cd7b84aa230aa6f96c2c151c55b2c2"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "e934007c9ddc3045430d0b3178a8e98d",
+    "key": "f104687fb6d5913edf8d0723ff18ea1fcfaa70f8fd7086894405f12569d8b5bb"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "347acaca782917eb5346b959a366ce98",
+    "key": "45ed6a4407efd5dd38ff13e5a32240b3557472d1650a57301ddae53ae251281a"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "79e24251b53e9467f8c8b03e78a55355",
+    "key": "477022576a15901b3271b693716321b8fe0bd649b8940ebce25599adc6bda204"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "fce5a4bdc9f09b035e4ee2bee7beb9b2",
+    "key": "753d31156cbcc189b268bae184abe68a84b73f84560c34bc4ad345a0ba49901e"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "852afa3bae7ba6358ef48a5312fb41bc",
+    "key": "f831dd7d64768a0d73a5fe47bb5f6e7afb8062555ea8c1c4a075a37bed5dadc7"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad.s5l8940x.img3",
+    "iv": "2057d46265be74e90c4092b3966049f0",
+    "key": "375de39e5b30d31041d41e03c891c24f17bb5512fdfb3158e87f2d0d67ab9c3a"
+   },
+   "RestoreRamDisk": {
+    "file": "038-6455-001.dmg",
+    "iv": "e6e10432eed17d2c1490d3f17f49fb15",
+    "key": "046b6b1faa07842abbf0a10593d8e267bf5a8efc61f86b6119134c50079a29a1"
+   },
+   "rootfs": {
+    "file": "038-6476-001.dmg",
+    "key": "611e5783dd5baac7e02e46a09d77a3da71a8d967f2bd332212d5f1256546283c8b817b0a"
+   },
+   "UpdateRamDisk": {
+    "file": "038-6458-001.dmg",
+    "iv": "8ee2224fc4848f8e359a38737f88d9a7",
+    "key": "1e2377253131e7adeef1d0981e7045e20d6a5a0cfb54a272fcd892e31e78027d"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "k93ap-10A523",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "6.0.1",
+  "build": "10A523",
+  "released": "2012-10-29",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS6/041-7942.20121101.Intn3/iPad2,1_6.0.1_10A523_Restore.ipsw",
+   "sha1": "2c68427154208b3a1001beebdc2ed547e6e7049d",
+   "bytes": 829170781
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "6eec652c551d425952745f614c14a8b9",
+    "key": "464e26f7d3a17112e8407fd1eef0b7b63c9a81d1abc9beb197fe7f077ad6fa3e"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "98e3d3869fd4ede8dd8dbe8d15494a93",
+    "key": "c754bddcd051fe37c92c7617a9e1d9ebaf41335c4c0d97634a5b49bff7bb6b1d"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "945bec636726907c75ecc464a69625be",
+    "key": "dbd66d6fb2489663e39fbe462dfbd8938f11d7e7ae3f7c4545474cc10b55928a"
+   },
+   "BatteryFull": {
+    "file": "batteryfull.s5l8940x.img3",
+    "iv": "cb91603f9b9822ec61dd5b4933076e01",
+    "key": "2af23e837ced377542556703722150dfff17d3606598178ea2627be848fc59e4"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0.s5l8940x.img3",
+    "iv": "0e39278506f8d7c8c2f4023a7d845959",
+    "key": "ca6fce173411f098ba16af6dd9ed0ae5e6e8c36708d6d78728583004c51df26a"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1.s5l8940x.img3",
+    "iv": "8da5b3fd98832dbccc338db6e7ef5348",
+    "key": "dda0c1a49d697ce2040a24127d6071674f5d9c5e618bee666dc21e71f452cf9f"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "5437d49d83620ba7ae01b3bfffe922ca",
+    "key": "c7f1ca65a1cfd8c2468fa4a9953883f21df4902d3c999e1f8b09a9c3db786468"
+   },
+   "GlyphCharging": {
+    "file": "glyphcharging.s5l8940x.img3",
+    "iv": "8976d5febb422594992e985b8379c6fd",
+    "key": "0a673aafc87030a261388fd7fc3ba9e8798b49c63c4de883b95a2427537b9c20"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin.s5l8940x.img3",
+    "iv": "37bcee1a2cadc7637b3134527df6ae3e",
+    "key": "176f6d45e7295398aebdac523235bbc61a16ba182736e80a84d563ff7002f6ac"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "d64d74bd9bab0aff91aeeea23c493cd0",
+    "key": "1fd76441acf476b655e880951d01fd5b99fe0921a71186cb598f3a5076cb1f8d"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "760c4dc75a2a69c1bb27e6ccd14cbf9c",
+    "key": "7a888290db43e7832a64b8d38c6db287cbf6b8620006950554546470b4fb72bd"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "baa39b8b2b704714e93f7fa4c03f3a66",
+    "key": "89fc1a41d32d72edb65d439983eda1213ed2e0c671f7cedcfdc9de6020cb2c08"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "4cf044be12de213cd63a03878c29cff0",
+    "key": "8f57def92315acb45bca474afb45af3b37bcb41b20fae9ae8fbf10937134b80f"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "5d30217de1f8353dc03779fc1d8088de",
+    "key": "b618b3842b6d9511a0582afbe524bdf3dfec744604f61f6d897b24e0701854cd"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad.s5l8940x.img3",
+    "iv": "4c8c6572577e7bd780f2546937620ac0",
+    "key": "33e3085bb889e0d509bfd43280f6d529a003e1193cda87e38580d3912f8a6151"
+   },
+   "RestoreRamDisk": {
+    "file": "038-7928-011.dmg",
+    "iv": "354e350c0aac1ed28ba11a815962f885",
+    "key": "85b81bfe8832c9f500c0910592e7bd82725af723c91fea6d34549d405f02acac"
+   },
+   "rootfs": {
+    "file": "038-7943-010.dmg",
+    "key": "7b704f6ae0bed4983161162a73028ae203d61542d174a9b42acaa6a5a679855650e7b79b"
+   },
+   "UpdateRamDisk": {
+    "file": "038-7931-011.dmg",
+    "iv": "e7c48133dc57e22e6e1e5e2c971657fe",
+    "key": "a8935a74d17d314cb5121ae6dd5c0afb52ffd2e49eb8b5f96f317320e4f3fef9"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "k93ap-10B141",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "6.1",
+  "build": "10B141",
+  "released": "2013-01-28",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS6.1/041-6476.20130128.Hrb56/iPad2,1_6.1_10B141_Restore.ipsw",
+   "sha1": "5c59397bbeeb7cde06ce6b0e1021f69eb008d3b4",
+   "bytes": 832454995
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "cb752d3721acea3cbcfb262ffb78374a",
+    "key": "a2eff3cf5a9e80cc41e56638e604cc9c64fbeb7387b93eb22881ee036c24f35f"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "6620c2fca5414fe9d17c185514223b73",
+    "key": "63666c0c6170371dbe4df4177643a6e25f8b38632ff99482c0665a8a4694bf0f"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "cc4caa5a2686a38306ddf57ff3b4e772",
+    "key": "99b1690317d7f07c665898ed7436a2a954660b26363aa52973efebb9de9b1cdb"
+   },
+   "BatteryFull": {
+    "file": "batteryfull.s5l8940x.img3",
+    "iv": "41b12d323974a5b8a929672b6a7d09dd",
+    "key": "961e4605340bec36b0cbf48b3c7fb2640d6ad96bb4195e832364f258b6c5f7bb"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0.s5l8940x.img3",
+    "iv": "339a102bdf291a880ad7d4df52350326",
+    "key": "35c77c6e518f63abb436dd442cd3dfcad261d3b9b3b03260dddde7fd70548bed"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1.s5l8940x.img3",
+    "iv": "11adf51ababdcd7959af362b63c45c67",
+    "key": "230eae245bef1ccff76e0aada86f3978f61cf764512c4cb486e00fe0e77d4af6"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "f569402441e3db5dad2d71ce56cc97c3",
+    "key": "b5a15bea69c740d38ba383ee2714f0f469c6ded296b0cb000ae56e55f5643448"
+   },
+   "GlyphCharging": {
+    "file": "glyphcharging.s5l8940x.img3",
+    "iv": "1fe4bc6f7b3fdd1d214b170e79501507",
+    "key": "b13ac56beadcc83be836d32d44713ff7e365d43f7a4f60cde23cb3a86fa8d226"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin.s5l8940x.img3",
+    "iv": "7c8fbcdcc13fa4cfcd1b39f63ec1537d",
+    "key": "ddd0218a84a534174e681813f37ee284ea93646c6bdd67c17055227feab9db17"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "90373135bdc073bba005af03ca737002",
+    "key": "a21cdf776c8b3270a0f493adc0e84134caeedb85970f4263bc6f7cbeeeac909a"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "544324019eb3244ba8c8c65ea80d14ce",
+    "key": "1b5882a38adcde831cd4f157ab970302b8045ebafbfc7a737bd5047bb9c63011"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "cebf8726b40385417c48312f3708a24f",
+    "key": "f75c1c70aa52a4f17ae01b22d8198e681584cf91aa3d855ff957d912d31fb344"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "2c9bbdb7127c8ed1d42f37bfae7d9643",
+    "key": "d633a3a44ebebd6e616e016ba5e3721445e792722f64ae38e6a02aa0f0681603"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "2a895c852c12c8db98b3602a49ef2383",
+    "key": "f8eebda53629fbed39b203788b08138c5762cf9cf88764a450c47b6410823ad1"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad.s5l8940x.img3",
+    "iv": "249da8cbb29d02144895758b0ac60d87",
+    "key": "d761507dec894a1c26d9414df7f601d911b6022aafd6cc288f9e761e4bb9cec4"
+   },
+   "RestoreRamDisk": {
+    "file": "048-0156-003.dmg",
+    "iv": "176c3531f95ef8d746ebdb8abb256e15",
+    "key": "8084befe18cce6c789af0264ea6278c74951aadd524d047ac28488e3a6207df4"
+   },
+   "rootfs": {
+    "file": "038-5755-123.dmg",
+    "key": "896d5764e2a760fb15e2fc29f98fcdd39b11a196a845dc70bb72a81c94a4803655495e5e"
+   },
+   "UpdateRamDisk": {
+    "file": "048-0133-003.dmg",
+    "iv": "98221181fb779999b43b2ce3a903ec68",
+    "key": "f27e60af261aa479f3a5673f20ee435590ef24b9ff4b1ced1bc4dc8e09cd4903"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "k93ap-10B146",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "6.1.2",
+  "build": "10B146",
+  "released": "2013-02-19",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS6.1/091-0714.20130215.Mpsr2/iPad2,1_6.1.2_10B146_Restore.ipsw",
+   "sha1": "0e3d505c124a2f5b348689c096059662f02d65ee",
+   "bytes": 832401128
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "fc3f7873e498b59eba3aa152db11fc6d",
+    "key": "24dc5ce1bc271edd410c693589c03c6f15eb4e51cd6cc1641f3ee50bf25daf5f"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "8b1682f29a47f72570d247758db4143f",
+    "key": "b639ef06e1f84592f6f8478ba665bf794bbfc86d884eca6444f9004709204f14"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "58bf64aba9abfdefcb52fda6629ac6af",
+    "key": "0e251bb054bd215b1f9c51e464759fca41c2ec835206e7e9ff37dc27d0b93949"
+   },
+   "BatteryFull": {
+    "file": "batteryfull.s5l8940x.img3",
+    "iv": "7eb9b79833d3cb2a0c66cc170657f24f",
+    "key": "35b828fd5bafb7e24cbc65e7a6316b495f623498db0c59363716147a9c1361e4"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0.s5l8940x.img3",
+    "iv": "53a1d919390bab5e3aabc7ca8c821820",
+    "key": "ec46b5b748aca3d4929fee81284e33bf66b1e5e9399135419abbdc1c7c18eaaa"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1.s5l8940x.img3",
+    "iv": "e21c7d2e185191a4a564fc80fa902122",
+    "key": "12a181dacf7e376d31a7ee583c8f1dda9050a9419ed3a93de8f3340f306ddad8"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "3a93f1a5da2918d4d440bb0bd35c9e7b",
+    "key": "b92cc965eb0f3117f2f7920505d9bc34f65d0f0f7903f37bc9d011e994237000"
+   },
+   "GlyphCharging": {
+    "file": "glyphcharging.s5l8940x.img3",
+    "iv": "8799298198e3743ea59c3edb80f20c49",
+    "key": "26896b57c53dc66848b0ab57481f335eb955bb6e357225f1d199b5dbce1a1596"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin.s5l8940x.img3",
+    "iv": "5d7ab1e7d0c408e4fe9e15bd41399a41",
+    "key": "4f17a457c0b57d2f36bd507b4476825c0788ecd09a529440b6401224bf0244d9"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "248414970000135796f57c13d34b3ec7",
+    "key": "8fef667274816928c4c008e14f1ed7de5fbd660bf0cbcdf45a2b829f3940cfa2"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "8c56074282e683869a498930fb751a5f",
+    "key": "2ce89e86e0301ce94614a986402e23f583a59ac72acc7fb758569c4137aefc4e"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "1c5a7602ef80f32d7b3ccded28120c55",
+    "key": "58ea66b9fa2bca5056eab583e526e309e555924eeea3f5a133a35dd9db8433bc"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "1aac69bc77ab494d51de48190d9eff5a",
+    "key": "a204e95670b395c5f0f23fad0093d641eb279fa8c94aa353cb93a79298720c7f"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "4e8bda0a73b93a5b70d52144bdfc38f4",
+    "key": "33a2a09d46cf253620c2e65a8467142ab25a17d7eca3beeb04c1a44bfe032142"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad.s5l8940x.img3",
+    "iv": "ddde479990377ade4105a68ea0998270",
+    "key": "b18694c6c5f24e6acf1df58cd342a4af4d5e882d0a705adce70b8a318a2cbe6c"
+   },
+   "RestoreRamDisk": {
+    "file": "048-1054-002.dmg",
+    "iv": "ca27f3b739509b260fdae856189ef445",
+    "key": "8dd07ded7d9a7f05f7beb12081235abf04d508361797bce3665f86516fb9b8e5"
+   },
+   "rootfs": {
+    "file": "048-0772-002.dmg",
+    "key": "b6118d3baf3fe900fe5c23ac69856940dabfb25c00edc0a5c27f8b7aa9182f94b75f4c70"
+   },
+   "UpdateRamDisk": {
+    "file": "048-1055-002.dmg",
+    "iv": "1084ac6fe32585d2424af64f2fb0806e",
+    "key": "1f47df614fdb740ecd6229ec44974d895d960845141ef02562bf181fe58407ee"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "k93ap-10B329",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "6.1.3",
+  "build": "10B329",
+  "released": "2013-03-13",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS6.1/091-2397.20130319.EEae9/iPad2,1_6.1.3_10B329_Restore.ipsw",
+   "sha1": "241a02bb446c21e44e8470b77e09b5fbfba7d6c4",
+   "bytes": 832740317
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "623b2592ad563ea16bd8a86af6960bcb",
+    "key": "0e7aa7bbcfddc88dfe0e56e021363028502621c52c709afc3744850977e2fb9f"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "230f2bd81d110544033d46537aee286d",
+    "key": "5ed2ed6fc384f16a7825691ae7a9e70ced0043e0ae590314529554671dbd0d23"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "039f22adf2b618b56dc4c4d920ed0e91",
+    "key": "031d013459f7472542ade0964ee3259ae462711c4471a037883ed95e424c7bee"
+   },
+   "BatteryFull": {
+    "file": "batteryfull.s5l8940x.img3",
+    "iv": "ff8dc57b164e9c59a3b24140295b2685",
+    "key": "b6b2ad4ab96f2f4eedd441d8219f15dae3df4e513e49432fbdccb5104af0dbff"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0.s5l8940x.img3",
+    "iv": "d176babd01a372fd728461d41ba6e5eb",
+    "key": "22deb6a9453e662b107491fe0b3da19fd07e161875efaf36af7c02e7a95b88a6"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1.s5l8940x.img3",
+    "iv": "c7930c5bc88d2860eba8d442fdfe219f",
+    "key": "673135fd28d06a4813149d643fd64e493f884e70766371b0887fadcef66536a5"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "557d2b8116b04cf93bf7bff023ed6bf2",
+    "key": "7c9c0c49075fd6c47e1598f23901266237e30e60dcfc7174b8c2ea6f42532bfb"
+   },
+   "GlyphCharging": {
+    "file": "glyphcharging.s5l8940x.img3",
+    "iv": "94be97055aa93eb58c83e95b1fd4d19b",
+    "key": "658bd5c1695abaf0ddbc3f8dddf1dc7d8b52047ab52aff7ca2057630ce058560"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin.s5l8940x.img3",
+    "iv": "a3408208585f57d26e823215b4742a86",
+    "key": "0312de0938791b033dab4421ae212972131fd3881c2aec5f8e8b16468a963a1b"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "3a0726b7bc091915dd928eed21478728",
+    "key": "69eaeb223db61b557c36d65fa7e6e4ec1c0d7547dfce9d46077f7e5b0fcba98f"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "3389a48ad03824c8c0f9714f2e3a1cc5",
+    "key": "3569e8c1d5ca21e9121604e4bf7e6348cb0f035ba6afb907c7c2df805c7f1f5c"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "b69f753dccd09c9b98d345ec73bbf044",
+    "key": "6e4cce9ea6f2ec346cba0b279beab1b43e44a0680f1fde789a00f66a1e68ffab"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "247ea923c137404f4faec7da75822b08",
+    "key": "2bbdf3fea41600cd7ae46157af7f19b1726900802f2ec2022aa60b9a27a3261f"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "2592b3bc40b8f074188197c0d1159722",
+    "key": "599149a916496129a0714658831f71bad306b9ad05849418e3c9bfa1929bb4b3"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad.s5l8940x.img3",
+    "iv": "a1db9c3e755307b935be1401cc621cb3",
+    "key": "97e917468c9754341a76e5348610481bda7e34cc64790526929261c1f1440d85"
+   },
+   "RestoreRamDisk": {
+    "file": "048-2516-005.dmg",
+    "iv": "8775b711d2e09e332f8ebfbebe63cce7",
+    "key": "d406dc4343eedf9d6567e8303ba39a21f81f99bf701840c888963af58a84fb8f"
+   },
+   "rootfs": {
+    "file": "048-2634-005.dmg",
+    "key": "70f5ac054bf50a522fd39071f6acbd92954804599c1507b881d7d9c4026005e3867bfab0"
+   },
+   "UpdateRamDisk": {
+    "file": "048-2679-005.dmg",
+    "iv": "42012fd13eae0dfdac7cb536e159a372",
+    "key": "d5e306661bfaa4d342d599a3494a35b9c3173c5fdcd11752293b2356011652c3"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 90}
+ },
+ {
+  "id": "k93ap-11A465",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "7.0",
+  "build": "11A465",
+  "released": "2013-09-18",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS7/091-9464.20130918.jozAF/iPad2,1_7.0_11A465_Restore.ipsw",
+   "sha1": "730ec775b941be35b50b862379c2afb29c6a7cae",
+   "bytes": 1121910250
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "e663fc7cc8f5654f2a4a3c21bef864b9",
+    "key": "5c5ae9a94b06a1607d5494bf3fc9f096903cd5e2ca1ba6d726b15ccf1a1dda86"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "a4eb9850304c3efd508619eca73b8c9b",
+    "key": "0d2a03d0e29a9f62d4ec418c09a47f26733f9390164a358bdc7c280379cb20df"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "e521935024d6fe28734f20a53f60d287",
+    "key": "b2d192063970ce2182bea795093602112e8245098cbb748c7e8aec314e3216ff"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "94b71a353620ae89d67b9c22b0011044",
+    "key": "b7ecd58a965110ecf25d828b8c50ed7154d63006975235d775f82ce6e35326c2"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "8aa3db06d60c957bb70612ca0e5ba662",
+    "key": "414083553ea66bf6358207a4f065f5ed2dd3ddfb92578b56af79f50b2a725ee9"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "d17e56d0591fa44d84c5c13dff0db10a",
+    "key": "1653ee7ec3db6a4a74d397fbfeb35c2b5f8862e7626e5e24dee184e823cb7057"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "443df7fda55f41b2ccab5cf862be5b23",
+    "key": "e132e3db8d15295eb5302cf35f44e060383dd790f97c265b2aedbca510350f6a"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "ba2e3cfe92a3aeef4d90f6c13036477a",
+    "key": "cb2f5372deabc3c63341de450e710ca1622dd36527878f79b66419a331042626"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "15898c4aafa14b7bd7a029ca726adffe",
+    "key": "bdaa11e88ddca74f470ef2cd3e204d96611888f7ebe14be8bdb079cda5f1f593"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "064614c91f155713694f5509a1daca5f",
+    "key": "df72960716dd585d40e186684cb9d8d11daee53e0270af52f560c104e549249d"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "3861702d2d2f46c0cdebbf86791d72cb",
+    "key": "61ad464f4460d6fe146ffbad0043060cfc26ab371bb2c0e2165ef0df56cd9a77"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "c248d48c14ecae71572bb92966663040",
+    "key": "52a56a2c4387b3561b7dc65583df8d74dc84451d8bcd8635bdcc34c4971b3645"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "e3f3496802ee2209454b6decf984cccc",
+    "key": "0818b9127763b74db47f5d1d4d016593f0207c158ab3729dc6dbdd2dc1244e1e"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "fecf8ee9eb4ceba5c7c7768e25d00a44",
+    "key": "7f55eec3489d838fa9f13eb84c0c1e086488ec5a6f2ef7cb32070c2e324369ce"
+   },
+   "RestoreRamDisk": {
+    "file": "038-3465-251.dmg",
+    "iv": "9589205905735ab88c7e129083bb0e3d",
+    "key": "f2acfe16974b1839d06148f1d3d165ce41c26f9accdd2cea90a4d3e4c5a2a02b"
+   },
+   "rootfs": {
+    "file": "038-3423-394.dmg",
+    "key": "22c8a5554401cf466a2fdcf4f1156bd0b15bcf38d6b04356c3628f5405415debcb1f5061"
+   },
+   "UpdateRamDisk": {
+    "file": "038-3390-250.dmg",
+    "iv": "1d0de6eb0f8700a56328c8b1e6439745",
+    "key": "0199726356364d8a4d0d56b76d74d7c6d7039207174a3c6f6e51324e2249e817"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-11A501",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "7.0.2",
+  "build": "11A501",
+  "released": "2013-09-26",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS7/091-9807.20130924.uIRgn/iPad2,1_7.0.2_11A501_Restore.ipsw",
+   "sha1": "027a6e688f4c17512b66d90a66b8056bdd0615e7",
+   "bytes": 1122016149
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "7d67cafd08e775b239f991887e6ac905",
+    "key": "fc2566abd39c6ab058fdd445efbf7ee2c96c28f3d26d2f8b62046658403c7890"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "896cfd527f563ba170f553fb1bb9fd0a",
+    "key": "1c2c738ac000fa7bd6385e8487c330de798ef4728e603ac33851d982940eaf71"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "15035f62650f854eaeb139e7a7bde835",
+    "key": "9cb0cb2b29be6fce4480cb63037d26360429af374a0adaa7b411d14fa5a4b396"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "83fd4c34df6f90988663ce5f5d7ec33c",
+    "key": "f9192ea7ae2e23e2320e8a41420e6e7598faf388fc374470cbd3e9c55d85a7e3"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "032b33c123e7db56e5785bcee619d99f",
+    "key": "47d6c5cba238b15946c27386ea1cabeed2c9b0a7b20da5222cca193dae3b74a8"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "57998cfb597253298841fbdc57e071b6",
+    "key": "ee190aece4b541039e0ad21d1f53a9d397748336502b1c5a5e6c4b3a9dad22c4"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "b1aee8c72a3a3a45cfa0eb6836b8ee56",
+    "key": "f64c729f1ce98ab9b9694d2806e57bc654bbd91cbc60119873c34b886880285d"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "995ac17d4baf29d3ded467ca8aecadcf",
+    "key": "c81a46d748d9151664265cb8364792eb8f2b48e73b4408aaa0158710b4e533c2"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "93c0e8079c9b0cf7f89ef9eb19ba2977",
+    "key": "9f6733ca35f329f4d15a0ccda104bd790143b4ba22c0726e5b7bff30c322a4d4"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "fdf5588f34634b2279812c6785aa1061",
+    "key": "2f2f6b0bc8fe399cdf799a7787c57d3fe8579037e4ede18a02d7b0b6b1f89b5e"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "b27e53e7687ff34f963c365b2cc409c7",
+    "key": "1dc6947bcb3d4fa5609dabb70704ce96185983a061c6c12c608ab0fb50b8c30c"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "d9ee78ee5f3f6d01c600231e97de842e",
+    "key": "da0608a5a8604990fe51196c5c9084b0346f1b39892f2efdcb35e73c8e35c587"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "051223e8e353005742df6c74fd2a9eb1",
+    "key": "e06cad6f9efa1d1985915eac14cea17b199e522d7d139c5509bae9ea7b729f9f"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "c4b9d6e5fc5aaf6e45c1d76a0b1d64e8",
+    "key": "eb8b3382c39f16bdf1e17ad9985ff617b91ae9729affff2458dc85f6b11d8eda"
+   },
+   "RestoreRamDisk": {
+    "file": "048-8789-002.dmg",
+    "iv": "109b1ce9cb69eec40035a4a526f202ef",
+    "key": "52074a90377fb7f451270cb18c2d847d071cd0ec213c4b070ce3a334fac57471"
+   },
+   "rootfs": {
+    "file": "048-8512-002.dmg",
+    "key": "95bbdd04f73e0f684d1b0afedcf1e8770c337c450c26016e324e84f09739b3100830ba57"
+   },
+   "UpdateRamDisk": {
+    "file": "048-8795-002.dmg",
+    "iv": "67e726940d458ca0c85b067b65d221a9",
+    "key": "758053de69e1025fe6aadbec144eda389187e958c14a5031687273727f5983d1"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-11B511",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "7.0.3",
+  "build": "11B511",
+  "released": "2013-10-22",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS7/031-1020.20131022.14lik/iPad2,1_7.0.3_11B511_Restore.ipsw",
+   "sha1": "d328d5ef5f276ca9bd482c7f57e7612ec522e80d",
+   "bytes": 1121957127
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "93da9da1a80e42c6f54aa79464eb5670",
+    "key": "483e65fee786947d460820675f936c293a603fd54f9a61e7a12aa20d280e796e"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "305ed05e6dc76773adcc05555869dbdd",
+    "key": "35b8200f21921ec02601f69ff657069a9b2ac6c1107c4890719880f0969bb859"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "5a71fe4b9f45985a2da44595648acacd",
+    "key": "c13200281edfd63a6a24612bdb25b732cfb554c1febe5e133b8531e0e12c54ed"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "6e0fd3c73dd9bf84a5b9ac17a11814d1",
+    "key": "7b6451814eefe7c5385bea78e92ab2340d9afd8c010be82b76a5a22c528d62cd"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "6a85c648758946501d6529c4484e12f7",
+    "key": "f20c2134291a20713fdd963c90121a71850416ab9de561c266973430ba8dfb24"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "8f127b163c612934763a5b03da5641c1",
+    "key": "6a5f9f4cd2baf66d227509cb4ef6291f2a23521d22fff326ae3ec9153dcfbbd5"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "ce98e6ca63242e24844d204a1bbebcd7",
+    "key": "5ac5c3f3b6abd14f860273c1e00df17a21be33564137b1470bf3d52170ca204f"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "6a5290b588ba7f23b7142e157ad7f690",
+    "key": "9f2a2a7b0655b6811ca18d51c8af95785aa989ee90ef36bf8dbfe57f00c7b2ae"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "1aa88a655a8c7f8474218cb058978a35",
+    "key": "138c8926979e312c859f72d6e83cc2eba0645fa77605e26560a84ae219739fb8"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "0df8b766b5c2f8b773708c598606b0ae",
+    "key": "b4fa4a721a169f435115fbb1827176bb0a861cf846ff7fa03231d17861e16eb9"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "6082ac1f5ab65c6d384aa3191cf0b3ee",
+    "key": "7b7a3c1f5653cc2442122f86b2bbdc94f3bb46dc1fa2ca627a91b79fa4cc9f45"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "d3316d0d9763e1f8ccbf66fcb0b049e8",
+    "key": "da62cf16d79c3e867d60870b72bffa05f5d47d584ce8c8e1b880afb39a9c7b3d"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "fd06d75080f36275b2850d8fc9d23082",
+    "key": "5af72584ab98e6dfbfac3f05f8d0c2cd5ded4ee33851412e329a0727644295c9"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "9534b350b4e30b772dc52284cbcf3837",
+    "key": "89b35134c64ed26841b56f2e1edfa919756212fe8957aefd7cacbb48812caebc"
+   },
+   "RestoreRamDisk": {
+    "file": "058-0329-002.dmg",
+    "iv": "15382609671cf4f48909c99940e716e1",
+    "key": "beec5bbe74da56ca4e64420634c001e46d54a590ccce3286700d53f671f22451"
+   },
+   "rootfs": {
+    "file": "058-0335-002.dmg",
+    "key": "a296935d948524126cf0d4051d73f6084997e51ca8687f99b8ad550a112cf3855f4b91d2"
+   },
+   "UpdateRamDisk": {
+    "file": "058-0337-002.dmg",
+    "iv": "ba28897efe3620c53a918a45c7a27bcb",
+    "key": "3ce638d8cb1cc204c7d136809bc2836f7e1b2f87ee3e2d053c50bd45d5bd1b29"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-11B554a",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "7.0.4",
+  "build": "11B554a",
+  "released": "2013-11-15",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS7/031-1724.20131114.P3wE4/iPad2,1_7.0.4_11B554a_Restore.ipsw",
+   "sha1": "012d89520f093e008b553ea0f41b5676788bbf1f",
+   "bytes": 1121978667
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "53ff4ba00b0b9aeddbc7987efdb640e4",
+    "key": "ce6029e9747793549583f9777fef03218cf392f422579529382507aa0b66018d"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "88badb01e5a397e2ba1c142fc0966025",
+    "key": "04ffb07d5201a799f4eeb76612d4af4b0b3a7eb36c949b57099f667522230dcb"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "409ef707b5e77221446b4ef56d4a7b77",
+    "key": "28c20f186b4381a4e96014ca5dbd0eb7b28c43bbf0c23a97810675eee83e33d3"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "e05c81b9055988970c88683866d1a600",
+    "key": "aa6b067d1d78e121ebbd664fe64cb47e44ef99f665b4edf6d12ed25ab7094182"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "15bf7a8eb2ffdeb84b337534a6704365",
+    "key": "5e16b6f1f164776f83b8155bc3bb8c3e7462e7333a4e48e41ee31b462f5fb299"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "0ff59f2e4f0e31f298cd1951ccc4dd7c",
+    "key": "312a5dfdefe6543216b14ef0bde7b3b842039271575297e89c98ccf061eb3df1"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "b16057b5c7c76f10bb6f3051374bc3fe",
+    "key": "d2ca8b4c09c50e9edfa3937bf0aa887c2f1fccd1bbfc4dde8a29818ce85bbab9"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "1f177ca1089c3587dedea5c8e66d365b",
+    "key": "980b9602b5b397b46b0dc3c36a51f7b0675d0d04b6e1a5fd2ced5e0e9d099292"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "0a40a4f06a8812ec812651b8972ebc24",
+    "key": "b90fac31a4b88333cfe45c5742891f8432accc3e3173e3fba8960b5510c5e7b0"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "9c587a58cc881ad93221bdaadd2d1177",
+    "key": "72c378f36c44d945c92772bf1859582f4f24a8178cd50f1d0eac7cb43539695f"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "fe2c22952b6eecb46be3c323aabb296e",
+    "key": "9dd3e92f51d811efc520879e3ded9c9a59ed773057a681c87d74db043c7a4cff"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "cd0ba286c4398b89ef5f1e810c76b97a",
+    "key": "6a10a5b98a1f2f2c123f5bc28edb1546be3707cb2211f27f7240b147ec96c812"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "62ae00bbd1a0579e6c4cda42066605f3",
+    "key": "7c39a90d41cdfc4925e879d2ac1fdc53aeea7c7955d2d9a0ac54eb81a2f263b8"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "15aabb1e86bc4edb1bdf4c88e2631338",
+    "key": "f8d95301436e0c5f8cc9eb75885a49b581078db5d3f91920bbf798785a6d32d3"
+   },
+   "RestoreRamDisk": {
+    "file": "058-1077-002.dmg",
+    "iv": "5963f168b56117edb21254c7f571b8cd",
+    "key": "185754d63ce63a1aaabd3fcacd7f0242fed5b154b4661659fdf4485e4e9f2d42"
+   },
+   "rootfs": {
+    "file": "058-1113-002.dmg",
+    "key": "f1a5a402f868801ef7e249c9de3e9a4c575bfc155e449f9102fe7d70c6f5c5fbea296089"
+   },
+   "UpdateRamDisk": {
+    "file": "058-1124-002.dmg",
+    "iv": "bca3d74b0c8fef504a1b02a39367b564",
+    "key": "0747346962a2ab51c0a1d02a9dd6c3de68b41b025fca5c563fe5bede1a96961d"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-11B651",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "7.0.6",
+  "build": "11B651",
+  "released": "2014-02-21",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS7/031-2920.20140221.8j5GW/iPad2,1_7.0.6_11B651_Restore.ipsw",
+   "sha1": "8851bab8f9e8afaabe505f51116fa837c576c914",
+   "bytes": 1122135351
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "c29f8a77bf512ac31b558144f3389a54",
+    "key": "f760cc1fccfa9c1b4d97fa276d2943c433f069d24a2653452667ad2c4da97a29"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "2426db8847b048148c29338c4bfb9bdc",
+    "key": "bd61a78cda4d0d201de3dcf9b34df89033a0f618de0b15aff89b8c73532c09a7"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "f58e168dc789515c021a71ea04170af9",
+    "key": "359b5ecf19327891c0e36d6604057d377216808f481ced221e898cd33bb526af"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "f7d713e3d12880acc4801baa25531e34",
+    "key": "ef922018a30ee16ffc710b11d5395a50299d403cf315116dbdc8787dfce55870"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "aef9a422464d9d381d5b17b3dd96ce25",
+    "key": "940e6d3df1bd151dc9d61b5b4911314a584d8f0bb647d108d96da8ce04cad7aa"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "a57e18137d6c17dd368ddc2965d0fb97",
+    "key": "beb1207d7f876a1c34b1849c6338425f9367048754f227a1c7a5c0feb1e1de13"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "beb0f5bd27c66e3a7cfdb13ff94a858c",
+    "key": "6a125cf37865d2f7d250ad1323d4125457ef8dd54931f65b01b8b395faa168bb"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "a778a57b6fce99b7ff3e23eccba3855f",
+    "key": "676bbf61af7ac22ea5c68f5035e411efa1e8109a32925af7486fedf1b5fb60f5"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "a08f5a3d63a6fd6f8d045fdf57be6917",
+    "key": "7639025c513af2b83fed84c321749e2a7b62dce9e6c1d8b7f79421a51cba050a"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "72ef076635bbe7ec9e1883bf1777e7f5",
+    "key": "f29ad0d647020e4eefa088efd1e76983ef8f27c69bc2d465799680f053a67235"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "e5d1157c2a7b77a8b4db3a589f9b0b5e",
+    "key": "f288328d10a4af1132aa94f08c7636d8c88e223a0705a1953798d826b334652b"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "047757676fae30e4737d7573b9887492",
+    "key": "3c6c1a3123bfe4f85fbcfc3341524db9b7d9cf63a0243f8da48e62bc1a5a185a"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "19b398676e0bd800550ec26a23d95d0f",
+    "key": "355216ed5ead584608632ae4811459868dcf7bb9dd82a2849d8c803c51a96ae4"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "742585bff8b58d67a1ba2d7a790ba64b",
+    "key": "34f9098284e8c04d66fa724aac12196ddd81ee9a1341b77cbb61e48391e12457"
+   },
+   "RestoreRamDisk": {
+    "file": "058-2340-001.dmg",
+    "iv": "68c3c88a3b13919eb3a7a91456406f71",
+    "key": "eb5cdafadda064da1700e52142220cecd0998321bbcdf92e354f62c9acc6a7ae"
+   },
+   "rootfs": {
+    "file": "058-2375-001.dmg",
+    "key": "e0ec291cacc67e03da916535c3ee1b957b7242e5ba253f0c9db451bc061e41e28344da58"
+   },
+   "UpdateRamDisk": {
+    "file": "058-2386-001.dmg",
+    "iv": "409d9e54057936c14fee7cccb70480d8",
+    "key": "15bf1db7790414fb85108539c89cbacf2ec141c66f9ff997426dba2a6fcdef7b"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-11D167",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "7.1",
+  "build": "11D167",
+  "released": "2014-03-10",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS7.1/031-4388.20140310.ZA355/iPad2,1_7.1_11D167_Restore.ipsw",
+   "sha1": "02f0759237e6d63ee02e41aff517e4d96705648a",
+   "bytes": 1113190710
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "26f74f90279f06e19cbef6659f811483",
+    "key": "afce083ef98ef08dd7bf903636a8281dc8e1e0b693d0ce0e977368377cb71154"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "08ab1605ff6909c856ab3fb16c47c4a4",
+    "key": "1e1cd55ab37a488381d96f10023c1025747be91736b4d064e3a1c0f978126268"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "e20b8031866b29f46617c4f2d10ffde0",
+    "key": "515cd6da67ad82990428b18038657793f8fc8ec0b2763bc91b8186a10cb661e6"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "8acc738d7a457314144c2b0db657096f",
+    "key": "626fde77e5c217eec19c12e0f6dc0f9ff45b6b30e5086442caa8eb09c3367a4b"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "123c231fc065f4370c4d277b77685355",
+    "key": "caca1b87beb405118969ea257a9fc9004ad381ed0c9fdaeffda77cc7e3e0afef"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "019cb01ba40a413d65837ca7e65c2d7b",
+    "key": "dcbfcd151feaac2ef9db0c846e83e3b5b29c631be556d3b823d77d5b43648b40"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "a1931bc3c697ccf64bf4b39b16d81ff5",
+    "key": "ed0fa6a86d9e00407359c2e2dc5d047dfc1f933af4dbb6a810a4b1a33cd217c0"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "bc58e45ec6107939da8bd7d3664faca2",
+    "key": "a14c7d63fb6b50d551cc1e915e52c901fe70b55127cb80b8285e8b90dad52820"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "827a1bf45f64f36a15dfde2c51e6d215",
+    "key": "f571588401d08df4ef679ca1157049cfbc87a501672e41e8a311d7e2d4ee1cd9"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "67d3c30e44e30d685f26849ea03ed3e0",
+    "key": "1e4f1aeb134f7e875b28285bbcc9a631b1e5b07675e2e8f2eaa776dce9e69a50"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "98799242f03f73b940bbac2577da5b3f",
+    "key": "90dff9004ef8e84efed1ba85b4d00b88ca912d969779efd7efc817f795ae069c"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "32456a9589aadc4c66cc49a1dd46171c",
+    "key": "2d3792dcc2150d85765f31364ebb3552e3822767e24b15ee762846deb5840014"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "113dcb5f2d95d70a650ceb6e42d810dd",
+    "key": "6c7561fbff6e68cb4217d55ec865663be4056bfbaf3a2235b2cb10b2bcf5f658"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "bccb08a693dec15a5e2c9de3a2d85184",
+    "key": "8314ff989835a2089dcf1af9f5e4ab01c6a6d1f69ad4422fdd127b82ec7472f0"
+   },
+   "RestoreRamDisk": {
+    "file": "058-4228-001.dmg",
+    "iv": "7001e37b2ae440487f045ab8a4d62925",
+    "key": "c39ca30b05d69719a4f7acf93856c845e35169da3fbc7422377fb248c6e936b4"
+   },
+   "rootfs": {
+    "file": "058-4388-001.dmg",
+    "key": "64f630b3a94cfe7ef95aa33e63dbf5b7fae375ed968a106b0610d0010998802c3a0e6ac2"
+   },
+   "UpdateRamDisk": {
+    "file": "058-4442-001.dmg",
+    "iv": "350b520d8c7c592bea1a30085b25c799",
+    "key": "36ecf5db463d1b2db9a161c1934e46d55d44525b22848d0d6be522a36e8edfe3"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-11D201",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "7.1.1",
+  "build": "11D201",
+  "released": "2014-04-22",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS7.1/031-00151.20140425.v0Bd0/iPad2,1_7.1.1_11D201_Restore.ipsw",
+   "sha1": "6ccaa523baec28e33f90113458787e0c356b6266",
+   "bytes": 1113223666
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "15ecdd75dd4a4a0ca05b2d248c469217",
+    "key": "1c3c7fe8f1f87687cb68ce9c4f9243ced41b415fea0ca0e3793559a1407e1b8d"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "7c49846a65f5715cce669f2cce1090b1",
+    "key": "14238d95f17d7714405cb5c51a15168151d09214ef96f633af23d3e4adbcda59"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "352ef949edf2dd6c77a5fecbf0c511ed",
+    "key": "684bb9c3d4c7e2c1fe6051649a581f20ecff7912f8433a1ba252f819484db24e"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "b940a11e73f260b023ec09019512530a",
+    "key": "b0230d3836af0f5da2db232b7110e48d9370d3f75f8d206c4be37ec445e423e0"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "07bdef82c16f09d657f2abf3766a28bd",
+    "key": "c048c414b87d961b906b90865bbc3db0bf1a0e6ea1f69208428d9c9666e9c849"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "788a867a1f8a6a96d72fbd472f95d009",
+    "key": "cd6106947129070b92fc2da735af470a79d01fd3dc7061599e4e496a43e3cd9c"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "ffe6ab8f76df7f6e522078d09c9cb9ae",
+    "key": "c23ea8fd62989aa3306de68337ebf93aa2035e29344e057977f3fb28c0bf0f35"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "aef21480e01cce4f5c494790d54ab0ca",
+    "key": "0f6e51ff476dc6cd109a7024b12e62f25b701faf6f1c026635c9ff729529572a"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "7db975b1d5894b4a3106970a5129e437",
+    "key": "8b22506c4adbe5046a2f718cb2bd2597924cf64aedcd5ea7ad260d90ab5cd545"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "260199d2a758e230a1c18f1370ea7a91",
+    "key": "c78e1415bc0a3a4c18da3d47bb8e250adaf5c1d1367143fedf8ac43d0e9c6fa6"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "16f33b3271337f23015f3b1e0b42ad3f",
+    "key": "7a5fe70327cd47d9990ed53439314c88331f3e31ac376ef1c1a8a18ca66f4e4f"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "acf0d10ed1ef37a11ce84dd4b21197ee",
+    "key": "f8e388d60b8de7ce37dcfe8e810fcb3c20cdb8721c88dc4828e8946c83fc1938"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "39979872a4df490498b74004d03deab5",
+    "key": "6483beca525ffc921b035b96497f23d587dba473f1d1287cee029adfc2255dd3"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "597b2b0854ec294826641e77254b8ae1",
+    "key": "c340cb6654e1352fa44b919874bd11ba64cf9eb72e7ce995a8a936a8782864ed"
+   },
+   "RestoreRamDisk": {
+    "file": "058-00183-002.dmg",
+    "iv": "b939b1eace3f92d8a7a06578668f3df8",
+    "key": "e0b0e13670ae63c557c6f7cb4b321568e7dcc01a442515270dd5df63e52bb75f"
+   },
+   "rootfs": {
+    "file": "058-00314-002.dmg",
+    "key": "0d1063596253f7606124904ae8bcc47daae5c9bd031835caaf2dc0539919acf3e21ba83a"
+   },
+   "UpdateRamDisk": {
+    "file": "058-00363-002.dmg",
+    "iv": "3894beeb09e6fdca96fadf719c8aca6b",
+    "key": "b891d02598ac1cf1bcabdf77797490b92324adb47bc021692f321692cc822991"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-11D257",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "7.1.2",
+  "build": "11D257",
+  "released": "2014-06-30",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS7.1/031-4776.20140627.JjYSr/iPad2,1_7.1.2_11D257_Restore.ipsw",
+   "sha1": "e8525fc3ef66ac7a196240b98dc76108629f4a48",
+   "bytes": 1113327774
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "bc449960341e8921d31f922b022ee4fa",
+    "key": "ffe5bfb38bad58ea0a3d69575faa9773c23b81623e45522820375420d1fabf06"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "35f01045f53c3bc905f0ecb8ae98e5d5",
+    "key": "1286c2e5480308ebf1a50a8e5f783bbaaebc8c6def9eda80a7585505ea8da1e7"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "59be26641e1312dcae5df5c45ebaba84",
+    "key": "eff1ceb1002daebcd89425dcd3c85038a7b64a28a7aee18d8782e0aef631d8cb"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "71815cd73c5edc3922e43e6ff2bd9f57",
+    "key": "a13e2d0f1ff730d0312227c2ba3ca659da23fc5b4be8ba4849892c24b117d6bd"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "3ce93dac9c0719f482e3fd24f9774d65",
+    "key": "2cd399f09c32d4c70f0df162881c4900ef69fe5c58ad97148fac3637b83b01c5"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "d9e882c15a6784dc40cae757e2776f83",
+    "key": "b157617ff6ee75d66d4a97c4a1794df9797c4f38ae64db9b767a4aabcdb7ce8a"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "784627a838511225fac042cf0ce8e083",
+    "key": "b6a1fb81efd30d44a3e8b1c91f5549a704b22120f66d57ff0ec318e5218b5efa"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "99e0f380ae68ea3ce492954fb5303fab",
+    "key": "7e3283004b299523dd7246493de9ba2d36e14068ffc13fd119d7ca2e5e72ba27"
+   },
+   "iBEC": {
+    "file": "iBEC.k93ap.RELEASE.dfu",
+    "iv": "3b46366e40670f3fbbd881257b9499ef",
+    "key": "dfa06a31944b6ffbad97adb8725f2bbafae55fd5639c783df473b76fae54027f"
+   },
+   "iBoot": {
+    "file": "iBoot.k93ap.RELEASE.img3",
+    "iv": "5e0312a6cd21da7c80960bf19f9acd02",
+    "key": "d68c00586eda9d5893b2297074e874639cb719d5de2c5ef7c317879822768c15"
+   },
+   "iBSS": {
+    "file": "iBSS.k93ap.RELEASE.dfu",
+    "iv": "f20e2e8a5c3ed2b6fab4aefb440f4699",
+    "key": "81bee102d058a5ba41f0171e9b2d7add024151967889d37130dbf15199e75f76"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "b7a093c3c94101a4e80a758eab4fc3eb",
+    "key": "1abf388fe4411f9881e22c8ddb0d7b72c513b9bdd466063bdc2bb793be3b3f27"
+   },
+   "LLB": {
+    "file": "LLB.k93ap.RELEASE.img3",
+    "iv": "ebe542ccf978507dce5038aa9ba38e9c",
+    "key": "a1cfeb07d6688be7b180cd8696f27be12f968fc94bcb72ffac86bb8c1f6d3716"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "f97094b761f0465e8f0a4d48b5ce80ab",
+    "key": "0e9d5a6dc9541f3fbece38d03d908413722cfe6fb7fff2fd2b1ecb091b493990"
+   },
+   "RestoreRamDisk": {
+    "file": "058-4228-009.dmg",
+    "iv": "45edee56bb315e7319e87aaa14ee0e08",
+    "key": "52ead031c3511af2c8e82f8a1185e77aa807c33d3df0db7809e6a23c59c2b15b"
+   },
+   "rootfs": {
+    "file": "058-4388-009.dmg",
+    "key": "2ce48d3e6cbd6fd68c775f2f0261e205f27c78280035bb6bffadccfbec44f4d890bd34b9"
+   },
+   "UpdateRamDisk": {
+    "file": "058-4442-009.dmg",
+    "iv": "61cc3d07d3ad1abe93b5360a8626f623",
+    "key": "c0951f5b7dba1b0d590d345803fd0d513a0f4d3f37c25210cef8fb6c2d30517c"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-12A365",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "8.0",
+  "build": "12A365",
+  "released": "2014-09-17",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS8/031-05398.20140917.9eo9l/iPad2,1_8.0_12A365_Restore.ipsw",
+   "sha1": "621bb2e1bc657e3c107b68f94a2865ca3b416517",
+   "bytes": 1551035031
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "dc068b5100de41b3b20212100854d462",
+    "key": "ff77706f9530063398e1676962af6dec60638621aec3c6f5ebec56bdf6b03fc4"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "ef4c55ad1faf273ed2174d5cf76f2501",
+    "key": "e414af53b58f80f7e0619c14ebaa98a4f41ad951a5051c8be70d1b351a86917c"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "498542fb15058da5dd4c45df8d6eea07",
+    "key": "f3b35d03a5852fdf813338330a5408e702a0132ac40a9dbdcff32e922f6075c5"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "7ad492cfb58210e5ba42bdd388b3a2d6",
+    "key": "23d0c941996510acdb75627efce8c0ed17a82f487cd77ee726dd2d93ba38bc4b"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "0b8143b389ac590d19e1a7ea26611757",
+    "key": "0b5b5fde93c7bd4a9e7d87ee34ab403bbec0d0ce08112acca81b3b5d16b05cab"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "3e7d79e9eadf52160aef2c3439ae3e66",
+    "key": "69418cf4989b5a0e4da6b9dcc4c0891745226ba9d7b94ded907f5e06fec0b02f"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "d5134a24bd8bb48650a8c584be6b5bf3",
+    "key": "fbdd1e7ab0a0268cc4d0a53e3c5ab11b5cf6bc70171efb0d21995adaf0ebc257"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "e4000aaccc28e0609fa69fc7147e1b16",
+    "key": "1ac9a33c648fc51b8e0bdb955cf391c45ad9e9a9d9ee015b30e2b5733f2894ac"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "36c19642042d0afa5af1e21993c771a4",
+    "key": "f0fa52baabd3552ef12a6bcb0c7bdd512c179f01ceeaa1c1f00d193b23261744"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "2d25b3fc6e67e92e32a395a3c7682a30",
+    "key": "79e488668fec9559095d30746f18f0c14b4b63fbf902d949e26034c8d6e23ac4"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "7e2fde88d68d0b9c91aab0aa4afd6976",
+    "key": "f28ad0636ba30105bb67da54f750530e7a4c90c3fb73eeb2d1b167a4fcf74f89"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "2cd7fd10b7ee11f8047ec75416b601dd",
+    "key": "9f38f0f35fbac75f331fef3c245766da40416be56e15564479168f48753e2974"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "ba68fa279df6493f99b79e4cdcdf741a",
+    "key": "ec7835a32083799242a2ae80cdd33875d062064506deebbed39335f6bf3f5687"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "fc46516f76d2afc8fe84a82e60964a42",
+    "key": "065703853ea098f3a836a612ed7027358c3885507d6a5d71fe8f4c9854a6afc8"
+   },
+   "RestoreRamDisk": {
+    "file": "058-04585-035.dmg",
+    "iv": "ae3484333ccb1f8ed1638f4a7fd38dfe",
+    "key": "6e2e691c56cb9ef97659cddad3ffa25f31e3eb53ecdf3216bcdd8ae756d0c0f4"
+   },
+   "rootfs": {
+    "file": "058-04755-035.dmg",
+    "key": "6e1e63e8436d30693982fcb69289ec523de00682a3825717c0ae8a78ef328f78977139b9"
+   },
+   "UpdateRamDisk": {
+    "file": "058-04807-035.dmg",
+    "iv": "59f56039cca1dfe66e86db1f78812a62",
+    "key": "3154d2ff053a181ef067b8983e0a1903b221f360fe09eb237f5640b974e22d05"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-12A402",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "8.0.1",
+  "build": "12A402",
+  "released": "2014-09-24",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS8/031-07485.20140924.ZBhyD/iPad2,1_8.0.1_12A402_Restore.ipsw",
+   "sha1": "e5363c8a06300d75015d9f4b9b74be6c90ead7d7",
+   "bytes": 1582377083
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "6fa2f5c998b873672a7e0ec7a8f12a44",
+    "key": "663f6bed8f172e2e2d039896e848f5fbdbba4d33367070b860dddcb1cafb95fb"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "92f86d92e79adc6302f2cce730ae6d90",
+    "key": "1f27c78c601701095579a9a1d8f1e1bca318c1df23555e28b72bb2a8cf462300"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "6ae2e304de83ee6bc2b2a62c98bb61ec",
+    "key": "77848b7cdc42d45fdb844d76fec6cc670a7ee0f05a81fa1690c47292e4307e13"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "b10651dc8697b2b088c7112ed75f8007",
+    "key": "0f87b355d676eaf27de4e2e0e33355503d205a430ca53b63f88584facca18744"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "913be140f5e57902f03c272d7142fde9",
+    "key": "b02b879e4688a8275aa454c3015f956e9f3adfbba4da8cbcfd52371ba27bb552"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "ddf013dc6550ded5d4766b2c413ae427",
+    "key": "13eb5c59f00d927264ee7f2a744383b0cae78225883149db09525d4c03dc80be"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "5ddc333a8e89be49e221ec35246f413c",
+    "key": "6a686588c20fa6cd4d35206523028dee03783ada8ceacc59be36ac9cb05f5e5d"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "88582eba08bbe6827199874654fd0ece",
+    "key": "6993f42eedbd8b03747e62a65c52d1db597dd63dda5effb93b3a719e764afa3d"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "11997d43decc27f0d5635d3f4473ed82",
+    "key": "1ffaef340d1f9d06f93c5400d854559bd6cc22d6b170e45edbed74e97fec4076"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "5908e2d2c21539c26d4b74e630b7775f",
+    "key": "459fb9b36618c486faa24432d37f7abcc0ea780ad7e850ca7062bfa116106ed3"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "58bb76410de483a8c11ef666fb6b5fb5",
+    "key": "44ec8b210336e3ddd3b07a540810ffb9a8548c4a9275075b30a1d847bed35c46"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "e19a7ba78bfbd75978528c65b05e3be3",
+    "key": "ee64f1efc2af552cdf53e2ce800f3a3361771a1b15e4ef2294d8472871be0958"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "5d65ea13ae66d7ac01f02099884f97c4",
+    "key": "36a166db837176bad19434013226ba139196a37bc0a0c314a09e9f6a2747d6ec"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "a49685fa6d0564b30d8b886fb4e6506b",
+    "key": "16fbdea103362d484832ec7954052eb0672178fc9dbcd470312852ebc9372bbe"
+   },
+   "RestoreRamDisk": {
+    "file": "058-04585-038.dmg",
+    "iv": "83bd103f09ac2eb6fd5a7d57d4a238d1",
+    "key": "48cc6c67de68e405aefd7c23919ef7818796cc19b99354fd2fa3729eb5d2127c"
+   },
+   "rootfs": {
+    "file": "058-04755-038.dmg",
+    "key": "c08df5be1cf693d8b86333b5ace887909ef99d9a076a1780400a593cb7ef778904a76880"
+   },
+   "UpdateRamDisk": {
+    "file": "058-04807-038.dmg",
+    "iv": "25043d76ab2cedfaccb5303b3fc8c727",
+    "key": "c8ea6cee2f5967139ebefc8fa46e7ae5ddd5ed94b2466129ca2beb0cc1d747d7"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-12A405",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "8.0.2",
+  "build": "12A405",
+  "released": "2014-09-26",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS8/031-08115.20140925.jWgVT/iPad2,1_8.0.2_12A405_Restore.ipsw",
+   "sha1": "c7b81efa61a1adef63d69fdbf239c7effe691297",
+   "bytes": 1582403351
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "6fa2f5c998b873672a7e0ec7a8f12a44",
+    "key": "663f6bed8f172e2e2d039896e848f5fbdbba4d33367070b860dddcb1cafb95fb"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "92f86d92e79adc6302f2cce730ae6d90",
+    "key": "1f27c78c601701095579a9a1d8f1e1bca318c1df23555e28b72bb2a8cf462300"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "6ae2e304de83ee6bc2b2a62c98bb61ec",
+    "key": "77848b7cdc42d45fdb844d76fec6cc670a7ee0f05a81fa1690c47292e4307e13"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "b10651dc8697b2b088c7112ed75f8007",
+    "key": "0f87b355d676eaf27de4e2e0e33355503d205a430ca53b63f88584facca18744"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "913be140f5e57902f03c272d7142fde9",
+    "key": "b02b879e4688a8275aa454c3015f956e9f3adfbba4da8cbcfd52371ba27bb552"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "ddf013dc6550ded5d4766b2c413ae427",
+    "key": "13eb5c59f00d927264ee7f2a744383b0cae78225883149db09525d4c03dc80be"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "5ddc333a8e89be49e221ec35246f413c",
+    "key": "6a686588c20fa6cd4d35206523028dee03783ada8ceacc59be36ac9cb05f5e5d"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "88582eba08bbe6827199874654fd0ece",
+    "key": "6993f42eedbd8b03747e62a65c52d1db597dd63dda5effb93b3a719e764afa3d"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "11997d43decc27f0d5635d3f4473ed82",
+    "key": "1ffaef340d1f9d06f93c5400d854559bd6cc22d6b170e45edbed74e97fec4076"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "5908e2d2c21539c26d4b74e630b7775f",
+    "key": "459fb9b36618c486faa24432d37f7abcc0ea780ad7e850ca7062bfa116106ed3"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "58bb76410de483a8c11ef666fb6b5fb5",
+    "key": "44ec8b210336e3ddd3b07a540810ffb9a8548c4a9275075b30a1d847bed35c46"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "a6422c1c11248743dd5f12272be2263e",
+    "key": "5dda7ddc945819853d6637156876af91c2a9f5d6cd5892ed24f390a7d2ce6b2c"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "5d65ea13ae66d7ac01f02099884f97c4",
+    "key": "36a166db837176bad19434013226ba139196a37bc0a0c314a09e9f6a2747d6ec"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "a49685fa6d0564b30d8b886fb4e6506b",
+    "key": "16fbdea103362d484832ec7954052eb0672178fc9dbcd470312852ebc9372bbe"
+   },
+   "RestoreRamDisk": {
+    "file": "058-04585-039.dmg",
+    "iv": "2a62ef425c49805603d7ce63004e1212",
+    "key": "d2db046ffb1cf899fbef6f187851f788e4dfcce35f3bd51d47574432fa547123"
+   },
+   "rootfs": {
+    "file": "058-04755-039.dmg",
+    "key": "b38d0949ec3a145d2ddd5a751f1cdbdd0da3d6a72f02db22b2941016b3ad8fb0359b7f83"
+   },
+   "UpdateRamDisk": {
+    "file": "058-04807-039.dmg",
+    "iv": "ab077d0cbe96bfbc6f3a0cdd6a557c45",
+    "key": "7af3540e88c8b7a67777820c6125237ec63f4de3eaf9b993e8cad665131c7132"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-12B410",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "8.1",
+  "build": "12B410",
+  "released": "2014-10-20",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS8.1/031-08991.20141020.geV1G/iPad2,1_8.1_12B410_Restore.ipsw",
+   "sha1": "4ad4aa64524b646d681b26dd57310e3d29aa1de2",
+   "bytes": 1584096842
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "b3f24116ec8773bd6b7b1c43d2f94e11",
+    "key": "f1958fb0c2c959d9dabb85af2a76d9a9b1a73156f85857fedc8bf9eb1f54bed3"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "3798e70352fe8ab06cdd824890aec062",
+    "key": "5d48eb74697546a7881406d30e55d4cc05d794b6224d2110c79a518489398ac5"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "02504d8c807c844461876a52b465cdd3",
+    "key": "6acf9c652016a25737fb2afd85acad81fd4b7705c1e0e807f4e124ba710d2670"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "c4064516483413fe52d4f62ef7c1adb9",
+    "key": "6530c66778f176902b154c62d6d4f2dbe67cb4f798e7fa5811edc49da8c83fa7"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "cfc851820c374ff21be3b6192be03abc",
+    "key": "7859ff8427802257e80df28f5624d3d132ace0baaad7dc2f7d472d84ddab19bf"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "38003acd29d3cedaf33f1a1552b262d8",
+    "key": "b971e55b5bed0806891ec69d79d2cd67a670698e0449388ae2d01d67a46a8809"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "9e67842cc1b70a0f6df968fc9d675302",
+    "key": "178cb22be60695ceb85e00cf327de17688abfd44d8378036aebff3f42839e5c8"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "fc10d33d1c9f6078b402069a08daa85b",
+    "key": "e5b7615e214aef562ca0661d4014d0245eb841d99a6e459e91ec5441e8e7d2f8"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "b0510fbd1bea6e0e8eb7e756c30a3a44",
+    "key": "e90dfc522278e3fbf59f4711eccb6c45d699a34b50c1fa6932f337a66eea25e9"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "5029533550095690f759389814c470c6",
+    "key": "0935a41d373fa38ff97a8928eb2da4f560ee6f097a986172b5b6ffd5e68491d8"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "3737b7120b800b2e4f92b81eeff7f33d",
+    "key": "9dae9ee703c025507e71d07b67eded89a723bd465f30f45b200a93cefc2036dd"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "ec8069ebd4f9b694be574404144fce77",
+    "key": "b09ddfa2c289d645dd47bd99dc0b0ed83c456937c409d4a5e8b4e337a9042d0e"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "9e61cc809beb1053456082ab7a9a51c7",
+    "key": "40cd1f8ce1bd656894d42f00a347679c229453dee28ab9e9274353da3a4b6f1f"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "2f25b9d434efe5015e88fc4937fceb44",
+    "key": "6f652d7b5aeff354c61b0bff323d38163043557b9b84febee325d6c0d015f2c5"
+   },
+   "RestoreRamDisk": {
+    "file": "058-05061-078.dmg",
+    "iv": "8ff83e9231c13607e862289c69e5a80f",
+    "key": "50bc617ecee518e3aa3ee3ce734930d133a4e9dce7f924d0f749edf7c3ee1a53"
+   },
+   "rootfs": {
+    "file": "058-05164-078.dmg",
+    "key": "a3d6924a3db6566d515a89e103d2b66da58f1ef8199704323d4e6a5ca2bb07a5eab33910"
+   },
+   "UpdateRamDisk": {
+    "file": "058-05198-078.dmg",
+    "iv": "ed858b6ad7e00a01ad6ae68bc8ef341e",
+    "key": "827b90edd1fbd436269c64eb8d929c1794850cb0e9ed400331c0e72c7e00ca4a"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-12B435",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "8.1.1",
+  "build": "12B435",
+  "released": "2014-11-17",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS8.1.1/031-09827.20141117.bYw4D/iPad2,1_8.1.1_12B435_Restore.ipsw",
+   "sha1": "0f693fba3d8d24346c3c594171b88ed0eb34c743",
+   "bytes": 1403296644
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "ddfa753dc8edcbbaec80059e6b4d42e0",
+    "key": "a6a75ec181c419c4c7a086fa96b27cf98a9e08cea8b7d7f1f3456799b0fb0cbb"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "ecb445a447c732aac41863f6081a07ee",
+    "key": "914b8b7b0719e6320c5e965596a65bdfa83b34996cc60ce5c2b1696d1002e494"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "23760906d40b8705d99fec7f6081725c",
+    "key": "ec54f9066445bfba676cce9259bc3bffd7c17128225436babd5d4cc14b9665b3"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "cd8694a898d5c08709327a0628d6c6b7",
+    "key": "0927554a1fca70cd3ce2ae6ff80dbbbfe34435a91e425d1d33a0aa7fb2686879"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "46ec1451db8dd2c6e7592968c13b3f97",
+    "key": "1731ef382702c62b8dbb81e8af4a0be8d881e5614d78c1abdfabc3475a1a067b"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "a5ab80fc6f9c18707fe2760e436dbc12",
+    "key": "8054bf437e5f71b31bba54299f7ad2be22742bb26672db22186efc6cd7f3da23"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "53dce7e30f3bca42a2b9cbb208b402c3",
+    "key": "7e6c03d0d1dc530284bdf158247572d749084ac27ee22465300ffc0ddd069452"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "c99ed341ed308de2012c69787d5df68d",
+    "key": "5a6dbebd1c05b24249db9dbb70a5fabc89d481c1dd9f7a7f7dc5321932111832"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "c8b3cf86cfdbf01cee1f3636d5553bf1",
+    "key": "0b80b0c6c4dc8b02a0cb938e6f93be371f05099eb52e5b1c9cc4667ce9c9fac2"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "8d1e13234aa4e0e926d5b9ac684c05c8",
+    "key": "35b862b8331027a087712d654f2914364d0077470dc7f51659cef3224e2220be"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "db684c7d6dcfbe68273fb2f84799ac83",
+    "key": "101d8b4daa52c2497f860528a715eee2af5129c9893246eeb61bae39d7eedaba"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "fce6fd84c46e305b7d884c3fe680a6f0",
+    "key": "ba7bcc259fd1217fcdc3677433e52b4c634eadfac2e176ae6545cd04a263c6b1"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "7d7e6e6f4da88bb42356ce491a535b6a",
+    "key": "bb17c7b61ff105457b68363559c1d76fbcdff0caa0973be7750cdec4e44def9c"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "111467c9159c7ee395f711252352e6a9",
+    "key": "ac784ea577c8113436b5b00175f433e2c60aeaa46f5fd0faa37408774add2d45"
+   },
+   "RestoreRamDisk": {
+    "file": "058-09642-016.dmg",
+    "iv": "43891228509c0f0cc22697c492b6c645",
+    "key": "c33f23585fd925bfcc09f26bae29fef501053dd6af867ca564863a739a4f4458"
+   },
+   "rootfs": {
+    "file": "058-09809-016.dmg",
+    "key": "b87439b5884857625676385c1b7482b39ba2aeeee15adde319e60b096acf0c2290f517fa"
+   },
+   "UpdateRamDisk": {
+    "file": "058-09869-016.dmg",
+    "iv": "88923b04d56c98b7b1640364932df06c",
+    "key": "6dfa5553a55ed7e39948cf2765144f84582d216b334af53285635cf3a64822db"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-12B440",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "8.1.2",
+  "build": "12B440",
+  "released": "2014-12-09",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios8.1.2/031-12405.20141208.wjy81/iPad2,1_8.1.2_12B440_Restore.ipsw",
+   "sha1": "a8878e9e4f622ff9a0ada680ba9025597643e403",
+   "bytes": 1403288119
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "ddfa753dc8edcbbaec80059e6b4d42e0",
+    "key": "a6a75ec181c419c4c7a086fa96b27cf98a9e08cea8b7d7f1f3456799b0fb0cbb"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "ecb445a447c732aac41863f6081a07ee",
+    "key": "914b8b7b0719e6320c5e965596a65bdfa83b34996cc60ce5c2b1696d1002e494"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "23760906d40b8705d99fec7f6081725c",
+    "key": "ec54f9066445bfba676cce9259bc3bffd7c17128225436babd5d4cc14b9665b3"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "cd8694a898d5c08709327a0628d6c6b7",
+    "key": "0927554a1fca70cd3ce2ae6ff80dbbbfe34435a91e425d1d33a0aa7fb2686879"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "46ec1451db8dd2c6e7592968c13b3f97",
+    "key": "1731ef382702c62b8dbb81e8af4a0be8d881e5614d78c1abdfabc3475a1a067b"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "a5ab80fc6f9c18707fe2760e436dbc12",
+    "key": "8054bf437e5f71b31bba54299f7ad2be22742bb26672db22186efc6cd7f3da23"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "53dce7e30f3bca42a2b9cbb208b402c3",
+    "key": "7e6c03d0d1dc530284bdf158247572d749084ac27ee22465300ffc0ddd069452"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "c99ed341ed308de2012c69787d5df68d",
+    "key": "5a6dbebd1c05b24249db9dbb70a5fabc89d481c1dd9f7a7f7dc5321932111832"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "c8b3cf86cfdbf01cee1f3636d5553bf1",
+    "key": "0b80b0c6c4dc8b02a0cb938e6f93be371f05099eb52e5b1c9cc4667ce9c9fac2"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "8d1e13234aa4e0e926d5b9ac684c05c8",
+    "key": "35b862b8331027a087712d654f2914364d0077470dc7f51659cef3224e2220be"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "db684c7d6dcfbe68273fb2f84799ac83",
+    "key": "101d8b4daa52c2497f860528a715eee2af5129c9893246eeb61bae39d7eedaba"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "063374c8f8aab2d09dbdcdb35078a189",
+    "key": "6ba253c3db901db3d7679119e118f3bb5a4382f139a58ff25a88c23d04bce0b2"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "7d7e6e6f4da88bb42356ce491a535b6a",
+    "key": "bb17c7b61ff105457b68363559c1d76fbcdff0caa0973be7750cdec4e44def9c"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "111467c9159c7ee395f711252352e6a9",
+    "key": "ac784ea577c8113436b5b00175f433e2c60aeaa46f5fd0faa37408774add2d45"
+   },
+   "RestoreRamDisk": {
+    "file": "058-09642-017.dmg",
+    "iv": "2941d58f072a189f9e751800c7816070",
+    "key": "ec22625d6ce65ef46289bd457ee6b100bf9f9faca5905106e3ed784d5257df06"
+   },
+   "rootfs": {
+    "file": "058-09809-017.dmg",
+    "key": "ef0d691196eacc2550ba3ba1cae05e398487bd0616824da4c98393b8b456180871ac61d2"
+   },
+   "UpdateRamDisk": {
+    "file": "058-09869-017.dmg",
+    "iv": "b4ad00b62ac201c399bb0687b4b71ccf",
+    "key": "4124cdd892a6f6b1bf104518a2aaf7dccaa847d5b09dcb7b03f121692e007f82"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-12B466",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "8.1.3",
+  "build": "12B466",
+  "released": "2015-01-27",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios8.1.3/031-15491-20150119-8A7898EC-A005-11E4-88D8-4B565BAA4ECA/iPad2,1_8.1.3_12B466_Restore.ipsw",
+   "sha1": "a0ae2368aded15793244b10286b50166328c06ea",
+   "bytes": 1403436724
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "3867233b4a52782a9f72d9af019fed2a",
+    "key": "ce50dbd0e7b290873e1b4953a3fc34edfa9e40032867d33908e26a894dcea645"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "afefe8d975dbb49605f9a4751409e439",
+    "key": "6a6399125c1e05f04d3ac4eb551cf38a5648403275d19d3d0888e3ae6b69352c"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "3ef13dd0ad0aeb1c3221b72125070812",
+    "key": "21b33832e2a1ff7ac25d58833c438a6aa197c07a5de4010a9ce97dca994ffb0f"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "d247e51053d587b8c13c611fe9ced7f7",
+    "key": "6a248a04917f631ef7709f0dd8501e5e93882e1cc4c28ad782a68df9c3a73dde"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "f55746ef6e997b56897135250295268e",
+    "key": "8f1d376aa8f03afdbe099c96627f2bde84cba1a10284461ac854cb61599b2b05"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "d82ede4321d701dd83020e61b575522b",
+    "key": "a056e041495ff02cfe86f7bdab5698f05a45d2a50f9aede470e25f4b18b5bea0"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "d98e2d76e3811978014373be507a21ea",
+    "key": "5f2ba9df56c2b7bfb53a85c6c0183c6ffe5a06d76bdee9ba1cab7b9a92c9aa4e"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "0250d2ae6c869a1c96fe9c0f53530fe2",
+    "key": "b3f8f7daa0dfc4f8affd4a313b6bdc5ed589949327530d6beace05add202fe52"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "406453173d2e4672351e0cf6124a5f0b",
+    "key": "523f69773f498c66e322e2dbceb52c5efb3aa7dba7de73ad0d6093e53a3277f1"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "af2d8ca25e07d33eec3e4d9dd18cfd73",
+    "key": "5daf2d39ea50862b0ec86dc14cf11c3580123bcb786bc6c199590a3864380495"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "0b25933b9620dc4d823e01eb69272627",
+    "key": "6694f5612c2d11a8f42a02e47073ddc8c3b3acadb3d698c1e1910e6e498a8955"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "9e397323ad79305d57f37e19ee82a438",
+    "key": "99c67c3bcd3e9f747bf67adefa4e84873b3df3db8022cdca9d7e2da56dae726e"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "5c85afa1be55f26d8b19c7d5bebfa72b",
+    "key": "483444b0be59a22687cef131a27e67f072c119f318c37170f51f2823d8d9a927"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "1eba698adbaa6071b1bfd4ac6031bd14",
+    "key": "ac03ddda36b3d64990805ea2480636d761bd62358d6e986c4ffd6c87871aad02"
+   },
+   "RestoreRamDisk": {
+    "file": "058-12115-017.dmg",
+    "iv": "c5876f388663e4795ccc1853589f6b24",
+    "key": "ed26865e9c72e1810cc741a52426e9b86e3ea809a3d8da193cf869507ca0e4ad"
+   },
+   "rootfs": {
+    "file": "058-12226-017.dmg",
+    "key": "20404f17a555df120a4ef8de63000968993d5a2e4eb7918b7399dd7d9c0c73e82aab0735"
+   },
+   "UpdateRamDisk": {
+    "file": "058-11915-017.dmg",
+    "iv": "a3824f6fef231aade5eaaeb90c4d85a2",
+    "key": "e6b52bc02c8763ef7a470471de43997b6dc74d66e743d722e8acc4210e3602b9"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-12D508",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "8.2",
+  "build": "12D508",
+  "released": "2015-03-09",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios8.2/031-06542-20150309-D4DC2FBE-C1FE-11E4-84FD-34803780E501/iPad2,1_8.2_12D508_Restore.ipsw",
+   "sha1": "38bf005029d83100fa07692cee12e0913aff32be",
+   "bytes": 1424323699
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "6a31e48d90a7d6d6b36c01085bb0ac70",
+    "key": "5dac98f5c89e2e18e8ab8468ee6526d2393116a70f5ad586b29fa8f766b1fd43"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "374f35a26ccf76902ceac464932c5c49",
+    "key": "e8cbda4f0cb250390b9891c32fbf8fdaad3992810886df185d0434ad20c49ace"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "d20c342671f16a2d030e8f9a224e7ca2",
+    "key": "1255f9d7c25905559cd6be407ec409743c0679fe2eee4d875366b7247f031b1f"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "07efbec7d63e50a9de6b60485d887da7",
+    "key": "331cd0ab7a436f7f98cd368c44e7bc56ef6d4525d3e2b1a5209d66ac909c362b"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "50c6c12da8ce0916d452e6c09b6546fc",
+    "key": "7f4fbe1130cb8e3c316ddf11d6e7dee64cd460abb0f60298fe1c9853583ced2c"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "b59aca32cfe3ef631efc1a0bac5c37c2",
+    "key": "874f47fb95ea45589a14a0e3a4d0c94035c0f2d3ae13bb6bc66f3841d6b9c020"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "1622866326aef1b7545808ca24bb807c",
+    "key": "0176246ec49666e927b1eaaf08cbf7ff228302938a500523cdac33a575ce4cdd"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "c41137311885d788d58340807636d4b2",
+    "key": "d204b7ee745d594c379d812cbdb484e701a00808e894da77acf7ca428afc223a"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "88dc62f9136a69b04790018548a4284b",
+    "key": "2bde2c94424b1921647c29dcfe74702059199ca2f43bf1925d11451b3bfa26ad"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "0cf34174b105952f26063a38befd22e0",
+    "key": "b0f611c9179018dc823d11df6ee0ad9edfe292e9af7444aa0cfcf52d29b17b32"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "49bec295fcb4951c6eb73de6aac86d75",
+    "key": "b7255737ef212382c47a8db592df68a094d51a2e0f9d071ec5eadde2756cb2ec"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "0265fc423048e2d65df78f2807d7af6e",
+    "key": "28495e300ac1499662079b7c900998befd126ba05edb65aaf55f6f240e65cb1b"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "dfe402d9963f402fe488a3bcfed4c80e",
+    "key": "9123d2b7415070fca5c98ee56c3269498008e928e24462e4911b57f296429847"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "a6bff62127ea076b457993fc1c7ee1ac",
+    "key": "883f784e09631bfa3c61ca1ae3e59399b5fba71f4edf9a20fdc0fcd90092847c"
+   },
+   "RestoreRamDisk": {
+    "file": "058-06667-149.dmg",
+    "iv": "107849686374f8caba04111ff3d2e957",
+    "key": "590bf11f4cf19c7768aa537cb1939d17b2bc17b10db310ba48297ffc40c3b276"
+   },
+   "rootfs": {
+    "file": "058-06770-149.dmg",
+    "key": "9174ad4a4c1a7534f8940d964e683169e1945a9d02e6070adbd4864e34a4a38bb29761ca"
+   },
+   "UpdateRamDisk": {
+    "file": "058-06808-149.dmg",
+    "iv": "42756f3e0ebbe834bc999c6b6b0cd15b",
+    "key": "294dab7a80e3b1238eb197a30c88b058d3ae30c05a2fc12e7617d041ed1af95f"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-12F69",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "8.3",
+  "build": "12F69",
+  "released": "2015-04-08",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios8.3/031-14862-20150408-42988B78-D8B7-11E4-B18B-DA1A90F2D2C2/iPad2,1_8.3_12F69_Restore.ipsw",
+   "sha1": "146d14fafa08f3b3bf31b1cecb9f39b6d479770c",
+   "bytes": 1380027237
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "6342b9580e3f8d5e0f88066868642fdd",
+    "key": "c09099acfb9f013e3d095df9ce9d3467d803d16bd725c014a45b68cb529b9eb7"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "13240f2f8e28374e660e36e02c36d7c2",
+    "key": "a24b6062229a4a1ea72bfa33635a58966242f406b79241e450f2dfd5928d4a3d"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "4a0a8862dc109d32585bba77accc653e",
+    "key": "d8514e902a21af59751c5330f39450229399a16fdd87a7206ce6a59371cf7224"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "7cc9232e95225e3faeadaab1e70ddd37",
+    "key": "9f4841a80def1ecb9a3db8d9103ea9bbe61b647abc293424b58f8b9de65ef21b"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "39340d897146dd4b45cbe833557369d2",
+    "key": "e18394a47c76254f305c21f6a3e652637ea23aee283e2b3c78ed6f0dab9a33d1"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "a2b54a032ae3497d70dd56a83d1c7e31",
+    "key": "05afc092ec30ef5278fd89fd557156a7adc42e2ee0555f2f5c20e4c9f9a3c764"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "e258700a0e627e5f82a726aa00c6eea8",
+    "key": "5e73757a22ce62ab8a12ace0dc717d51da43e8b737601655a783efe67688d347"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "882f3f23ed5004868c53f217fbb1ec53",
+    "key": "f9fb6a5c4b4e2c5996ba2f34e84e66b45fcd340f307b709a339ac57d6908d58e"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "4308066fa38c8619ad8765b729d0ef7f",
+    "key": "7d6b8ed657760a526201567aec6a9bec9e7093da07570ccb2e6a239f2b41b347"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "bb824d9413a1a2adb8f8c71f1c797099",
+    "key": "48179e663aafa1ea48c17a3f2c962f0adb1a9181691be587f20d6021063bbcf2"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "4960cf427aa90c51f04fbb008f355a93",
+    "key": "974f9676054de4e1a9b8f903f3ad604ab1dea42aae3b7c14de522f5c00a13c91"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "89cb10124ccf878204cf3a9330d9f356",
+    "key": "9b0f9fca4b13b9d0bfc3bbafe8220c21602017c23c55a8e4ba82b6f761f9d076"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "3918a8ce04e2c42433cc94fcd01197c9",
+    "key": "1434a5311ee354af68b49338d843e83f348bac07fa87d873f1cae82c30110e93"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "b24439904e7cb927e49c9df113ea85e9",
+    "key": "f87b55a10f3b627d5381aa9f891a639969da89aba68fd0e1299958963bb3ab7f"
+   },
+   "RestoreRamDisk": {
+    "file": "058-14828-072.dmg",
+    "iv": "07ba7ac47a226a0da587f18a36b69326",
+    "key": "97a1f647675c722d5b86c11b1f8c0ae0dae334cf78b1f8ecf4d57530cce286c2"
+   },
+   "rootfs": {
+    "file": "058-14945-072.dmg",
+    "key": "f409b67d7b28d85219dcc19420fc73cdc94da0b21df9b4955000fd62db5d5cd090a217ab"
+   },
+   "UpdateRamDisk": {
+    "file": "058-14620-072.dmg",
+    "iv": "9193cf44f1e317b2d9745a988be82d3d",
+    "key": "99f289bc9cb40a873d2f1635efdde82e071fe5c43309e2cb457f834dd3749708"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-12H143",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "8.4",
+  "build": "12H143",
+  "released": "2015-06-30",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios8.4/ipsw/031-25993-20150630-7A55FEF8-1B90-11E5-8730-A263BE268FF7/iPad2,1_8.4_12H143_Restore.ipsw",
+   "sha1": "d4c0f63b02702010b05a207ce29cd31f42000510",
+   "bytes": 1391265843
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "3e68a345fb4806d8de296dd066f689ea",
+    "key": "3f23378d1ab83340ea5f5deaaed74143e7e611112e2cf3cbaca227db822bf150"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "de1f3dec96d4093f9c1377cecd6a93d0",
+    "key": "ec7b499590b12016bdb19a26c65804ee26fbbfbd78b96fe5d97fc747a4586050"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "3362b72fd631469e63b7e99c2ed469d9",
+    "key": "3b7c2f3f51eee8631ae33ada70e56c76eb56874d4ec40890cc37bac1890950ee"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "bb72feba5ded3eb109ebc406ae348612",
+    "key": "3907b7f8fc15c1c0ef766589864895e3d8fa3e45de803b548e8fc6bf3129a96b"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "a9dc29554d9b5ad271e045636d852309",
+    "key": "f6741cb8201a2d6a3be2648dbf72f4c717861a282863d3d514606fdb9548b914"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "11f371f08d4742874b85ab749604b955",
+    "key": "c5415fec260baccc74e3eebe482aaff3f211cd855909252e4092fdd07c2c5e33"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "5581c8fdd009c29b5dd2819634203351",
+    "key": "36787a4146d671d22a2ff5d7ed3008f04de3e6b2c53b07acb0f42f99cb1c2363"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "9729117ea755722a2a7122b5542c18e7",
+    "key": "b7f9781533fafc9fa6c8e34b0eee4820062f0859d9f7785c13057bf26d775f5e"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "bb4e53bb2ea11528b7e55302b9c9f897",
+    "key": "8ca3915c64d5ab91196a4a37e031a6713d49d5d025c9f39a1b54fc6649290c18"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "ae076746da1afdb7a8afbcae596022ba",
+    "key": "5a211aa08ace03bf8c94e81b3638ad9fac46e9b1a0657fed8426f254b2143aac"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "c29433d2bab5ba1f5a4c718d4386b99d",
+    "key": "533e4ab6181f9e51e02f4ec161e9fe54c20ab1fe18e1e41e44e5c95a0b877a3b"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "4c94d337515c33b504894e71739dbc5c",
+    "key": "c17727b05065f2ef42d4648aef988e6f5bb901e49ecc540d3fa8097633d967ac"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "5f527ec664ddc96ceb06820e96fec4c6",
+    "key": "af115946580a51a0d8a45b7aa99166babde5927f47c5b96efdd94571347c3c0b"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "741f6e9d6110ca8e5ff9ef7a2640bf3e",
+    "key": "c0daf217b00b6a9c2f56f395aac895c06947f18f9e9369e4c62ee550305b94a2"
+   },
+   "RestoreRamDisk": {
+    "file": "058-15814-139.dmg",
+    "iv": "5df8c3b865a904d397866a2e88568e3a",
+    "key": "b842aecde5d98c050c07248aeebf35ac6cc60066e7f990c357059409eba8d802"
+   },
+   "rootfs": {
+    "file": "058-15911-139.dmg",
+    "key": "120b01a9cff223368adee1c685236d73308b75b0095d4e716bb01f0c020f3a152918ba3c"
+   },
+   "UpdateRamDisk": {
+    "file": "058-15947-139.dmg",
+    "iv": "8a147dd198074c73f0bcabc8d96eb9ab",
+    "key": "f9607eb47e63b270f747724a49cbe5b0dc7f4f02e7ff6eef6e13cfb2ce3e7c3f"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-12H321",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "8.4.1",
+  "build": "12H321",
+  "released": "2015-08-13",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios8.4.1/031-31231-20150812-751BEF2C-3C8F-11E5-94D1-BB1A3A53DB92/iPad2,1_8.4.1_12H321_Restore.ipsw",
+   "sha1": "529fc75ec834111e255a74241eeb14fb7cc5c46b",
+   "bytes": 1393094420
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "7024762156bac507f28dca8c1bb2f3d1",
+    "key": "bec85f0507dbec46982ff08e37b551310195dcf4f885649aab0162f729160066"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "5febc7c988b8cf284f22145a07d5465c",
+    "key": "041fe53ed0412e184068c73220790bad5776b5b8cd365ec3c5d47476d280c334"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "ff022969817ac42b8dad5f54a80c4412",
+    "key": "3ff8a9a4e3c68ed717d4ecb24b4b7434a9b3efc6724acc92fad718b1dd40c2a2"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "877a73e935315deb13b84a5f58f44f4f",
+    "key": "cda64082f82dcea541a727313aecf027e6308f64cf7b0c5c2d0eaf933fe55f0d"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "99e3aca913c7925c67072f5cdbbac950",
+    "key": "653249e7f7b0bf49b5b6f577d13efd28aaee0b05cdf5332ffe5dc15fec77500c"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "e8ae3c240f0697f8cf6898e8be15757b",
+    "key": "7c16c8766bc2a2edba2af9741fbe8207e7077dd1327c5fb117bbb16a22c7ac13"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "5bffad9ad82108c5ae3d38150dc56aea",
+    "key": "12433a4c85ec86ac6e14884f01661e2c5de43adee0323d1e88d4edd8d1ae9fda"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "98da6966febd65b35a44a192b7372ab6",
+    "key": "4a9cf58fb8a356953094ffa3458afeab67794b52fde5ad581add9772d9a3ecd8"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "83220a369c9525f3febb3edd331c65fb",
+    "key": "179027ef30b5008882d6dbd723ceb50c39cba40bb33ba620b71bcbc53ff2d424"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "7f49d312073216095886a48ca0e7f028",
+    "key": "db03d63a767b5211d644fccd3e85ef4d5704c94d7589e0fa9ca475a353d8734b"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "781b9672a86ba1b41f8b7fa0af714c94",
+    "key": "bbd7bf676dbcc6ba93c76d496b7af39ae7772eaaad2ec9fb71dc1fd004827784"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "38d12734c845d1dcdb84846caf619da7",
+    "key": "6dea51edc4c6f6c205e25ca1d9af5b9ee7167ed5685a937ad892e7fcbfb3e615"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "da2af175a6e5fe578d78ba2dd5ce2a18",
+    "key": "5026887a6106f7cfc74503f47158aa2c1d3b3af687cc76324ad9ba16c410a0a3"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "27e26a76c4e5aad81a242a215913651b",
+    "key": "94b064e65c5ba88ae555de1a6edc5510f6dcddbd1dce68c717300772119f44c4"
+   },
+   "RestoreRamDisk": {
+    "file": "058-24341-023.dmg",
+    "iv": "0be794af601d0b12de6d3357b9b3b062",
+    "key": "f769783bfd00285918e4e8547795ed0bc9a10d0a6caf2d484767e30a5504f39a"
+   },
+   "rootfs": {
+    "file": "058-24482-024.dmg",
+    "key": "d33bfc10cc397ae008d2e56685acb172b74f0eccbe652ecd52e234ab12705980b6483b60"
+   },
+   "UpdateRamDisk": {
+    "file": "058-24104-023.dmg",
+    "iv": "c54bf4b6406d4dc41c370fad73199c54",
+    "key": "324e9d329f642f6180709412572b68ceee5fe5199d9f162f5ecc2efd0485ecdb"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-13A344",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "9.0",
+  "build": "13A344",
+  "released": "2015-09-16",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios9/058-15433-20150916-2CFDDE78-5678-11E5-B33D-EDF76CA99CB1/iPad2,1_9.0_13A344_Restore.ipsw",
+   "sha1": "e6f860e0c4be6f81671d5d8876de7d227c25a2c3",
+   "bytes": 1399167775
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "9bd9381bab1be44fb5e99e6b14121aa5",
+    "key": "4b7b0d34972feb0e52a3c4449f0ac4ea46778663e98304e4c290d3b405bda1f5"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "b6f77d68f78621c136df136ce0f4bf21",
+    "key": "5e4ba3e329a508b3f2425649ed187ecae09e3e4cef61e73fc2246a9bdd60add5"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "7ed4ba655975094ec135fbe464ee79f1",
+    "key": "267c404a4cf3f13d309bcb10ee0814e4b5032b1b7e28e3584b093575cbb29a21"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "da14ae34dcbe19c6915f17c21b4763e2",
+    "key": "6b976292eac9f225afb8a137340cdc0d562cac6be1c9bb0ee56ce9164ef79e31"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "094e050ae85b37d8a05ff7cddb7846d5",
+    "key": "127dc79cec687da13804eabd0f9b3cdc6774f92dd4bbd013431adf21230c29b5"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "3fec27f8be950176c96fc690854a2eca",
+    "key": "6d4b844cd4230a019f60529fb38777c52421af3de079fdf6fe1561e905efcd9d"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "b4083728bbc7ddbac0dea61e528e6d8d",
+    "key": "1a5ab979bb3300487cb8af43cf0e0fdacb1d943e42acab21c5e0f37d0717e504"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "9ac79bc0a98c681977b4bb0763e7b55f",
+    "key": "cf8bab949fbb0c31233ea22fef1c1b8def3877a1be1e622aa6d895c7e08b6f65"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "9ef0734f087d4c8ddb2445e905d9b93e",
+    "key": "70a354c782f75cdfcc765bea25ea7b6885775af123cbf98ea466a3a5a1537910"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "686f5ce901b9815e839751e0058be643",
+    "key": "17379d4bca825afad99bbb08658ca07124738307420e16047a56087444e59c1f"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "3b662bf0d750e6e189c5f6e337ec6926",
+    "key": "8d95c572093d423cd1858e4ad2a115864c1117046d011de62d1164a87e0c6320"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "7303b3eb5947c408c44321490e4d19b5",
+    "key": "51a019960eb82a9149c6525576ae07a3926a2b04438df9efaa075f9672e0206d"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "2e98fad2c9c1a50c6fc0b48344c354ec",
+    "key": "684b8ed4e32ca4c8cfbaa09e3a630582a13bd774daa634444c71c3c376b2e365"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "24bf62636878b2e2383f743de8d99d4b",
+    "key": "cc3bf463046f2c9577b464885ca477349d58d913a1c6aba62a15523ebb4a34ac"
+   },
+   "RestoreRamDisk": {
+    "file": "058-03653-284.dmg",
+    "iv": "d6088fc977f6e4c1ac587b2389ca2097",
+    "key": "9194bf2d7b3dc5c8ff34a99c3338249c842ac00989515c2d62e5c1905ed7cd3e"
+   },
+   "rootfs": {
+    "file": "058-07911-219.dmg",
+    "key": "f44e1a776ad2f2f2d8ecc2befee610ea4536a37713a83db0396835c74c1b2af3343fd433"
+   },
+   "UpdateRamDisk": {
+    "file": "058-03591-284.dmg",
+    "iv": "fd12b1188bc79c2793c0c781b0545ce3",
+    "key": "5d9ec8c8ce92536e4ed7701e5a0d0e12cf4967d6b953ad07c19bca6c01febac2"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-13A404",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "9.0.1",
+  "build": "13A404",
+  "released": "2015-09-23",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios9.0.1/031-35305-20150923-C57E8330-5EFE-11E5-8473-245D51D92A8C/iPad2,1_9.0.1_13A404_Restore.ipsw",
+   "sha1": "7c677edde3fd72ef01609be3aa89480917c1541a",
+   "bytes": 1398870289
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "d966b6c2823f01d216bc433850682fd3",
+    "key": "76d4eeafa2c56fbd0b9a3052f2962a854c0a92e473422dec834c2d80161bfd52"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "446ccb9772d22affc6f43942bfcc568c",
+    "key": "b287a35236f9ebe6215e9b42ea72e9c6dfa3c61dd56f14f96e846ce46f7d376d"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "11380333ac6d8ca7ebf57d6a5b70ac91",
+    "key": "299dce718acb0d6f1ff454252f8db425d0b5fdf6bd58cf44974225b6cac02a3e"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "420e7ddc4f8f398ce2dda4da9280f8f0",
+    "key": "c1fb9e2217d6284e5c3c218244288e641701a39c262afbc4e20c29868ebec0b8"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "7f2fd0bf7ee2916f429890669ae4de13",
+    "key": "26d0e5b158ece881cfa33d0b1690aee613d2aafb2b6bf6d88513fb660901f27f"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "80bb899b3410b552e5cf8318c5971670",
+    "key": "eb4c7a4b3ac3c9f821a9220adb73686714c99562c5ce65c0f03a548d299638e6"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "fe2454862e4db7d6c110eeb50182a2b7",
+    "key": "eb1a9b9150a8899ef458f4ec8979a1b21868002d99299660e056c8d093bd1934"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "287c75207d8409a7562bc3c2170638c4",
+    "key": "aa9098be29106263b51a1c90791bb6ba942700ebfcc093b0150f8dbe0de12806"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "f1ce1b2fc139e72c6f2cc94c64f21d35",
+    "key": "9ae4a92cfaf79163f2b3de48d0186855fa51607367e3572068220ce6209f9bf5"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "5b73e955ac2d2d08376b393150337dab",
+    "key": "121b18198d8078e2db1bea03f2dcf78adb055bee326f4f31a2a2b705cca194aa"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "194b005f43b0cc436ff8d55841afc4bb",
+    "key": "ea62aff767e9e23fa55a264c37a104ea4a06fee023171ae94397f3a93b177727"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "aa8ef9814b095b0fed1faf51adf8cf5e",
+    "key": "c8fe1c7bd54a4b4b84d8f0ad42cacbbd0a2711d884bc16dcd4f39250b2842b4e"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "9b061506ac67e6f86aac0fcac0446e5b",
+    "key": "571782381268bd18a22fa55a7ee765fe00dd34802d6574f5586caff798e1f255"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "1cf178dcb133d80c0b447ca9e5c43163",
+    "key": "c40a0aaf5863f9e551348059c24861006eb6d3b770b9beb599fd6f3ada0107af"
+   },
+   "RestoreRamDisk": {
+    "file": "058-03653-288.dmg",
+    "iv": "d7bd23a9e881d2d10f559af2da649b61",
+    "key": "9c19a4438359c70f3d7a28ea09918eca1fa7237c7ac2b293835744f54251a326"
+   },
+   "rootfs": {
+    "file": "058-07911-223.dmg",
+    "key": "a3e8a387571234b48328c0815345a5cea3bfb9d69ee9b4771547876b4801f4f697516b17"
+   },
+   "UpdateRamDisk": {
+    "file": "058-03591-288.dmg",
+    "iv": "6ae54e6b9a722fa436039595662601fb",
+    "key": "499a651af065eb0ac6d13c6a26cf301e6efe3366a4ffb688bda32c3ab1528998"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-13A452",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "9.0.2",
+  "build": "13A452",
+  "released": "2015-09-30",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios9.0.2/031-37493-20150930-7EC95B66-64A0-11E5-9A5D-54E151D92A8C/iPad2,1_9.0.2_13A452_Restore.ipsw",
+   "sha1": "805dd6da99e427e74fd77860e9034a8af4dddef3",
+   "bytes": 1400346126
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "5aaebe7039e145633c92df375c059f61",
+    "key": "3cf113f71da72c1b360c8cb49e761280e8505c6b9072fb291097e816dab6f2f0"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "86fe068aeffa06aeb75cb0eab6538e18",
+    "key": "6bdf3df168e5a14398fd2d147b580e7ebca2e1e2c0b589d766ddcf90e38c5fce"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "45966f22a3133d4df506bba487ee6f5d",
+    "key": "bc3d4df02ab32b22eb38a7651cb5b1c1eb72bd2cfa539c328565c050ae1611ac"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "971a42625b4272e041179e0492f885a3",
+    "key": "5669fa3787e69e4f2ec0ea0fa236224698d5d762f56e7cfb28ad2a2e039be1e5"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "034680723f987a91cd3f14422ad72773",
+    "key": "3a3bc688cb3a548c6729f79309e460cb7b94cd67e2e8d42f547d4187cc6a63eb"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "bde41d3751de8e43ef4d5e9ce954f794",
+    "key": "81af205e0c63d822fe2e9a01836078d90c66db046bccb2bb31301c2cee79410d"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "5d310bdaa57bd2fd3969d5fdd3d853a4",
+    "key": "2e1297aa6658fa6ac0ef01876cef7aa55c67617b5c3b64010f813a9ab80f7703"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "3730e6c5a0e431684f6dd35b217a77db",
+    "key": "a9e387d5fb6fb749cca225b4d66c160dd533084e1ad4cf5e1bfa7788d506bbab"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "6912ac83c0b028e909351567977cec70",
+    "key": "538975f59dc4f2831fde9b0871837d338cccfa6c1a42c388e95f21cc044b6a3f"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "4cf989d07f4f8243737015826bc8c763",
+    "key": "a7df1db614d3792966a4fdf84ef33427e2a102c790e63c59da94eaaa42817a7c"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "bc1e336031bcd5405f74c6d866a225b9",
+    "key": "5858c6cb73dbed61c107c1cdcc8981edaa448e5c877a55a210ac5428593812ef"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "0feb3f3e8efe73b1c00c714bfb7f264d",
+    "key": "1734f2b0cea3fe1031c36b1128b033c2b60eef8214b8c2a037a6d8f8fa35f548"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "b4d17d876420971d9aba86dfa008cc2b",
+    "key": "b0ba57ef67299611e803fbface104571138b226560b5975ac8030ba18272b1f6"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "1473610e13df3311652214aa2d56a3e4",
+    "key": "be4c1c679f93d1919bce2f1ded86cf9243fbbc68b6c6ca85cc73bceb47ded318"
+   },
+   "RestoreRamDisk": {
+    "file": "058-03653-290.dmg",
+    "iv": "0d807be7eae13c1b9102838a082568d7",
+    "key": "46d02fa1e130d6b772a974ef51ec1a4e9b9f8c8918bad29cf303507b11c7aa45"
+   },
+   "rootfs": {
+    "file": "058-07911-225.dmg",
+    "key": "d5b9cc7400bf63e0130da54524eb1cf8bb4d03e3c72f459c01c45da76b41e627299103b1"
+   },
+   "UpdateRamDisk": {
+    "file": "058-03591-290.dmg",
+    "iv": "f7eb0425aa517d6baa8988bc46f1985f",
+    "key": "e15a7302bb344925b7c89f805889e52b4a893636e98d1ea5f20e76a62a82b44d"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-13B143",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "9.1",
+  "build": "13B143",
+  "released": "2015-10-21",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios9.1/031-40994-20151021-BA17F6A4-73FB-11E5-B0C8-917243DA716B/iPad2,1_9.1_13B143_Restore.ipsw",
+   "sha1": "0830614506cc6db49fb1ba5d69cf4b310ea964fe",
+   "bytes": 1391512134
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "9aeb0d1c733e9e7a006db9f594635fdd",
+    "key": "b7beff6937217fc3a26eb3dc38ac77cad32bf61402b954d3f0ac517cc6c7cb57"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "fb31da31025832f47b9b3c98633586af",
+    "key": "2c6f6ef74dffe313eec0f37914c95a28f83edaad19dac12fde56a3da5663c80f"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "a8bef04aaa98fd5cad624250fedb2afa",
+    "key": "725912b2ec0db8730fb3a680ade1756b3b75207147f438368a8abea11dc75d93"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "6438edb6e4ec4e4fbbef0bf2ac9195b6",
+    "key": "c8993796c2cc4a2ab8f926dd10272ef88fc8bfbf91f256eabf9c47b0ff7e815c"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "5dd30f18e2c640521925ea1665f12c8b",
+    "key": "2c1a673526d966ad0e75eea3d93902bef026e490299fbcfb07a1d34a7c814f5e"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "970093a734c875a54a3d1a38a0e329b3",
+    "key": "974849901b888c6c250b70b255553b2b40a90d6d3cca441a2535a36062819ca6"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "aafe2162aed30143e3bd8efb84e344f0",
+    "key": "e544933659f8ecf8465324e2d31ac630c728eb9983cd244982d86a9354200469"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "745673aee0a5d02544be17335fe6175f",
+    "key": "e5449a0952cd89fc65208db1a28f4f90ccddc4b89c179d6d4696b812351c73a7"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "0eb6cdb8807f20d6627aeb374ac1602f",
+    "key": "6d1f7d4b31b3f9e6b56628aa07b44cbd9a9491dd120c948ff1bf89f829c3a21c"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "841bb582fddc1596ab3e89b723d65067",
+    "key": "65c7983aaa3a8a1f1baee7a5638cb8627d1eb196f37c8dd8cab2aaa1ef7ac740"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "b35bcc868d9ae213cb4885d23f6a8030",
+    "key": "88d7e08d6cf6c5c880c0fd339054e48f1b64dc97aa3144d1e7ae4580f984a7bc"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "5c31cefabccd74f26bffee0b5be1d043",
+    "key": "c4d27c174552c1e9ac1f0dce79cbee4be2bae5bee54dece0ab92bc174cd304ad"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "2bb650ee253c093c85eb701a7147eef4",
+    "key": "8964ff3c1e06bbabef82ff05eb509545b410b4dc2c46b43ff685509c135ae6b2"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "a866dac16651797dcca0f450c5528971",
+    "key": "83325b0fee491917d8ca9f231872cff7c01af17ed809b505d01b411a34499781"
+   },
+   "RestoreRamDisk": {
+    "file": "058-25131-078.dmg",
+    "iv": "ac9d287ec9d66d13b1310d1530251cbf",
+    "key": "e016062726c4d84c1692bcfc6456cb94785623f982593ae81975ae7d42f6ecc5"
+   },
+   "rootfs": {
+    "file": "058-25090-078.dmg",
+    "key": "688bc6844ad58c585925cf382eae81063a806420bb58717f437a35824fd18446bef884cb"
+   },
+   "UpdateRamDisk": {
+    "file": "058-25390-078.dmg",
+    "iv": "8a208174697f59ee7f57cfa1b1c03d55",
+    "key": "6fd962d063ae535ecedc0b0546aa7e220c884466247aac61d9943df59470ef25"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-13C75",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "9.2",
+  "build": "13C75",
+  "released": "2015-12-08",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios9.2/031-29231-20151203-6749D840-8D8A-11E5-A245-59618B8BECEB/iPad2,1_9.2_13C75_Restore.ipsw",
+   "sha1": "77fb361244f4b018be8f589cebbc344a1b56328a",
+   "bytes": 1393551020
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "e76bd842c42a14bca4f9a707a738953a",
+    "key": "cffd2c42da9f00c5bb3f2c329f2ce7bbe5c8dd8cc7ad7612e5ee0997c84030ac"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "23968a327113db60bbd274dc0d0802b9",
+    "key": "cfa61302f3926bcd8d0c657677a275a4588751cf77a0eb8d1e2d5c99664914d7"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "a3e4f352fc256e6820d4561992c3c105",
+    "key": "7eba986abeee4f9d85d7b8740ca81253fe89bb305fc581433312698ec34027e1"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "9f0d49edf233e4437753c60e4f984c66",
+    "key": "bb14804d2529dd22a9db3795538ac762a7339ca412d55c96902de1e2258648bf"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "ef0331c15763a37e99b7608cff9c8db3",
+    "key": "eff94c3018728b97d2f3adf07f44ece9fff6f94feff9edf45e212cd8058946b3"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "aaa0c488ad4ee71922fded9e327d7598",
+    "key": "88ca3cbea438736ff93bdde15904ae6b671aef6ddf1410486c523b09d5439a1e"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "e807a53074174d35a6b23cc2662d52f7",
+    "key": "3929e22702a1bd48064e4dfeab7d19680776090c167fdebb396ae02ec4e33de5"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "aa49284d3af79c6fce859efce456f4f1",
+    "key": "091af581b99a2e40723c3b536506243f322c3c4dcc932a0c496d6f7313c76a10"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "12b729066eaca8dcd8ba24bb0523ffb0",
+    "key": "785ea4da631dcc476ce16e0a25dd7861eee431c6c4a9c7a9aabee82bada8c33f"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "5ac1d52039c024904cd70563339e370c",
+    "key": "db15e03840d968d141390afce7d69d496752a2ee333f1b65c8697b43aaf220a3"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "8897ee902a59c78732f9b28c96d51c23",
+    "key": "e0e2be944ddc90e56525306e2cca634d96439ab61768ce95377eb74287d6b9eb"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "2082a1c3a16da6ec4b6ba58c3aec5986",
+    "key": "ce6bac717dcd52468afa927bf7d11a2524b3233ca4d1867a06d113b30a12897f"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "4f91514c262a0fa2dde979febfee8f23",
+    "key": "786ece6260b11537a77251e7bcf1640c17c4f2ce78ce26e05505e5f3a99e6263"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "8cb97648155253845ef312466ef9a5a1",
+    "key": "72c5dd69f8298b6b4abf81be434e6305ecb7ac64db5fb49fb0cac0e23d9724ec"
+   },
+   "RestoreRamDisk": {
+    "file": "058-25910-078.dmg",
+    "iv": "705a9ad3040245d21088e24936c3060b",
+    "key": "3ccb53bdebc5f7202d160a3bccc40903fa9ce0ea7e148096963745d09743bed6"
+   },
+   "rootfs": {
+    "file": "058-26114-078.dmg",
+    "key": "7bffedcd30e1bcf1631b5cb68908064be46106d5403fe5d86e001e1f02a49ed0b078f40f"
+   },
+   "UpdateRamDisk": {
+    "file": "058-26124-078.dmg",
+    "iv": "05d8979f92daee21e09ccb8e3a61f9b1",
+    "key": "3af099e166870b7100f20ab8af3440efbba428e7db7de87ada23920892c46fbe"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-13D15",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "9.2.1",
+  "build": "13D15",
+  "released": "2016-01-19",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios9.2.1/031-47675-20160119-8C3E56B2-B968-11E5-86F8-CF4A8FD31F8F/iPad2,1_9.2.1_13D15_Restore.ipsw",
+   "sha1": "e7919edd6d19cb58de1a1cda4407d408c1dadd21",
+   "bytes": 1393519250
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "4f3875096b74150909d85afd9aa14d28",
+    "key": "d449f40d008467a46aec6c0edc31ca34226765e2acc5f54a1a9a90e8c8b876ff"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "defef9a9e1b56007bf2419da80166f0e",
+    "key": "d6b5153b22099955b6fb14364cd1531d6d0c89a308f1bf5492f155507eafa738"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "0d8b62d30ae3d6e8885346a49938dee9",
+    "key": "f8198b57cdc93d0d9b83734d47e7dcd03f4338de186ec5a25e55ce976a04450e"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "2c0976a1252165d2604ba38dfe00446f",
+    "key": "b59590fba8de0750e27d3de79ac72187df69ec067c5ae6de255ca86aacf6a244"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "1a9f1851cd8edf3b12035d07fe8f522f",
+    "key": "11dba4e2d6ef405ea2b0910c05ac36b992e905c31132b7c7c7e188570e769a1e"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "d9622668d446b571b33818dc88d9beaa",
+    "key": "536bad86bcdaf2e9743d05fc3f63b2c8cb152358ff66b3a6509719b2e20699b3"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "9070072ca36b923807bc7413e79f63d7",
+    "key": "371d63408edc0db71b947e6f2bf04eb0f4aa1c955d5a44f52f3d03f5731cb27c"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "469a8b3f785de9c4d7af0021c416712e",
+    "key": "40d86cd24fad8e1f3d78ec257ba195482de38bf0946753b8244691a9ea296de6"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "ee3064f7423f0d8acf4422d3a220c701",
+    "key": "a0583b476f0d3f81fd70f025de12778073385d7fc1449c43e82d6a758fd7d1af"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "f91a951f6e0a255e086f9164bbd63d4f",
+    "key": "3adbe65825b5bcfe1a21f9065e0cd2c501eea809eeb2ef674c47b2f10be9593a"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "d50c60ce3b103c347b58579d6758a1b1",
+    "key": "a7012275de6786ccc299d7cab55c55d63bd974659452f2ebf3e65683c944a2b2"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "a7754ca8f3a417e4085102061d208b60",
+    "key": "096867229c5bc1d5c6879c385dd800479ac941327b7a0e59edd88ba0d4548494"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "4d762c25eed128365438b2ab6125082b",
+    "key": "f42aae7225d3529bbb384904c5cbe5299ca3855113f775b2f0759a0dd820cf16"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "f587818e99fa9a6c69a913ac4e72d405",
+    "key": "9b3def95eca289363722bd8d5717cbe331105eab6020f3a7fc2085558407c67f"
+   },
+   "RestoreRamDisk": {
+    "file": "058-32327-015.dmg",
+    "iv": "cb0750d59d458e9f705f9d8bfd138eea",
+    "key": "23d0fd708fc8ecf90ca352d0bd0399d0caf75e8737a24306c4e4706170f93c2f"
+   },
+   "rootfs": {
+    "file": "058-32122-015.dmg",
+    "key": "5748be2d91bc8debeab0807198245f5733b8472642e7498d1900d646d8aa295e73d9d207"
+   },
+   "UpdateRamDisk": {
+    "file": "058-32255-015.dmg",
+    "iv": "06735a3697b1b1d2a59917932d31ea3d",
+    "key": "9a92955a1c36742b33ad53cca13c2599870f0f03e06e5ffc1bfde1abc4e34cfb"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-13E233",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "9.3",
+  "build": "13E233",
+  "released": "2016-03-21",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS9.3/031-28416-20160321-502E5A6A-EAA9-11E5-BB51-437CBD379832/iPad2,1_9.3_13E233_Restore.ipsw",
+   "sha1": "524f6729277f6af312b111e8e6f5f147b52fcd4f",
+   "bytes": 1418118799
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "5461a33f561a69ce91b9449536f9944b",
+    "key": "cde5c5db1e1c815c3bd498423c609cdf3bde4b776dcc1f28deab63cc1d50381a"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "1f26bc65517904dc27374ec2db8422ea",
+    "key": "30a93f9ae9a172b35fb34cfac43511e4943df8599e8f0e154ea1e86e0ab8f09e"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "1470a9efa6549d7d2923f43c0b03e231",
+    "key": "f9907ae88ee1c6afdbfa8056f54a640c01e1ad5884f91aab11af45e12237f664"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "6b45db924b38bff4e35cc09d4e07206c",
+    "key": "a6d8989c0337dba3a76d72fba1bf921dc6a6157902b3432955c8ac569e2a11fe"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "0b79ad7b7ce4d2cf1bd56643c88838be",
+    "key": "02dc43e32a51f11e6ce5b1ec2c0b66843129cee92ebb497f8017aa27cfb0c9e5"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "1787077b371b389c4c9f124e99b6468e",
+    "key": "fc1ec10be5daa88137d28c6add2a6acbd9fa15f03c69c094d5e19439f356cf3d"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "5639ad7a61b2841263a1681571946490",
+    "key": "1f7164fd794e85a59d451afaf0004730d4a7c19a18d4b5d7902a44d4c45583d0"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "3bc8d14499ce64b596e183f8f8fe87fb",
+    "key": "6a4ddb20367a1796e4be6040615a328d892c4b341bdbf207c3c9fa69b0b1d740"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "7c23d8a2303557bb1d0a116e8761b643",
+    "key": "54dbe8ff06562b708b9d895df37c576e5739294805741f6113f84a68e901d7c6"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "86273133c7cd59b29f9a658aace505c5",
+    "key": "bf194f721d8e0610c95fb6d4b0472528da46f8de7c8ca9aceb1c63cf36f72f57"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "86250bf1285862cd92ebda327f6119f0",
+    "key": "dfc3d7aa8c8ab6630477d4689dd5c03dc3523d3bc03e621918cd00c5960600b1"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "84cc41ebfbdf849d6edef239b4be940f",
+    "key": "bf52192d77370751c08f580878c97f7e06fdeea06fb6250c875a873ba6e705f0"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "3dc7c10fa28469c3bb76dafa8e61c3a9",
+    "key": "184daeb7c9bb2c52c3f631de81b47a6384b5078dcdd8b0166e438d16993289e8"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "f8775804077f203d5452774ca725a1b5",
+    "key": "483bff18a3af6789f98b74c549fe09a0a011fd116ae117604c1dda4e71b53ded"
+   },
+   "RestoreRamDisk": {
+    "file": "058-25712-330.dmg",
+    "iv": "47000ac604a072c5d347492d0cfb7340",
+    "key": "e93312bf2c0ee5276953c0cd260e82173085fa198e9a271330eacef0007e003a"
+   },
+   "rootfs": {
+    "file": "058-25537-330.dmg",
+    "key": "d90d1fb9c0e31ab42601dac29de651b5f00d15b5badac1bd3b914877609bb79634a1f765"
+   },
+   "UpdateRamDisk": {
+    "file": "058-25684-330.dmg",
+    "iv": "2bbeb35412b683b7f8d2e5ebb3c33ae0",
+    "key": "e30d4aecfbb3d60c0e1d4a57eab2311f435f814cf616a5a2fe1394d36cfdec49"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-13E237",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "9.3",
+  "build": "13E237",
+  "released": "2016-03-28",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS9.3/031-54798-20160328-92CDEDBA-F29A-11E5-A70A-B60EF816D560/iPad2,1_9.3_13E237_Restore.ipsw",
+   "sha1": "7a14d8ff3ca97bc52cfa05ce50a383620df64f24",
+   "bytes": 1418107665
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "5461a33f561a69ce91b9449536f9944b",
+    "key": "cde5c5db1e1c815c3bd498423c609cdf3bde4b776dcc1f28deab63cc1d50381a"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "1f26bc65517904dc27374ec2db8422ea",
+    "key": "30a93f9ae9a172b35fb34cfac43511e4943df8599e8f0e154ea1e86e0ab8f09e"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "1470a9efa6549d7d2923f43c0b03e231",
+    "key": "f9907ae88ee1c6afdbfa8056f54a640c01e1ad5884f91aab11af45e12237f664"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "6b45db924b38bff4e35cc09d4e07206c",
+    "key": "a6d8989c0337dba3a76d72fba1bf921dc6a6157902b3432955c8ac569e2a11fe"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "0b79ad7b7ce4d2cf1bd56643c88838be",
+    "key": "02dc43e32a51f11e6ce5b1ec2c0b66843129cee92ebb497f8017aa27cfb0c9e5"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "1787077b371b389c4c9f124e99b6468e",
+    "key": "fc1ec10be5daa88137d28c6add2a6acbd9fa15f03c69c094d5e19439f356cf3d"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "5639ad7a61b2841263a1681571946490",
+    "key": "1f7164fd794e85a59d451afaf0004730d4a7c19a18d4b5d7902a44d4c45583d0"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "3bc8d14499ce64b596e183f8f8fe87fb",
+    "key": "6a4ddb20367a1796e4be6040615a328d892c4b341bdbf207c3c9fa69b0b1d740"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "7c23d8a2303557bb1d0a116e8761b643",
+    "key": "54dbe8ff06562b708b9d895df37c576e5739294805741f6113f84a68e901d7c6"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "86273133c7cd59b29f9a658aace505c5",
+    "key": "bf194f721d8e0610c95fb6d4b0472528da46f8de7c8ca9aceb1c63cf36f72f57"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "86250bf1285862cd92ebda327f6119f0",
+    "key": "dfc3d7aa8c8ab6630477d4689dd5c03dc3523d3bc03e621918cd00c5960600b1"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "932342bb7a346ed4494e19d35c76931d",
+    "key": "9c48852b0091a3f5081181abb02b5ec58513b15876e7996284398a26265efceb"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "3dc7c10fa28469c3bb76dafa8e61c3a9",
+    "key": "184daeb7c9bb2c52c3f631de81b47a6384b5078dcdd8b0166e438d16993289e8"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "f8775804077f203d5452774ca725a1b5",
+    "key": "483bff18a3af6789f98b74c549fe09a0a011fd116ae117604c1dda4e71b53ded"
+   },
+   "RestoreRamDisk": {
+    "file": "058-25712-333.dmg",
+    "iv": "92f99a9a46db5447c04846ef5eedf22b",
+    "key": "ce4366b1224ceec0aafd32a32d5f37d5e16a2695018d7ca2c7f61fb354677b61"
+   },
+   "rootfs": {
+    "file": "058-25537-331.dmg",
+    "key": "e574738d488de59312a53ea9e563ece6300dc9f75029491017a803f9ff52f418025f89af"
+   },
+   "UpdateRamDisk": {
+    "file": "058-25684-333.dmg",
+    "iv": "6e115325aeb3be4878fca387cff2d36f",
+    "key": "e9c8ae3e70eb738ef484f4f9065216f205e1e0062ea1875c6e16ef68a1940b88"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-13E238",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "9.3.1",
+  "build": "13E238",
+  "released": "2016-03-31",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS9.3.1/031-55864-20160331-09AC6436-F5E6-11E5-A18E-40CB2D794EB1/iPad2,1_9.3.1_13E238_Restore.ipsw",
+   "sha1": "99d69a11a863b1056c2b8d364afc03684512e7be",
+   "bytes": 1419305209
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "5461a33f561a69ce91b9449536f9944b",
+    "key": "cde5c5db1e1c815c3bd498423c609cdf3bde4b776dcc1f28deab63cc1d50381a"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "1f26bc65517904dc27374ec2db8422ea",
+    "key": "30a93f9ae9a172b35fb34cfac43511e4943df8599e8f0e154ea1e86e0ab8f09e"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "1470a9efa6549d7d2923f43c0b03e231",
+    "key": "f9907ae88ee1c6afdbfa8056f54a640c01e1ad5884f91aab11af45e12237f664"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "6b45db924b38bff4e35cc09d4e07206c",
+    "key": "a6d8989c0337dba3a76d72fba1bf921dc6a6157902b3432955c8ac569e2a11fe"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "0b79ad7b7ce4d2cf1bd56643c88838be",
+    "key": "02dc43e32a51f11e6ce5b1ec2c0b66843129cee92ebb497f8017aa27cfb0c9e5"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "1787077b371b389c4c9f124e99b6468e",
+    "key": "fc1ec10be5daa88137d28c6add2a6acbd9fa15f03c69c094d5e19439f356cf3d"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "5639ad7a61b2841263a1681571946490",
+    "key": "1f7164fd794e85a59d451afaf0004730d4a7c19a18d4b5d7902a44d4c45583d0"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "3bc8d14499ce64b596e183f8f8fe87fb",
+    "key": "6a4ddb20367a1796e4be6040615a328d892c4b341bdbf207c3c9fa69b0b1d740"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "7c23d8a2303557bb1d0a116e8761b643",
+    "key": "54dbe8ff06562b708b9d895df37c576e5739294805741f6113f84a68e901d7c6"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "86273133c7cd59b29f9a658aace505c5",
+    "key": "bf194f721d8e0610c95fb6d4b0472528da46f8de7c8ca9aceb1c63cf36f72f57"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "86250bf1285862cd92ebda327f6119f0",
+    "key": "dfc3d7aa8c8ab6630477d4689dd5c03dc3523d3bc03e621918cd00c5960600b1"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "6f4fc7100829d0773dcc3c1d026fbb11",
+    "key": "3ca5770a6f8d7c0cbbeef55c20100d61844296e44148177cf6900241b81bb369"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "3dc7c10fa28469c3bb76dafa8e61c3a9",
+    "key": "184daeb7c9bb2c52c3f631de81b47a6384b5078dcdd8b0166e438d16993289e8"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "f8775804077f203d5452774ca725a1b5",
+    "key": "483bff18a3af6789f98b74c549fe09a0a011fd116ae117604c1dda4e71b53ded"
+   },
+   "RestoreRamDisk": {
+    "file": "058-25712-334.dmg",
+    "iv": "a1a757a5d2f2dc4e46045cffb707c85f",
+    "key": "0190e7a8d1df355dd89fcc664db8118c431590bff64d09b1ab59d274f026d507"
+   },
+   "rootfs": {
+    "file": "058-25537-332.dmg",
+    "key": "a5f1d0ac4d850db68fc87615031330ad2843e1f4559e501c7e6094c5c77bc491123a5f60"
+   },
+   "UpdateRamDisk": {
+    "file": "058-25684-334.dmg",
+    "iv": "062c7e0201cdad15f1624502ee12f28b",
+    "key": "f191e58c6cafc159945c3cf0f3fa7d1aac4d11e22c11203c72e408dc452ce8b8"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-13F69",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "9.3.2",
+  "build": "13F69",
+  "released": "2016-05-16",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios9.3.2/031-61477-20160516-6A0A9404-13A7-11E6-AB79-8AD6400DF7EB/iPad2,1_9.3.2_13F69_Restore.ipsw",
+   "sha1": "e87cefeb804dc96ac8454cb082bc009334c51e74",
+   "bytes": 1418972628
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "196d4e5bb81d141f25ec2f8ac4189227",
+    "key": "f7bdad3ee431b8a1c7a122f17c2a5b8262db845accbbc736506955c43fefd46e"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "0378b48041cc86dda97f399dab23189f",
+    "key": "6d81340bf0c386457a87ba8632323d55e0b6978e4d5e104a4f935d2aed034715"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "5a5ec875baf3ecfc080bdc80f62a7bef",
+    "key": "0740d14e132ace52c6e7c93c835a23a02be014f23ec32583db3e52a9760d2d8b"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "f8e9e64074d9d25a5bbd7b38e1c22a8b",
+    "key": "5d465b4288be63b6e35ef5b3048a2421801c0454dc37d9ffd8fc5a92b41f65fc"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "a24bbd6f8e77ab5a674abfbbd3ca622d",
+    "key": "40800158bb56a522ccf0aa998cb7e7ded265d744f0ed9d88962c5249a3c093ae"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "aa7fd211c903e2c47f6f0d6069809fc8",
+    "key": "c592069f1f4a890390053f409a41f36e98bdf8cab9a0d342e0eb3e6e523269d8"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "1c0ecb9819655b2859ca211b12c5411f",
+    "key": "26ba59743d2aa2e6ceaa4c48964c5344997ec40eec196f9a763b655e2f093aab"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "495aff07e8cfa58eaf40d7425836f0d4",
+    "key": "57944e6cbe178be1363bc837d0b648c1cd7e14c9b7a74422b9ca9d603b1f4f29"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "3124f72d0a2400064a74c3b842684ac1",
+    "key": "db0b4bbd796b4e4f8cfb84d08b30699dac328e150aede543c65502fbd54b3820"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "e8826e6a555722f5c12bf66da7a98322",
+    "key": "903f9465527167a7e34724176c911f4489be2a2c902d67a7c6d056118280985f"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "9908302601f9ea2d622ce604bee20778",
+    "key": "def17b1912b3f48f6b5bb4c7abf9de926ba007334a41f9b69207d79a0022a62a"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "08e2c346f0670c030e94cbbc18d8db3f",
+    "key": "891bb005d04ed9e525ec89c5ee6323595112203400d0ecc8e230fbea10f4ce5e"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "75a2e84df0f38db6a2655349c5fa9d71",
+    "key": "14f0eb9b3bdcc4135e3babd9f58c8b594d82de405ac1254e95578703b8cfc338"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "24e18f23b3a05a4a337ba76cacb2be01",
+    "key": "274375f0894d44bd18b384dc9abe54f1dbf777b93e75a8af8a955453c4722072"
+   },
+   "RestoreRamDisk": {
+    "file": "058-36873-072.dmg",
+    "iv": "d15b0b2b8add2678dcface0162e73526",
+    "key": "f703027997a14b7a4b37bdde663be2fc78301f0d8460913418bdb5b06fd3987a"
+   },
+   "rootfs": {
+    "file": "058-36919-072.dmg",
+    "key": "1208c8f535332aa492dba248db32a98f9bcb1301f1a9e714d4c5f03cbfe20655e4155c90"
+   },
+   "UpdateRamDisk": {
+    "file": "058-36733-072.dmg",
+    "iv": "b172d7a485d45a8e8df46daa9b9b8fb2",
+    "key": "9084b692022ff0d4d703fea28999f5dbf1b515dcfb501719f640f036f871938b"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-13G34",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "9.3.3",
+  "build": "13G34",
+  "released": "2016-07-18",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS9.3.3/031-60641-20160718-52BBA3A0-4378-11E6-B930-93FB59E0E9B6/iPad2,1_9.3.3_13G34_Restore.ipsw",
+   "sha1": "7d28352ecb4b6112e6a018cd5b92571281f6287f",
+   "bytes": 1418033446
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "629944727b6dcdf6222354f070f62000",
+    "key": "c8613660e643586e33fddceb940c506d17c0a3a2c60f7467a32dcbc88b24676e"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "a711fc82d623eebb20238a416ace3b6b",
+    "key": "8f5235af1d3cb0d98c3c6454d233bd01221d24d6935ce58f4e04e6d1a2b690b6"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "bd9b062904b9d187b1a8eadda8b9f8d5",
+    "key": "d01e0b1430df49eed1bdb952916369c6a13a7fbfe68c9efb69f130f6b3f92822"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "cd7c82191c7c37eeec2c499b96e26228",
+    "key": "978c3ad3db385f95488ca90f77689b3841f02ab6cca209ffa3252a7ded71b031"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "18fca02238919a19c41865af4d55a647",
+    "key": "2929d95cb0ad050b4d86034c95baf0e72ab059f75596f7f537097241e089fd09"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "5ce6a0b3d0f00e34a26b08b72f3ece89",
+    "key": "c3742b766f8e5e97c3acaabe9ab0a662b55e2750c969a329e79587a06d70a159"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "114ef1503305d797eef187f7d637f349",
+    "key": "426778eb8569ecbc4175bf1500975c710d639b13d1ee0f3879c264baac45f9a3"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "6d3090c64e1d0fb68888448a891bac3d",
+    "key": "7225da93a3e007c5b47ef2cc88836c3a5d826b2c1c7bd84b6e427505b9890c0e"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "8ddef62186de3a491ace79c933df9e02",
+    "key": "0e2435059212472e239ceb6516dd4b472f0de68351d1d81a1a949a466616415f"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "ffc6a4e3752ad881a3761ffb63bacbed",
+    "key": "c104a6ac81aa8d31e885ba000afd7fdf2951fd1f01eb0daa8ad53c772d83bd1b"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "d921910cb0673645414b6528145d5b74",
+    "key": "d00cfacee54946db21c103ffcaa2bcc5b80313a40a79742c02993cb517dbd926"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "32c351175d80c3d0029776d43655577b",
+    "key": "070007e7dc9759892a476ae91a407ac2147eb7206c8f6b1ae7bb38755bfa5cbc"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "5405b56d5b55ba7209e17b9c55ed4b1b",
+    "key": "f304287bafac0e8c8a6129f8cdeea4a14f99920fab561139007de14259f81a9e"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "220216bdcdcbb891390cf59973370c86",
+    "key": "b3551298078a73d36ad4f1b4d954f465d72def21dc05ac741b12de07ca109681"
+   },
+   "RestoreRamDisk": {
+    "file": "058-49032-034.dmg",
+    "iv": "04fd88ccd9c9c7971f66d810626f7633",
+    "key": "7f86dc92f42b5e85dd49eb61399239d08321350801bd2a5f76ce75bc9dafb800"
+   },
+   "rootfs": {
+    "file": "058-49123-034.dmg",
+    "key": "c27e4d7e51d007001893902b007c318d676e61cbdb10399655eb198d97ca231e33a3f12d"
+   },
+   "UpdateRamDisk": {
+    "file": "058-49412-034.dmg",
+    "iv": "8f0a0207285b900b90b55d9472b4052c",
+    "key": "64d0a6fb8d505c30811c486c720861b7271b29da48eb5fc5e1d64be3443643f4"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-13G35",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "9.3.4",
+  "build": "13G35",
+  "released": "2016-08-04",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/ios9.3.4/031-71000-2016008004-5F69BDD2-578A-11E6-A64E-351FD39E04FA/iPad2,1_9.3.4_13G35_Restore.ipsw",
+   "sha1": "09a690c1eb927f543dbf2de7f55c31c1f54b0712",
+   "bytes": 1418181033
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "960acbdeb43e4d65db44f517deb1a41f",
+    "key": "df4d6295d15f6d5c6c4da2e165c81ef1b0dc1244d1f02c826b825a55630aaeae"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "500529e6375411162eaba6b14783dafc",
+    "key": "b768b3c9b01fda4bb56d76cfd291247f70c788cdd8f7739b905c72fceacd9f0a"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "bcc45b918efeb6bd9094ab424d0df78a",
+    "key": "d883ea69573b82d17849165c6b6d116ccf1bccb851b5e1331c0b8f568b20f019"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "429579a1b27b91f2cefa17917b02d4c5",
+    "key": "cef7f5e2e4cc9f1ffff7a4d0556a12c3577ac72d9e1571bfe6024ba9234357e7"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "671aac4efdca615008f6d23b5afad0d7",
+    "key": "625e9854cc972891b8f60c65b719a5ef7499a2051f15df204f02270fe4e0f8eb"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "021d575bbb33c70a25ea1cf044267ca4",
+    "key": "6548ee264a85a9a84db25a49096adffd7454313641c933df994543b9f69dbc79"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "b3a2d7dd7ebc44ea4c3732f0586270e5",
+    "key": "a3b911389f7c13ee6c072f9bf0c3a7d1a2bebc7aa7b457b1b5ad2a181dfbf502"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "2f5a7bca811e548dc3c6d1d6d858cfda",
+    "key": "beb3f47a8c4ae9cd84624f543fed7bf49f4fb3e32b6dc53e8f926477ab9e9bff"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "980b83a65653552c48dfc7c9cfe01060",
+    "key": "7d76e3097f46aa73d27ac52350e267807af2c13659263e452154517b92856926"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "c6223ee5ac2ec7ba5c04df7b7db0a68c",
+    "key": "f7abbe8cda280fbe9589b4c409da92e93ef6f2bc4ff6fa265b663c2cb2c01895"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "4af05f766f0af038e166304f2266fbf7",
+    "key": "ca933b1acbcc8999f34552a69289e55430acb008cd44764b04f6a6593da5cd88"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "03484fa710f6d55bae47b9cbb83f5294",
+    "key": "ea4747efb48b2ca83a23b916b656ede8a49578d5d84022390bab8777024144f7"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "e7d36da62520800c1c633ff69f678b3f",
+    "key": "04d3375acbec951bdfc204ec65de8e3a8ce76fd42feec90b16bf58fcff4f4459"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "953035734131bc6967d05cff012694fe",
+    "key": "df5cfebb640fe39a1a53158b8ba917f4bd0c97b1b74487715ec19bc00b6bd204"
+   },
+   "RestoreRamDisk": {
+    "file": "058-49032-035.dmg",
+    "iv": "db8caf84f21507af755f3969b2140b00",
+    "key": "783f17d5dd4f6e33aad3cf08179a32ca013eb473c0632c6bf3268cb762cd3bcb"
+   },
+   "rootfs": {
+    "file": "058-49123-035.dmg",
+    "key": "482b45c591f93d0b409ab766d31a5de41cc484a585bb15c9191e768a227520ea576a69bc"
+   },
+   "UpdateRamDisk": {
+    "file": "058-49412-035.dmg",
+    "iv": "cb93933b4dccf9309e9f1bb556d7251d",
+    "key": "798741a3f1f9070c5e14eee36b91d20edb32455815c0f7f1e87a07038f5cde6b"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
+  "id": "k93ap-13G36",
+  "board": "k93ap",
+  "product_type": "iPad2,1",
+  "version": "9.3.5",
+  "build": "13G36",
+  "released": "2016-08-25",
+  "status": "available",
+  "media": [],
+  "source": {
+   "kind": "ipsw",
+   "url": "https://secure-appldnld.apple.com/iOS9.3.5/031-73136-20160825-6A2B0F0A-6711-11E6-BE6C-193834D2D062/iPad2,1_9.3.5_13G36_Restore.ipsw",
+   "sha1": "daa2b495f135151bd5531b8deca99de5ebf613b4",
+   "bytes": 1418211002
+  },
+  "keys": {
+   "AppleLogo": {
+    "file": "applelogo.s5l8940x.img3",
+    "iv": "c7c2e0ed47bdb03962d67795feee311c",
+    "key": "e052a76c1241f8d12d6b96fcd9b8fdccc976bff421c13130c9f18b72cea92182"
+   },
+   "BatteryCharging0": {
+    "file": "batterycharging0.s5l8940x.img3",
+    "iv": "aea190e3e73833a1c3cfa1fd8b030c9d",
+    "key": "86907b6d9195215c1bc1a80a963c408b96199d7ab0722fdea5738dfc2674a92a"
+   },
+   "BatteryCharging1": {
+    "file": "batterycharging1.s5l8940x.img3",
+    "iv": "045e68eecb94dc19a67e3c5c86c660a7",
+    "key": "63d8e4c88fa0899224e208d22035648eea2a2b2c520740cb2550d1fc97b0e2db"
+   },
+   "BatteryFull": {
+    "file": "batteryfull~ipad.s5l8940x.img3",
+    "iv": "b05088171553a4646f0119b6fe533045",
+    "key": "d267c9e43a4b75b3b76502bd5f96e2768a0ec1da14548f4126cbcbebb3a0afc3"
+   },
+   "BatteryLow0": {
+    "file": "batterylow0~ipad.s5l8940x.img3",
+    "iv": "bef563f008977559d847df7bb2ccaad9",
+    "key": "fee17095ca796fc650b03c013314eedbf9f54899230d0d06784ac79a7d0d2798"
+   },
+   "BatteryLow1": {
+    "file": "batterylow1~ipad.s5l8940x.img3",
+    "iv": "ba6eaf15b91cc5cef631bf5e85502cb5",
+    "key": "43b4bc7fe662792b65e8b02d0495cb2f18f3842a1213e87827df3cd787b701a3"
+   },
+   "DeviceTree": {
+    "file": "DeviceTree.k93ap.img3",
+    "iv": "bc102fb5946554dc8925d95d4ad466aa",
+    "key": "62ccfd18deb644e2c46d764d4222af160eb7bb40022ca573830479927a59391e"
+   },
+   "GlyphPlugin": {
+    "file": "glyphplugin~ipad-30pin.s5l8940x.img3",
+    "iv": "b1139d88f84921d2d46bcdf513faa618",
+    "key": "e8f162306d1914819f3dac64d0ee8280d67ba363d8e2b9d7a31fd2983690ac0f"
+   },
+   "iBEC": {
+    "file": "iBEC.k93.RELEASE.dfu",
+    "iv": "4660f2292cd8280ef853044919cea2cc",
+    "key": "be7a64a7a7c60580fc4c0ee8729786412072363d2360e2970006969fc95d2b92"
+   },
+   "iBoot": {
+    "file": "iBoot.k93.RELEASE.img3",
+    "iv": "3934578d238662cfdc121e854c6fdf99",
+    "key": "fe00d1f5a36acfb79d65777fd4bbb9598e60c7f0d95041a0cb35812c03d21e9e"
+   },
+   "iBSS": {
+    "file": "iBSS.k93.RELEASE.dfu",
+    "iv": "7771eff1fa0c9cdf0b5e2a27c3ca4dfe",
+    "key": "66fcf576384a1fd733718c795a20975d5e1ad014006556254c04ad54deff1513"
+   },
+   "kernelcache": {
+    "file": "kernelcache.release.k93",
+    "iv": "9112a5208c80d95ad18eecd53dbf9dee",
+    "key": "8db4a2b38b7d49e0c90d8676cc72210febb5b7389d89a3f63c346230b939e7d5"
+   },
+   "LLB": {
+    "file": "LLB.k93.RELEASE.img3",
+    "iv": "030bcc28e7dc26a444aa11aef76beb9b",
+    "key": "b4746bde94fba56f4192de5e52e59d73c2250a846feb7a80352b31c10e35d985"
+   },
+   "RecoveryMode": {
+    "file": "recoverymode~ipad-30pin.s5l8940x.img3",
+    "iv": "deae51112654f4ea25e01a92f8eee781",
+    "key": "7d590cca2829aa33237fd3606f33921e765295aef37138a093273cc740dd9d7e"
+   },
+   "RestoreRamDisk": {
+    "file": "058-49032-036.dmg",
+    "iv": "e84cc3750d7d7780c0ece4af4d136ca9",
+    "key": "6735b1fdc7ef9e1a570e245da646a73bc6874017998c24babcf11937e863a4b4"
+   },
+   "rootfs": {
+    "file": "058-49123-036.dmg",
+    "key": "f17d6a73913dfb7ca9df505d6b2a829e25797a89a9dba446d5cfef671c0b500fb201958b"
+   },
+   "UpdateRamDisk": {
+    "file": "058-49412-036.dmg",
+    "iv": "cc86c49a2a323bf1ee5d6cc8b8fe7b22",
+    "key": "33d5a9e46e1e85e454b025f90b409f7673c52c87862b4b3927d2be8b2d1cdf64"
+   }
+  },
+  "recipe": {"name": "k93", "version": 1, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},
+  "emulator": {"min_protocol": 1},
+  "estimates": {"prepared_bytes": 1503238554, "peak_bytes": 9000000000, "seconds": 270}
+ },
+ {
   "id": "j1ap-9B176",
   "board": "j1ap",
   "product_type": "iPad3,1",

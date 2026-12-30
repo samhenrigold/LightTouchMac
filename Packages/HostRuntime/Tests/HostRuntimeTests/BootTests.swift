@@ -196,7 +196,7 @@ extension BootTests {
                 netdev: "user,id=wifi0",
                 restore: []
             )
-        case .n81, .n90, .n88, .n18, .n94, .n42, .j1, .p101:
+        case .n81, .n90, .n88, .n18, .n94, .n42, .k93, .j1, .p101:
             return  // kboot only: missingLegacyStrategyKeepsBoardDefault covers it
         }
         if board.hardware!.hasCellular {

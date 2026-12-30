@@ -84,6 +84,26 @@ struct A6RestoreStreamTests {
         }
     }
 
+    /// The iPad 2's disk refuses a write that isn't whole 8 KiB sectors.
+    @Test func aChangeInHalfAnEightKiBSectorSendsAllOfIt() throws {
+        try temporary { root in
+            let base = root.appendingPathComponent("base")
+            let target = root.appendingPathComponent("image")
+            let original = Data(repeating: 0, count: 65536)
+            var image = original
+            image[12288] = 0x42
+            try original.write(to: base)
+            try image.write(to: target)
+            var options = A6RestoreStream.Options()
+            options.sectorBytes = 8192
+            options.mediaBytes = 16 << 30
+            let output = root.appendingPathComponent("delta")
+            _ = try A6RestoreStream.writeDelta(base: base, image: target, output: output, options: options)
+            let rows = blocks(try Data(contentsOf: output))
+            #expect(rows.map(\.0) == [16_777_216 + 8192] && rows.map(\.1) == [image[8192..<16384]])
+        }
+    }
+
     @Test func refusesInvalidInputsAndNeverOverwritesArtifacts() throws {
         try temporary { root in
             let base = root.appendingPathComponent("base")

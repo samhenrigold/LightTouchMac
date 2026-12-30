@@ -118,14 +118,15 @@ public enum KBoot {
         ("ce-bitmap", 0x0F0F)
     ]
     /// A pair of Hynix PPN packages, with two CAUs per package. The IPSW
-    /// contains empty slots for iBoot's probed storage identity.
+    /// contains empty slots for iBoot's probed storage identity; ppn-ftl-ver it
+    /// fills itself, 1 on the iPad 2 (whose kernel has no other) and 2 on the rest.
     static let a6PPN: [(String, UInt32)] = [
         ("#ce", 2), ("#die-ce", 2), ("#ce-blocks", 2128), ("#block-pages", 256),
         ("#page-bytes", 16384), ("#spare-bytes", 64), ("#databus", 2),
         // The native request structure has 128 physical-page slots per bank.
         ("max-transaction-size", 128),
         ("ce-bitmap", 0x101), ("ppn-device", 1), ("ppn-spec-version", 0x10505),
-        ("ppn-ftl-ver", 2), ("caus-ce", 2), ("blocks-cau", 1064),
+        ("caus-ce", 2), ("blocks-cau", 1064),
         ("cau-bits", 4), ("block-bits", 11), ("page-bits", 8),
         ("mlc-pages", 256), ("slc-pages", 128), ("toggle-device", 1),
         ("logical-page-size", 4096), ("meta-per-logical-page", 16),
@@ -173,6 +174,14 @@ public enum KBoot {
         public var dotPitch: UInt32? = nil
         /// arm-io/chip-revision (the A4 stepping: 0x11, B1, on the iPad; 0x20 on the iPhone 4).
         public var chipRevision: UInt32 = 0x11
+        /// Where the board's flash isn't a6PPN's (A6NAND.Chip): the iPad 2's.
+        var flash: [(String, UInt32)] {
+            boardID == 0x04 && chipID == 0x8940
+                ? [
+                    ("#page-bytes", 8192), ("#spare-bytes", 32), ("logical-page-size", 8192), ("#ce-blocks", 4256),
+                    ("caus-ce", 4)
+                ] : []
+        }
         /// The panel as iBoot's pinot_init reads it: lcd-panel-id, raw-panel-id's bytes, and the backlight-id that
         /// picks AppleARMBacklight's device-specific brightness table (nil: the IPSW's 0xffffffff, the default table).
         public var panelID: UInt32 = 0x00A1_D13C
@@ -234,6 +243,12 @@ public enum KBoot {
             physicalBase: 0x8000_0000, radio: true,
             platformName: "s5l8940x", chipID: 0x8940, clocks: KBoot.n94Clocks, dotPitch: 326, chipRevision: 0x10
         )
+        /// iPad 2 (A5): the iPhone 4s's chip and memory, and the original iPad's screen.
+        public static let k93 = Board(
+            fbWidth: 1024, fbHeight: 768, rotation: 270, scale: 1,
+            boardID: 0x04, modelNumber: "MC769", dram: 0x2000_0000, physicalBase: 0x8000_0000,
+            platformName: "s5l8940x", chipID: 0x8940, clocks: KBoot.n94Clocks, dotPitch: 132, chipRevision: 0x10
+        )
         /// The Wi-Fi iPads, 3rd (A5X) and 4th generation (A6X): 1 GiB, and a Retina frame, mounted landscape as the
         /// original iPad's, in 16 MiB with the PRAM.
         static func retinaIPad(modelNumber: String, chip: UInt32, clocks: [UInt32], cpuHz: UInt32?) -> Board {
@@ -279,13 +294,14 @@ public enum KBoot {
         public var isS5L8920: Bool { chipID == 0x8920 || chipID == 0x8922 }
         /// The A5 to A6X: PPN flash with LwVM partitions, no NOR, and the PRAM at the top of DRAM.
         public var isPPN: Bool { [0x8940, 0x8945, 0x8950, 0x8955].contains(chipID) }
-        var wifiDTNode: String { isPPN ? "wlan" : "arm-io/sdio" }
+        var wifiDTNode: String { isPPN && self != .k93 ? "wlan" : "arm-io/sdio" }
 
         /// From the DT's compatible ("N81AP\0iPod4,1\0AppleARM" -> n81); K48 otherwise.
         public static func of(_ dt: DeviceTree) -> Board {
             let first = dt.value("", "compatible").map { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } ?? ""
             return [
-                "N81AP": .n81, "N90AP": .n90, "N88AP": .n88, "N18AP": .n18, "N94AP": .n94, "N42AP": .n42, "J1AP": .j1,
+                "N81AP": .n81, "N90AP": .n90, "N88AP": .n88, "N18AP": .n18, "N94AP": .n94, "N42AP": .n42, "K93AP": .k93,
+                "J1AP": .j1,
                 "P101AP": .p101
             ][first] ?? .k48
         }
@@ -529,9 +545,9 @@ public enum KBoot {
             let template = dt.value("arm-io/pmgr", "voltage-states1"),
             template.count >= 16, template.count % 8 == 0,
             template.allSatisfy({ $0 == 0 }),
-            let nominal = dt.value("arm-io/pmgr", "nominal-performance1"),
-            let boost = dt.value("arm-io/pmgr", "boost-performance1")
+            let nominal = dt.value("arm-io/pmgr", "nominal-performance1")
         {
+            let boost = dt.value("arm-io/pmgr", "boost-performance1")  // the iPad 2 has none
             // The restore DT reserves the GPU domain's state table for iBoot.
             // Use its own declared nominal/boost levels, in the same 8-byte
             // performance/voltage format as the supplied CPU-domain table.
@@ -540,10 +556,11 @@ public enum KBoot {
             // slots than these two (three on the 4s, eight on the iPad 4), and the kernel panics counting no states:
             // even steps from 500 MHz, as no real unit's are known.
             let fastest = [UInt8](nominal.prefix(4)).enumerated().reduce(0) { $0 + Int($1.element) << (8 * $1.offset) }
-            let steps = template.count / 8 - 2
+            let steps = template.count / 8 - (boost == nil ? 1 : 2)
             let slow = DeviceTree.Value.le(
                 (0..<steps).flatMap { [UInt32(0x20000 - $0 * (0x20000 - fastest) / steps), 0] })
-            let states = slow + nominal.prefix(4) + Data(count: 4) + boost.prefix(4) + Data(count: 4)
+            var states = slow + nominal.prefix(4) + Data(count: 4)
+            if let boost { states += boost.prefix(4) + Data(count: 4) }
             try dt.set("arm-io/pmgr", "voltage-states1", .bytes(states))
         }
         if !board.isS5L8920 && !board.isPPN {
@@ -597,7 +614,7 @@ public enum KBoot {
         }
         for node in nandNodes {
             guard let props = dt.props[node] else { continue }
-            for (k, v) in (board.isPPN ? a6PPN : nand) where props[k] != nil {
+            for (k, v) in (board.isPPN ? a6PPN + board.flash : nand) where props[k] != nil {
                 try dt.set(node, k, .u32(v))
             }
             if board.isPPN && props["device-readid"] != nil {

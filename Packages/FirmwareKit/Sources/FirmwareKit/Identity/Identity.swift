@@ -103,7 +103,8 @@ public struct UnitIdentity: Equatable, Sendable {
 
     /// The iPod touch 2G identity: the iPad's serial and MACs plus a 12-digit battery serial; model and
     /// region are the recipe's. `bluetooth: false` is the 1G, which has no Bluetooth: no bt-mac, and lockdownd's
-    /// UDID hashes an empty BT address (SHA1(serial + Wi-Fi MAC)), and its serial reads as made in 2008 (oneGSerial).
+    /// UDID hashes an empty BT address (SHA1(serial + Wi-Fi MAC); from 2.0 on, Board.guestUDID's), and its serial
+    /// reads as made in 2008 (oneGSerial).
     public static func synthesizeIPod(seed: String, modelNumber: String, regionInfo: String, bluetooth: Bool = true)
         throws -> UnitIdentity
     {
