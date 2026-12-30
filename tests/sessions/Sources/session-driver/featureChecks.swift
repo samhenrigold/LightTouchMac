@@ -180,7 +180,7 @@ extension FeatureRun {
             await tap(0.91, 42 / height)
             await settle()
         }
-        let field = pad ? (isAtLeast("4.0") ? 0.047 : 0.056) : (isAtLeast("7.0") ? 40 : 60) / height
+        let field = pad ? (isAtLeast("5.0") ? 0.047 : 0.056) : (isAtLeast("7.0") ? 40 : 60) / height
         // The Mac's keys; where they don't work, which has a check of its own, the screen's keyboard.
         for onScreen in [false, true] where !onScreen || pad || !isAtLeast("7.0") {
             if onScreen, board.canToggleHardwareKeyboard { emulator.toggleHardwareKeyboard() }
