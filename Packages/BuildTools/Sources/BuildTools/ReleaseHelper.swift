@@ -95,6 +95,8 @@ public enum ReleaseHelper {
     static func words(_ text: String) -> [String] {
         text.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
             .replacingOccurrences(of: #"\]\([^)]*\)"#, with: " ", options: .regularExpression)
+            // HTML's "&gt;" and the like, which the Markdown has as the character
+            .replacingOccurrences(of: "&#?[A-Za-z0-9]+;", with: " ", options: .regularExpression)
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { !$0.isEmpty }
     }
