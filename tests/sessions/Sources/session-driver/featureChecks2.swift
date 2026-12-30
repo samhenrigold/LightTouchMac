@@ -425,12 +425,12 @@ extension FeatureRun {
             await jailbroken()
         }
         await boot("Erase All Content and Settings") { self.emulator.requestFactoryReset() }
-        await feature("erased", 120) { [self] in
+        await feature("erased", 180) { [self] in
             await unlock()
-            // A new disk's first answer can take longer than the app waits for one: ask as a person would, again.
-            var files = try? await emulator.services.files(in: "")
-            for _ in 0..<3 where files == nil { files = try? await emulator.services.files(in: "") }
-            guard let files else { throw Verdict.broken("Files never answered, asked four times") }
+            // A new disk's first answer can take longer than the app waits for one: its Files window asks six times.
+            var files: [DeviceFile]?
+            for _ in 0..<6 where files == nil { files = try? await emulator.services.files(in: "") }
+            guard let files else { throw Verdict.broken("Files never answered, asked six times") }
             guard !files.contains(where: { $0.name == Self.marker }) else {
                 throw Verdict.broken("the file copied over before is still there")
             }
