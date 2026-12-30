@@ -51,7 +51,8 @@ nonisolated final class GuestPage: @unchecked Sendable {
         return nil
     }
 
-    /// r(kind, more): everything the page knows, as a script's address, whose answer is what to run next.
+    /// r(kind, more): everything the page knows, as a script's address, whose answer is what to run next. A pinch must
+    /// not zoom it, which moves where later taps land: iOS 10 ignores user-scalable=no, so its gesture is refused.
     private static let html = """
         <!DOCTYPE html><html><head><title>Features</title>
         <meta name="viewport" content="width=device-width, user-scalable=no"><style>
@@ -68,6 +69,7 @@ nonisolated final class GuestPage: @unchecked Sendable {
         m.onerror=function(){r('net','&n='+n+'&ok=0')};m.src=u}
         document.addEventListener('touchstart',function(e){var t=e.touches[0];
         r('touch','&x='+t.clientX+'&cy='+t.clientY+'&f='+e.touches.length)},false);
+        document.addEventListener('gesturestart',function(e){e.preventDefault()},false);
         document.addEventListener('gestureend',function(e){r('pinch','&s='+e.scale)},false);
         window.onscroll=function(){r('scroll')};window.onorientationchange=function(){r('turn')};
         i.onkeyup=function(){r('key')};i.oninput=i.onkeyup;i.onfocus=function(){r('focus')};
