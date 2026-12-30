@@ -157,6 +157,8 @@ enum Verdict: Error {
             return now.changed(from: last, rows: 0...1) == 0
         }
     }
+    /// A phone's screen's height in points of 320 across: bars and keyboards keep theirs on a taller one.
+    var height: Double { 320 * board.uprightScreenPixels.height / board.uprightScreenPixels.width }
     /// A tap where the window shows (`u`, `v`), on the guest's clock.
     func tap(_ u: Double, _ v: Double, hold: Int64 = 80) async {
         let (x, y) = touchPoint(shown: u, v, turns: turns)

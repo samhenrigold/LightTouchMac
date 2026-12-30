@@ -8,6 +8,8 @@ public nonisolated enum DeviceStateStorage {
     /// `snapshots`: saved-state files older builds wrote (and their .meta), swept with the overlay.
     /// `preparedNOR`: the device's private NOR copy, which pairs with its overlay. Removed under the same lease, so no
     /// helper starting meanwhile keeps the old one.
+    /// `pairing`: usbmuxd's directory for the device. An erased device has forgotten this Mac, and one that asks Trust
+    /// This Computer? (iOS 7 and later) refuses the old pairing for good, even once Trust is tapped (lockdown -21).
     /// `owner` is the device being erased; every path must pass checkRemovable before any is removed.
     /// The overlay is renamed to .erasing-<name> beside it first, so a crash mid-removal never leaves a half-erased
     /// overlay (pages without their base identity read as an older system image); sweepDeleting finishes it.
@@ -15,6 +17,7 @@ public nonisolated enum DeviceStateStorage {
         overlay: URL,
         snapshots: [URL],
         preparedNOR: URL? = nil,
+        pairing: URL? = nil,
         state: URL,
         owner: UUID?
     ) throws {
@@ -22,7 +25,8 @@ public nonisolated enum DeviceStateStorage {
         defer { withExtendedLifetime(lease) {} }
         try removeAside(
             overlay,
-            with: snapshots.flatMap { [$0, $0.appendingPathExtension("meta")] } + [preparedNOR].compactMap { $0 },
+            with: snapshots.flatMap { [$0, $0.appendingPathExtension("meta")] }
+                + [preparedNOR, pairing].compactMap { $0 },
             state: state,
             owner: owner
         )
@@ -78,7 +82,7 @@ public nonisolated enum DeviceStateStorage {
             }
             try removeAside(
                 paths.overlay,
-                with: snapshots + [paths.writableNOR].compactMap { $0 },
+                with: snapshots + [paths.writableNOR, paths.usbmuxConf].compactMap { $0 },
                 state: state,
                 owner: owner
             )

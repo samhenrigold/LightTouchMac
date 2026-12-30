@@ -38,10 +38,18 @@ public final class DeviceErase {
     }
 
     public nonisolated struct Targets: Sendable {
-        public init(overlay: URL, snapshots: [URL], preparedNOR: URL?, state: URL, owner: UUID) {
+        public init(
+            overlay: URL,
+            snapshots: [URL],
+            preparedNOR: URL?,
+            pairing: URL? = nil,
+            state: URL,
+            owner: UUID
+        ) {
             self.overlay = overlay
             self.snapshots = snapshots
             self.preparedNOR = preparedNOR
+            self.pairing = pairing
             self.state = state
             self.owner = owner
         }
@@ -50,6 +58,8 @@ public final class DeviceErase {
         public var snapshots: [URL]
         /// The device's private NOR copy, which pairs with its overlay; the next boot clones base/nor.bin again.
         public var preparedNOR: URL?
+        /// usbmuxd's pairing with the device, which the erased one has forgotten.
+        public var pairing: URL?
         public var state: URL
         public var owner: UUID
 
@@ -60,6 +70,7 @@ public final class DeviceErase {
                 overlay: paths.overlay,
                 snapshots: [paths.snapshot, paths.snapshotTmp, paths.snapshotBad],
                 preparedNOR: paths.writableNOR,
+                pairing: paths.usbmuxConf,
                 state: Bundled.stateDirectory,
                 owner: instance.id
             )
@@ -71,6 +82,7 @@ public final class DeviceErase {
                 overlay: overlay,
                 snapshots: snapshots,
                 preparedNOR: preparedNOR,
+                pairing: pairing,
                 state: state,
                 owner: owner
             )
