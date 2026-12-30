@@ -48,7 +48,8 @@ extension EmulatorController {
                 agentCache.reset()
                 agentStatus = status.agentStatus
             }
-            if status.agentStatus == 2 { agentStaleSince = agentStaleSince ?? now } else { agentStaleSince = nil }
+            // A paused guest has no heartbeat to miss, nor has one on a Mac that sleeps.
+            agentStaleSince = status.agentStatus == 2 && !isPaused ? agentStaleSince ?? SuspendingClock.now : nil
             // the guest froze, or its tools did (issues 83, 123): once a boot
             if case .notResponding = guestToolsState, !reportedToolsQuiet {
                 reportedToolsQuiet = true
@@ -115,7 +116,7 @@ extension EmulatorController {
         if inRecovery { return .recovery }
         if !bootFinished { return .notBooted }
         // The agent's heartbeat, on any board whose guest package runs it (the iPad's too).
-        if let since = agentStaleSince, Date().timeIntervalSince(since) > 60 { return .notResponding }
+        if let since = agentStaleSince, SuspendingClock.now - since > .seconds(60) { return .notResponding }
         return guestToolsStatus
     }
 
