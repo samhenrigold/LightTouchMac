@@ -158,5 +158,7 @@ private func newerVersion(of ipa: URL, at copy: URL) -> Bool {
         run("/usr/bin/plutil", ["-replace", key, "-string", "99.0", info])
     }
     defer { try? FileManager.default.removeItem(at: dir) }
-    return run("/usr/bin/ditto", ["-ck", "--keepParent", dir.appendingPathComponent("Payload").path, copy.path]) == 0
+    return run(
+        "/usr/bin/ditto",
+        ["-ck", "--norsrc", "--noextattr", "--keepParent", dir.appendingPathComponent("Payload").path, copy.path]) == 0
 }

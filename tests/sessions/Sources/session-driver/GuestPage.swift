@@ -55,7 +55,7 @@ nonisolated final class GuestPage: @unchecked Sendable {
     private static let html = """
         <!DOCTYPE html><html><head><title>Features</title>
         <meta name="viewport" content="width=device-width, user-scalable=no"><style>
-        body{margin:0;height:4000px;background:#cde;font:18px Helvetica}
+        body{margin:0;height:4000px;background:#47a;font:18px Helvetica}
         #i{position:absolute;left:5%;top:10px;width:85%;height:36px;font-size:18px}
         #b{position:absolute;top:70px;left:5%}</style></head><body>
         <input id="i" type="text" autocorrect="off" autocapitalize="off"><div id="b">Features</div><script>

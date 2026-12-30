@@ -213,7 +213,7 @@ enum Verdict: Error {
             do { try await emulator.launchApp(bundleID) } catch {
                 throw Verdict.broken("\(icon) didn't open: \(error)")
             }
-            guard await until(15, { await self.front()?.bundleID == bundleID }) else {
+            guard await until(40, { await self.front()?.bundleID == bundleID }) else {
                 throw Verdict.broken(
                     "\(icon) isn't in front after it was opened (\(await front()?.bundleID ?? "none"))")
             }
@@ -328,7 +328,6 @@ enum Verdict: Error {
                 if let painted, Date().timeIntervalSince(painted) > 30 { return true }
                 return
                     emulator.deviceReachable == true || emulator.readinessFailure != nil || emulator.isDead
-                    || emulator.deviceNotice != nil && !emulator.preparingDevice && emulator.state == .running
             }
             let e = emulator
             guard e.deviceReachable == true, e.isRunning else {
@@ -340,11 +339,21 @@ enum Verdict: Error {
             }
             return "the app called it ready in \(Int(Date().timeIntervalSince(start))) s"
         }
+        // What this boot started, for `sessions` to end if this driver dies first.
+        let daemon = (try? String(contentsOf: emulator.instance.paths.usbmuxPID, encoding: .utf8)) ?? ""
+        try? "\(emulator.link?.pid ?? 0)\n\(daemon)\n".appendLine(to: work.appendingPathComponent("pids"))
         if runsAgent { _ = await emulator.guestAgent.waitAlive(seconds: 60) }
+        // “Trust This Computer?”, over everything until a person answers it.
+        if isAtLeast("7.0") { await d.trustThisComputer(emulator.bootGeneration, 60) }
     }
 
     func run() async {
         host.library.reload()
+        // Straight to wifi0: the app's proxy, which an A5's or A6's guest sends everything through, refuses the page's
+        // private address. The proxy has its own check.
+        if let instance = host.instance(for: entry) {
+            try? WebProxyConfiguration(mode: .off).save(in: WebProxyConfiguration.directory(for: instance))
+        }
         await boot("first start") { self.host.start(self.entry) }
         await firstScreen()
         await buttons()

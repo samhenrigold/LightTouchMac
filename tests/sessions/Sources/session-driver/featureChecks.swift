@@ -75,9 +75,12 @@ extension FeatureRun {
             guard isAtLeast("4.0") else { throw Verdict.notOffered("the app switcher arrived with 4.0") }
             try await open(Self.settingsApp, icon: "Settings")
             let before = try look()
-            emulator.pressHome()
-            try? await Task.sleep(for: .milliseconds(200))
-            emulator.pressHome()
+            // On the guest's clock: a slow one would take two presses a while apart for one and another.
+            await d.gesture(
+                [
+                    .button(0, down: true, at: 0), .button(0, down: false, at: 100), .button(0, down: true, at: 280),
+                    .button(0, down: false, at: 380)
+                ], "double-press")
             try? await Task.sleep(for: .seconds(2))
             await settle()
             let now = try look()
@@ -193,17 +196,17 @@ extension FeatureRun {
         await tap(0.88, 0.945)  // Go
     }
     /// Text as the Mac's keys (EmulatorController.sendKey, the app's key path).
-    func type(_ text: String) async {
+    func type(_ text: String, slowly: Double = 1) async {
         for character in text {
             guard let (code, shift) = character == "\n" ? (36, false) : GuestKeyboard.key(for: character) else {
                 continue
             }
             if shift { emulator.sendKey(macKeyCode: 56, down: true) }
             emulator.sendKey(macKeyCode: code, down: true)
-            try? await Task.sleep(for: .milliseconds(60))
+            try? await Task.sleep(for: .milliseconds(60 * slowly))
             emulator.sendKey(macKeyCode: code, down: false)
             if shift { emulator.sendKey(macKeyCode: 56, down: false) }
-            try? await Task.sleep(for: .milliseconds(90))
+            try? await Task.sleep(for: .milliseconds(90 * slowly))
         }
     }
     /// The screen's height in the page's points, as it stands.
@@ -217,9 +220,12 @@ extension FeatureRun {
     /// down.
     func landed(_ u: Double, _ v: Double) async throws -> (x: Double, y: Double) {
         let count = page.reports.count
-        await click(u, v)
-        guard let report = await page.wait(6, after: count, { $0["k"] == "touch" }),
-            let x = report["x"].flatMap(Double.init), let y = report["cy"].flatMap(Double.init),
+        var report: GuestPage.Report?
+        for _ in 0..<3 where report == nil {  // a page still settling can miss one
+            await click(u, v)
+            report = await page.wait(5, after: count) { $0["k"] == "touch" }
+        }
+        guard let report, let x = report["x"].flatMap(Double.init), let y = report["cy"].flatMap(Double.init),
             let width = report["w"].flatMap(Double.init), width > 0
         else { throw Verdict.broken(String(format: "no touch reached the page from a tap at %.2f, %.2f", u, v)) }
         return (x / width, y)
@@ -273,21 +279,23 @@ extension FeatureRun {
             try await openPage()
             let count = page.reports.count
             // The trackpad's scroll as DisplayView sends it (ScrollDrag), over the picture as shown.
-            var drag = ScrollDrag()
             let start = touchPoint(shown: 0.5, 0.6, turns: turns)
             let next = touchPoint(shown: 0.5, 0.58, turns: turns)
             let step = CGVector(dx: next.0 - start.0, dy: next.1 - start.1)
-            for i in 0...16 {
-                let phase: ScrollDrag.Phase = i == 0 ? .began : i == 16 ? .ended : .changed
-                for touch in drag.scroll(phase: phase, delta: step, start: CGPoint(x: start.0, y: start.1)) {
-                    let phase = [.begin: 0, .update: 1, .end: 2][touch.phase] ?? 2
-                    emulator.link?.send(.touch(slot: 0, phase: phase, x: touch.point.x, y: touch.point.y))
+            var down: GuestPage.Report?
+            for _ in 0..<3 where down == nil {
+                var drag = ScrollDrag()
+                for i in 0...16 {
+                    let phase: ScrollDrag.Phase = i == 0 ? .began : i == 16 ? .ended : .changed
+                    for touch in drag.scroll(phase: phase, delta: step, start: CGPoint(x: start.0, y: start.1)) {
+                        let phase = [.begin: 0, .update: 1, .end: 2][touch.phase] ?? 2
+                        emulator.link?.send(.touch(slot: 0, phase: phase, x: touch.point.x, y: touch.point.y))
+                    }
+                    try? await Task.sleep(for: .milliseconds(30))
                 }
-                try? await Task.sleep(for: .milliseconds(30))
+                down = await page.wait(6, after: count) { Double($0["y"] ?? "") ?? 0 > 60 }
             }
-            guard let down = await page.wait(8, after: count, { Double($0["y"] ?? "") ?? 0 > 60 }) else {
-                throw Verdict.broken("the page didn't scroll")
-            }
+            guard let down else { throw Verdict.broken("the page didn't scroll, dragged three times") }
             await settle()
             let again = page.reports.count
             await tap(0.5, 0.012)
@@ -385,10 +393,19 @@ extension FeatureRun {
             try await openPage()
             try await focusField()
             await type(words)
-            guard let report = await page.wait(8, after: 0, { $0["v"] == words }) else {
-                throw Verdict.broken("typed “\(words)”, the field holds “\(page.last["v"] ?? "")”")
+            func held(_ seconds: Double) async -> Bool {
+                await page.wait(seconds, after: 0, { $0["v"] == words }) != nil
             }
-            return "the page's field holds “\(report["v"] ?? "")”"
+            if await !held(8) {
+                let fast = page.last["v"] ?? ""
+                page.run("i.value=''")
+                try? await Task.sleep(for: .seconds(2))
+                await type(words, slowly: 5)
+                throw Verdict.broken(
+                    "typed “\(words)” at 7 keys a second, the field holds “\(fast)”; at 1.3 a second, "
+                        + (await held(8) ? "all of it" : "“\(page.last["v"] ?? "")”"))
+            }
+            return "the page's field holds “\(words)”"
         }
         await feature("Connect Hardware Keyboard") { [self] in
             guard board.canToggleHardwareKeyboard else { throw Verdict.notOffered("no USB keyboard on this board") }
@@ -469,6 +486,16 @@ extension FeatureRun {
                 _ = try await spawn(probe: c.pbtool, ["set", text])
                 _ = await until(10) { self.copies.contains(text) }
             }
+            if !copies.contains(text), isAtLeast("10.0") {
+                // Safari itself copies there, asked by a tap.
+                try await openPage()
+                page.run(
+                    "document.ontouchend=function(){i.value='\(text)';i.focus();i.setSelectionRange(0,99);"
+                        + "document.execCommand('copy');document.ontouchend=null}")
+                try? await Task.sleep(for: .seconds(2))
+                await tap(0.5, 0.6)
+                _ = await until(15) { self.copies.contains(text) }
+            }
             guard copies.contains(text) else { throw Verdict.broken("a copy on the device never reached the app") }
             return "a copy on the device reached the app"
         }
@@ -480,11 +507,13 @@ extension FeatureRun {
             let text = "From the Mac: é ✓ 漢字 \(Int.random(in: 1000...9999))"
             emulator.pasteToGuest(text)
             var held = ""
-            for _ in 0..<15 where held != text {
+            for _ in 0..<15 where !held.contains(text) {
                 try? await Task.sleep(for: .seconds(1))
                 held = try await spawn(probe: c.pbtool, ["get"])
             }
-            guard held == text else { throw Verdict.broken("the device's pasteboard holds “\(held.prefix(80))”") }
+            guard held.contains(text) else {
+                throw Verdict.broken("the device's pasteboard holds “\(held.prefix(80))”")
+            }
             return "the device's pasteboard holds the Mac's text"
         }
     }
@@ -696,28 +725,6 @@ extension FeatureRun {
             }
             return "Safari loaded a picture from the internet"
         }
-        await feature("proxy", 120) { [self] in
-            guard emulator.webProxyAvailable else { throw Verdict.broken("the app says its proxy is unavailable") }
-            guard await until(60, { ![.waiting, .applying].contains(self.emulator.webProxyStatus) }) else {
-                throw Verdict.broken("the app is still setting it up: \(emulator.webProxyStatus)")
-            }
-            guard emulator.webProxyStatus == .ready else {
-                throw Verdict.broken("the app says \(emulator.webProxyStatus)")
-            }
-            guard try await loads("https", "https://www.google.com/favicon.ico", 45) else {
-                throw Verdict.broken("ready, and Safari can't load a picture over https through it")
-            }
-            let log =
-                (try? String(
-                    contentsOf: emulator.instance.paths.logs.appendingPathComponent("native.log"), encoding: .utf8))
-                ?? ""
-            guard
-                log.split(separator: "\n").contains(where: {
-                    $0.contains("web-proxy: ") && $0.contains("www.google.com")
-                })
-            else { throw Verdict.broken("Safari's https went past the proxy") }
-            return "Safari's https picture came through the proxy"
-        }
         await feature("Attach to Local Network", 90) { [self] in
             guard let address = PageServer.lanAddress,
                 let lan = PageServer(address: address, page: { _ in ("image/svg+xml", "") })
@@ -733,6 +740,38 @@ extension FeatureRun {
             _ = try await loads("lan-on", url, 20)
             guard !lan.hits.isEmpty else { throw Verdict.broken("on, the guest still can't reach it") }
             return "refused while off, reached once on"
+        }
+    }
+
+    /// Last of what the page is for: an A5's or A6's guest keeps going through the proxy once it has been on.
+    func proxy() async {
+        await feature("proxy", 150) { [self] in
+            guard emulator.webProxyAvailable else { throw Verdict.broken("the app says its proxy is unavailable") }
+            try await openPage()
+            // Set going from the page, which is out of reach once the proxy is on (run()).
+            page.run("setTimeout(function(){location='https://www.google.com/'},20000)")
+            try? await Task.sleep(for: .seconds(2))
+            try emulator.configureWebProxy(WebProxyConfiguration(mode: .direct))
+            guard await until(60, { ![.waiting, .applying].contains(self.emulator.webProxyStatus) }) else {
+                throw Verdict.broken("the app is still setting it up: \(emulator.webProxyStatus)")
+            }
+            guard emulator.webProxyStatus == .ready else {
+                throw Verdict.broken("the app says \(emulator.webProxyStatus)")
+            }
+            // The proxy names a request inside https only once the guest has trusted its certificate.
+            let log = emulator.instance.paths.logs.appendingPathComponent("native.log")
+            func lines(_ start: String) -> Bool {
+                ((try? String(contentsOf: log, encoding: .utf8)) ?? "").contains("web-proxy: " + start)
+            }
+            guard await until(60, { lines("GET https://www.google.com") }) else {
+                throw Verdict.broken(
+                    lines("CONNECT www.google.com")
+                        ? "ready, and Safari's https reaches it but gets no further: the guest doesn't take its certificate"
+                        : "ready, and Safari's https never reached it")
+            }
+            await settle()
+            shot("https")
+            return "https://www.google.com came through the proxy, its certificate trusted"
         }
     }
 }

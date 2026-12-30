@@ -341,6 +341,7 @@ extension FeatureRun {
             }
             return String(format: "USB and network came back, the clock %.1f s off", behind)
         }
+        await proxy()
         await recover()
         await boot("Restart") { self.emulator.reset() }
         await unlock()
