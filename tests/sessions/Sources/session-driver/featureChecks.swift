@@ -638,6 +638,7 @@ extension FeatureRun {
                     "locationd lets the probe that would read it in only from /usr/, read only here")
             }
             var read: [Int: Double] = [:]
+            var uncalibrated = true
             for degrees in [90, 180] {
                 emulator.setCompassHeading(degrees)
                 guard await until(3, { self.emulator.compassHeading == degrees }) else {
@@ -648,9 +649,15 @@ extension FeatureRun {
                     throw Verdict.broken("CoreLocation gives no heading: \(said.suffix(120))")
                 }
                 read[degrees] = heading
+                uncalibrated = uncalibrated && !said.contains(#/accuracy [0-9]/#)
             }
             let what = "for 90° and 180° CoreLocation reads \(read[90] ?? -1)° and \(read[180] ?? -1)°"
-            guard read.allSatisfy({ abs(Double($0) - $1) < 5 }) else { throw Verdict.broken(what) }
+            let right = read.allSatisfy { abs(Double($0) - $1) < 5 }
+            // 4.0 gives one heading, without the tilt, until it has been turned about enough to calibrate.
+            if !right, uncalibrated, version.hasPrefix("4.0") {
+                throw Verdict.unjudged("\(what), uncalibrated: 4.0 learns its compass by being turned")
+            }
+            guard right else { throw Verdict.broken(what) }
             return what
         }
     }
