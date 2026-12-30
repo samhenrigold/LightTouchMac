@@ -466,15 +466,18 @@ extension FeatureRun {
             await settle()
             let before = try look()
             let count = page.reports.count
-            emulator.shake()
-            // A page is told of it from 4.2; Shake to Undo's alert dims the screen from 3.0.
-            let shaken = await until(8) {
-                self.page.reports.dropFirst(count).contains { $0["k"] == "shake" }
-                    || (try? self.look().changed(from: before)) ?? 0 > 0.2
+            // A page is told of it from 4.2; Shake to Undo's alert dims the screen from 3.0. Again, as a person would.
+            var shaken = false
+            for _ in 0..<3 where !shaken {
+                emulator.shake()
+                shaken = await until(4) {
+                    self.page.reports.dropFirst(count).contains { $0["k"] == "shake" }
+                        || (try? self.look().changed(from: before)) ?? 0 > 0.2
+                }
             }
             await settle()
             shot("shake")
-            guard shaken else { throw Verdict.broken("no Undo alert after a shake in a text field") }
+            guard shaken else { throw Verdict.broken("three shakes in a text field, and no Undo alert") }
             let alert = try look().changed(from: before) > 0.2
             return alert ? "Shake to Undo's alert came up" : "Safari felt the shake"
         }
