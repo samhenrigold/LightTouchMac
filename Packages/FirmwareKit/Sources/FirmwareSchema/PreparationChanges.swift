@@ -372,6 +372,13 @@ nonisolated public enum PreparationChanges {
                 its guest agent is the one it was prepared with (before serial 52), which doesn't share the clipboard \
                 with the Mac on 9.x, nor send a copy to it on 10.x
                 """
+        ),
+        Change(
+            serial: 27,
+            commit: "22171970",
+            landed: "2026-12-30T12:00:00Z",
+            boards: ["m68ap", "n45ap"],
+            what: "its flash blocks aren't marked finished, so after a Force Stop the device can erase its own system"
         )
     ]
 }
