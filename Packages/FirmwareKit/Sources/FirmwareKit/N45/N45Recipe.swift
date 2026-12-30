@@ -51,7 +51,9 @@ final class N45Board: Board {
     /// Kept where the firmware ships them, not required of every 1.x: 1.1.3+ lockdownd starts each service (AFC among
     /// them) through lockbot ("spawn_service_agent: Could not spawn service agent via lockbot" without it); 1.1-1.1.2
     /// have no lockbot and spawn their own.
-    static let keptWhenShipped: Set = ["com.apple.mobile.lockbot.plist"]
+    static let keptWhenShipped: Set = ["com.apple.mobile.lockbot.plist", updateJob]
+    /// It flushes the disk every 30 s: without it a Force Stop loses every file made since the boot.
+    static let updateJob = "com.apple.update.plist"
     /// Kept on the iPhone (m68ap) only: the machine answers BTServer's HCI there; the iPod touch has no Bluetooth.
     static let iPhoneDaemons: Set = ["com.apple.BTServer.plist"]
     /// The jobs the bake removes from this firmware's LaunchDaemons.
@@ -356,7 +358,7 @@ final class N45Board: Board {
         if major >= 2 { return try bake2x(volume, c, newest: newest) }
         var owners: [(UInt32, String)] = [(0, kcPath), (0, SystemEdits.lockdownd)]
         // One partition, so the root holds what a device keeps in its journaled /private/var: journaled, so a hard
-        // power-off is replayed at mount (the stock root is unjournaled and 1.x runs no fsck or update). The device's
+        // power-off is replayed at mount (the stock root is unjournaled and 1.x runs no fsck). The device's
         // first mount initializes it.
         let journal = try HFSPlusWriter(volume)
         try journal.enableJournal()
