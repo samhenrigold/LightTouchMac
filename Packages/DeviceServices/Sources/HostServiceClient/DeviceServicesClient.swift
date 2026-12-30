@@ -164,7 +164,7 @@ extension DeviceServices {
     }
 
     public func files(in path: String) async throws -> [DeviceFile] {
-        let result = try await remote(.files(path, root: afcRoot), seconds: Timeouts.listing)
+        let result = try await remote(.files(path, root: afcRoot), seconds: Timeouts.browse)
         guard case .files(let files) = result else {
             throw DeviceError.unavailable
         }

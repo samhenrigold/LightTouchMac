@@ -248,7 +248,7 @@ extension DeviceServices {
 extension DeviceServices {
     func files(in path: String, root: AFCRoot = .media) async throws -> [DeviceFile] {
         try Self.validateFilePath(path)
-        return try await run(Timeouts.listing, "browse files") { device in
+        return try await run(Timeouts.browse, "browse files") { device in
             let afc = try IMobileDevice.startAFC(device: device, root: root)
             defer { afc.close() }
             let client = afc.client
