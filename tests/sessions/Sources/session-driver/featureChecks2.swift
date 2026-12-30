@@ -118,9 +118,13 @@ extension FeatureRun {
         @MainActor func count(_ title: String) async throws -> Int {
             if FirstGenLibrary.usesBinaryDatabase(iosVersion: version) {
                 let device = FirstGenLibrary(services: try emulator.services, guest: emulator.guest)
-                return library == "Photos"
-                    ? try await device.libraryPhotos().count
-                    : try await device.tracks().filter { $0.title == title }.count
+                guard library == "Photos" else {
+                    return try await device.tracks().filter { $0.title == title }.count
+                }
+                // An iPhone's go to its Camera Roll, from 1.1.
+                let roll = try? await emulator.services.files(in: "DCIM/100APPLE")
+                return try await device.libraryPhotos().count
+                    + (roll ?? []).filter { $0.name.uppercased().hasSuffix(".JPG") }.count
             }
             let agent = emulator.guestAgent
             let fields = await mediaCounts(d, agent: agent, generation: 1, stage: library, titles: [title])
@@ -332,19 +336,31 @@ extension FeatureRun {
             }
             try await openPage()
             let count = page.reports.count
-            guard let report = await page.wait(30, after: count, { _ in true }),
-                let clock = report["t"].flatMap(Double.init), let at = report["at"].flatMap(Double.init)
-            else { throw Verdict.broken("USB came back, the network didn't") }
-            let behind = at - clock / 1000
-            guard abs(behind) < 5 || emulator.lock?.pinsClock == true else {
+            guard await page.wait(30, after: count, { _ in true }) != nil else {
+                throw Verdict.broken("USB came back, the network didn't")
+            }
+            var behind = Double.infinity
+            // 1.x's is set by the app, some seconds after USB comes back.
+            _ = await until(15) {
+                if let clock = self.page.last["t"].flatMap(Double.init),
+                    let at = self.page.last["at"].flatMap(Double.init)
+                {
+                    behind = at - clock / 1000
+                }
+                return abs(behind) < 5
+            }
+            // 1.0's lockdownd takes no time: its clock stays behind until it restarts.
+            guard abs(behind) < 5 || emulator.lock?.pinsClock == true || !isAtLeast("1.1") else {
                 throw Verdict.broken(String(format: "the clock is %.0f s behind", behind))
             }
             return String(format: "USB and network came back, the clock %.1f s off", behind)
         }
         await proxy()
+        let trustsAfterRestart = emulator.webProxyStatus == .needsRestart
         await recover()
         await boot("Restart") { self.emulator.reset() }
         await unlock()
+        if trustsAfterRestart { await proxy(restarted: true) }
         await feature("state kept by Restart", 90) { [self] in try await stateKept() }
 
         // Force Stop, the offline jailbreak, and a Start: a fresh helper, its networks reaching nothing but the helper

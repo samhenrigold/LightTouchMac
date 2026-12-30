@@ -258,7 +258,9 @@ extension FeatureRun {
     func focusField() async throws {
         let count = page.reports.count
         page.run("i.blur()")
-        _ = await page.wait(2.5, after: count) { $0["k"] == "blur" }
+        let blurred = await page.wait(2.5, after: count) { $0["k"] == "blur" } != nil
+        // 1.0's keeps the focus an earlier tap gave it.
+        if !blurred, page.reports.last(where: { ["focus", "blur"].contains($0["k"]) })?["k"] == "focus" { return }
         await settle(4)
         // Safari's bars come and go: where the page's top stands now, by a tap on it.
         // 1.x tells a page of no tap.
@@ -286,6 +288,9 @@ extension FeatureRun {
             return "Safari opened the driver's page over Wi-Fi"
         }
         await feature("touch") { [self] in
+            guard isAtLeast("2.0") else {
+                throw Verdict.unjudged("Safari tells a page of no touch before 2.0; scroll and keyboard use it")
+            }
             try await openPage()
             let top = pad ? 0.2 : 0.35
             let bottom = pad ? 0.97 : 0.84
@@ -310,6 +315,7 @@ extension FeatureRun {
             let next = touchPoint(shown: 0.5, 0.58, turns: turns)
             let step = CGVector(dx: next.0 - start.0, dy: next.1 - start.1)
             var down: GuestPage.Report?
+            let before = try look()
             for _ in 0..<3 where down == nil {
                 var drag = ScrollDrag()
                 for i in 0...16 {
@@ -321,6 +327,18 @@ extension FeatureRun {
                     try? await Task.sleep(for: .milliseconds(30))
                 }
                 down = await page.wait(6, after: count) { Double($0["y"] ?? "") ?? 0 > 60 }
+                if down == nil, !isAtLeast("1.1") {
+                    // 1.0's tells a page of no scroll either: its field leaves the screen, and comes back.
+                    await settle()
+                    let moved = try look().changed(from: before, rows: 0.15...0.5)
+                    guard moved > 0.1 else { continue }
+                    await tap(0.5, 0.012)
+                    await settle()
+                    guard try look().changed(from: before, rows: 0.15...0.5) < moved / 2 else {
+                        throw Verdict.broken("scrolled, but a tap on the status bar didn't return to the top")
+                    }
+                    return "the page moved, and back to the top from the status bar"
+                }
             }
             guard let down else { throw Verdict.broken("the page didn't scroll, dragged three times") }
             await settle()
@@ -375,6 +393,22 @@ extension FeatureRun {
         @MainActor func orientation(_ degrees: Int) -> String { [90: "-90", 180: "180", 270: "90"][degrees] ?? "0" }
         await feature("rotation", 120) { [self] in
             try await openPage()
+            if !isAtLeast("1.1") {  // 1.0's Safari doesn't tell a page which way it stands
+                let before = try look()
+                emulator.rotate(clockwise: true)
+                await settle()
+                shot("turned-90")
+                let turned = try look().changed(from: before)
+                emulator.rotate(clockwise: false)
+                await settle()
+                let back = try look().changed(from: before)
+                guard turned > 0.25, back < turned / 2 else {
+                    throw Verdict.broken(
+                        String(format: "turned right, %.0f%% of it changed, and back, %.0f%%", turned * 100, back * 100)
+                    )
+                }
+                return String(format: "Safari turned right (%.0f%% of the screen changed) and back", turned * 100)
+            }
             var seen: [String] = []
             // Right through all four, then left and back.
             for clockwise in [true, true, true, true, false, true] {
@@ -394,6 +428,10 @@ extension FeatureRun {
                 }
                 await settle()
                 shot("turned-\(degrees)")
+                guard isAtLeast("2.0") else {
+                    seen.append("\(degrees)°")
+                    continue
+                }
                 // The picture as shown is that way up too: a tap on it lands across the page where it was aimed.
                 let (x, _, _) = try await landed(0.8, 0.85)
                 guard abs(x - 0.8) < 0.03 else {
@@ -401,12 +439,13 @@ extension FeatureRun {
                 }
                 seen.append("\(degrees)°")
             }
-            return "Safari turned with it, taps landing: " + seen.joined(separator: ", ")
+            return "Safari turned with it\(isAtLeast("2.0") ? ", taps landing" : ""): " + seen.joined(separator: ", ")
         }
         while emulator.rotationDegrees != 0 {
             emulator.rotate(clockwise: emulator.rotationDegrees != 270 ? false : true)
         }
         await feature("tilt") { [self] in
+            guard isAtLeast("1.1") else { throw Verdict.unjudged("1.0's Safari tells a page nothing of it") }
             try await openPage()
             for degrees in [90, 0] {
                 emulator.setTilt(angle: ChassisTilt.layerAngle(degrees))
@@ -844,8 +883,8 @@ extension FeatureRun {
             return report?["ok"] == "1"
         }
         await feature("internet", 90) {
-            guard try await loads("internet", "http://www.google.com/favicon.ico", 60) else {
-                throw Verdict.broken("Safari can't load http://www.google.com/favicon.ico")
+            guard try await loads("internet", "http://www.google.com/images/logo.png", 60) else {
+                throw Verdict.broken("Safari can't load http://www.google.com/images/logo.png")
             }
             return "Safari loaded a picture from the internet"
         }
@@ -868,8 +907,8 @@ extension FeatureRun {
     }
 
     /// Last of what the page is for: an A5's or A6's guest keeps going through the proxy once it has been on.
-    func proxy() async {
-        await feature("proxy", 150) { [self] in
+    func proxy(restarted: Bool = false) async {
+        await feature(restarted ? "proxy after Restart" : "proxy", 150) { [self] in
             guard emulator.webProxyAvailable else { throw Verdict.broken("the app says its proxy is unavailable") }
             try await openPage()
             // Set going from the page, which is out of reach once the proxy is on (run()).
@@ -878,6 +917,13 @@ extension FeatureRun {
             try emulator.configureWebProxy(WebProxyConfiguration(mode: .direct))
             guard await until(60, { ![.waiting, .applying].contains(self.emulator.webProxyStatus) }) else {
                 throw Verdict.broken("the app is still setting it up: \(emulator.webProxyStatus)")
+            }
+            // 1.x takes the certificate at its next start, and machine() looks again then. With no agent a person taps
+            // Install in the profile the app opens.
+            if emulator.webProxyStatus == .needsRestart && !restarted
+                || emulator.webProxyStatus == .needsTap && agent == nil
+            {
+                return "the app says “\(emulator.webProxyStatus.message(for: emulator.profile) ?? "")”"
             }
             guard emulator.webProxyStatus == .ready else {
                 throw Verdict.broken("the app says \(emulator.webProxyStatus)")

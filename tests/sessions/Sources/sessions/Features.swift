@@ -69,7 +69,8 @@ func features(_ args: FeaturesCheck) -> Never {
         "entry": base.entryID, "ipa": ipa.path, "upgradeIPA": upgrade.path, "song": song.path, "tone": tone.path,
         "question": question.path,
         "pbtool": qemu.appendingPathComponent(
-            base.armv7 ? "build/ipad1-guest/it_pbtool" : "contrib/it-pasteboard/it_pbtool"
+            // 3.0's dyld loads only the armv6 one.
+            base.armv7 && base.major > 3 ? "build/ipad1-guest/it_pbtool" : "contrib/it-pasteboard/it_pbtool"
         ).path,
         "heading": qemu.appendingPathComponent("contrib/it-heading/it_heading").path,
         "httpget": httpget(args.inputs, major: base.major).path,

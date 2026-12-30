@@ -242,12 +242,13 @@ enum Verdict: Error {
             }
         }
         await settle()
-        await dismissSiriOffer()
+        await dismissTips()
     }
-    /// 6.x offers Siri once, some time after the first unlock, in an alert that takes Home and Lock for itself.
-    func dismissSiriOffer() async {
-        guard board.hasSiri, version.hasPrefix("6."), let words = image().map({ TextReader.read($0) }),
-            words.contains(where: { $0.text.contains("Can Siri Help") }),
+    /// What iOS says once by itself, in an alert that takes Home and Lock for itself: 4.x's tip on moving icons, and
+    /// 6.x's offer of Siri some time after the first unlock.
+    func dismissTips() async {
+        guard !isAtLeast("7.0"), let words = image().map({ TextReader.read($0) }),
+            words.contains(where: { $0.text.contains("Can Siri Help") || $0.text.contains("Edit Home Screen") }),
             let button = words.first(where: { $0.text == "Dismiss" })
         else { return }
         await tap(button.x, button.y)
