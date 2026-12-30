@@ -833,7 +833,7 @@
   "build": "9A334",
   "released": "2011-10-12",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iPhone4/041-9618.20111012.Zxb22/iPad2,1_5.0_9A334_Restore.ipsw",
@@ -938,7 +938,7 @@
   "build": "9A405",
   "released": "2011-11-10",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iPhone4/041-3310.20111109.Cfp76/iPad2,1_5.0.1_9A405_Restore.ipsw",
@@ -1048,7 +1048,7 @@
   "build": "9B176",
   "released": "2012-03-05",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS5/041-1539.20120307.JwD8A/iPad2,1_5.1_9B176_Restore.ipsw",
@@ -1158,7 +1158,7 @@
   "build": "9B206",
   "released": "2012-05-07",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS5.1.1/041-4294.20120427.Pp5qM/iPad2,1_5.1.1_9B206_Restore.ipsw",
@@ -1268,7 +1268,7 @@
   "build": "10A403",
   "released": "2012-09-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6/Restore/041-0804.20120919.9SgHU/iPad2,1_6.0_10A403_Restore.ipsw",
@@ -1378,7 +1378,7 @@
   "build": "10A523",
   "released": "2012-10-29",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6/041-7942.20121101.Intn3/iPad2,1_6.0.1_10A523_Restore.ipsw",
@@ -1488,7 +1488,7 @@
   "build": "10B141",
   "released": "2013-01-28",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/041-6476.20130128.Hrb56/iPad2,1_6.1_10B141_Restore.ipsw",
@@ -1598,7 +1598,7 @@
   "build": "10B146",
   "released": "2013-02-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/091-0714.20130215.Mpsr2/iPad2,1_6.1.2_10B146_Restore.ipsw",
@@ -1708,7 +1708,7 @@
   "build": "10B329",
   "released": "2013-03-13",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/091-2397.20130319.EEae9/iPad2,1_6.1.3_10B329_Restore.ipsw",
@@ -1818,7 +1818,7 @@
   "build": "11A465",
   "released": "2013-09-18",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/091-9464.20130918.jozAF/iPad2,1_7.0_11A465_Restore.ipsw",
@@ -1923,7 +1923,7 @@
   "build": "11A501",
   "released": "2013-09-26",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/091-9807.20130924.uIRgn/iPad2,1_7.0.2_11A501_Restore.ipsw",
@@ -2028,7 +2028,7 @@
   "build": "11B511",
   "released": "2013-10-22",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-1020.20131022.14lik/iPad2,1_7.0.3_11B511_Restore.ipsw",
@@ -2133,7 +2133,7 @@
   "build": "11B554a",
   "released": "2013-11-15",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-1724.20131114.P3wE4/iPad2,1_7.0.4_11B554a_Restore.ipsw",
@@ -2238,7 +2238,7 @@
   "build": "11B651",
   "released": "2014-02-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-2920.20140221.8j5GW/iPad2,1_7.0.6_11B651_Restore.ipsw",
@@ -2343,7 +2343,7 @@
   "build": "11D167",
   "released": "2014-03-10",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-4388.20140310.ZA355/iPad2,1_7.1_11D167_Restore.ipsw",
@@ -2448,7 +2448,7 @@
   "build": "11D201",
   "released": "2014-04-22",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-00151.20140425.v0Bd0/iPad2,1_7.1.1_11D201_Restore.ipsw",
@@ -2553,7 +2553,7 @@
   "build": "11D257",
   "released": "2014-06-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-4776.20140627.JjYSr/iPad2,1_7.1.2_11D257_Restore.ipsw",
@@ -2658,7 +2658,7 @@
   "build": "12A365",
   "released": "2014-09-17",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-05398.20140917.9eo9l/iPad2,1_8.0_12A365_Restore.ipsw",
@@ -2763,7 +2763,7 @@
   "build": "12A402",
   "released": "2014-09-24",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-07485.20140924.ZBhyD/iPad2,1_8.0.1_12A402_Restore.ipsw",
@@ -2868,7 +2868,7 @@
   "build": "12A405",
   "released": "2014-09-26",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-08115.20140925.jWgVT/iPad2,1_8.0.2_12A405_Restore.ipsw",
@@ -2973,7 +2973,7 @@
   "build": "12B410",
   "released": "2014-10-20",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8.1/031-08991.20141020.geV1G/iPad2,1_8.1_12B410_Restore.ipsw",
@@ -3078,7 +3078,7 @@
   "build": "12B435",
   "released": "2014-11-17",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8.1.1/031-09827.20141117.bYw4D/iPad2,1_8.1.1_12B435_Restore.ipsw",
@@ -3183,7 +3183,7 @@
   "build": "12B440",
   "released": "2014-12-09",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.1.2/031-12405.20141208.wjy81/iPad2,1_8.1.2_12B440_Restore.ipsw",
@@ -3288,7 +3288,7 @@
   "build": "12B466",
   "released": "2015-01-27",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.1.3/031-15491-20150119-8A7898EC-A005-11E4-88D8-4B565BAA4ECA/iPad2,1_8.1.3_12B466_Restore.ipsw",
@@ -3393,7 +3393,7 @@
   "build": "12D508",
   "released": "2015-03-09",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.2/031-06542-20150309-D4DC2FBE-C1FE-11E4-84FD-34803780E501/iPad2,1_8.2_12D508_Restore.ipsw",
@@ -3498,7 +3498,7 @@
   "build": "12F69",
   "released": "2015-04-08",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.3/031-14862-20150408-42988B78-D8B7-11E4-B18B-DA1A90F2D2C2/iPad2,1_8.3_12F69_Restore.ipsw",
@@ -3603,7 +3603,7 @@
   "build": "12H143",
   "released": "2015-06-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.4/ipsw/031-25993-20150630-7A55FEF8-1B90-11E5-8730-A263BE268FF7/iPad2,1_8.4_12H143_Restore.ipsw",
@@ -3708,7 +3708,7 @@
   "build": "12H321",
   "released": "2015-08-13",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.4.1/031-31231-20150812-751BEF2C-3C8F-11E5-94D1-BB1A3A53DB92/iPad2,1_8.4.1_12H321_Restore.ipsw",
@@ -3813,7 +3813,7 @@
   "build": "13A344",
   "released": "2015-09-16",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9/058-15433-20150916-2CFDDE78-5678-11E5-B33D-EDF76CA99CB1/iPad2,1_9.0_13A344_Restore.ipsw",
@@ -3918,7 +3918,7 @@
   "build": "13A404",
   "released": "2015-09-23",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.0.1/031-35305-20150923-C57E8330-5EFE-11E5-8473-245D51D92A8C/iPad2,1_9.0.1_13A404_Restore.ipsw",
@@ -4023,7 +4023,7 @@
   "build": "13A452",
   "released": "2015-09-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.0.2/031-37493-20150930-7EC95B66-64A0-11E5-9A5D-54E151D92A8C/iPad2,1_9.0.2_13A452_Restore.ipsw",
@@ -4128,7 +4128,7 @@
   "build": "13B143",
   "released": "2015-10-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.1/031-40994-20151021-BA17F6A4-73FB-11E5-B0C8-917243DA716B/iPad2,1_9.1_13B143_Restore.ipsw",
@@ -4233,7 +4233,7 @@
   "build": "13C75",
   "released": "2015-12-08",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.2/031-29231-20151203-6749D840-8D8A-11E5-A245-59618B8BECEB/iPad2,1_9.2_13C75_Restore.ipsw",
@@ -4338,7 +4338,7 @@
   "build": "13D15",
   "released": "2016-01-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.2.1/031-47675-20160119-8C3E56B2-B968-11E5-86F8-CF4A8FD31F8F/iPad2,1_9.2.1_13D15_Restore.ipsw",
@@ -4443,7 +4443,7 @@
   "build": "13E233",
   "released": "2016-03-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3/031-28416-20160321-502E5A6A-EAA9-11E5-BB51-437CBD379832/iPad2,1_9.3_13E233_Restore.ipsw",
@@ -4548,7 +4548,7 @@
   "build": "13E237",
   "released": "2016-03-28",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3/031-54798-20160328-92CDEDBA-F29A-11E5-A70A-B60EF816D560/iPad2,1_9.3_13E237_Restore.ipsw",
@@ -4653,7 +4653,7 @@
   "build": "13E238",
   "released": "2016-03-31",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.1/031-55864-20160331-09AC6436-F5E6-11E5-A18E-40CB2D794EB1/iPad2,1_9.3.1_13E238_Restore.ipsw",
@@ -4758,7 +4758,7 @@
   "build": "13F69",
   "released": "2016-05-16",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3.2/031-61477-20160516-6A0A9404-13A7-11E6-AB79-8AD6400DF7EB/iPad2,1_9.3.2_13F69_Restore.ipsw",
@@ -4863,7 +4863,7 @@
   "build": "13G34",
   "released": "2016-07-18",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3/031-60641-20160718-52BBA3A0-4378-11E6-B930-93FB59E0E9B6/iPad2,1_9.3.3_13G34_Restore.ipsw",
@@ -4968,7 +4968,7 @@
   "build": "13G35",
   "released": "2016-08-04",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3.4/031-71000-2016008004-5F69BDD2-578A-11E6-A64E-351FD39E04FA/iPad2,1_9.3.4_13G35_Restore.ipsw",
@@ -5073,7 +5073,7 @@
   "build": "13G36",
   "released": "2016-08-25",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.5/031-73136-20160825-6A2B0F0A-6711-11E6-BE6C-193834D2D062/iPad2,1_9.3.5_13G36_Restore.ipsw",
@@ -5178,7 +5178,7 @@
   "build": "9B176",
   "released": "2012-03-05",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS5/041-1954.20120307.FFase/iPad3,1_5.1_9B176_Restore.ipsw",
@@ -5288,7 +5288,7 @@
   "build": "9B206",
   "released": "2012-05-07",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS5.1.1/041-4327.20120427.xW6U6/iPad3,1_5.1.1_9B206_Restore.ipsw",
@@ -5398,7 +5398,7 @@
   "build": "10A403",
   "released": "2012-09-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6/Restore/041-3515.20120919.OYzOG/iPad3,1_6.0_10A403_Restore.ipsw",
@@ -5508,7 +5508,7 @@
   "build": "10A523",
   "released": "2012-10-29",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6/041-7940.20121101.Sand6/iPad3,1_6.0.1_10A523_Restore.ipsw",
@@ -5618,7 +5618,7 @@
   "build": "10B141",
   "released": "2013-01-28",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/041-6462.20130128.cnlgh5/iPad3,1_6.1_10B141_Restore.ipsw",
@@ -5728,7 +5728,7 @@
   "build": "10B146",
   "released": "2013-02-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/091-0736.20130215.Wwft4/iPad3,1_6.1.2_10B146_Restore.ipsw",
@@ -5838,7 +5838,7 @@
   "build": "10B329",
   "released": "2013-03-13",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/091-2576.20130319.JeX43/iPad3,1_6.1.3_10B329_Restore.ipsw",
@@ -5948,7 +5948,7 @@
   "build": "11A465",
   "released": "2013-09-18",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/091-9480.20130918.Qvy54/iPad3,1_7.0_11A465_Restore.ipsw",
@@ -6069,7 +6069,7 @@
   "build": "11A501",
   "released": "2013-09-26",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/091-9859.20130924.r3x8l/iPad3,1_7.0.2_11A501_Restore.ipsw",
@@ -6174,7 +6174,7 @@
   "build": "11B511",
   "released": "2013-10-22",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-0929.20131022.092ed/iPad3,1_7.0.3_11B511_Restore.ipsw",
@@ -6279,7 +6279,7 @@
   "build": "11B554a",
   "released": "2013-11-15",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-1815.20131114.P3wE4/iPad3,1_7.0.4_11B554a_Restore.ipsw",
@@ -6384,7 +6384,7 @@
   "build": "11B651",
   "released": "2014-02-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-3005.20140221.8j5GW/iPad3,1_7.0.6_11B651_Restore.ipsw",
@@ -6489,7 +6489,7 @@
   "build": "11D167",
   "released": "2014-03-10",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-4595.20140310.wmuef/iPad3,1_7.1_11D167_Restore.ipsw",
@@ -6594,7 +6594,7 @@
   "build": "11D201",
   "released": "2014-04-22",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-00319.20140425.ZroZK/iPad3,1_7.1.1_11D201_Restore.ipsw",
@@ -6699,7 +6699,7 @@
   "build": "11D257",
   "released": "2014-06-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-4805.20140627.zW4AC/iPad3,1_7.1.2_11D257_Restore.ipsw",
@@ -6806,6 +6806,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -6916,6 +6917,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -7026,6 +7028,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -7136,6 +7139,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -7244,7 +7248,7 @@
   "build": "12A365",
   "released": "2014-09-17",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-05574.20140917.Ws8pf/iPad3,1_8.0_12A365_Restore.ipsw",
@@ -7349,7 +7353,7 @@
   "build": "12A402",
   "released": "2014-09-24",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-07522.20140924.mNSKD/iPad3,1_8.0.1_12A402_Restore.ipsw",
@@ -7454,7 +7458,7 @@
   "build": "12A405",
   "released": "2014-09-26",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-08280.20140925.aq3w1/iPad3,1_8.0.2_12A405_Restore.ipsw",
@@ -7561,6 +7565,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -7671,6 +7676,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -7779,7 +7785,7 @@
   "build": "12B410",
   "released": "2014-10-20",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8.1/031-09018.20141020.FTd5f/iPad3,1_8.1_12B410_Restore.ipsw",
@@ -7884,7 +7890,7 @@
   "build": "12B435",
   "released": "2014-11-17",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8.1.1/031-09981.20141117.RGDaL/iPad3,1_8.1.1_12B435_Restore.ipsw",
@@ -7989,7 +7995,7 @@
   "build": "12B440",
   "released": "2014-12-09",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.1.2/031-12485.20141208.Q8iqd/iPad3,1_8.1.2_12B440_Restore.ipsw",
@@ -8094,7 +8100,7 @@
   "build": "12B466",
   "released": "2015-01-27",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.1.3/031-15512-20150119-E598ACE2-A007-11E4-BEF8-59585BAA4ECA/iPad3,1_8.1.3_12B466_Restore.ipsw",
@@ -8199,7 +8205,7 @@
   "build": "12D508",
   "released": "2015-03-09",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.2/031-06581-20150309-D4DE0EBA-C1FE-11E4-8B45-52803780E501/iPad3,1_8.2_12D508_Restore.ipsw",
@@ -8306,6 +8312,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -8416,6 +8423,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -8524,7 +8532,7 @@
   "build": "12F69",
   "released": "2015-04-08",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.3/031-14981-20150408-2683BC4A-D8B8-11E4-8D2C-F21C90F2D2C2/iPad3,1_8.3_12F69_Restore.ipsw",
@@ -8631,6 +8639,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -8741,6 +8750,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -8849,7 +8859,7 @@
   "build": "12H143",
   "released": "2015-06-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.4/ipsw/031-26027-20150630-7A5038A6-1B90-11E5-86F9-8463BE268FF7/iPad3,1_8.4_12H143_Restore.ipsw",
@@ -8954,7 +8964,7 @@
   "build": "12H321",
   "released": "2015-08-13",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.4.1/031-31361-20150812-6F176506-3C90-11E5-AE5F-D01C3A53DB92/iPad3,1_8.4.1_12H321_Restore.ipsw",
@@ -9061,6 +9071,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -9171,6 +9182,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -9281,6 +9293,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -9391,6 +9404,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -9501,6 +9515,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -9611,6 +9626,7 @@
   "prerelease": "gm",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9/031-07331-20150916-3fa32588-525e-11e5-a827-f28b6ca99cb1/ipad3,1_9.0_13a340_restore.ipsw",
@@ -9715,7 +9731,7 @@
   "build": "13A344",
   "released": "2015-09-16",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9/031-25660-20150916-2CFAB8F6-5678-11E5-80CC-D1F76CA99CB1/iPad3,1_9.0_13A344_Restore.ipsw",
@@ -9820,7 +9836,7 @@
   "build": "13A404",
   "released": "2015-09-23",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.0.1/031-35105-20150923-C57B1772-5EFE-11E5-8490-025D51D92A8C/iPad3,1_9.0.1_13A404_Restore.ipsw",
@@ -9925,7 +9941,7 @@
   "build": "13A452",
   "released": "2015-09-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.0.2/031-37435-20150930-7EC2B108-64A0-11E5-8867-34E151D92A8C/iPad3,1_9.0.2_13A452_Restore.ipsw",
@@ -10032,6 +10048,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -10142,6 +10159,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -10252,6 +10270,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -10362,6 +10381,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -10472,6 +10492,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.1/031-39150-20151020-42b4d760-701f-11e5-bd81-158652d92a8c/ipad3,1_9.1_13b137_restore.ipsw",
@@ -10576,7 +10597,7 @@
   "build": "13B143",
   "released": "2015-10-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.1/031-41539-20151021-F2CDAB64-73FC-11E5-A223-567643DA716B/iPad3,1_9.1_13B143_Restore.ipsw",
@@ -10681,7 +10702,7 @@
   "build": "13C75",
   "released": "2015-12-08",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.2/031-29086-20151203-67460ABC-8D8A-11E5-BE59-36618B8BECEB/iPad3,1_9.2_13C75_Restore.ipsw",
@@ -10786,7 +10807,7 @@
   "build": "13D15",
   "released": "2016-01-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.2.1/031-47581-20160119-8C39F28E-B968-11E5-ACF9-AB4A8FD31F8F/iPad3,1_9.2.1_13D15_Restore.ipsw",
@@ -10893,6 +10914,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-45549-20160111-BF157C9E-B591-11E5-AA21-71268FD31F8F/iPad3,1_9.3_13E5181d_Restore.ipsw",
@@ -10999,6 +11021,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-48137-20160114-EAB7192E-BA2E-11E5-A943-7D2390D31F8F/iPad3,1_9.3_13E5181f_Restore.ipsw",
@@ -11105,6 +11128,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-48369-20160125-FB6B39E0-C14E-11E5-B9E6-36111F993B90/iPad3,1_9.3_13E5191d_Restore.ipsw",
@@ -11211,6 +11235,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-49812-20160208-D2AE7A9A-CB7F-11E5-B6D2-10CD0367B8D6/iPad3,1_9.3_13E5200d_Restore.ipsw",
@@ -11317,6 +11342,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-51546-20160222-A617B8E0-D67C-11E5-B5BF-0072919DCAD8/iPad3,1_9.3_13E5214d_Restore.ipsw",
@@ -11423,6 +11449,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-52306-20160301-F50823CA-DCE6-11E5-AC76-1C2C7F075B18/iPad3,1_9.3_13E5225a_Restore.ipsw",
@@ -11529,6 +11556,7 @@
   "prerelease": "beta",
   "prerelease_number": 6,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-52733-20160307-7C0CB110-E228-11E5-A7A4-5A527F075B18/iPad3,1_9.3_13E5231a_Restore.ipsw",
@@ -11646,6 +11674,7 @@
   "prerelease": "beta",
   "prerelease_number": 7,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-52425-20160314-1F188E8C-E793-11E5-A30D-10BFBA681F9E/iPad3,1_9.3_13E5233a_Restore.ipsw",
@@ -11750,7 +11779,7 @@
   "build": "13E233",
   "released": "2016-03-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3/031-28386-20160321-51023CA0-EAA8-11E5-9B0F-DA79BD379832/iPad3,1_9.3_13E233_Restore.ipsw",
@@ -11855,7 +11884,7 @@
   "build": "13E237",
   "released": "2016-03-28",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3/031-54793-20160328-92CF3B52-F29A-11E5-8197-B40EF816D560/iPad3,1_9.3_13E237_Restore.ipsw",
@@ -11960,7 +11989,7 @@
   "build": "13E238",
   "released": "2016-03-31",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.1/031-55783-20160331-09A9A9EE-F5E6-11E5-8953-39CB2D794EB1/iPad3,1_9.3.1_13E238_Restore.ipsw",
@@ -12067,6 +12096,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/058-42805-20160406-1F104928-FB54-11E5-AAB7-2FF1016A2A1A/iPad3,1_9.3.2_13F51a_Restore.ipsw",
@@ -12184,6 +12214,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-59306-20160420-609F7E74-05A7-11E6-A39B-7A3B32B2EBE1/iPad3,1_9.3.2_13F61_Restore.ipsw",
@@ -12290,6 +12321,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-59481-20160426-7401B8D0-097E-11E6-A5FE-255F32B2EBE1/iPad3,1_9.3.2_13F65_Restore.ipsw",
@@ -12396,6 +12428,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-61197-20160503-B9BAF65C-0E3D-11E6-B103-2F1D400DF7EB/iPad3,1_9.3.2_13F68_Restore.ipsw",
@@ -12500,7 +12533,7 @@
   "build": "13F69",
   "released": "2016-05-16",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3.2/031-62432-20160516-64D23986-13A9-11E6-83B9-86D9400DF7EB/iPad3,1_9.3.2_13F69_Restore.ipsw",
@@ -12607,6 +12640,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-62695-20160523-9426D650-1E13-11E6-A6C7-A1345529DBDF/iPad3,1_9.3.3_13G12_Restore.ipsw",
@@ -12713,6 +12747,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-63287-20160606-DEF688A0-28FF-11E6-BEE7-4011672719FC/iPad3,1_9.3.3_13G21_Restore.ipsw",
@@ -12819,6 +12854,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-63731-20160621-37FE0DAC-34C6-11E6-9A8C-755EBDAE519B/iPad3,1_9.3.3_13G29_Restore.ipsw",
@@ -12925,6 +12961,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-64713-20160629-A1E84DEA-3CBE-11E6-8F35-8AEEC2777EA3/iPad3,1_9.3.3_13G33_Restore.ipsw",
@@ -13029,7 +13066,7 @@
   "build": "13G34",
   "released": "2016-07-18",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3/031-59887-20160718-06E852C0-4378-11E6-80FA-D1CBE2A17744/iPad3,1_9.3.3_13G34_Restore.ipsw",
@@ -13134,7 +13171,7 @@
   "build": "13G35",
   "released": "2016-08-04",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3.4/031-71036-2016008004-5F6ABA34-578A-11E6-A90E-391FD39E04FA/iPad3,1_9.3.4_13G35_Restore.ipsw",
@@ -13239,7 +13276,7 @@
   "build": "13G36",
   "released": "2016-08-25",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.5/031-73961-20160825-88328FDE-6714-11E6-97F2-B63D34D2D062/iPad3,1_9.3.5_13G36_Restore.ipsw",
@@ -13344,7 +13381,7 @@
   "build": "10A407",
   "released": "2012-11-02",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6/041-7543.20121101.trs43/iPad3,4_6.0_10A407_Restore.ipsw",
@@ -13454,7 +13491,7 @@
   "build": "10A523",
   "released": "2012-10-29",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6/041-7858.20121101.Hbhy6/iPad3,4_6.0.1_10A523_Restore.ipsw",
@@ -13564,7 +13601,7 @@
   "build": "10B141",
   "released": "2013-01-28",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/041-6468.20130128.Ch565/iPad3,4_6.1_10B141_Restore.ipsw",
@@ -13674,7 +13711,7 @@
   "build": "10B146",
   "released": "2013-02-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/091-0734.20130215.543df/iPad3,4_6.1.2_10B146_Restore.ipsw",
@@ -13784,7 +13821,7 @@
   "build": "10B329",
   "released": "2013-03-13",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/091-2407.20130319.vs6yt/iPad3,4_6.1.3_10B329_Restore.ipsw",
@@ -13894,7 +13931,7 @@
   "build": "11A465",
   "released": "2013-09-18",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/091-9465.20130918.OBH6T/iPad3,4_7.0_11A465_Restore.ipsw",
@@ -14015,7 +14052,7 @@
   "build": "11A501",
   "released": "2013-09-26",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/091-9811.20130924.bz21c/iPad3,4_7.0.2_11A501_Restore.ipsw",
@@ -14120,7 +14157,7 @@
   "build": "11B511",
   "released": "2013-10-22",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-0868.20131022.444e3/iPad3,4_7.0.3_11B511_Restore.ipsw",
@@ -14225,7 +14262,7 @@
   "build": "11B554a",
   "released": "2013-11-15",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-1725.20131114.P3wE4/iPad3,4_7.0.4_11B554a_Restore.ipsw",
@@ -14330,7 +14367,7 @@
   "build": "11B651",
   "released": "2014-02-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-2921.20140221.8j5GW/iPad3,4_7.0.6_11B651_Restore.ipsw",
@@ -14435,7 +14472,7 @@
   "build": "11D167",
   "released": "2014-03-10",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-4395.20140310.FnwaL/iPad3,4_7.1_11D167_Restore.ipsw",
@@ -14540,7 +14577,7 @@
   "build": "11D201",
   "released": "2014-04-22",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-00156.20140425.6XCbC/iPad3,4_7.1.1_11D201_Restore.ipsw",
@@ -14645,7 +14682,7 @@
   "build": "11D257",
   "released": "2014-06-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-4781.20140627.kvhCc/iPad3,4_7.1.2_11D257_Restore.ipsw",
@@ -14752,6 +14789,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -14862,6 +14900,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -14972,6 +15011,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -15082,6 +15122,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -15192,6 +15233,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -15300,7 +15342,7 @@
   "build": "12A365",
   "released": "2014-09-17",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-05409.20140917.ygg87/iPad3,4_8.0_12A365_Restore.ipsw",
@@ -15405,7 +15447,7 @@
   "build": "12A402",
   "released": "2014-09-24",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-07487.20140924.6V7W8/iPad3,4_8.0.1_12A402_Restore.ipsw",
@@ -15510,7 +15552,7 @@
   "build": "12A405",
   "released": "2014-09-26",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-08127.20140925.lrCxx/iPad3,4_8.0.2_12A405_Restore.ipsw",
@@ -15617,6 +15659,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -15727,6 +15770,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -15835,7 +15879,7 @@
   "build": "12B410",
   "released": "2014-10-20",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8.1/031-08992.20141020.H9Dbi/iPad3,4_8.1_12B410_Restore.ipsw",
@@ -15940,7 +15984,7 @@
   "build": "12B435",
   "released": "2014-11-17",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8.1.1/031-09837.20141117.9FaQ0/iPad3,4_8.1.1_12B435_Restore.ipsw",
@@ -16045,7 +16089,7 @@
   "build": "12B440",
   "released": "2014-12-09",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.1.2/031-12409.20141208.j3glB/iPad3,4_8.1.2_12B440_Restore.ipsw",
@@ -16150,7 +16194,7 @@
   "build": "12B466",
   "released": "2015-01-27",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.1.3/031-15492-20150119-8A77433E-A005-11E4-967E-4C565BAA4ECA/iPad3,4_8.1.3_12B466_Restore.ipsw",
@@ -16255,7 +16299,7 @@
   "build": "12D508",
   "released": "2015-03-09",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.2/031-06545-20150309-D4DD7194-C1FE-11E4-95F4-35803780E501/iPad3,4_8.2_12D508_Restore.ipsw",
@@ -16362,6 +16406,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -16472,6 +16517,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -16580,7 +16626,7 @@
   "build": "12F69",
   "released": "2015-04-08",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.3/031-14866-20150408-429B2E0A-D8B7-11E4-B28A-DB1A90F2D2C2/iPad3,4_8.3_12F69_Restore.ipsw",
@@ -16687,6 +16733,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -16797,6 +16844,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -16905,7 +16953,7 @@
   "build": "12H143",
   "released": "2015-06-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.4/ipsw/031-25995-20150630-8D63B32C-1B91-11E5-950A-F565BE268FF7/iPad3,4_8.4_12H143_Restore.ipsw",
@@ -17010,7 +17058,7 @@
   "build": "12H321",
   "released": "2015-08-13",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.4.1/031-31234-20150812-751D30B2-3C8F-11E5-895A-BD1A3A53DB92/iPad3,4_8.4.1_12H321_Restore.ipsw",
@@ -17117,6 +17165,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -17227,6 +17276,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -17337,6 +17387,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -17447,6 +17498,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -17557,6 +17609,7 @@
   "prerelease": "gm",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9/031-07329-20150916-3fa8d618-525e-11e5-9303-1a8c6ca99cb1/ipad3,4_9.0_13a340_restore.ipsw",
@@ -17661,7 +17714,7 @@
   "build": "13A344",
   "released": "2015-09-16",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9/031-24741-20150916-18D8E4DC-5679-11E5-8CA2-E1F96CA99CB1/iPad3,4_9.0_13A344_Restore.ipsw",
@@ -17766,7 +17819,7 @@
   "build": "13A404",
   "released": "2015-09-23",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.0.1/031-35401-20150923-DD4659CE-5EFF-11E5-B95C-B95F51D92A8C/iPad3,4_9.0.1_13A404_Restore.ipsw",
@@ -17871,7 +17924,7 @@
   "build": "13A452",
   "released": "2015-09-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.0.2/031-37598-20150930-A5B275C2-64A1-11E5-8B96-43E451D92A8C/iPad3,4_9.0.2_13A452_Restore.ipsw",
@@ -17978,6 +18031,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -18088,6 +18142,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -18198,6 +18253,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -18308,6 +18364,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -18418,6 +18475,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.1/031-39020-20151020-4c024254-701e-11e5-83f6-418352d92a8c/ipad3,4_9.1_13b137_restore.ipsw",
@@ -18522,7 +18580,7 @@
   "build": "13B143",
   "released": "2015-10-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.1/031-41181-20151021-BA181224-73FB-11E5-AD29-AC7243DA716B/iPad3,4_9.1_13B143_Restore.ipsw",
@@ -18627,7 +18685,7 @@
   "build": "13C75",
   "released": "2015-12-08",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.2/031-29112-20151203-854B22DA-8D8B-11E5-9A44-8B648B8BECEB/iPad3,4_9.2_13C75_Restore.ipsw",
@@ -18732,7 +18790,7 @@
   "build": "13D15",
   "released": "2016-01-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.2.1/031-47743-20160119-C58D421A-B969-11E5-8AD5-394E8FD31F8F/iPad3,4_9.2.1_13D15_Restore.ipsw",
@@ -18839,6 +18897,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-45519-20160111-54772FA4-B591-11E5-81C0-F1248FD31F8F/iPad3,4_9.3_13E5181d_Restore.ipsw",
@@ -18945,6 +19004,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-48202-20160114-EAC18C60-BA2E-11E5-BC26-A02390D31F8F/iPad3,4_9.3_13E5181f_Restore.ipsw",
@@ -19051,6 +19111,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-48423-20160125-7004CC8E-C150-11E5-A1D9-FC141F993B90/iPad3,4_9.3_13E5191d_Restore.ipsw",
@@ -19157,6 +19218,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-49875-20160208-DBD27300-CB80-11E5-B742-64CF0367B8D6/iPad3,4_9.3_13E5200d_Restore.ipsw",
@@ -19263,6 +19325,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-51517-20160222-4D0BE15A-D67B-11E5-B771-146E919DCAD8/iPad3,4_9.3_13E5214d_Restore.ipsw",
@@ -19369,6 +19432,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-52236-20160301-F4FC1616-DCE6-11E5-83FB-FC2B7F075B18/iPad3,4_9.3_13E5225a_Restore.ipsw",
@@ -19475,6 +19539,7 @@
   "prerelease": "beta",
   "prerelease_number": 6,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-52639-20160307-8293FB5A-E229-11E5-8F63-7C557F075B18/iPad3,4_9.3_13E5231a_Restore.ipsw",
@@ -19592,6 +19657,7 @@
   "prerelease": "beta",
   "prerelease_number": 7,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-53072-20160314-3E96E630-E795-11E5-B6DD-0CC2BA681F9E/iPad3,4_9.3_13E5233a_Restore.ipsw",
@@ -19696,7 +19762,7 @@
   "build": "13E233",
   "released": "2016-03-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3/031-28381-20160321-51033254-EAA8-11E5-B2F6-D479BD379832/iPad3,4_9.3_13E233_Restore.ipsw",
@@ -19801,7 +19867,7 @@
   "build": "13E237",
   "released": "2016-03-28",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3/031-55228-20160328-92CE9616-F29A-11E5-8208-C60EF816D560/iPad3,4_9.3_13E237_Restore.ipsw",
@@ -19906,7 +19972,7 @@
   "build": "13E238",
   "released": "2016-03-31",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.1/031-56257-20160331-D52F8456-F5E8-11E5-9E72-08CF2D794EB1/iPad3,4_9.3.1_13E238_Restore.ipsw",
@@ -20013,6 +20079,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-53995-20160406-D02B9C28-FB52-11E5-AEE8-DBEC016A2A1A/iPad3,4_9.3.2_13F51a_Restore.ipsw",
@@ -20130,6 +20197,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-59362-20160420-B49EE5BE-05A7-11E6-A4DC-5F3D32B2EBE1/iPad3,4_9.3.2_13F61_Restore.ipsw",
@@ -20236,6 +20304,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-59605-20160426-66AF9534-097F-11E6-995A-DA6132B2EBE1/iPad3,4_9.3.2_13F65_Restore.ipsw",
@@ -20342,6 +20411,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-61241-20160503-C434C54A-0E3D-11E6-9BB0-1A1F400DF7EB/iPad3,4_9.3.2_13F68_Restore.ipsw",
@@ -20446,7 +20516,7 @@
   "build": "13F69",
   "released": "2016-05-16",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3.2/031-62044-20160516-6A13F7E2-13A7-11E6-8AE1-B5D6400DF7EB/iPad3,4_9.3.2_13F69_Restore.ipsw",
@@ -20553,6 +20623,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-62691-20160523-3FB09290-1E14-11E6-8494-8A385529DBDF/iPad3,4_9.3.3_13G12_Restore.ipsw",
@@ -20659,6 +20730,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-63285-20160606-DEF50066-28FF-11E6-8A95-3E11672719FC/iPad3,4_9.3.3_13G21_Restore.ipsw",
@@ -20765,6 +20837,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-63720-20160621-37FE94E8-34C6-11E6-8582-6F5EBDAE519B/iPad3,4_9.3.3_13G29_Restore.ipsw",
@@ -20871,6 +20944,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-64814-20160629-CA216150-3CC0-11E6-B2F9-DAF5C2777EA3/iPad3,4_9.3.3_13G33_Restore.ipsw",
@@ -20975,7 +21049,7 @@
   "build": "13G34",
   "released": "2016-07-18",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3/031-61035-20160718-D4C83D5E-4378-11E6-A5B1-29FE59E0E9B6/iPad3,4_9.3.3_13G34_Restore.ipsw",
@@ -21080,7 +21154,7 @@
   "build": "13G35",
   "released": "2016-08-04",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3.4/031-71503-2016008004-AF3B6A1C-578B-11E6-97EC-9925D39E04FA/iPad3,4_9.3.4_13G35_Restore.ipsw",
@@ -21185,7 +21259,7 @@
   "build": "13G36",
   "released": "2016-08-25",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.5/031-73975-20160825-B6B3F26C-6714-11E6-BF05-EA3D34D2D062/iPad3,4_9.3.5_13G36_Restore.ipsw",
@@ -21292,6 +21366,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Photos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is on archive.org (third party).",
   "source": {
    "kind": "ipsw",
@@ -21395,6 +21470,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0/031-64040-20160705-9D391B2E-3FC2-11E6-A88D-A7B8C1708330/iPad_32bit_10.0_14A5297c_Restore.ipsw",
@@ -21416,6 +21492,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0/031-66996-20160718-F8EBC546-4A0A-11E6-9BA4-12E8CF9F5A9B/iPad_32bit_10.0_14A5309d_Restore.ipsw",
@@ -21437,6 +21514,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0seeds/031-69171-201600801-B0FFB4E2-55C0-11E6-A9D0-AF0DD39E04FA/iPad_32bit_10.0_14A5322e_Restore.ipsw",
@@ -21458,6 +21536,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0seeds/031-72198-2016008009-0391E6C0-5D88-11E6-A686-D00E474FE3CA/iPad_32bit_10.0_14A5335b_Restore.ipsw",
@@ -21479,6 +21558,7 @@
   "prerelease": "beta",
   "prerelease_number": 6,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0seeds/031-72567-2016008015-C838E8D4-6256-11E6-B975-7E32474FE3CA/iPad_32bit_10.0_14A5341a_Restore.ipsw",
@@ -21500,6 +21580,7 @@
   "prerelease": "beta",
   "prerelease_number": 7,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0seeds/031-72813-2016008019-254F43AE-653D-11E6-8749-864333D2D062/iPad_32bit_10.0_14A5345a_Restore.ipsw",
@@ -21521,6 +21602,7 @@
   "prerelease": "beta",
   "prerelease_number": 8,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0seeds/031-74259-20160826-13AE2406-692C-11E6-83DF-C65534D2D062/iPad_32bit_10.0_14A5346a_Restore.ipsw",
@@ -21540,7 +21622,7 @@
   "build": "14A403",
   "released": "2016-09-13",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0/031-76396-20160907-1702BF88-71FE-11E6-84AD-14B934D2D062/iPad_32bit_10.0.1_14A403_Restore.ipsw",
@@ -21560,7 +21642,7 @@
   "build": "14A456",
   "released": "2016-09-23",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0.2/031-77662-20160922-2DDA082E-801D-11E6-84EB-E25334D2D062/iPad_32bit_10.0.2_14A456_Restore.ipsw",
@@ -21582,6 +21664,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.1seed/031-81782-20160927-6F85D81E-7DB3-11E6-A0D4-703B34D2D062/iPad_32bit_10.1_14B55c_Restore.ipsw",
@@ -21603,6 +21686,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.1seed/031-81858-20161004-5C6298D2-897D-11E6-BE82-2CDCFDAA783A/iPad_32bit_10.1_14B67_Restore.ipsw",
@@ -21624,6 +21708,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.1seed/031-85156-20161010-FCA55920-8CAB-11E6-9AE0-8E0A7FA31755/iPad_32bit_10.1_14B71_Restore.ipsw",
@@ -21643,7 +21728,7 @@
   "build": "14B72",
   "released": "2016-10-24",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.1/031-65244-20161024-3A1A4F2A-92E9-11E6-9370-15827FA31755/iPad_32bit_10.1_14B72_Restore.ipsw",
@@ -21663,7 +21748,7 @@
   "build": "14B100",
   "released": "2016-10-31",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.1.1/031-87534-20161031-A4911682-9D42-11E6-89CD-63447FA31755/iPad_32bit_10.1.1_14B100_Restore.ipsw",
@@ -21683,7 +21768,7 @@
   "build": "14B150",
   "released": "2016-11-09",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.1.1/031-88361-20161109-4C591938-A503-11E6-9528-3DAEF9858D7F/iPad_32bit_10.1.1_14B150_Restore.ipsw",
@@ -21705,6 +21790,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2seed/031-88334-20161031-FE9BD924-9D19-11E6-A2FF-763D7FA31755/iPad_32bit_10.2_14C5062e_Restore.ipsw",
@@ -21726,6 +21812,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2seed/031-88479-20161107-B2CEDB80-A2B0-11E6-8FE1-C595F9858D7F/iPad_32bit_10.2_14C5069c_Restore.ipsw",
@@ -21747,6 +21834,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2seed/031-91082-20161114-6B711E86-A84D-11E6-B488-31EAF9858D7F/iPad_32bit_10.2_14C5077b_Restore.ipsw",
@@ -21768,6 +21856,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2seed/031-69844-20161128-0B1576C4-AD14-11E6-9DDF-CB04F185F323/iPad_32bit_10.2_14C82_Restore.ipsw",
@@ -21789,6 +21878,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2/031-92718-20161202-556A36DC-B7EC-11E6-8AA8-DE34E47229E1/iPad_32bit_10.2_14C89_Restore.ipsw",
@@ -21810,6 +21900,7 @@
   "prerelease": "beta",
   "prerelease_number": 6,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2seed/031-93649-20161205-1C67E3A6-BA4A-11E6-B941-BD66E47229E1/iPad_32bit_10.2_14C91_Restore.ipsw",
@@ -21829,7 +21920,7 @@
   "build": "14C92",
   "released": "2016-12-12",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2seed/031-94095-20161207-61706506-BBD8-11E6-8F9A-9B7FE47229E1/iPad_32bit_10.2_14C92_Restore.ipsw",
@@ -21851,6 +21942,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2.1seed/031-89600-20161213-9274044C-BDAD-11E6-9297-C3E282FDB0CC/iPad_32bit_10.2.1_14D10_Restore.ipsw",
@@ -21872,6 +21964,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2.1seed/031-94600-20161220-C29D9F66-C4D3-11E6-8EC1-5C54480386D3/iPad_32bit_10.2.1_14D15_Restore.ipsw",
@@ -21893,6 +21986,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/031-95568-20170109-7F291B72-D453-11E6-A139-D8E8D45B5B9D/iPad_32bit_10.2.1_14D23_Restore.ipsw",
@@ -21912,7 +22006,7 @@
   "build": "14D27",
   "released": "2017-01-23",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2.1/031-96842-20170112-6158D8C6-D81D-11E6-8044-FE01D55B5B9D/iPad_32bit_10.2.1_14D27_Restore.ipsw",
@@ -21934,6 +22028,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/031-96918-20170124-A66D2CF6-E000-11E6-BF9A-C2DCD55B5B9D/iPad_32bit_10.3_14E5230e_Restore.ipsw",
@@ -21955,6 +22050,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/031-97845-20170206-3CE3D1FE-EA41-11E6-B1E6-6DDAD45B5B9D/iPad_32bit_10.3_14E5239e_Restore.ipsw",
@@ -21976,6 +22072,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/031-98586-20170220-4562C58A-F480-11E6-AB46-A921E1925776/iPad_32bit_10.3_14E5249d_Restore.ipsw",
@@ -21997,6 +22094,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/091-00498-20170227-1C2940E8-FB80-11E6-812A-DDADE1925776/iPad_32bit_10.3_14E5260b_Restore.ipsw",
@@ -22018,6 +22116,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/091-01151-20170308-E9196FEA-035C-11E7-8928-C0771DE00535/iPad_32bit_10.3_14E5269a_Restore.ipsw",
@@ -22039,6 +22138,7 @@
   "prerelease": "beta",
   "prerelease_number": 6,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/091-02212-20170313-E492A7FA-066F-11E7-ABCD-718A3AE38D09/iPad_32bit_10.3_14E5273a_Restore.ipsw",
@@ -22060,6 +22160,7 @@
   "prerelease": "beta",
   "prerelease_number": 7,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/091-02998-20170316-0DE9D0CC-0992-11E7-9547-E77EFF9FED6C/iPad_32bit_10.3_14E5277a_Restore.ipsw",
@@ -22079,7 +22180,7 @@
   "build": "14E277",
   "released": "2017-03-27",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3/091-02953-20170327-75828B50-0D86-11E7-A158-84CE122AC769/iPad_32bit_10.3_14E277_Restore.ipsw",
@@ -22099,7 +22200,7 @@
   "build": "14E304",
   "released": "2017-04-03",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.1/091-07028-20170403-3AFE6120-16E1-11E7-A233-2F4C132AC769/iPad_32bit_10.3.1_14E304_Restore.ipsw",
@@ -22121,6 +22222,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.2seeds/091-05317-201704010-FA78DDB8-1AED-11E7-9F62-770428CDFC9D/iPad_32bit_10.3.2_14F5075a_Restore.ipsw",
@@ -22142,6 +22244,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.2seeds/091-08054-20170417-5CD972A0-206C-11E7-8B71-2D3F28CDFC9D/iPad_32bit_10.3.2_14F5080a_Restore.ipsw",
@@ -22163,6 +22266,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.2seeds/091-09748-20170424-D1866392-2602-11E7-AFDA-8D9728CDFC9D/iPad_32bit_10.3.2_14F5086a_Restore.ipsw",
@@ -22184,6 +22288,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.2seeds/091-10450-20170427-CBCECFF0-2AAA-11E7-ADBF-36BE28CDFC9D/iPad_32bit_10.3.2_14F5089a_Restore.ipsw",
@@ -22203,7 +22308,7 @@
   "build": "14F89",
   "released": "2017-05-15",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.2/031-98826-20170515-E1F953D0-2F92-11E7-8D08-EF688FB7FE33/iPad_32bit_10.3.2_14F89_Restore.ipsw",
@@ -22225,6 +22330,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3seeds/091-12590-20170516-43E5E704-3685-11E7-BC29-36972DBC0DB3/iPad_32bit_10.3.3_14G5028a_Restore.ipsw",
@@ -22246,6 +22352,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3seeds/091-12892-20170605-38289E7C-4259-11E7-AA38-8529D6EEE68A/iPad_32bit_10.3.3_14G5037b_Restore.ipsw",
@@ -22267,6 +22374,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3seeds/091-15519-20170613-33B33BD8-4D33-11E7-88A8-0DD6D6EEE68A/iPad_32bit_10.3.3_14G5047a_Restore.ipsw",
@@ -22288,6 +22396,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3seeds/091-18485-20170622-4D187F8A-55F2-11E7-A6AB-91DBC244ED54/iPad_32bit_10.3.3_14G5053a_Restore.ipsw",
@@ -22309,6 +22418,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3seeds/091-20031-20170628-9EE70548-5A9D-11E7-BBDE-1E53C344ED54/iPad_32bit_10.3.3_14G5057a_Restore.ipsw",
@@ -22330,6 +22440,7 @@
   "prerelease": "beta",
   "prerelease_number": 6,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3seeds/091-03795-20170705-D349BD5A-5DD9-11E7-B9C9-1A5E00BA0AE3/iPad_32bit_10.3.3_14G57_Restore.ipsw",
@@ -22349,7 +22460,7 @@
   "build": "14G60",
   "released": "2017-07-19",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3/091-23117-20170719-CA973B02-6977-11E7-953B-279100BA0AE3/iPad_32bit_10.3.3_14G60_Restore.ipsw",
@@ -32657,7 +32768,7 @@
   "build": "9A334",
   "released": "2011-10-12",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iPhone4/041-1317.20111012.UVTgr/iPhone4,1_5.0_9A334_Restore.ipsw",
@@ -32762,7 +32873,7 @@
   "build": "9A405",
   "released": "2011-11-10",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iPhone4/041-3305.20111109.Bghy6/iPhone4,1_5.0.1_9A405_Restore.ipsw",
@@ -32872,7 +32983,7 @@
   "build": "9B179",
   "released": "2012-02-29",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS5/041-1530.20120307.LDDac/iPhone4,1_5.1_9B179_Restore.ipsw",
@@ -32982,7 +33093,7 @@
   "build": "9B206",
   "released": "2012-05-07",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS5.1.1/041-4346.20120427.1RuDG/iPhone4,1_5.1.1_9B206_Restore.ipsw",
@@ -33092,7 +33203,7 @@
   "build": "10A403",
   "released": "2012-09-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6/Restore/041-7181.20120919.lEuOK/iPhone4,1_6.0_10A403_Restore.ipsw",
@@ -33202,7 +33313,7 @@
   "build": "10A523",
   "released": "2012-10-29",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6/041-7953.20121101.Apmtr/iPhone4,1_6.0.1_10A523_Restore.ipsw",
@@ -33312,7 +33423,7 @@
   "build": "10B142",
   "released": "2013-01-28",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/041-5902.20130128.bhyt6/iPhone4,1_6.1_10B142_Restore.ipsw",
@@ -33422,7 +33533,7 @@
   "build": "10B145",
   "released": "2013-02-11",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/091-0723.20130211.Fcr43/iPhone4,1_6.1.1_10B145_Restore.ipsw",
@@ -33532,7 +33643,7 @@
   "build": "10B146",
   "released": "2013-02-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/091-0926.20130215.DaTe4/iPhone4,1_6.1.2_10B146_Restore.ipsw",
@@ -33642,7 +33753,7 @@
   "build": "10B329",
   "released": "2013-03-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/091-2611.20130319.Fr54r/iPhone4,1_6.1.3_10B329_Restore.ipsw",
@@ -33768,7 +33879,7 @@
   "build": "11A465",
   "released": "2013-09-18",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/091-9486.20130918.V5WIX/iPhone4,1_7.0_11A465_Restore.ipsw",
@@ -33889,7 +34000,7 @@
   "build": "11A501",
   "released": "2013-09-26",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/091-9872.20130924.2wc82/iPhone4,1_7.0.2_11A501_Restore.ipsw",
@@ -33994,7 +34105,7 @@
   "build": "11B511",
   "released": "2013-10-22",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-0948.20131022.Sim1l/iPhone4,1_7.0.3_11B511_Restore.ipsw",
@@ -34099,7 +34210,7 @@
   "build": "11B554a",
   "released": "2013-11-15",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-1833.20131114.P3wE4/iPhone4,1_7.0.4_11B554a_Restore.ipsw",
@@ -34204,7 +34315,7 @@
   "build": "11B651",
   "released": "2014-02-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-3023.20140221.8j5GW/iPhone4,1_7.0.6_11B651_Restore.ipsw",
@@ -34309,7 +34420,7 @@
   "build": "11D167",
   "released": "2014-03-10",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-4642.20140310.FFN31/iPhone4,1_7.1_11D167_Restore.ipsw",
@@ -34414,7 +34525,7 @@
   "build": "11D201",
   "released": "2014-04-22",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-00360.20140425.NdB5S/iPhone4,1_7.1.1_11D201_Restore.ipsw",
@@ -34519,7 +34630,7 @@
   "build": "11D257",
   "released": "2014-06-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-4816.20140627.XQbdQ/iPhone4,1_7.1.2_11D257_Restore.ipsw",
@@ -34626,6 +34737,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -34736,6 +34848,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -34846,6 +34959,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -34956,6 +35070,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -35066,6 +35181,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -35174,7 +35290,7 @@
   "build": "12A365",
   "released": "2014-09-17",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-05612.20140917.FB40v/iPhone4,1_8.0_12A365_Restore.ipsw",
@@ -35279,7 +35395,7 @@
   "build": "12A402",
   "released": "2014-09-24",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-07532.20140924.ZM826/iPhone4,1_8.0.1_12A402_Restore.ipsw",
@@ -35384,7 +35500,7 @@
   "build": "12A405",
   "released": "2014-09-26",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-08309.20140925.c8iFQ/iPhone4,1_8.0.2_12A405_Restore.ipsw",
@@ -35491,6 +35607,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -35601,6 +35718,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -35709,7 +35827,7 @@
   "build": "12B411",
   "released": "2014-10-20",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8.1/031-09535.20141020.XaY73/iPhone4,1_8.1_12B411_Restore.ipsw",
@@ -35814,7 +35932,7 @@
   "build": "12B435",
   "released": "2014-11-17",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8.1.1/031-10020.20141117.ytRjS/iPhone4,1_8.1.1_12B435_Restore.ipsw",
@@ -35919,7 +36037,7 @@
   "build": "12B440",
   "released": "2014-12-09",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.1.2/031-12334.20141208.uTuEB/iPhone4,1_8.1.2_12B440_Restore.ipsw",
@@ -36024,7 +36142,7 @@
   "build": "12B466",
   "released": "2015-01-27",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.1.3/031-15466-20150119-8A77FDB0-A005-11E4-9FF7-3A565BAA4ECA/iPhone4,1_8.1.3_12B466_Restore.ipsw",
@@ -36129,7 +36247,7 @@
   "build": "12D508",
   "released": "2015-03-09",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.2/031-06594-20150309-AAF6EFBC-C1FF-11E4-8349-EE813780E501/iPhone4,1_8.2_12D508_Restore.ipsw",
@@ -36236,6 +36354,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -36346,6 +36465,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -36454,7 +36574,7 @@
   "build": "12F70",
   "released": "2015-04-08",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.3/058-16120-20150408-6F9DF1C2-DAEB-11E4-AC1D-9A6C90F2D2C2/iPhone4,1_8.3_12F70_Restore.ipsw",
@@ -36561,6 +36681,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -36671,6 +36792,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -36779,7 +36901,7 @@
   "build": "12H143",
   "released": "2015-06-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.4/ipsw/031-25968-20150630-5CA12418-1B91-11E5-A4E7-6265BE268FF7/iPhone4,1_8.4_12H143_Restore.ipsw",
@@ -36884,7 +37006,7 @@
   "build": "12H321",
   "released": "2015-08-13",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.4.1/031-31129-20150812-751A3CB8-3C8F-11E5-A8A5-A91A3A53DB92/iPhone4,1_8.4.1_12H321_Restore.ipsw",
@@ -36991,6 +37113,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -37101,6 +37224,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -37211,6 +37335,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -37321,6 +37446,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -37431,6 +37557,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -37541,6 +37668,7 @@
   "prerelease": "gm",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9/031-07332-20150916-3fa989e6-525e-11e5-8bf6-198c6ca99cb1/iphone4,1_9.0_13a340_restore.ipsw",
@@ -37645,7 +37773,7 @@
   "build": "13A344",
   "released": "2015-09-16",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9/058-25016-20150916-131EC4B2-5679-11E5-BBE9-BCF96CA99CB1/iPhone4,1_9.0_13A344_Restore.ipsw",
@@ -37750,7 +37878,7 @@
   "build": "13A404",
   "released": "2015-09-23",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.0.1/031-35120-20150923-DC2E0F5A-5EFF-11E5-9EC2-995F51D92A8C/iPhone4,1_9.0.1_13A404_Restore.ipsw",
@@ -37855,7 +37983,7 @@
   "build": "13A452",
   "released": "2015-09-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.0.2/031-37244-20150930-8AA55C68-64A1-11E5-9BD8-C3E351D92A8C/iPhone4,1_9.0.2_13A452_Restore.ipsw",
@@ -37962,6 +38090,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -38072,6 +38201,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -38182,6 +38312,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -38292,6 +38423,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -38402,6 +38534,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.1/031-39007-20151020-4c01e386-701e-11e5-ae5e-3b8352d92a8c/iphone4,1_9.1_13b137_restore.ipsw",
@@ -38517,7 +38650,7 @@
   "build": "13B143",
   "released": "2015-10-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.1/031-41357-20151021-866B88C4-73FC-11E5-91CE-6B7443DA716B/iPhone4,1_9.1_13B143_Restore.ipsw",
@@ -38622,7 +38755,7 @@
   "build": "13C75",
   "released": "2015-12-08",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.2/031-29082-20151203-613CBC00-8D8B-11E5-AA46-ED638B8BECEB/iPhone4,1_9.2_13C75_Restore.ipsw",
@@ -38727,7 +38860,7 @@
   "build": "13D15",
   "released": "2016-01-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.2.1/031-47705-20160119-BEDB39CC-B969-11E5-BFC2-154E8FD31F8F/iPhone4,1_9.2.1_13D15_Restore.ipsw",
@@ -38834,6 +38967,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-45330-20160111-5D2E7572-B590-11E5-9DE6-29238FD31F8F/iPhone4,1_9.3_13E5181d_Restore.ipsw",
@@ -38940,6 +39074,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-48127-20160114-EAB83A84-BA2E-11E5-A74B-7B2390D31F8F/iPhone4,1_9.3_13E5181f_Restore.ipsw",
@@ -39046,6 +39181,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-48409-20160125-1BD8AA68-C150-11E5-88CE-9D131F993B90/iPhone4,1_9.3_13E5191d_Restore.ipsw",
@@ -39152,6 +39288,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-49882-20160208-F5C3D6A0-CB80-11E5-B114-06D00367B8D6/iPhone4,1_9.3_13E5200d_Restore.ipsw",
@@ -39258,6 +39395,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-51525-20160222-4D116BAC-D67B-11E5-AA1F-246E919DCAD8/iPhone4,1_9.3_13E5214d_Restore.ipsw",
@@ -39364,6 +39502,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-52422-20160301-548DF314-DCE8-11E5-A5F7-7C307F075B18/iPhone4,1_9.3_13E5225a_Restore.ipsw",
@@ -39470,6 +39609,7 @@
   "prerelease": "beta",
   "prerelease_number": 6,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-52630-20160307-7E59B8A4-E229-11E5-9453-65557F075B18/iPhone4,1_9.3_13E5231a_Restore.ipsw",
@@ -39587,6 +39727,7 @@
   "prerelease": "beta",
   "prerelease_number": 7,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-53070-20160314-3C8405C6-E795-11E5-A3E5-F1C1BA681F9E/iPhone4,1_9.3_13E5233a_Restore.ipsw",
@@ -39691,7 +39832,7 @@
   "build": "13E233",
   "released": "2016-03-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3/031-28399-20160321-5103B954-EAA8-11E5-BAC8-E579BD379832/iPhone4,1_9.3_13E233_Restore.ipsw",
@@ -39796,7 +39937,7 @@
   "build": "13E237",
   "released": "2016-03-28",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3/031-54892-20160328-92CDEDA6-F29A-11E5-A70A-BA0EF816D560/iPhone4,1_9.3_13E237_Restore.ipsw",
@@ -39901,7 +40042,7 @@
   "build": "13E238",
   "released": "2016-03-31",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.1/031-56290-20160331-E7D0EC8A-F5E8-11E5-AD5A-2ECF2D794EB1/iPhone4,1_9.3.1_13E238_Restore.ipsw",
@@ -40008,6 +40149,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/058-42764-20160406-004C2F8E-FB54-11E5-9493-47F0016A2A1A/iPhone4,1_9.3.2_13F51a_Restore.ipsw",
@@ -40125,6 +40267,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-59330-20160420-7C30E60A-05A7-11E6-B955-3D3C32B2EBE1/iPhone4,1_9.3.2_13F61_Restore.ipsw",
@@ -40231,6 +40374,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-59563-20160426-7405972A-097E-11E6-B6BB-4F5F32B2EBE1/iPhone4,1_9.3.2_13F65_Restore.ipsw",
@@ -40337,6 +40481,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-61189-20160503-B9BAECA2-0E3D-11E6-A719-261D400DF7EB/iPhone4,1_9.3.2_13F68_Restore.ipsw",
@@ -40441,7 +40586,7 @@
   "build": "13F69",
   "released": "2016-05-16",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3.2/031-62190-20160516-E6F57D7A-13A8-11E6-BDFF-CBD8400DF7EB/iPhone4,1_9.3.2_13F69_Restore.ipsw",
@@ -40548,6 +40693,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-62683-20160523-3BB1D474-1E14-11E6-871D-71385529DBDF/iPhone4,1_9.3.3_13G12_Restore.ipsw",
@@ -40654,6 +40800,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-63365-20160606-8668BB9E-2900-11E6-84E0-1315672719FC/iPhone4,1_9.3.3_13G21_Restore.ipsw",
@@ -40760,6 +40907,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-63668-20160621-37F496E6-34C6-11E6-8B02-605EBDAE519B/iPhone4,1_9.3.3_13G29_Restore.ipsw",
@@ -40866,6 +41014,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-64813-20160629-A6583C9E-3CC0-11E6-9534-99F5C2777EA3/iPhone4,1_9.3.3_13G33_Restore.ipsw",
@@ -40970,7 +41119,7 @@
   "build": "13G34",
   "released": "2016-07-18",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3/031-60091-20160718-06E85982-4378-11E6-8448-8BF359E0E9B6/iPhone4,1_9.3.3_13G34_Restore.ipsw",
@@ -41075,7 +41224,7 @@
   "build": "13G35",
   "released": "2016-08-04",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3.4/031-71540-2016008004-FC0D04A4-578B-11E6-A8B9-E625D39E04FA/iPhone4,1_9.3.4_13G35_Restore.ipsw",
@@ -41180,7 +41329,7 @@
   "build": "13G36",
   "released": "2016-08-25",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.5/031-73068-20160825-6A2B99DE-6711-11E6-BB8F-133834D2D062/iPhone4,1_9.3.5_13G36_Restore.ipsw",
@@ -41285,7 +41434,7 @@
   "build": "13G37",
   "released": "2019-07-22",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://updates.cdn-apple.com/2019/ios/041-80043-20190722-6C65AD27-69D8-499C-BC15-DE7AC74DE2BD/iPhone4,1_9.3.6_13G37_Restore.ipsw",
@@ -41390,7 +41539,7 @@
   "build": "10A405",
   "released": "2012-09-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6/Restore/041-7171.20120919.doJ1e/iPhone5,2_6.0_10A405_Restore.ipsw",
@@ -41516,7 +41665,7 @@
   "build": "10A525",
   "released": "2012-10-29",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6/041-8531.20121101.Fvjr6/iPhone5,2_6.0.1_10A525_Restore.ipsw",
@@ -41626,7 +41775,7 @@
   "build": "10A551",
   "released": "2012-12-13",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6/041-4272.20121217.Zsw29/iPhone5,2_6.0.2_10A551_Restore.ipsw",
@@ -41736,7 +41885,7 @@
   "build": "10B143",
   "released": "2013-01-28",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/041-6487.20130128.Ihb56/iPhone5,2_6.1_10B143_Restore.ipsw",
@@ -41846,7 +41995,7 @@
   "build": "10B146",
   "released": "2013-02-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/091-0727.20130215.Prgt5/iPhone5,2_6.1.2_10B146_Restore.ipsw",
@@ -41956,7 +42105,7 @@
   "build": "10B329",
   "released": "2013-03-13",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/091-2516.20130319.7164R/iPhone5,2_6.1.3_10B329_Restore.ipsw",
@@ -42066,7 +42215,7 @@
   "build": "10B350",
   "released": "2013-05-02",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS6.1/091-3423.20130502.Tr3Lz/iPhone5,2_6.1.4_10B350_Restore.ipsw",
@@ -42192,7 +42341,7 @@
   "build": "11A465",
   "released": "2013-09-18",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/091-9475.20130918.9Fu45/iPhone5,2_7.0_11A465_Restore.ipsw",
@@ -42313,7 +42462,7 @@
   "build": "11A501",
   "released": "2013-09-26",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/091-9843.20130924.FYUxd/iPhone5,2_7.0.2_11A501_Restore.ipsw",
@@ -42418,7 +42567,7 @@
   "build": "11B511",
   "released": "2013-10-22",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-0910.20131022.EerKf/iPhone5,2_7.0.3_11B511_Restore.ipsw",
@@ -42523,7 +42672,7 @@
   "build": "11B554a",
   "released": "2013-11-15",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-1790.20131114.P3wE4/iPhone5,2_7.0.4_11B554a_Restore.ipsw",
@@ -42628,7 +42777,7 @@
   "build": "11B651",
   "released": "2014-02-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7/031-2979.20140221.8j5GW/iPhone5,2_7.0.6_11B651_Restore.ipsw",
@@ -42733,7 +42882,7 @@
   "build": "11D167",
   "released": "2014-03-10",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-4537.20140310.4PCL5/iPhone5,2_7.1_11D167_Restore.ipsw",
@@ -42838,7 +42987,7 @@
   "build": "11D201",
   "released": "2014-04-22",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-00272.20140425.YvPzG/iPhone5,2_7.1.1_11D201_Restore.ipsw",
@@ -42943,7 +43092,7 @@
   "build": "11D257",
   "released": "2014-06-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS7.1/031-4798.20140627.fpeqS/iPhone5,2_7.1.2_11D257_Restore.ipsw",
@@ -43050,6 +43199,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -43160,6 +43310,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -43270,6 +43421,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -43380,6 +43532,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -43490,6 +43643,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -43598,7 +43752,7 @@
   "build": "12A365",
   "released": "2014-09-17",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-05524.20140917.0wBls/iPhone5,2_8.0_12A365_Restore.ipsw",
@@ -43719,7 +43873,7 @@
   "build": "12A402",
   "released": "2014-09-24",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-07513.20140924.pERWe/iPhone5,2_8.0.1_12A402_Restore.ipsw",
@@ -43824,7 +43978,7 @@
   "build": "12A405",
   "released": "2014-09-26",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8/031-08236.20140925.eXTtU/iPhone5,2_8.0.2_12A405_Restore.ipsw",
@@ -43931,6 +44085,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -44041,6 +44196,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -44149,7 +44305,7 @@
   "build": "12B411",
   "released": "2014-10-20",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8.1/031-09493.20141020.biBGk/iPhone5,2_8.1_12B411_Restore.ipsw",
@@ -44254,7 +44410,7 @@
   "build": "12B435",
   "released": "2014-11-17",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS8.1.1/031-09939.20141117.t2uQL/iPhone5,2_8.1.1_12B435_Restore.ipsw",
@@ -44359,7 +44515,7 @@
   "build": "12B440",
   "released": "2014-12-09",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.1.2/031-11472.20141208.cRzcb/iPhone5,2_8.1.2_12B440_Restore.ipsw",
@@ -44464,7 +44620,7 @@
   "build": "12B466",
   "released": "2015-01-27",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.1.3/031-15441-20150119-8A51B88A-A005-11E4-8F60-2E565BAA4ECA/iPhone5,2_8.1.3_12B466_Restore.ipsw",
@@ -44569,7 +44725,7 @@
   "build": "12D508",
   "released": "2015-03-09",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.2/031-06571-20150309-D4DC4986-C1FE-11E4-9BAE-49803780E501/iPhone5,2_8.2_12D508_Restore.ipsw",
@@ -44676,6 +44832,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -44786,6 +44943,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -44894,7 +45052,7 @@
   "build": "12F70",
   "released": "2015-04-08",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.3/031-19940-20150408-6F9D0DCA-DAEB-11E4-B32A-8E6C90F2D2C2/iPhone5,2_8.3_12F70_Restore.ipsw",
@@ -45001,6 +45159,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -45111,6 +45270,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -45219,7 +45379,7 @@
   "build": "12H143",
   "released": "2015-06-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.4/ipsw/031-25951-20150630-7A557528-1B90-11E5-959E-AB63BE268FF7/iPhone5,2_8.4_12H143_Restore.ipsw",
@@ -45324,7 +45484,7 @@
   "build": "12H321",
   "released": "2015-08-13",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios8.4.1/031-31065-20150812-7518F132-3C8F-11E5-A96A-A11A3A53DB92/iPhone5,2_8.4.1_12H321_Restore.ipsw",
@@ -45431,6 +45591,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -45541,6 +45702,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -45651,6 +45813,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -45761,6 +45924,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -45871,6 +46035,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -45981,6 +46146,7 @@
   "prerelease": "gm",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9/031-07330-20150916-3fa649ca-525e-11e5-84e6-0e8c6ca99cb1/iphone5,2_9.0_13a340_restore.ipsw",
@@ -46085,7 +46251,7 @@
   "build": "13A344",
   "released": "2015-09-16",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9/058-23601-20150916-2D01837A-5678-11E5-97A2-F9F76CA99CB1/iPhone5,2_9.0_13A344_Restore.ipsw",
@@ -46206,7 +46372,7 @@
   "build": "13A404",
   "released": "2015-09-23",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.0.1/031-35168-20150923-C5804F94-5EFE-11E5-A1AE-2E5D51D92A8C/iPhone5,2_9.0.1_13A404_Restore.ipsw",
@@ -46311,7 +46477,7 @@
   "build": "13A452",
   "released": "2015-09-30",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.0.2/031-37607-20150930-7ECEFDD2-64A0-11E5-969E-5FE151D92A8C/iPhone5,2_9.0.2_13A452_Restore.ipsw",
@@ -46418,6 +46584,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -46528,6 +46695,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -46638,6 +46806,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -46748,6 +46917,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is BetaArchive's RAR on archive.org, which the app unpacks.",
   "source": {
    "kind": "rar",
@@ -46858,6 +47028,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.1/031-39105-20151020-4c0680f8-701e-11e5-ac46-5d8352d92a8c/iphone5,2_9.1_13b137_restore.ipsw",
@@ -46973,7 +47144,7 @@
   "build": "13B143",
   "released": "2015-10-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.1/031-41097-20151021-BA19123C-73FB-11E5-8369-9E7243DA716B/iPhone5,2_9.1_13B143_Restore.ipsw",
@@ -47078,7 +47249,7 @@
   "build": "13C75",
   "released": "2015-12-08",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.2/031-29213-20151203-67549F46-8D8A-11E5-96EE-63618B8BECEB/iPhone5,2_9.2_13C75_Restore.ipsw",
@@ -47183,7 +47354,7 @@
   "build": "13D15",
   "released": "2016-01-19",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.2.1/031-47542-20160119-8C404FEE-B968-11E5-B6D1-D94A8FD31F8F/iPhone5,2_9.2.1_13D15_Restore.ipsw",
@@ -47290,6 +47461,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-45624-20160111-C9FC8B7A-B591-11E5-A00D-08278FD31F8F/iPhone5,2_9.3_13E5181d_Restore.ipsw",
@@ -47396,6 +47568,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-48217-20160114-AA65BF82-BA2F-11E5-A96A-EA2490D31F8F/iPhone5,2_9.3_13E5181f_Restore.ipsw",
@@ -47502,6 +47675,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-48386-20160125-FB677C06-C14E-11E5-AC1D-3D111F993B90/iPhone5,2_9.3_13E5191d_Restore.ipsw",
@@ -47608,6 +47782,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-49901-20160208-1824C5C4-CB81-11E5-B1BD-A6D00367B8D6/iPhone5,2_9.3_13E5200d_Restore.ipsw",
@@ -47714,6 +47889,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-51535-20160222-89033478-D67C-11E5-B0A6-2271919DCAD8/iPhone5,2_9.3_13E5214d_Restore.ipsw",
@@ -47820,6 +47996,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-52278-20160301-F4FFB942-DCE6-11E5-846C-122C7F075B18/iPhone5,2_9.3_13E5225a_Restore.ipsw",
@@ -47926,6 +48103,7 @@
   "prerelease": "beta",
   "prerelease_number": 6,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-52703-20160307-7C10651C-E228-11E5-B21F-88527F075B18/iPhone5,2_9.3_13E5231a_Restore.ipsw",
@@ -48043,6 +48221,7 @@
   "prerelease": "beta",
   "prerelease_number": 7,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3seed/031-53031-20160314-1F13A2AA-E793-11E5-AFEE-25BFBA681F9E/iPhone5,2_9.3_13E5233a_Restore.ipsw",
@@ -48147,7 +48326,7 @@
   "build": "13E233",
   "released": "2016-03-21",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3/031-28441-20160321-C088DAB0-EAA9-11E5-B1FF-0F7EBD379832/iPhone5,2_9.3_13E233_Restore.ipsw",
@@ -48252,7 +48431,7 @@
   "build": "13E237",
   "released": "2016-03-28",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3/031-55524-20160328-92D40F60-F29A-11E5-BB52-DE0EF816D560/iPhone5,2_9.3_13E237_Restore.ipsw",
@@ -48357,7 +48536,7 @@
   "build": "13E238",
   "released": "2016-03-31",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.1/031-55974-20160331-65053F0E-F5E8-11E5-993E-0FCE2D794EB1/iPhone5,2_9.3.1_13E238_Restore.ipsw",
@@ -48464,6 +48643,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-53974-20160406-D02BA092-FB52-11E5-A9F3-CDEC016A2A1A/iPhone5,2_9.3.2_13F51a_Restore.ipsw",
@@ -48581,6 +48761,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-59357-20160420-A3B34592-05A7-11E6-AD82-FE3C32B2EBE1/iPhone5,2_9.3.2_13F61_Restore.ipsw",
@@ -48687,6 +48868,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-59643-20160426-C7043BB0-097F-11E6-A089-BC6332B2EBE1/iPhone5,2_9.3.2_13F65_Restore.ipsw",
@@ -48793,6 +48975,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.2seeds/031-61200-20160503-352327CA-0E47-11E6-BC0E-B42E400DF7EB/iPhone5,2_9.3.2_13F68_Restore.ipsw",
@@ -48897,7 +49080,7 @@
   "build": "13F69",
   "released": "2016-05-16",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3.2/031-61503-20160516-6A0BAB96-13A7-11E6-AAB4-8ED6400DF7EB/iPhone5,2_9.3.2_13F69_Restore.ipsw",
@@ -49004,6 +49187,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-62696-20160523-153D6754-1E14-11E6-AD0C-98375529DBDF/iPhone5,2_9.3.3_13G12_Restore.ipsw",
@@ -49110,6 +49294,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-63381-20160606-87F07600-2900-11E6-9D65-3C15672719FC/iPhone5,2_9.3.3_13G21_Restore.ipsw",
@@ -49216,6 +49401,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-63741-20160621-37FE0ADC-34C6-11E6-9C33-835EBDAE519B/iPhone5,2_9.3.3_13G29_Restore.ipsw",
@@ -49322,6 +49508,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3Seed/031-64705-20160629-A1DE9AC0-3CBE-11E6-BE30-85EEC2777EA3/iPhone5,2_9.3.3_13G33_Restore.ipsw",
@@ -49426,7 +49613,7 @@
   "build": "13G34",
   "released": "2016-07-18",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.3/031-60535-20160718-06F17F30-4378-11E6-8AE7-A6F759E0E9B6/iPhone5,2_9.3.3_13G34_Restore.ipsw",
@@ -49531,7 +49718,7 @@
   "build": "13G35",
   "released": "2016-08-04",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios9.3.4/031-71268-2016008004-B0C7B2BA-578A-11E6-B432-F022D39E04FA/iPhone5,2_9.3.4_13G35_Restore.ipsw",
@@ -49636,7 +49823,7 @@
   "build": "13G36",
   "released": "2016-08-25",
   "status": "available",
-  "media": [],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/iOS9.3.5/031-73646-20160825-6A30DE4E-6711-11E6-9738-343834D2D062/iPhone5,2_9.3.5_13G36_Restore.ipsw",
@@ -49759,6 +49946,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Photos"],
   "status_note": "A developer beta Apple hosted only behind its developer login; the public copy is on archive.org (third party).",
   "source": {
    "kind": "ipsw",
@@ -49862,6 +50050,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0/031-64051-20160705-9D3A77DA-3FC2-11E6-BA2C-A9B8C1708330/iPhone_4.0_32bit_10.0_14A5297c_Restore.ipsw",
@@ -49883,6 +50072,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0/031-67022-20160718-F8EA7ACE-4A0A-11E6-8BE3-0CE8CF9F5A9B/iPhone_4.0_32bit_10.0_14A5309d_Restore.ipsw",
@@ -49904,6 +50094,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0seeds/031-69125-201600801-B1039AEE-55C0-11E6-A68D-A60DD39E04FA/iPhone_4.0_32bit_10.0_14A5322e_Restore.ipsw",
@@ -49925,6 +50116,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0seeds/031-72222-2016008009-03913A18-5D88-11E6-83D3-D30E474FE3CA/iPhone_4.0_32bit_10.0_14A5335b_Restore.ipsw",
@@ -49946,6 +50138,7 @@
   "prerelease": "beta",
   "prerelease_number": 6,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0seeds/031-72564-2016008015-C838AD92-6256-11E6-958C-7832474FE3CA/iPhone_4.0_32bit_10.0_14A5341a_Restore.ipsw",
@@ -49967,6 +50160,7 @@
   "prerelease": "beta",
   "prerelease_number": 7,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0seeds/031-72873-2016008019-254DAA26-653D-11E6-A02F-924333D2D062/iPhone_4.0_32bit_10.0_14A5345a_Restore.ipsw",
@@ -49988,6 +50182,7 @@
   "prerelease": "beta",
   "prerelease_number": 8,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0seeds/031-74238-20160826-13ADFA8A-692C-11E6-9D36-C05534D2D062/iPhone_4.0_32bit_10.0_14A5346a_Restore.ipsw",
@@ -50007,7 +50202,7 @@
   "build": "14A403",
   "released": "2016-09-13",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0/031-76540-20160907-1701C70E-71FE-11E6-B803-1CB934D2D062/iPhone_4.0_32bit_10.0.1_14A403_Restore.ipsw",
@@ -50027,7 +50222,7 @@
   "build": "14A456",
   "released": "2016-09-23",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0.2/031-77046-20160922-2DD1B1F6-801D-11E6-8FD1-DC5334D2D062/iPhone_4.0_32bit_10.0.2_14A456_Restore.ipsw",
@@ -50049,6 +50244,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.1seed/031-81770-20160927-6F84EF62-7DB3-11E6-AED1-653B34D2D062/iPhone_4.0_32bit_10.1_14B55c_Restore.ipsw",
@@ -50070,6 +50266,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.1seed/031-81862-20161004-5C5F4416-897D-11E6-B0EB-2EDCFDAA783A/iPhone_4.0_32bit_10.1_14B67_Restore.ipsw",
@@ -50091,6 +50288,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.1seed/031-85160-20161010-FCA9FF8E-8CAB-11E6-A691-900A7FA31755/iPhone_4.0_32bit_10.1_14B71_Restore.ipsw",
@@ -50110,7 +50308,7 @@
   "build": "14B72",
   "released": "2016-10-24",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.1/031-65091-20161024-3A160C6C-92E9-11E6-8400-13827FA31755/iPhone_4.0_32bit_10.1_14B72_Restore.ipsw",
@@ -50130,7 +50328,7 @@
   "build": "14B100",
   "released": "2016-10-31",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.1.1/031-88061-20161031-A4946800-9D42-11E6-A5AA-6F447FA31755/iPhone_4.0_32bit_10.1.1_14B100_Restore.ipsw",
@@ -50150,7 +50348,7 @@
   "build": "14B150",
   "released": "2016-11-09",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.1.1/031-88366-20161109-4C58564C-A503-11E6-80E3-47AEF9858D7F/iPhone_4.0_32bit_10.1.1_14B150_Restore.ipsw",
@@ -50172,6 +50370,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2seed/031-88296-20161031-FE9B193A-9D19-11E6-BD6F-693D7FA31755/iPhone_4.0_32bit_10.2_14C5062e_Restore.ipsw",
@@ -50193,6 +50392,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2seed/031-88493-20161107-B2CDD6FE-A2B0-11E6-8B7A-CC95F9858D7F/iPhone_4.0_32bit_10.2_14C5069c_Restore.ipsw",
@@ -50214,6 +50414,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2seed/031-91116-20161114-6B77FA30-A84D-11E6-90B9-36EAF9858D7F/iPhone_4.0_32bit_10.2_14C5077b_Restore.ipsw",
@@ -50235,6 +50436,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2seed/031-69812-20161128-0B19686A-AD14-11E6-8A9C-C804F185F323/iPhone_4.0_32bit_10.2_14C82_Restore.ipsw",
@@ -50256,6 +50458,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2/031-92713-20161202-5566B746-B7EC-11E6-A0C8-D534E47229E1/iPhone_4.0_32bit_10.2_14C89_Restore.ipsw",
@@ -50277,6 +50480,7 @@
   "prerelease": "beta",
   "prerelease_number": 6,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2seed/031-93638-20161205-1C67E392-BA4A-11E6-B941-BC66E47229E1/iPhone_4.0_32bit_10.2_14C91_Restore.ipsw",
@@ -50296,7 +50500,7 @@
   "build": "14C92",
   "released": "2016-12-12",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2seed/031-94091-20161207-6172F988-BBD8-11E6-BBA9-9A7FE47229E1/iPhone_4.0_32bit_10.2_14C92_Restore.ipsw",
@@ -50318,6 +50522,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2.1seed/031-89528-20161213-9276BAC0-BDAD-11E6-B4BC-BDE282FDB0CC/iPhone_4.0_32bit_10.2.1_14D10_Restore.ipsw",
@@ -50339,6 +50544,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2.1seed/031-94596-20161220-C29FF52C-C4D3-11E6-AABB-5754480386D3/iPhone_4.0_32bit_10.2.1_14D15_Restore.ipsw",
@@ -50360,6 +50566,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/031-95507-20170109-7F25C544-D453-11E6-9E90-CCE8D45B5B9D/iPhone_4.0_32bit_10.2.1_14D23_Restore.ipsw",
@@ -50379,7 +50586,7 @@
   "build": "14D27",
   "released": "2017-01-23",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.2.1/031-96819-20170112-6157F3B6-D81D-11E6-B20A-FC01D55B5B9D/iPhone_4.0_32bit_10.2.1_14D27_Restore.ipsw",
@@ -50401,6 +50608,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/031-96983-20170124-A66D70A8-E000-11E6-A6D1-BEDCD55B5B9D/iPhone_4.0_32bit_10.3_14E5230e_Restore.ipsw",
@@ -50422,6 +50630,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/031-97773-20170206-3CE0EBC4-EA41-11E6-8484-69DAD45B5B9D/iPhone_4.0_32bit_10.3_14E5239e_Restore.ipsw",
@@ -50443,6 +50652,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/031-98645-20170220-45648154-F480-11E6-B3DD-B221E1925776/iPhone_4.0_32bit_10.3_14E5249d_Restore.ipsw",
@@ -50464,6 +50674,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/091-00439-20170227-1C275BF2-FB80-11E6-B067-D3ADE1925776/iPhone_4.0_32bit_10.3_14E5260b_Restore.ipsw",
@@ -50485,6 +50696,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/091-01157-20170308-E918CC5C-035C-11E7-98E9-C3771DE00535/iPhone_4.0_32bit_10.3_14E5269a_Restore.ipsw",
@@ -50506,6 +50718,7 @@
   "prerelease": "beta",
   "prerelease_number": 6,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/091-02199-20170313-E48FDD68-066F-11E7-9F3A-6A8A3AE38D09/iPhone_4.0_32bit_10.3_14E5273a_Restore.ipsw",
@@ -50527,6 +50740,7 @@
   "prerelease": "beta",
   "prerelease_number": 7,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3seeds/091-03030-20170316-0DE94E4A-0992-11E7-9824-EE7EFF9FED6C/iPhone_4.0_32bit_10.3_14E5277a_Restore.ipsw",
@@ -50546,7 +50760,7 @@
   "build": "14E277",
   "released": "2017-03-27",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3/091-02974-20170327-75848B3A-0D86-11E7-8DD8-92CE122AC769/iPhone_4.0_32bit_10.3_14E277_Restore.ipsw",
@@ -50566,7 +50780,7 @@
   "build": "14E304",
   "released": "2017-04-03",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.1/091-05392-20170403-3B04A9B8-16E1-11E7-B171-1B4C132AC769/iPhone_4.0_32bit_10.3.1_14E304_Restore.ipsw",
@@ -50588,6 +50802,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.2seeds/091-05346-201704010-FA7B0DB8-1AED-11E7-996E-810428CDFC9D/iPhone_4.0_32bit_10.3.2_14F5075a_Restore.ipsw",
@@ -50609,6 +50824,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.2seeds/091-08053-20170417-5CD5CB32-206C-11E7-953B-2A3F28CDFC9D/iPhone_4.0_32bit_10.3.2_14F5080a_Restore.ipsw",
@@ -50630,6 +50846,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.2seeds/091-09778-20170424-D186328C-2602-11E7-9C06-959728CDFC9D/iPhone_4.0_32bit_10.3.2_14F5086a_Restore.ipsw",
@@ -50651,6 +50868,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.2seeds/091-10508-20170427-CBD3C79E-2AAA-11E7-B40A-44BE28CDFC9D/iPhone_4.0_32bit_10.3.2_14F5089a_Restore.ipsw",
@@ -50670,7 +50888,7 @@
   "build": "14F89",
   "released": "2017-05-15",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.2/031-98735-20170515-E1FD1FE2-2F92-11E7-B7C4-E9688FB7FE33/iPhone_4.0_32bit_10.3.2_14F89_Restore.ipsw",
@@ -50692,6 +50910,7 @@
   "prerelease": "beta",
   "prerelease_number": 1,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3seeds/091-12723-20170516-43E96BF4-3685-11E7-BF97-41972DBC0DB3/iPhone_4.0_32bit_10.3.3_14G5028a_Restore.ipsw",
@@ -50713,6 +50932,7 @@
   "prerelease": "beta",
   "prerelease_number": 2,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3seeds/091-15226-20170605-382AA988-4259-11E7-9BAD-9029D6EEE68A/iPhone_4.0_32bit_10.3.3_14G5037b_Restore.ipsw",
@@ -50734,6 +50954,7 @@
   "prerelease": "beta",
   "prerelease_number": 3,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3seeds/091-15463-20170613-33B5F59E-4D33-11E7-92E6-00D6D6EEE68A/iPhone_4.0_32bit_10.3.3_14G5047a_Restore.ipsw",
@@ -50755,6 +50976,7 @@
   "prerelease": "beta",
   "prerelease_number": 4,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3seeds/091-18492-20170622-4D259BE8-55F2-11E7-B603-95DBC244ED54/iPhone_4.0_32bit_10.3.3_14G5053a_Restore.ipsw",
@@ -50776,6 +50998,7 @@
   "prerelease": "beta",
   "prerelease_number": 5,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3seeds/091-20171-20170628-9EDEB906-5A9D-11E7-BE25-2A53C344ED54/iPhone_4.0_32bit_10.3.3_14G5057a_Restore.ipsw",
@@ -50797,6 +51020,7 @@
   "prerelease": "beta",
   "prerelease_number": 6,
   "status": "available",
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3seeds/091-03505-20170705-D347310C-5DD9-11E7-815E-155E00BA0AE3/iPhone_4.0_32bit_10.3.3_14G57_Restore.ipsw",
@@ -50816,7 +51040,7 @@
   "build": "14G60",
   "released": "2017-07-19",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3/091-23384-20170719-CA966D80-6977-11E7-9F96-3E9100BA0AE3/iPhone_4.0_32bit_10.3.3_14G60_Restore.ipsw",
@@ -50836,7 +51060,7 @@
   "build": "14G61",
   "released": "2019-07-22",
   "status": "available",
-  "media": [],
+  "media": ["Photos"],
   "source": {"kind": "ipsw", "url": "https://updates.cdn-apple.com/2019/ios/091-25277-20190722-0C1B94DE-992C-11E9-A2EE-E2C9A77C2E40/iPhone_4.0_32bit_10.3.4_14G61_Restore.ipsw", "sha1": "2f88a216491667ce33e768ab54752d9d0f53dc20", "bytes": 2000796302},
   "keys": {},
   "recipe": {"name": "n42", "version": 3, "storage": "16g", "system_mib": 3072, "data_size": "partition", "boot": "kboot", "options": {"ca_ogl": true}},

@@ -111,6 +111,103 @@ extension FeatureRun {
             try await imported(URL(fileURLWithPath: c.song), "Music")
         }
     }
+    /// The imported song in Music itself, after a Force Stop and a start with nothing beyond the helper to reach: online,
+    /// 8.4 on opens Music on its offers of Apple Music.
+    func playSong() async {
+        await feature("play the song", 150) { [self] in
+            guard MediaSupport.supports("Music", on: emulator.mediaFirmware), isAtLeast("2.0") else {
+                throw Verdict.notOffered("no song to play")
+            }
+            let title = URL(fileURLWithPath: c.song).deletingPathExtension().lastPathComponent
+            // An iPhone's keeps its older name longer than an iPad's.
+            do { try await open("com.apple.Music", icon: "Music") } catch {
+                try await open("com.apple.mobileipod", icon: "Music")
+            }
+            // What stands between Music's first opening and its list of songs.
+            let doors = [
+                "Go to My Music", "Go to Your Music", "No Thanks", "Not Now", "Dismiss", "Continue", "OK",
+                "Unknown Album", "Songs", "My Music", "Library"
+            ]
+            var seen: [String] = []
+            var silent = 0
+            for step in 1...40 {
+                shot("music-\(step)")
+                let lines = image().map { TextReader.read($0) } ?? []
+                seen = lines.map(\.text)
+                if let song = lines.first(where: { $0.text.hasPrefix(title) }) {
+                    // Stereo S16 at 44.1 kHz after a 44-byte header.
+                    let start = max(44, (try? Data(contentsOf: wav))?.count ?? 0)
+                    await tap(song.x, song.y)
+                    try? await Task.sleep(for: .seconds(6))
+                    shot("music-playing")
+                    let heard = (try? Data(contentsOf: wav))?.dropFirst(start - (start - 44) % 4) ?? Data()
+                    let left = heard.withUnsafeBytes { raw in
+                        (0..<raw.count / 4).map {
+                            Float(raw.loadUnaligned(fromByteOffset: $0 * 4, as: Int16.self)) / 32768
+                        }
+                    }
+                    // 9.x's first tap opens the song's album.
+                    guard let pitch = try? dominantPitch(left, rate: 44100) else {
+                        silent += 1
+                        guard silent < 8 else { throw Verdict.broken("Music lists it, and tapping it made no sound") }
+                        continue
+                    }
+                    guard abs(pitch - 1000) < 30 else {
+                        throw Verdict.broken(String(format: "a 1000 Hz song played as %.0f Hz", pitch))
+                    }
+                    return String(format: "Music lists it and plays its 1000 Hz (%.0f Hz)", pitch)
+                }
+                // Its "Not Now", too small on an iPad to be read.
+                if let join = lines.first(where: { $0.text.uppercased() == "JOIN APPLE MUSIC" }),
+                    !lines.contains(where: { $0.y > join.y && $0.y < join.y + 0.1 })
+                {
+                    await tap(join.x, join.y + 0.053)
+                    await settle()
+                    continue
+                }
+                let door = doors.lazy.compactMap { name in
+                    lines.last { $0.text.uppercased() == name.uppercased() }
+                }.first
+                guard let door else {
+                    // 10.x's tabs, too small on an iPad to be read: Library is the first.
+                    if isAtLeast("10.0"), !seen.contains("Library") { await tap(pad ? 0.08 : 0.1, 0.968) }
+                    try? await Task.sleep(for: .seconds(2))
+                    continue
+                }
+                await tap(door.x, door.y)
+                await settle()
+            }
+            throw Verdict.broken("Music never listed it: \(seen.prefix(12).joined(separator: " | "))")
+        }
+    }
+    /// The imported video in Videos, where the device has that app for it.
+    func playVideo() async {
+        await feature("play the video", 120) { [self] in
+            guard MediaSupport.supports("Videos", on: emulator.mediaFirmware), isAtLeast("5.0"), let movie else {
+                throw Verdict.unjudged("no video imported, or none in an app of its own")
+            }
+            let title = movie.deletingPathExtension().lastPathComponent
+            try await open("com.apple.videos", icon: "Videos")
+            var item: TextReader.Line?
+            _ = await until(20) {
+                item = self.image().flatMap { TextReader.read($0).last { $0.text.contains(title) } }
+                return item != nil
+            }
+            guard let item else { throw Verdict.broken("Videos never listed it") }
+            await tap(item.x, item.y)
+            await settle()
+            shot("video-item")
+            let page = try look()
+            // An iPhone's tap plays it; an iPad's opens its page, whose Play is at the top right.
+            if pad { await tap(0.98, 0.09) }
+            // It is Settings, filmed in the light: a page of it, then the item's again.
+            guard await until(15, { (try? self.look().changed(from: page)) ?? 0 > 0.4 }) else {
+                throw Verdict.broken("Videos lists it, and Play showed nothing")
+            }
+            shot("video-playing")
+            return "Videos lists it and plays it"
+        }
+    }
     /// One file through Import Media's queue, then the guest's own library read back.
     func imported(_ file: URL, _ library: String) async throws -> String {
         if let why = MediaSupport.refusal(library, on: emulator.mediaFirmware) { throw Verdict.notOffered(why) }
@@ -397,6 +494,8 @@ extension FeatureRun {
         }
         if !afterShutDown { await jailbroken() }
         await siri()
+        await playSong()
+        await playVideo()
         await feature("uninstall an app", 90) { [self] in
             guard let installedID, let app = try await installed(installedID) else {
                 throw entry.managesApps

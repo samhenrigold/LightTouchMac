@@ -792,8 +792,11 @@ extension FeatureRun {
         else { throw Verdict.broken("the recording is empty") }
         try file.read(into: buffer)
         guard let channel = buffer.floatChannelData?[0] else { throw Verdict.broken("the recording can't be read") }
-        let samples = Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
-        let second = Int(file.processingFormat.sampleRate)
+        return try dominantPitch(
+            Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength))),
+            rate: Int(file.processingFormat.sampleRate))
+    }
+    func dominantPitch(_ samples: [Float], rate second: Int) throws -> Double {
         let loudest = stride(from: 0, to: max(1, samples.count - second), by: second / 4).max {
             energy(samples, $0, second) < energy(samples, $1, second)
         }

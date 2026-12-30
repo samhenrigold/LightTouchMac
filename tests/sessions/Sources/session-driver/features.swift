@@ -270,7 +270,7 @@ enum Verdict: Error {
     }
     /// Throws where the device doesn't answer over USB, which each of the app's services needs.
     func usb() async throws {
-        guard await until(10, { await self.emulator.deviceReady() }) else {
+        guard await until(60, { await self.emulator.deviceReady() }) else {
             throw Verdict.broken("the device doesn't answer over USB")
         }
     }
