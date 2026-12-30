@@ -218,16 +218,9 @@ extension FeatureRun {
             try? await Task.sleep(for: .milliseconds(90 * slowly))
         }
     }
-    /// The screen's height in the page's points, as it stands.
-    func screenPoints() throws -> (width: Double, height: Double) {
-        guard let picture = image(), let width = page.last["w"].flatMap(Double.init) else {
-            throw Verdict.broken("the page stopped answering")
-        }
-        return (width, width * Double(picture.height) / Double(picture.width))
-    }
-    /// Where the page says a tap at (`u`, `v`) on the window's picture landed: how far across it (0...1), and its points
-    /// down.
-    func landed(_ u: Double, _ v: Double) async throws -> (x: Double, y: Double) {
+    /// Where the page says a tap at (`u`, `v`) on the window's picture landed: how far across it (0...1), and where its
+    /// top stands by that, in its own points of a screen `height` of them high.
+    func landed(_ u: Double, _ v: Double) async throws -> (x: Double, top: Double, height: Double) {
         let count = page.reports.count
         var report: GuestPage.Report?
         for _ in 0..<3 where report == nil {  // a page still settling can miss one
@@ -235,22 +228,22 @@ extension FeatureRun {
             report = await page.wait(5, after: count) { $0["k"] == "touch" }
         }
         guard let report, let x = report["x"].flatMap(Double.init), let y = report["cy"].flatMap(Double.init),
-            let width = report["w"].flatMap(Double.init), width > 0
+            let width = report["w"].flatMap(Double.init), width > 0, let picture = image()
         else { throw Verdict.broken(String(format: "no touch reached the page from a tap at %.2f, %.2f", u, v)) }
-        return (x / width, y)
+        let height = width * Double(picture.height) / Double(picture.width)
+        return (x / width, v * height - y, height)
     }
     /// The page's text field, focused.
     func focusField() async throws {
-        let (_, height) = try screenPoints()
         let count = page.reports.count
         page.run("i.blur()")
         _ = await page.wait(2.5, after: count) { $0["k"] == "blur" }
         await settle(4)
         // Safari's bars come and go: where the page's top stands now, by a tap on it.
-        let pageTop = try await 0.6 * height - landed(0.9, 0.6).y
+        let (_, top, height) = try await landed(0.9, 0.6)
         var focused = false
         for _ in 0..<2 where !focused {
-            await tap(0.4, (pageTop + 28) / height)
+            await tap(0.4, (top + 28) / height)
             focused = await page.wait(5, after: count, { $0["k"] == "focus" }) != nil
         }
         guard focused else {
@@ -268,16 +261,15 @@ extension FeatureRun {
         }
         await feature("touch") { [self] in
             try await openPage()
-            let (_, height) = try screenPoints()
             let top = pad ? 0.2 : 0.35
             let bottom = pad ? 0.97 : 0.84
             var tops: [Double] = []
             for (u, v) in [(0.03, top), (0.97, top), (0.5, 0.6), (0.03, bottom), (0.97, bottom)] {
-                let (x, y) = try await landed(u, v)
+                let (x, top, _) = try await landed(u, v)
                 guard abs(x - u) < 0.02 else {
                     throw Verdict.broken(String(format: "a tap at %.2f, %.2f landed %.2f across", u, v, x))
                 }
-                tops.append(v * height - y)
+                tops.append(top)
             }
             guard tops.max()! - tops.min()! < 8 else {
                 throw Verdict.broken("taps land unevenly down the screen: \(tops)")
@@ -371,7 +363,7 @@ extension FeatureRun {
                 await settle()
                 shot("turned-\(degrees)")
                 // The picture as shown is that way up too: a tap on it lands across the page where it was aimed.
-                let (x, _) = try await landed(0.8, 0.85)
+                let (x, _, _) = try await landed(0.8, 0.85)
                 guard abs(x - 0.8) < 0.03 else {
                     throw Verdict.broken(String(format: "at %d° a tap 0.80 across lands %.2f across", degrees, x))
                 }
@@ -599,23 +591,25 @@ extension FeatureRun {
         await goHome()
         await feature("compass") { [self] in
             guard emulator.hasCompass else { throw Verdict.notOffered("no magnetometer the emulator models") }
-            emulator.setCompassHeading(90)
-            guard await until(3, { self.emulator.compassHeading == 90 }) else {
-                throw Verdict.broken("the machine refused the heading")
-            }
             guard !isAtLeast("7.0") else {
                 throw Verdict.unjudged(
-                    "the heading was taken; locationd lets the probe in only from /usr/, read only here")
+                    "locationd lets the probe that would read it in only from /usr/, read only here")
             }
-            let said: String
-            do { said = try await spawn(probe: c.heading) } catch let error as GuestAgentError {
-                throw Verdict.unjudged("the heading was taken; the probe doesn't run here (\(error.status))")
+            var read: [Int: Double] = [:]
+            for degrees in [90, 180] {
+                emulator.setCompassHeading(degrees)
+                guard await until(3, { self.emulator.compassHeading == degrees }) else {
+                    throw Verdict.broken("the machine refused \(degrees)°")
+                }
+                let said = try await spawn(probe: c.heading)
+                guard let match = said.matches(of: #/magnetic ([-0-9.]+)/#).last, let heading = Double(match.1) else {
+                    throw Verdict.broken("CoreLocation gives no heading: \(said.suffix(120))")
+                }
+                read[degrees] = heading
             }
-            guard let match = said.matches(of: #/magnetic ([-0-9.]+)/#).last, let heading = Double(match.1) else {
-                throw Verdict.broken("CoreLocation gives no heading: \(said.suffix(120))")
-            }
-            guard abs(heading - 90) < 5 else { throw Verdict.broken("set to 90°, CoreLocation reads \(heading)°") }
-            return "CoreLocation reads \(heading)° for 90°"
+            let what = "for 90° and 180° CoreLocation reads \(read[90] ?? -1)° and \(read[180] ?? -1)°"
+            guard read.allSatisfy({ abs(Double($0) - $1) < 5 }) else { throw Verdict.broken(what) }
+            return what
         }
     }
 
