@@ -238,7 +238,7 @@ public enum N45NAND {
         }
     }
 
-    /// Finishes the blocks a base from before preparation serial 26 wrote with holes and no mark on their last page
+    /// Finishes the blocks a base from before preparation serial 27 wrote with holes and no mark on their last page
     /// (dataSpare), in the device's live store: at the page level, so also after a power cut, before the recovery that
     /// would lose them. The guest's own pages have a write age and are left alone. Returns the blocks changed.
     static func finishBlocks(_ live: PageNANDImage.Store) throws -> Int {

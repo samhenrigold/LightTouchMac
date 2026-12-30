@@ -74,7 +74,7 @@ public nonisolated enum N45Migration {
         let live = PreparedDeviceBoot.liveNAND(overlay: paths.overlay)
         let stamp = paths.overlay.appendingPathComponent(finishedStamp)
         guard PageNANDImage.of(live) != nil, !fm.fileExists(atPath: stamp.path),  // host files
-            (try DeviceLock.read(base: paths.base)?.other["preparation"]?.int ?? 0) < 26
+            (try DeviceLock.read(base: paths.base)?.other["preparation"]?.int ?? 0) < 27
         else { return false }
         let finished = try N45NAND.finishBlocks(PageNANDImage.Store(live, writable: true))
         try N72NAND.writeDurably(Data(), to: stamp)

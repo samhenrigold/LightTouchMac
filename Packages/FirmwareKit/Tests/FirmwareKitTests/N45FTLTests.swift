@@ -253,7 +253,7 @@ import Testing
             banks: Self.banks,
             allocatedOnly: true
         )
-        // As every base from 2.x on was before preparation serial 26: a page the volume doesn't use never programmed.
+        // As every base from 2.x on was before preparation serial 27: a page the volume doesn't use never programmed.
         try PageNANDImage.Store(base.appendingPathComponent("nand"), writable: true).write(
             N45NAND.location(lpn: Self.sb - 1, banks: Self.banks),
             [UInt8](repeating: 0xFF, count: N45NAND.page + N45NAND.spare)
@@ -299,7 +299,7 @@ import Testing
         #expect(try Self.tree(overlay) == before)  // the original generation is untouched
     }
 
-    /// A base from before preparation serial 26 (a hole, and no block's last page marked) after its guest was cut off:
+    /// A base from before preparation serial 27 (a hole, and no block's last page marked) after its guest was cut off:
     /// the FTL's recovery erased such blocks, and the device never started again. They are finished before it runs, and
     /// the guest's are left as they are.
     @Test func anOlderBasesBlocksAreFinished() throws {
