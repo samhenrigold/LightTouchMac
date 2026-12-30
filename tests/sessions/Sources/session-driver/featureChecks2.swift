@@ -194,7 +194,7 @@ extension FeatureRun {
             guard let movie else { throw Verdict.unjudged("no recording to import") }
             return try await imported(movie, "Videos")
         }
-        await feature("Home and Lock screenshot") { [self] in
+        await feature("Home and Lock screenshot", 220) { [self] in
             guard isAtLeast("2.0") else { throw Verdict.notOffered("iPhone OS 1 takes none") }
             try await usb()
             let services = try emulator.services
@@ -214,7 +214,8 @@ extension FeatureRun {
             emulator.pressLock()
             try? await Task.sleep(for: .milliseconds(300))
             emulator.pressHome(down: false)
-            guard await until(60, { await pictures() > before }) else {
+            // iOS 8 saves an iPad's in the background, later the busier it has been.
+            guard await until(180, { await pictures() > before }) else {
                 throw Verdict.broken("no picture in Saved Photos")
             }
             return "a picture in the device's Saved Photos"
