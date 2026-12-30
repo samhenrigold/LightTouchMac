@@ -33,8 +33,8 @@ struct FeaturesConfig: Decodable {
     var ipsw: String?
     /// Where firmwarekit keeps what a jailbreak downloads: never the app's own caches.
     var cache: String
-    /// These features only, in the first boot.
-    var only: [String]?
+    /// These features only.
+    var only: Set<String>?
 }
 
 /// Why a feature didn't simply work.
@@ -386,7 +386,9 @@ enum Verdict: Error {
         await content()
         await capture()
         await settings()
-        if c.only == nil { await machine() }
+        if c.only.map({ !$0.isDisjoint(with: ["Force Stop", "Jailbreak", "Shut Down", "erased"]) }) != false {
+            await machine()
+        }
         for (name, why) in [
             ("camera", "being built on the camera branches; its check goes here"),
             ("Play on Phone", "needs a second device's browser"),

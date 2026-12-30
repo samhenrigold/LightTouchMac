@@ -16,7 +16,11 @@ struct FeaturesCheck: ParsableCommand {
     )
     @Argument var base: String
     @Option(help: "The device's IPSW, which jailbreaking an A5 or A6 needs.", transform: path) var ipsw: URL?
-    @Option(help: "Only these features of the first boot's, comma-separated, by their names.") var only: String?
+    @Option(
+        help: """
+            Only these features, comma-separated, by their names: the first boot's alone, unless one is a later boot's \
+            (Force Stop, Jailbreak, Shut Down, erased).
+            """) var only: String?
     @Option(transform: path) var ipa: URL?
     @OptionGroup var inputs: Inputs
 
