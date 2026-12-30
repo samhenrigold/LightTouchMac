@@ -494,7 +494,7 @@ func single(_ args: SingleCheck) -> Never {
                 + "(expected \(mac) \(language))"
         )
         // on where A6Preparation makes the volumes: the A5 and A6 boards
-        let location = ["n94ap", "n42ap", "j1ap", "p101ap"].contains(base.board) ? "1" : "0"
+        let location = ["n94ap", "n42ap", "k93ap", "j1ap", "p101ap"].contains(base.board) ? "1" : "0"
         r.check(
             seed.string("location") == location, "\(d): Location Services as seeded: \(seed.string("location") ?? "?")")
     }

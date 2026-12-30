@@ -12,7 +12,7 @@ public enum Affected {
         ("m68ap-1A543a", [], ["--replug"]), ("n45ap-4A102", [], ["--replug"]), ("n45ap-7E18", [], ["--replug"]),
         ("n72ap-7E18", [], []), ("k48ap-7B500", [], []), ("n81ap-9B176", ["--jailbreak"], []),
         ("n88ap-10B500", [], []), ("n90ap-11D257", [], []), ("n94ap-11A465", [], []), ("n42ap-14G61", [], []),
-        ("j1ap-11A465", [], []), ("p101ap-11A465", [], [])
+        ("k93ap-9B206", [], []), ("j1ap-11A465", [], []), ("p101ap-11A465", [], [])
     ]
 
     public struct Plan: Equatable {
@@ -40,7 +40,7 @@ public enum Affected {
             // which take N72Board's NOR and bake from 2.0 on; N42Board (with the A6 pieces) the A5 and A6 boards,
             // which boot KBoot's kboot.bin too.
             if rest.hasPrefix("K48") { return ["k48ap", "n81ap", "n88ap", "n90ap"] }
-            let ppn: Set = ["n94ap", "n42ap", "j1ap", "p101ap"]
+            let ppn: Set = ["n94ap", "n42ap", "k93ap", "j1ap", "p101ap"]
             if rest.hasPrefix("KBoot") { return ppn.union(["k48ap", "n81ap", "n88ap", "n90ap"]) }
             if rest.hasPrefix("N42") || rest.hasPrefix("A6") { return ppn }
             if rest.hasPrefix("N45") { return ["n45ap", "m68ap"] }

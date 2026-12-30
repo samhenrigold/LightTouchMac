@@ -23,7 +23,7 @@ public enum A6Preparation {
             throw FirmwareError(.internal, "A6 volume output already exists")
         }
         try fm.createDirectory(at: out, withIntermediateDirectories: true)
-        let layout = try A6StorageLayout()
+        let layout = try A6StorageLayout(sectorBytes: UInt64(phone.flash.sectorBytes))
         var options = SystemEdits.Options()
         options.caOGL = true
         options.webProxy = false

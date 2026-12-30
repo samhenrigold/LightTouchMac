@@ -3,10 +3,19 @@ import Foundation
 /// New N42 PPN media. Only factory partition/reservation metadata is supplied;
 /// the original restore kernel formats its FTL. Never use this on existing media.
 public enum A6NAND {
-    public static let pageBytes = 16384, spareBytes = 64, pagesPerBlock = 256, blocksPerCE = 2128
+    /// A chip, and what its driver takes for a disk's sector.
+    public struct Chip: Sendable {
+        public let pageBytes: Int, spareBytes: Int, pagesPerBlock: Int, blocksPerCE: Int, sectorBytes: Int
+        public static let ppn = Chip(
+            pageBytes: 16384, spareBytes: 64, pagesPerBlock: 256, blocksPerCE: 2128, sectorBytes: 4096)
+        /// The iPad 2's older kind: its driver (ppn-ftl-ver 1) keeps a bank's block map (4256 bytes) in one logical
+        /// page and makes a physical page the disk's sector, and its system volumes have 8 KiB blocks.
+        public static let iPad2 = Chip(
+            pageBytes: 8192, spareBytes: 32, pagesPerBlock: 256, blocksPerCE: 4256, sectorBytes: 8192)
+    }
 
     /// `major`: iOS 5's storage driver takes a table of version 0 only, and later ones' of version 1.
-    public static func factoryHeader(major: Int = 1) -> Data {
+    public static func factoryHeader(major: Int = 1, chip: Chip = .ppn) -> Data {
         var b = Data(repeating: 0, count: 1536)
         func put(_ value: Int, _ at: Int, count: Int = 4) {
             for i in 0..<count { b[at + i] = UInt8(truncatingIfNeeded: value >> (8 * i)) }
@@ -33,14 +42,16 @@ public enum A6NAND {
         tag("ndrG", 0)
         put(major, 8)
         put(9, 12)
-        for (i, v) in [1, 2, blocksPerCE, pagesPerBlock, pageBytes / 512, spareBytes, 6, 0xdead_cafe].enumerated() {
+        for (i, v) in [
+            1, 2, chip.blocksPerCE, chip.pagesPerBlock, chip.pageBytes / 512, chip.spareBytes, 6, 0xdead_cafe
+        ].enumerated() {
             put(v, 0x200 + 4 * i)
         }
         put(0xdead_cafe, 0x224)
         checksum(0x224, 42)
         let parts = [
             ("boot", 0, 1, 2), ("plog", 4, 1, 0x108), ("nvrm", 2, 3, 0x108),
-            ("firm", 2, 1, 0x308), ("fsys", 1, blocksPerCE - 1, 6),
+            ("firm", 2, 1, 0x308), ("fsys", 1, chip.blocksPerCE - 1, 6),
             ("scfg", 0, 1, 1), ("diag", 0, 1, 1), ("fbbt", 0, 1, 1)
         ]
         for i in 0..<32 {
@@ -68,21 +79,21 @@ public enum A6NAND {
         return b
     }
 
-    public static func create(at directory: URL, major: Int = 1) throws {
+    public static func create(at directory: URL, major: Int = 1, chip: Chip = .ppn) throws {
         let fm = FileManager.default
         guard !fm.fileExists(atPath: directory.path) else {
             throw FirmwareError(.internal, "NAND output already exists")
         }
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         let geometry: [String: Any] = [
-            "page_bytes": pageBytes, "spare_bytes": spareBytes,
-            "pages_per_block": pagesPerBlock, "blocks_per_ce": blocksPerCE, "ce_per_bus": 1, "buses": 2,
+            "page_bytes": chip.pageBytes, "spare_bytes": chip.spareBytes,
+            "pages_per_block": chip.pagesPerBlock, "blocks_per_ce": chip.blocksPerCE, "ce_per_bus": 1, "buses": 2,
             "chip_id": "0x014E5050", "storage_format": "nand-xor-ff-v2", "layout": "ppn-factory"
         ]
         try JSONSerialization.data(withJSONObject: geometry, options: [.prettyPrinted, .sortedKeys])
             .write(to: directory.appendingPathComponent("geometry.json"), options: .withoutOverwriting)
-        let recordSize = pageBytes + spareBytes
-        let header = factoryHeader(major: major)
+        let recordSize = chip.pageBytes + chip.spareBytes
+        let header = factoryHeader(major: major, chip: chip)
         var record = Data(repeating: 0, count: recordSize)
         record.replaceSubrange(0..<header.count, with: header.map { $0 ^ 255 })
         for bus in 0..<2 {
@@ -92,7 +103,7 @@ public enum A6NAND {
             }
             let h = try FileHandle(forWritingTo: file)
             do {
-                try h.truncate(atOffset: UInt64(blocksPerCE * pagesPerBlock * recordSize))
+                try h.truncate(atOffset: UInt64(chip.blocksPerCE * chip.pagesPerBlock * recordSize))
                 try h.seek(toOffset: 0)
                 try h.write(contentsOf: record)
                 try h.write(contentsOf: record)

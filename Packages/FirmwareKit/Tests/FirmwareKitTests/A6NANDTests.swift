@@ -16,7 +16,7 @@ struct A6NANDTests {
         try A6NAND.create(at: root)
         let h = try FileHandle(forReadingFrom: root.appendingPathComponent("bus1-ce0.pages"))
         defer { try? h.close() }
-        let record = try #require(try h.read(upToCount: A6NAND.pageBytes + A6NAND.spareBytes))
+        let record = try #require(try h.read(upToCount: A6NAND.Chip.ppn.pageBytes + A6NAND.Chip.ppn.spareBytes))
         #expect(Data(record.prefix(1536).map { $0 ^ 255 }) == A6NAND.factoryHeader())
         try h.seek(toOffset: 1024 * 1024)
         #expect(try h.read(upToCount: 4096) == Data(repeating: 0, count: 4096))

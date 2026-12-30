@@ -437,8 +437,11 @@ public nonisolated enum BootRecipe {
         if let usb = d.usbAddress { machine += ",usb-tcp-addr=\(usb)" }
         if let offer = d.guestPackage { machine += ",guest-package=\(escape(offer))" }
         machine += ",baseband=on" + options(d.machineOptions)
+        // the iPad 2's Wi-Fi is on SDIO, the machine's own as the original iPad's
+        let sdioWiFi = hardware.board == "k93ap"
+        if sdioWiFi { machine += (d.wifiMAC.map { ",wifi-mac=\($0)" } ?? "") + (d.wifi ? "" : ",wifi=off") }
         let wifi =
-            d.wifi
+            d.wifi && !sdioWiFi
             ? [
                 "-device",
                 // the root port the board's device tree has its wlan node on
