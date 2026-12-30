@@ -231,8 +231,10 @@ public struct DeviceLock: Codable, Sendable, Equatable {
     public var jailbroken: Bool {
         entry?["content"]?["recipe"]?["options"]?["jailbreak"]?.bool == true || other["jailbroken"]?.bool == true
     }
-    /// Prepared past Setup Assistant (the Skip Setup option): it boots to the Home screen.
-    public var skippedSetup: Bool { entry?["content"]?["recipe"]?["options"]?["skip_setup"]?.bool == true }
+    /// Prepared past Setup Assistant (the Skip Setup option, or an A5 or A6 device, always): it boots to the Home screen.
+    public var skippedSetup: Bool {
+        entry?["content"]?["recipe"]?["options"]?["skip_setup"]?.bool == true || other["skip_setup"]?.bool == true
+    }
     /// The layout has a data partition (fstab mounts it on /private/var): the recipe's data_size "partition".
     public var hasDataVolume: Bool { entry?["content"]?["recipe"]?["data_size"]?.string == "partition" }
     /// The entry content's board (the recipe's board, for admission steps).

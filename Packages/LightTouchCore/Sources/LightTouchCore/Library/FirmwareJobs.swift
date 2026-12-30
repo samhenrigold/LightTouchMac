@@ -93,9 +93,10 @@ import HostRuntime
     public func setJailbreaks(_ id: String, _ on: Bool) {
         if on { keepsStock.remove(id) } else { keepsStock.insert(id) }
     }
-    /// Setup Assistant runs on a fresh device from iOS 5 on; before that iTunes activated it.
+    /// Setup Assistant runs on a fresh device from iOS 5 on; before that iTunes activated it. The A5 and A6 devices are
+    /// always prepared past it.
     public static func offersSkipSetup(_ entry: FirmwareCatalog.Entry) -> Bool {
-        BootRecipe.hasSetupAssistant(iosVersion: entry.version)
+        BootRecipe.hasSetupAssistant(iosVersion: entry.version) && Board(rawValue: entry.board)?.isPPN != true
     }
 
     /// `configuration`: tests use an ephemeral session and file URLs. `sweep`: this process holds the library's

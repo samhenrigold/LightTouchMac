@@ -50,6 +50,8 @@ struct DeviceLockTests {
         #expect(try !lock(["skip_setup": false]).skippedSetup)
         #expect(try !lock([:]).skippedSetup)
         #expect(try lock(["jailbreak": true]).jailbroken && !lock(["jailbreak": true]).skippedSetup)
+        // An A5 or A6 device is always prepared past Setup, whatever was asked.
+        #expect(try DeviceLock(json: ["skip_setup": true]).skippedSetup)
         #expect(try !lock([:]).jailbroken)
         // Jailbroken since it was prepared (a stopped edit's generation lock)
         #expect(
