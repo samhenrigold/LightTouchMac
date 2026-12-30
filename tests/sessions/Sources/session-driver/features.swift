@@ -273,7 +273,7 @@ enum Verdict: Error {
         do {
             guard !emulator.isDead else { throw Verdict.broken("the device isn't running: \(emulator.statusLine)") }
             // It locks itself between features that don't touch it.
-            if emulator.state == .running, await isLockedOrAsleep() { await unlock() }
+            if emulator.isRunning, await isLockedOrAsleep() { await unlock() }
             let result = await withSoftDeadline(seconds) { @MainActor () -> Result<String, Error> in
                 do { return .success(try await body()) } catch { return .failure(error) }
             }
@@ -311,16 +311,16 @@ enum Verdict: Error {
     func boot(_ what: String, _ start: @escaping @MainActor () -> Void) async {
         let old = host.session(for: entry)?.emulator
         let generation = old?.bootGeneration
+        let began = Date()
         start()
         // The new boot's controller (a restart in place keeps it and renews its boot).
         _ = await until(60) {
             guard let now = host.session(for: entry)?.emulator else { return false }
-            return now !== old || now.bootGeneration != generation && now.state == .booting
+            return now !== old || now.bootGeneration != generation && now.deviceReachable != true
         }
         fresh = nil
         pageFailure = nil
         await feature("ready (\(what))", board.bootBudget + 120) { [self] in
-            let start = Date()
             // One that waited out its first start in vain gets half a minute on the screen at the later ones.
             var painted: Date?
             _ = await until(board.bootBudget + 60) {
@@ -337,7 +337,7 @@ enum Verdict: Error {
                         + (e.deviceNotice.map { ", notice “\($0)”" } ?? "") + (e.isPainting ? ", the screen is up" : "")
                 )
             }
-            return "the app called it ready in \(Int(Date().timeIntervalSince(start))) s"
+            return "the app called it ready in \(Int(Date().timeIntervalSince(began))) s"
         }
         // What this boot started, for `sessions` to end if this driver dies first.
         let daemon = (try? String(contentsOf: emulator.instance.paths.usbmuxPID, encoding: .utf8)) ?? ""

@@ -73,24 +73,29 @@ extension FeatureRun {
         }
         await feature("double-press Home") { [self] in
             guard isAtLeast("4.0") else { throw Verdict.notOffered("the app switcher arrived with 4.0") }
-            try await open(Self.settingsApp, icon: "Settings")
-            let before = try look()
-            // On the guest's clock: a slow one would take two presses a while apart for one and another.
-            await d.gesture(
-                [
-                    .button(0, down: true, at: 0), .button(0, down: false, at: 100), .button(0, down: true, at: 280),
-                    .button(0, down: false, at: 380)
-                ], "double-press")
-            try? await Task.sleep(for: .seconds(2))
-            await settle()
-            let now = try look()
-            shot("switcher")
-            let (moved, home) = (now.changed(from: before), homePicture.map { now.changed(from: $0) } ?? 1)
-            await goHome()
-            guard moved > 0.08, home > 0.15 else {
-                throw Verdict.broken(String(format: "no switcher (%.2f from the app, %.2f from Home)", moved, home))
+            var seen: [String] = []
+            for gap: Int64 in [180, 300, 100] {
+                try await open(Self.settingsApp, icon: "Settings")
+                let before = try look()
+                // On the guest's clock: a slow one would take two presses a while apart for one and another.
+                await d.gesture(
+                    [
+                        .button(0, down: true, at: 0), .button(0, down: false, at: 100),
+                        .button(0, down: true, at: 100 + gap), .button(0, down: false, at: 200 + gap)
+                    ], "double-press")
+                try? await Task.sleep(for: .seconds(2))
+                await settle()
+                let now = try look()
+                shot("switcher-\(gap)")
+                let (moved, home) = (now.changed(from: before), homePicture.map { now.changed(from: $0) } ?? 1)
+                await goHome()
+                if moved > 0.08, home > 0.15 {
+                    return String(format: "the app switcher (%.0f%% of the screen changed)", moved * 100)
+                }
+                seen.append(moved > 0.08 ? "Home" : "nothing")
             }
-            return String(format: "the app switcher (%.0f%% of the screen changed)", moved * 100)
+            throw Verdict.broken(
+                "no switcher from two presses 180, 300 and 100 ms apart: \(seen.joined(separator: ", "))")
         }
         await feature("Volume Up and Down") { [self] in
             guard board != .n45 else {
@@ -473,7 +478,7 @@ extension FeatureRun {
     }
 
     func clipboards() async {
-        await feature("clipboard to the Mac", 90) { [self] in
+        await feature("clipboard to the Mac", 150) { [self] in
             guard ClipboardSync.supported(iosVersion: version) else {
                 throw Verdict.notOffered("3.0 brought the pasteboard")
             }

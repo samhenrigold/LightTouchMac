@@ -31,13 +31,13 @@ nonisolated final class GuestPage: @unchecked Sendable {
     func run(_ script: String) { lock.withLock { commands.append(script) } }
 
     private func answer(_ path: String) -> (type: String, body: String) {
-        guard path.hasPrefix("/e?") else { return ("text/html", Self.html) }
+        guard path.hasPrefix("/e?") else { return ("text/html; charset=utf-8", Self.html) }
         var report: Report = ["at": "\(Date().timeIntervalSince1970)"]
         for item in URLComponents(string: path)?.queryItems ?? [] { report[item.name] = item.value }
         return lock.withLock {
             heard.append(report)
             defer { commands = [] }
-            return ("text/javascript", commands.joined(separator: ";"))
+            return ("text/javascript; charset=utf-8", commands.joined(separator: ";"))
         }
     }
 
