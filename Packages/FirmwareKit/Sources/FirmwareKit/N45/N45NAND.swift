@@ -4,7 +4,7 @@
 // partition behind an MBR + GPT), with what that tool left for later:
 //
 // - Real spares. Every page carries the 12 bytes the 1.x FTL itself writes (read off its own programs through
-//   the ADM): data  [lpn u32][write age u32 = 0][ff][0x40][ff][ff], context [age u32][index u16][ff ff][ff]
+//   the ADM): data  [lpn u32][write age u32 = 0][ff][0x40, a block's last 0x41][ff][ff], context [age u32][index u16][ff ff][ff]
 //   [type][ff][ff] (0x43 index/meta, 0x46 map, four pages). A page never programmed reads erased (all ones), as on NAND,
 //   so every page of the volume's blocks is written, zeros included.
 // - The FTL's own blocks kept out of the data. The FTL context is virtual blocks 0-2 and its free pool 3-22
@@ -56,11 +56,14 @@ public enum N45NAND {
         location(vpn: dataStart * superblock(banks) + lpn, banks: banks)
     }
 
-    static func dataSpare(_ lpn: Int) -> [UInt8] {
+    /// A flash block's last page is marked 0x41, as the FTL marks one it has finished: after a power cut its recovery
+    /// takes those for the data first. Without the mark, a log block the guest had begun in order (three pages) stood
+    /// for the whole, and the one with everything else was erased.
+    static func dataSpare(_ lpn: Int, banks: Int) -> [UInt8] {
         var s = [UInt8](repeating: 0, count: spare)
         put(&s, 0, UInt64(lpn), 4)
         s[8] = 0xFF
-        s[9] = 0x40
+        s[9] = (lpn + 1) % superblock(banks) == 0 ? 0x41 : 0x40
         s[10] = 0xFF
         s[11] = 0xFF
         return s
@@ -213,16 +216,64 @@ public enum N45NAND {
         pages[location(vpn: superblock(banks) - 1, banks: banks)] =
             ftlMeta(banks: banks) + cxtSpare(type: 0x43, index: 0, age: 0xFFFF_FFFE)
         for (lba, d) in partitionPages(fsPages).enumerated() {
-            pages[location(lpn: lba, banks: banks)] = d + dataSpare(lba)
+            pages[location(lpn: lba, banks: banks)] = d + dataSpare(lba, banks: banks)
         }
         return pages
+    }
+
+    /// Whether the flash block (2 MiB on eight banks) with logical page `lpn` holds anything of the volume's. One that
+    /// does is written whole: the FTL's recovery after a power cut knows it by its last page (dataSpare).
+    static func holding(_ volume: HFSPlusVolume, banks: Int) throws -> (_ lpn: Int) -> Bool {
+        let uses = try volume.usesBlock()
+        let (pages, blockPages) = (superblock(banks), volume.blockSize / page)
+        var last = (lbn: -1, holds: false)
+        return { lpn in
+            let lbn = lpn / pages
+            if last.lbn != lbn {
+                let blocks =
+                    max(0, lbn * pages - firstLBA) / blockPages...(lbn * pages + pages - 1 - firstLBA) / blockPages
+                last = (lbn, blocks.contains(where: uses))
+            }
+            return last.holds
+        }
+    }
+
+    /// Finishes the blocks a base from before preparation serial 27 wrote with holes and no mark on their last page
+    /// (dataSpare), in the device's live store: at the page level, so also after a power cut, before the recovery that
+    /// would lose them. The guest's own pages have a write age and are left alone. Returns the blocks changed.
+    static func finishBlocks(_ live: PageNANDImage.Store) throws -> Int {
+        let banks = live.image.chips
+        let pages = superblock(banks)
+        let held = (0..<banks).reduce(into: Set<Int>()) { $0.formUnion(live.dataBlocks($1)) }
+        var finished = 0
+        for lbn in 0..<mappedLBNs where held.contains(ftlStart + dataStart + lbn) {
+            let lpns = lbn * pages..<(lbn + 1) * pages
+            let records = try lpns.map { try live.read(location(lpn: $0, banks: banks)) }
+            let written = records.map { $0 != live.image.blankRecord }
+            let ours = zip(lpns, zip(records, written)).allSatisfy { lpn, page in
+                var spare = Array(page.0[Self.page...])
+                spare[9] = dataSpare(lpn, banks: banks)[9]
+                return !page.1 || spare == dataSpare(lpn, banks: banks)
+            }
+            guard ours, written.contains(true), !written.allSatisfy(\.self) || records.last?[page + 9] != 0x41 else {
+                continue
+            }
+            for (i, lpn) in lpns.enumerated() where !written[i] || lpn == lpns.last {
+                let data = written[i] ? Array(records[i][..<page]) : [UInt8](repeating: 0, count: page)
+                try live.write(location(lpn: lpn, banks: banks), data + dataSpare(lpn, banks: banks))
+            }
+            finished += 1
+        }
+        if finished > 0 { try live.sync() }
+        return finished
     }
 
     /// The image store (PageNANDImage.s5l8900) for a flat HFS+ volume: metadata pages, then every page of every logical block the
     /// volume spans, zeros included, as a restore writes the whole image. The model reads a page never
     /// programmed as erased, and the FTL fails the read of an erased page it maps (the kernel probes the
-    /// volume's last pages, zeros in a fresh image). `allocatedOnly` writes the blocks the volume uses and leaves the
-    /// free ones never programmed, as a format does: a volume of the whole disk then costs what its files do.
+    /// volume's last pages, zeros in a fresh image). `allocatedOnly` writes the flash blocks the volume uses (holding)
+    /// and leaves the free ones never programmed, as a format does: a volume of the whole disk then costs what its
+    /// files do.
     @discardableResult
     public static func write(
         volume: URL,
@@ -241,8 +292,7 @@ public enum N45NAND {
             throw FirmwareError(.unsupported, "a \(size)-byte volume is larger than the NAND's mapped logical blocks")
         }
         let hfs = allocatedOnly ? try HFSPlusVolume(volume) : nil
-        let uses = try hfs?.usesBlock()
-        let blockPages = (hfs?.blockSize ?? page) / page
+        let holds = try hfs.map { try holding($0, banks: banks) }
         let store = try PageNANDImage.Store(create: out, .s5l8900(banks: banks))
         let meta = metadataPages(fsPages: fsPages, filID: filID, banks: banks, bbtMap: bbtMap)
         for (p, d) in meta { try store.write(p, d) }
@@ -252,17 +302,16 @@ public enum N45NAND {
         for lbn in 0..<blocks {  // logical block 0 starts with the partition pages (LBA 0-2), written above
             let first = lbn * pagesPerSuperblock
             let skip = max(0, firstLBA - first)
+            if let holds, !holds(first) { continue }
             try f.seek(toOffset: UInt64((first + skip - firstLBA) * page))
             var data = try f.read(upToCount: (pagesPerSuperblock - skip) * page) ?? Data()
             data.append(Data(count: (pagesPerSuperblock - skip) * page - data.count))
             let bytes = [UInt8](data)
             for i in 0..<pagesPerSuperblock - skip {
                 let lpn = first + skip + i
-                let block = (lpn - firstLBA) / blockPages
-                if let uses, !uses(block) { continue }
                 try store.write(
                     location(lpn: lpn, banks: banks),
-                    Array(bytes[i * page..<(i + 1) * page]) + dataSpare(lpn)
+                    Array(bytes[i * page..<(i + 1) * page]) + dataSpare(lpn, banks: banks)
                 )
                 written += 1
             }

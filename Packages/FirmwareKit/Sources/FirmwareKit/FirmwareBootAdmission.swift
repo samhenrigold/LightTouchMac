@@ -77,7 +77,8 @@ public nonisolated enum FirmwareBootAdmission {
         }
         if HostRuntime.Board(rawValue: record["board"] as? String ?? "")?.soc == .s5l8900 {
             // after the 1.x SystemConfiguration step (admit), whose stopped edit wrote the format 1 overlay
-            return try K48NANDMigration.admit(owner, notice: notice)
+            let imaged = try K48NANDMigration.admit(owner, notice: notice)
+            return try N45Migration.finishBlocks(paths) || imaged
         }
         guard record["board"] as? String == "n72ap" else { return false }
         // the recipe 1 -> 2 GPT pages go into the format 1 overlay, which the image migration then carries

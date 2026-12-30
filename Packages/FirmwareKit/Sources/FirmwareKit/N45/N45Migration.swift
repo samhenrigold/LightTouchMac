@@ -65,6 +65,22 @@ public nonisolated enum N45Migration {
         return true
     }
 
+    static let finishedStamp = ".n45-finished-blocks"
+
+    /// The device's flash blocks finished as its own FTL finishes them (N45NAND.finishBlocks), once: a stamp in the
+    /// overlay, which Erase takes away. A device with no live store yet takes it at the start after its first.
+    static func finishBlocks(_ paths: StorageRecordPaths) throws -> Bool {
+        let fm = FileManager.default
+        let live = PreparedDeviceBoot.liveNAND(overlay: paths.overlay)
+        let stamp = paths.overlay.appendingPathComponent(finishedStamp)
+        guard PageNANDImage.of(live) != nil, !fm.fileExists(atPath: stamp.path),  // host files
+            (try DeviceLock.read(base: paths.base)?.other["preparation"]?.int ?? 0) < 27
+        else { return false }
+        let finished = try N45NAND.finishBlocks(PageNANDImage.Store(live, writable: true))
+        try N72NAND.writeDurably(Data(), to: stamp)
+        return finished > 0
+    }
+
     /// The recipe the device has after the step (a declared step's, else its base's own), or nil: not 1.x, prepared
     /// with all of it, or already stamped.
     static func pending(device: URL, policy: StorageRecordPolicy, allowRaw: Bool = false) throws -> Int? {
