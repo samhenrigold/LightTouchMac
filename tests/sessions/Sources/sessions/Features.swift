@@ -16,7 +16,11 @@ struct FeaturesCheck: ParsableCommand {
     )
     @Argument var base: String
     @Option(help: "The device's IPSW, which jailbreaking an A5 or A6 needs.", transform: path) var ipsw: URL?
-    @Option(help: "Only these features of the first boot's, comma-separated, by their names.") var only: String?
+    @Option(
+        help: """
+            Only these features, comma-separated, by their names: the first boot's alone, unless one is a later boot's \
+            (Force Stop, Jailbreak, Shut Down, erased).
+            """) var only: String?
     @Option(transform: path) var ipa: URL?
     @OptionGroup var inputs: Inputs
 
@@ -30,7 +34,7 @@ func features(_ args: FeaturesCheck) -> Never {
     let ipa =
         args.ipa
         ?? checkout("qemu-ios").appendingPathComponent(
-            "contrib/it-harness/build/" + (base.major >= 10 ? "Harness-armv7.ipa" : "Harness.ipa"))
+            "contrib/it-harness/build/" + (base.major >= 8 ? "Harness-armv7.ipa" : "Harness.ipa"))
     guard FileManager.default.fileExists(atPath: ipa.path) else { die("no test IPA at \(ipa.path) (--ipa)") }
 
     let device: DeviceInstance

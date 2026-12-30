@@ -225,11 +225,21 @@ public nonisolated struct GuestServices: Sendable {
             try await agent.get(Self.backboarddJob, limit: 1 << 20) != nil
             ? "com.apple.backboardd" : "com.apple.SpringBoard"
         let stopped = agent.report?.springBoard
-        try await agent.spawn([Self.launchctl, "stop", job])
+        do { try await agent.spawn([Self.launchctl, "stop", job]) } catch {
+            // 6.x: launchctl's own answer can be lost as backboardd goes ("Input/output error"), and it has stopped.
+            guard !(error is CancellationError), let stopped, stopped > 1, await restarted(from: stopped) else {
+                throw error
+            }
+            return
+        }
         if let stopped, stopped > 1 {
-            _ = await agent.waitForReport(seconds: 60) { $0.isAnswering && $0.springBoard != stopped }
+            _ = await restarted(from: stopped)
             try Task.checkCancellation()
         }
+    }
+
+    private func restarted(from old: Int) async -> Bool {
+        await agent.waitForReport(seconds: 60) { $0.isAnswering && $0.springBoard != old }
     }
 
     static let backboarddJob = "/System/Library/LaunchDaemons/com.apple.backboardd.plist"

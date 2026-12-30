@@ -56,9 +56,12 @@ public final class KeyboardInput {
         }
     }
 
-    /// A press only while the guest takes input; a release always, so no key is left down.
+    /// A press only while the guest takes input; a release always, so no key is left down. A key other than Shift and
+    /// Option is let go as it is pressed: an app too busy to see the release takes the key for held and types it again.
+    /// Held, it repeats at the Mac's own rate.
     public func sendKey(macKeyCode: UInt16, down: Bool) {
         guard !down || (enabled && canPress()) else { return }
         send(.key(macKeyCode: Int(macKeyCode), down: down))
+        if down, ![56, 58, 60, 61].contains(macKeyCode) { send(.key(macKeyCode: Int(macKeyCode), down: false)) }
     }
 }

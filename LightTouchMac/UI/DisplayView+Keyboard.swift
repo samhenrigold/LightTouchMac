@@ -100,11 +100,10 @@ extension DisplayView {
     // MARK: - Held keys and composed text
 
     private func pressKey(_ code: UInt16) {
-        heldKeys.press(code)
         emulator?.sendKey(macKeyCode: code, down: true)
     }
 
-    /// Focus left the screen (another view, window or app): every key the guest has down goes up.
+    /// Focus left the screen (another view, window or app): Shift and Option go up.
     @objc func releaseHeldKeys() {
         for code in heldKeys.releaseAll() { emulator?.sendKey(macKeyCode: code, down: false) }
         if hasMarkedText() {
@@ -124,8 +123,7 @@ extension DisplayView {
             super.keyUp(with: event)
             return
         }
-        if keyboardPointerKey(event, down: false) { return }
-        if heldKeys.release(event.keyCode) { emulator?.sendKey(macKeyCode: event.keyCode, down: false) }
+        _ = keyboardPointerKey(event, down: false)
     }
 
     override func flagsChanged(with event: NSEvent) {

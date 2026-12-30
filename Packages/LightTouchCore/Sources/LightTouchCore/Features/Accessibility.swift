@@ -7,7 +7,8 @@
 // com.apple.accessibility.status.itunes notification (LightTouchServices lockdown-ax); SpringBoard answers it
 // (AccessibilitySettingsLoader to 5.1.1, SBAXServer on 6.x, the shared cache on 7.x) with the libAccessibility setter
 // Settings itself calls, live. That setter keeps the feature's own key in mobile's com.apple.Accessibility
-// preferences, which is what the menu's check marks read. Settings ▸ General ▸ Accessibility writes the same lockdown keys, so the two never disagree.
+// preferences (Invert Colors from 10.0 in com.apple.mediaaccessibility), which is what the menu's check marks read.
+// Settings ▸ General ▸ Accessibility writes the same lockdown keys, so the two never disagree.
 
 import Foundation
 import HostRuntime
@@ -65,12 +66,24 @@ public nonisolated enum AccessibilityFeature: Int, CaseIterable, Sendable {
 extension GuestServices {
     /// The features that are on: mobile's com.apple.Accessibility preferences, as libAccessibility keeps them.
     public func accessibility() async throws -> Set<AccessibilityFeature> {
-        guard let data = try await agent.get("\(Self.preferences)/com.apple.Accessibility.plist", limit: 1 << 20),
-            !data.isEmpty
-        else { return [] }
+        let plist = try await accessibilityPreferences("com.apple.Accessibility")
+        return Set(AccessibilityFeature.allCases.filter { plist[$0.preferenceKey] as? Bool == true })
+    }
+
+    /// Invert Colors from iOS 10, where libAccessibility's setter turns on MediaAccessibility's display filter of type
+    /// 0x200 instead of keeping a key of its own.
+    func invertsColors() async throws -> Bool {
+        let plist = try await accessibilityPreferences("com.apple.mediaaccessibility")
+        return (plist["__Inverted__.MADisplayFilterCategoryEnabled"] as? Int ?? 0) != 0
+            && plist["__Inverted__.MADisplayFilterType"] as? Int == 0x200
+    }
+
+    private func accessibilityPreferences(_ domain: String) async throws -> [String: Any] {
+        guard let data = try await agent.get("\(Self.preferences)/\(domain).plist", limit: 1 << 20), !data.isEmpty
+        else { return [:] }
         guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         else { throw DeviceToolsError.failed("The device’s accessibility preferences aren’t readable.") }
-        return Set(AccessibilityFeature.allCases.filter { plist[$0.preferenceKey] as? Bool == true })
+        return plist
     }
 }
 
@@ -86,7 +99,8 @@ extension DeviceServices {
         let result = try await Self.lockdownChild(
             tool,
             ["lockdown-ax", "\(feature.iTunesKey)=\(on ? 1 : 0)"],
-            socket: clientSocket
+            socket: clientSocket,
+            timeout: 120  // from 9.3 the first notification_proxy after a boot answers late: 16 to 47 s seen
         )
         guard result.status == 0 else {
             throw DeviceToolsError.failed("The device didn’t take the accessibility change: \(result.error)")
@@ -94,13 +108,17 @@ extension DeviceServices {
     }
 
     /// What is on: `guest`'s preferences, except White on Black before 3.2, whose handler inverts the display through
-    /// SpringBoard and leaves the preference alone: there its lockdown key says (lockdown-ax --get).
+    /// SpringBoard and leaves the preference alone: there its lockdown key says (lockdown-ax --get). From 10.0 it is
+    /// in preferences of its own (invertsColors).
     public func accessibility(
         guest: GuestServices,
         version: String,
         tool: String? = servicesHelper
     ) async throws -> Set<AccessibilityFeature> {
         var on = try await guest.accessibility()
+        if version.compare("10.0", options: .numeric) != .orderedAscending, try await guest.invertsColors() {
+            on.insert(.invertColors)
+        }
         guard version.compare("3.2", options: .numeric) == .orderedAscending else { return on }
         guard let tool else { throw DeviceToolsError.toolMissing("LightTouchServices") }
         let key = AccessibilityFeature.invertColors.iTunesKey

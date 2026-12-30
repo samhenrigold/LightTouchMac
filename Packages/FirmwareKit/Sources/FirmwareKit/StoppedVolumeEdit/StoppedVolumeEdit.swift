@@ -34,76 +34,91 @@ public enum StoppedVolumeEdit {
         let (transaction, source, paths, bytes) = try admit(device: device, policy: policy)
         let record = try object(bytes)
         return try await StorageGeneration.withOwner(transaction) { transaction in
-            let exported = try await VolumeExport.export(
-                .init(base: source.base, overlay: source.overlay),
-                out: transaction.volumes,
-                log: log
-            )
-            guard exported.first?.volume == "system", exported.dropFirst().allSatisfy({ $0.volume == "data" }),
-                exported.count <= 2
-            else {
-                throw FirmwareError(.unsupported, "a stopped edit requires a system volume and at most a data volume")
+            do { return try await prepare(transaction, device, source, paths, record, log) } catch {
+                // An edit nobody holds would keep the device from starting.
+                try? await transaction.discard()
+                throw error
             }
-            let image = URL(fileURLWithPath: exported[0].image)
-            let data = exported.count == 2 ? URL(fileURLWithPath: exported[1].image) : nil
-            let session = Session(id: transaction.id, device: device, image: image, mountPoint: nil, data: data)
-            for (volume, suffix) in session.volumes {
-                try clone(volume, to: transaction.root.appendingPathComponent("original\(suffix).img"))
-                try StorageGeneration.write(
-                    JSONEncoder().encode(HFSPlusVolume(volume).listing(hashes: false)),
-                    to: transaction.root.appendingPathComponent("metadata\(suffix).json")
-                )
-            }
-            // Clone immutable boot material, never edit the original prepared base.
-            let nand = source.base.resolvingSymlinksInPath()
-            let originalBase = nand.deletingLastPathComponent()
-            try clone(originalBase, to: transaction.base)
-            try makeWritable(transaction.base)
-            let oldNAND = transaction.base.appendingPathComponent("nand")
-            let store = try VolumeRebuild.board(of: oldNAND)
-            if store == .ipad {
-                // The store and overlay as the guest left them, commit's inputs (never written: a commit cut short
-                // starts over from them); the new store goes in the base, under an empty overlay.
-                try fm.moveItem(at: oldNAND, to: transaction.root.appendingPathComponent("guest-nand"))
-                if let overlay = source.overlay {
-                    try clone(overlay, to: transaction.root.appendingPathComponent("guest-overlay"))
-                }
-                try fm.createDirectory(at: transaction.overlay, withIntermediateDirectories: false)
-            } else if store == .legacy {
-                // edited in place: the overlay as the guest left it, written over at commit
-                if let overlay = source.overlay {
-                    try clone(overlay, to: transaction.overlay)
-                } else {
-                    try fm.createDirectory(at: transaction.overlay, withIntermediateDirectories: false)
-                }
-                // The overlay belongs to the generation's key now (PreparedDeviceBoot.pinOverlay): the clone's stamp
-                // names the old one, and a fresh overlay that takes the edit's pages would have none.
-                try Data(transaction.id.uuidString.utf8).write(
-                    to: transaction.overlay.appendingPathComponent(".base-identity"),
-                    options: .atomic
-                )
-            } else {
-                try fm.removeItem(at: oldNAND)
-                try fm.createDirectory(at: transaction.overlay, withIntermediateDirectories: false)
-            }
-            guard let storage = record["storage"] as? [String: Any] else {
-                throw FirmwareError(.unsupported, "invalid device metadata")
-            }
-            if let path = storage["writableNOR"] as? String {
-                let nor = StorageRecordPaths.resolve(path, relativeRoot: paths.relativeRoot)
-                let original = fm.fileExists(atPath: nor.path) ? nor : originalBase.appendingPathComponent("nor.bin")
-                try clone(original, to: transaction.root.appendingPathComponent("nor.bin"))
-                try fm.setAttributes(
-                    [.posixPermissions: 0o600],
-                    ofItemAtPath: transaction.root.appendingPathComponent("nor.bin").path
-                )
-            }
-            try StorageGeneration.write(
-                JSONEncoder().encode(session),
-                to: transaction.root.appendingPathComponent("session.json")
-            )
-            return session
         }
+    }
+
+    nonisolated(nonsending) private static func prepare(
+        _ transaction: StorageGeneration,
+        _ device: URL,
+        _ source: VolumeExport.ResolvedSource,
+        _ paths: StorageRecordPaths,
+        _ record: [String: Any],
+        _ log: (String) -> Void
+    ) async throws -> Session {
+        let exported = try await VolumeExport.export(
+            .init(base: source.base, overlay: source.overlay),
+            out: transaction.volumes,
+            log: log
+        )
+        guard exported.first?.volume == "system", exported.dropFirst().allSatisfy({ $0.volume == "data" }),
+            exported.count <= 2
+        else {
+            throw FirmwareError(.unsupported, "a stopped edit requires a system volume and at most a data volume")
+        }
+        let image = URL(fileURLWithPath: exported[0].image)
+        let data = exported.count == 2 ? URL(fileURLWithPath: exported[1].image) : nil
+        let session = Session(id: transaction.id, device: device, image: image, mountPoint: nil, data: data)
+        for (volume, suffix) in session.volumes {
+            try clone(volume, to: transaction.root.appendingPathComponent("original\(suffix).img"))
+            try StorageGeneration.write(
+                JSONEncoder().encode(HFSPlusVolume(volume).listing(hashes: false)),
+                to: transaction.root.appendingPathComponent("metadata\(suffix).json")
+            )
+        }
+        // Clone immutable boot material, never edit the original prepared base.
+        let nand = source.base.resolvingSymlinksInPath()
+        let originalBase = nand.deletingLastPathComponent()
+        try clone(originalBase, to: transaction.base)
+        try makeWritable(transaction.base)
+        let oldNAND = transaction.base.appendingPathComponent("nand")
+        let store = try VolumeRebuild.board(of: oldNAND)
+        if store == .ipad {
+            // The store and overlay as the guest left them, commit's inputs (never written: a commit cut short
+            // starts over from them); the new store goes in the base, under an empty overlay.
+            try fm.moveItem(at: oldNAND, to: transaction.root.appendingPathComponent("guest-nand"))
+            if let overlay = source.overlay {
+                try clone(overlay, to: transaction.root.appendingPathComponent("guest-overlay"))
+            }
+            try fm.createDirectory(at: transaction.overlay, withIntermediateDirectories: false)
+        } else if store == .legacy {
+            // edited in place: the overlay as the guest left it, written over at commit
+            if let overlay = source.overlay {
+                try clone(overlay, to: transaction.overlay)
+            } else {
+                try fm.createDirectory(at: transaction.overlay, withIntermediateDirectories: false)
+            }
+            // The overlay belongs to the generation's key now (PreparedDeviceBoot.pinOverlay): the clone's stamp
+            // names the old one, and a fresh overlay that takes the edit's pages would have none.
+            try Data(transaction.id.uuidString.utf8).write(
+                to: transaction.overlay.appendingPathComponent(".base-identity"),
+                options: .atomic
+            )
+        } else {
+            try fm.removeItem(at: oldNAND)
+            try fm.createDirectory(at: transaction.overlay, withIntermediateDirectories: false)
+        }
+        guard let storage = record["storage"] as? [String: Any] else {
+            throw FirmwareError(.unsupported, "invalid device metadata")
+        }
+        if let path = storage["writableNOR"] as? String {
+            let nor = StorageRecordPaths.resolve(path, relativeRoot: paths.relativeRoot)
+            let original = fm.fileExists(atPath: nor.path) ? nor : originalBase.appendingPathComponent("nor.bin")
+            try clone(original, to: transaction.root.appendingPathComponent("nor.bin"))
+            try fm.setAttributes(
+                [.posixPermissions: 0o600],
+                ofItemAtPath: transaction.root.appendingPathComponent("nor.bin").path
+            )
+        }
+        try StorageGeneration.write(
+            JSONEncoder().encode(session),
+            to: transaction.root.appendingPathComponent("session.json")
+        )
+        return session
     }
 
     private static func admit(device: URL, policy: StorageRecordPolicy) throws

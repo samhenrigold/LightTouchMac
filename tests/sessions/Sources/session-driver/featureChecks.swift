@@ -71,7 +71,7 @@ extension FeatureRun {
             guard await until(10, { await self.isHome() }) else { throw Verdict.broken("it didn't unlock to Home") }
             return "slept, woke and unlocked"
         }
-        await feature("double-press Home") { [self] in
+        await feature("double-press Home", 90) { [self] in
             guard isAtLeast("4.0") else { throw Verdict.notOffered("the app switcher arrived with 4.0") }
             var seen: [String] = []
             for gap: Int64 in [180, 300, 100] {
@@ -83,12 +83,13 @@ extension FeatureRun {
                         .button(0, down: true, at: 0), .button(0, down: false, at: 100),
                         .button(0, down: true, at: 100 + gap), .button(0, down: false, at: 200 + gap)
                     ], "double-press")
-                try? await Task.sleep(for: .seconds(2))
+                // An iPad 3 takes 5 s to draw it on 9.x. Less of the screen changes as Settings finishes opening.
+                _ = await until(10) { (try? self.look().changed(from: before)) ?? 0 > 0.25 }
                 await settle()
                 let now = try look()
                 shot("switcher-\(gap)")
                 let (moved, home) = (now.changed(from: before), homePicture.map { now.changed(from: $0) } ?? 1)
-                let switcher = moved > 0.08 && home > 0.15
+                let switcher = moved > 0.25 && home > 0.15
                 // The agent calls the switcher the Home screen; left up, it can take the taps meant for the next app.
                 if switcher {
                     await d.home()
@@ -98,7 +99,7 @@ extension FeatureRun {
                 if switcher {
                     return String(format: "the app switcher (%.0f%% of the screen changed)", moved * 100)
                 }
-                seen.append(moved > 0.08 ? "Home" : "nothing")
+                seen.append(moved > 0.25 ? "Home" : "nothing")
             }
             throw Verdict.broken(
                 "no switcher from two presses 180, 300 and 100 ms apart: \(seen.joined(separator: ", "))")
@@ -175,10 +176,11 @@ extension FeatureRun {
         }
         // A phone's first Safari, to 6.x, opens on its Bookmarks: Done.
         if !pad, !isAtLeast("7.0") {
+            await settle()
             await tap(0.91, 42 / height)
             await settle()
         }
-        let field = pad ? 0.047 : (isAtLeast("7.0") ? 40 : 60) / height
+        let field = pad ? (isAtLeast("4.0") ? 0.047 : 0.056) : (isAtLeast("7.0") ? 40 : 60) / height
         // The Mac's keys; where they don't work, which has a check of its own, the screen's keyboard.
         for onScreen in [false, true] where !onScreen || pad || !isAtLeast("7.0") {
             if onScreen, board.canToggleHardwareKeyboard { emulator.toggleHardwareKeyboard() }
@@ -259,10 +261,15 @@ extension FeatureRun {
         _ = await page.wait(2.5, after: count) { $0["k"] == "blur" }
         await settle(4)
         // Safari's bars come and go: where the page's top stands now, by a tap on it.
-        let (_, top, height) = try await landed(0.9, 0.6)
+        // 1.x tells a page of no tap.
+        var v = 0.24
+        if isAtLeast("2.0") {
+            let (_, top, height) = try await landed(0.9, 0.6)
+            v = (top + 28) / height
+        }
         var focused = false
         for _ in 0..<2 where !focused {
-            await tap(0.4, (top + 28) / height)
+            await tap(0.4, v)
             focused = await page.wait(5, after: count, { $0["k"] == "focus" }) != nil
         }
         guard focused else {
@@ -414,22 +421,25 @@ extension FeatureRun {
     }
 
     func keyboard() async {
-        let words = "light touch 4.2"
-        await feature("keyboard") { [self] in
+        let words = "light touch 4.2, A_b [7:5]? c'd/#1%"
+        await feature("keyboard", 120) { [self] in
             try await openPage()
             try await focusField()
             await type(words)
+            let capitals = isAtLeast("2.0")  // 1.x capitalizes after "?", whatever the page says
             func held(_ seconds: Double) async -> Bool {
-                await page.wait(seconds, after: 0, { $0["v"] == words }) != nil
+                await page.wait(seconds, after: 0) {
+                    capitals ? $0["v"] == words : $0["v"]?.lowercased() == words.lowercased()
+                } != nil
             }
-            if await !held(8) {
+            if await !held(20) {
                 let fast = page.last["v"] ?? ""
                 page.run("i.value=''")
                 try? await Task.sleep(for: .seconds(2))
                 await type(words, slowly: 5)
                 throw Verdict.broken(
                     "typed “\(words)” at 7 keys a second, the field holds “\(fast)”; at 1.3 a second, "
-                        + (await held(8) ? "all of it" : "“\(page.last["v"] ?? "")”"))
+                        + (await held(20) ? "all of it" : "“\(page.last["v"] ?? "")”"))
             }
             return "the page's field holds “\(words)”"
         }
@@ -471,9 +481,15 @@ extension FeatureRun {
                 try await focusField()
             } else {
                 try await open("com.apple.mobilenotes", icon: "Notes")
-                await tap(pad ? 0.95 : 0.92, pad ? 0.045 : 0.088)  // a new note
+                if pad {
+                    await tap(0.5, 0.4)  // it opens on a new note, which waits for a tap
+                } else {
+                    // A new note: its date at the top. Notes misses the tap while it opens.
+                    try await press(0.92, 0.088, shows: 0.12...0.18, "Notes' New Note")
+                }
                 await settle()
             }
+            let empty = try look()
             // Something to undo, typed on the screen's own keyboard where there is one.
             if board.canToggleHardwareKeyboard {
                 await type("ab")
@@ -482,6 +498,9 @@ extension FeatureRun {
             }
             await settle()
             let before = try look()
+            guard before.changed(from: empty, rows: 0.06...0.5) > 0 else {
+                throw Verdict.unjudged("nothing typed, so nothing to undo")
+            }
             let count = page.reports.count
             // A page is told of it from 4.2; Shake to Undo's alert dims the screen from 3.0. Again, as a person would.
             var shaken = false
@@ -600,7 +619,8 @@ extension FeatureRun {
             guard let file else { throw Verdict.unjudged("the guest's own lock sound can't be read") }
             let heard = await d.lockSound(references: [file], wav: wav.path, label: "lock-sound")
             await unlock()
-            guard heard.loud > 0 else { throw Verdict.broken("locking made no sound") }
+            // An iPad 4 plays it far quieter than the rest, and it is still the lock sound.
+            guard heard.loud > 0 || heard.support >= 2 else { throw Verdict.broken("locking made no sound") }
             guard heard.support >= 2 else {
                 throw Verdict.unjudged(
                     String(format: "heard, but not matched to %@ (%.2f)", heard.reference, heard.match))
@@ -633,8 +653,9 @@ extension FeatureRun {
                 }
             }
             // The clock over the microphone, or above the button from 7.0, starts.
+            // The first start can take seconds, and a second tap would stop it.
             try await press(
-                button.0, button.1, shows: seven ? 264 / height...312 / height : 29 / height...58 / height,
+                button.0, button.1, shows: seven ? 264 / height...312 / height : 29 / height...58 / height, within: 15,
                 "Voice Memos' Record")
             _ = monitor.setMachine("mic-file", c.tone)
             try? await Task.sleep(for: .seconds(6))
@@ -686,6 +707,7 @@ extension FeatureRun {
                     "locationd lets the probe that would read it in only from /usr/, read only here")
             }
             var read: [Int: Double] = [:]
+            var uncalibrated = true
             for degrees in [90, 180] {
                 emulator.setCompassHeading(degrees)
                 guard await until(3, { self.emulator.compassHeading == degrees }) else {
@@ -696,9 +718,15 @@ extension FeatureRun {
                     throw Verdict.broken("CoreLocation gives no heading: \(said.suffix(120))")
                 }
                 read[degrees] = heading
+                uncalibrated = uncalibrated && !said.contains(#/accuracy [0-9]/#)
             }
             let what = "for 90° and 180° CoreLocation reads \(read[90] ?? -1)° and \(read[180] ?? -1)°"
-            guard read.allSatisfy({ abs(Double($0) - $1) < 5 }) else { throw Verdict.broken(what) }
+            let right = read.allSatisfy { abs(Double($0) - $1) < 5 }
+            // 4.0 gives one heading, without the tilt, until it has been turned about enough to calibrate.
+            if !right, uncalibrated, version.hasPrefix("4.0") {
+                throw Verdict.unjudged("\(what), uncalibrated: 4.0 learns its compass by being turned")
+            }
+            guard right else { throw Verdict.broken(what) }
             return what
         }
     }

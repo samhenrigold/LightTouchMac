@@ -510,7 +510,9 @@ extension FeatureRun {
             for attempt in 0..<3 {
                 let before = try look()
                 emulator.openSiri()
-                guard await until(12, { (try? self.look().changed(from: before)) ?? 0 > 0.1 }) else { continue }
+                // On an iPad to 6.x it is a small panel at the foot of the screen.
+                guard await until(12, { (try? self.look().changed(from: before, rows: 0.8...1)) ?? 0 > 0.1 })
+                else { continue }
                 if attempt == 0 {
                     try? await Task.sleep(for: .seconds(6))
                     await d.home()

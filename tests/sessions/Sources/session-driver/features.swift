@@ -33,8 +33,8 @@ struct FeaturesConfig: Decodable {
     var ipsw: String?
     /// Where firmwarekit keeps what a jailbreak downloads: never the app's own caches.
     var cache: String
-    /// These features only, in the first boot.
-    var only: [String]?
+    /// These features only.
+    var only: Set<String>?
 }
 
 /// Why a feature didn't simply work.
@@ -174,11 +174,17 @@ enum Verdict: Error {
 
     /// A tap that must show in `rows` of the picture, made again if it doesn't: a guest still busy with the last thing
     /// can miss one, as it can a person's.
-    func press(_ u: Double, _ v: Double, shows rows: ClosedRange<Double>, _ what: String) async throws {
+    func press(
+        _ u: Double,
+        _ v: Double,
+        shows rows: ClosedRange<Double>,
+        within seconds: Double = 4,
+        _ what: String
+    ) async throws {
         let before = try look()
         for _ in 0..<3 {
             await tap(u, v)
-            if await until(4, { (try? self.look().changed(from: before, rows: rows)) ?? 0 > 0.003 }) { return }
+            if await until(seconds, { (try? self.look().changed(from: before, rows: rows)) ?? 0 > 0.003 }) { return }
         }
         throw Verdict.broken("\(what) did nothing, tapped three times")
     }
@@ -235,6 +241,16 @@ enum Verdict: Error {
                 throw Verdict.broken("\(icon) didn't open from its icon")
             }
         }
+        await settle()
+        await dismissSiriOffer()
+    }
+    /// 6.x offers Siri once, some time after the first unlock, in an alert that takes Home and Lock for itself.
+    func dismissSiriOffer() async {
+        guard board.hasSiri, version.hasPrefix("6."), let words = image().map({ TextReader.read($0) }),
+            words.contains(where: { $0.text.contains("Can Siri Help") }),
+            let button = words.first(where: { $0.text == "Dismiss" })
+        else { return }
+        await tap(button.x, button.y)
         await settle()
     }
     func guestCopied(_ text: String) {
@@ -306,12 +322,16 @@ enum Verdict: Error {
         )
         if verdict == "broken" { await recover() }
     }
+    private var recovering = false
     func recover() async {
         if emulator.isPoweredOff { return }  // stopped on purpose
         if emulator.isPaused { emulator.resume() }
         if emulator.isDead {
             // Let go for a jailbreak that failed: the next boot starts it.
-            guard let session = host.session(for: entry) else { return }
+            // One that still doesn't start is what it is.
+            guard let session = host.session(for: entry), !recovering else { return }
+            recovering = true
+            defer { recovering = false }
             return await boot("restarted after a failure") { self.host.restart(session) }
         }
         await unlock()
@@ -382,7 +402,9 @@ enum Verdict: Error {
         await content()
         await capture()
         await settings()
-        if c.only == nil { await machine() }
+        if c.only.map({ !$0.isDisjoint(with: ["Force Stop", "Jailbreak", "Shut Down", "erased"]) }) != false {
+            await machine()
+        }
         for (name, why) in [
             ("camera", "being built on the camera branches; its check goes here"),
             ("Play on Phone", "needs a second device's browser"),

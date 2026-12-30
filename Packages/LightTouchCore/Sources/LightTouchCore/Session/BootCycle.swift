@@ -9,6 +9,7 @@ import HostServiceWire
 
 /// What a reset and a power-on read and do on the session, each step as the session names it.
 public protocol BootCycleHost: AnyObject {
+    var profile: Board { get }
     var bootScope: BootSessionScope { get }
     var state: VMState { get }
     func transition(to next: VMState)
@@ -30,6 +31,9 @@ public protocol BootCycleHost: AnyObject {
     func syncGuest() async throws
     /// Stop's halt, started now (ShutdownLadder.halt).
     @discardableResult func halt() -> Task<Bool, Never>
+    /// The guest powers itself off (ShutdownLadder.shutDown).
+    @discardableResult func shutDown() -> Task<ShutdownOutcome, Never>
+    var isShuttingDownCleanly: Bool { get }
     func restart()
     func retireBoot()
     func endBoot(_ end: BootEnd)
@@ -134,6 +138,13 @@ public final class BootCycle {
             await preparation?.value
             guard !Task.isCancelled, generation == host.bootScope.generation else { return }
             if !host.hasGuestTools {
+                // The first iPhone's and iPod's flash takes what is written before the next start (the proxy's
+                // certificate) only after a clean shutdown, and 1.x may not have flushed for 30 s, or at all.
+                if host.profile.soc == .s5l8900 {
+                    let ending = host.shutDown()
+                    let asked = host.isShuttingDownCleanly
+                    if await ending.value == .forced, asked { return }  // Force Stop took over
+                }
                 // No guest to sync through: a hard halt (storage flushed, the
                 // journal replays), then a fresh helper, as Stop then Start.
                 _ = await host.halt().value
