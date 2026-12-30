@@ -495,7 +495,8 @@ extension FeatureRun {
             guard !(board == .j1 && !isAtLeast("6.0")) else {
                 throw Verdict.unjudged("the iPad 3's 5.1 has dictation alone, though the app's menu offers Siri")
             }
-            try await joinWiFi()
+            // Time for Wi-Fi: a guest still set to the proxy, which is offline here, can't say when it has joined.
+            try? await joinWiFi()
             // The first hold after a boot may only open it.
             for attempt in 0..<3 {
                 let before = try look()

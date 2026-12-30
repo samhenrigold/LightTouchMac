@@ -503,21 +503,27 @@ extension FeatureRun {
                 _ = try await spawn(probe: c.pbtool, ["set", text])
                 _ = await until(10) { self.copies.contains(text) }
             }
+            // Whether the device's own pasteboard has it, as the agent looks for it.
+            @MainActor func kept() async -> String {
+                (try? await spawn(probe: c.pbtool, ["get"]).contains(text)) == true ? "has it" : "has no such text"
+            }
+            var tried = ""
+            if !copies.contains(text) { tried = "set by a tool of ours, the device's pasteboard \(await kept())" }
             if !copies.contains(text), isAtLeast("10.0") {
                 // Safari itself copies there, asked by a tap.
                 try await openPage()
                 page.run(
                     "document.ontouchend=function(){i.value='\(text)';i.focus();i.setSelectionRange(0,99);"
-                        + "document.execCommand('copy');document.ontouchend=null}")
+                        + "r('copy','&c='+document.execCommand('copy'));document.ontouchend=null}")
                 try? await Task.sleep(for: .seconds(2))
+                let count = page.reports.count
                 await tap(0.5, 0.6)
+                let said = await page.wait(5, after: count) { $0["k"] == "copy" }?["c"] ?? "nothing"
                 _ = await until(15) { self.copies.contains(text) }
+                tried += "; copied in Safari (which said \(said)), it \(await kept())"
             }
             guard copies.contains(text) else {
-                let there = try await spawn(probe: c.pbtool, ["get"]).contains(text)
-                throw Verdict.broken(
-                    "a copy on the device never reached the app (the device's own pasteboard \(there ? "has" : "lacks") it)"
-                )
+                throw Verdict.broken("a copy on the device never reached the app: \(tried)")
             }
             return "a copy on the device reached the app"
         }
