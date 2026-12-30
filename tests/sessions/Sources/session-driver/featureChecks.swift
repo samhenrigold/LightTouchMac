@@ -88,8 +88,14 @@ extension FeatureRun {
                 let now = try look()
                 shot("switcher-\(gap)")
                 let (moved, home) = (now.changed(from: before), homePicture.map { now.changed(from: $0) } ?? 1)
+                let switcher = moved > 0.08 && home > 0.15
+                // The agent calls the switcher the Home screen; left up, it can take the taps meant for the next app.
+                if switcher {
+                    await d.home()
+                    await settle()
+                }
                 await goHome()
-                if moved > 0.08, home > 0.15 {
+                if switcher {
                     return String(format: "the app switcher (%.0f%% of the screen changed)", moved * 100)
                 }
                 seen.append(moved > 0.08 ? "Home" : "nothing")
@@ -177,7 +183,8 @@ extension FeatureRun {
         for onScreen in [false, true] where !onScreen || pad || !isAtLeast("7.0") {
             if onScreen, board.canToggleHardwareKeyboard { emulator.toggleHardwareKeyboard() }
             defer { if !emulator.hardwareKeyboardConnected { emulator.toggleHardwareKeyboard() } }
-            await tap(0.35, field)
+            // The field's own rows: the Favorites below it are still drawing their icons.
+            try? await press(0.35, field, shows: (field - 0.03)...(field + 0.03), "Safari's address field")
             try? await Task.sleep(for: .seconds(1.5))
             if onScreen { await touchType() } else { await type(GuestPage.address + "\n") }
             // A key the guest drops is the keyboard check's to report: Return again.
