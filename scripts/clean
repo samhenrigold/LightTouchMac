@@ -110,7 +110,7 @@ tools_key() {
     {
         printf '%s\n\n%s\n%s\n' "$trees" "$("$1/scripts/vendor-check" --print 2>/dev/null)" "${LTM_HELPER_SANDBOX:-YES}"
         cat "$1/Configuration/Local.xcconfig" 2>/dev/null
-        printf '\n%s\n\nlayout 2' "$xcode"
+        printf '\n%s\n\nlayout 3' "$xcode"
     } | shasum -a 256 | cut -c1-20
 }
 

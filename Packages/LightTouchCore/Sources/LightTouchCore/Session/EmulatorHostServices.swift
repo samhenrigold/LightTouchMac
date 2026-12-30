@@ -22,6 +22,8 @@ import HostRuntime
     public var warnAppMayNotLaunch: (_ appName: String, _ iosVersion: String, _ window: AnyObject?) -> Void
     public var firmwareJob: (_ firmwareID: String) -> FirmwareJob?
     public var resolveNetworkAccess: (_ profile: Board) -> Bool
+    /// The boot as built, before the helper takes it: a headless caller sends its sound to a file here.
+    public var bootConfiguration: (_ built: BootConfig) -> BootConfig
     /// Registers host sleep/wake observers and returns a cancellation closure invoked in `deinit`.
     public var observeHostSleep:
         (
@@ -44,6 +46,7 @@ import HostRuntime
         },
         firmwareJob: @escaping (_ firmwareID: String) -> FirmwareJob? = { _ in nil },
         resolveNetworkAccess: @escaping (_ profile: Board) -> Bool = { _ in true },
+        bootConfiguration: @escaping (_ built: BootConfig) -> BootConfig = { $0 },
         observeHostSleep:
             @escaping (
                 _ onWillSleep: @escaping @MainActor () -> Void,
@@ -62,6 +65,7 @@ import HostRuntime
         self.warnAppMayNotLaunch = warnAppMayNotLaunch
         self.firmwareJob = firmwareJob
         self.resolveNetworkAccess = resolveNetworkAccess
+        self.bootConfiguration = bootConfiguration
         self.observeHostSleep = observeHostSleep
     }
 

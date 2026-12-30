@@ -791,7 +791,7 @@ nonisolated enum WiFiProbe {
     func systemSound(agent: GuestAgent?) async {
         guard let wav = s.audioWAV else { return }
         var event: [String: Any] = ["device": d.name]
-        let lockFile = await systemFile(
+        let lockFile = await d.systemFile(
             ["System/Library/Audio/UISounds/lock.caf", "System/Library/CoreServices/SpringBoard.app/lock.aiff"],
             agent: agent
         )
@@ -801,13 +801,13 @@ nonisolated enum WiFiProbe {
         if d.displaySleeping == true || locked == true {
             await d.slideToUnlock(1, agent: agent)
         }
-        var plain = await lockSound(references: [lockFile].compactMap { $0 }, wav: wav, label: "lock-sound")
+        var plain = await d.lockSound(references: [lockFile].compactMap { $0 }, wav: wav, label: "lock-sound")
         if plain.loud == 0 {
             // Nothing at all: it locked itself between the look and the press, which then woke it (a slow iPad's
             // Auto-Lock). One that has no sound has none the second time either.
             await d.wakeForShot("lock-sound")
             await d.slideToUnlock(1, agent: agent)
-            plain = await lockSound(references: [lockFile].compactMap { $0 }, wav: wav, label: "lock-sound")
+            plain = await d.lockSound(references: [lockFile].compactMap { $0 }, wav: wav, label: "lock-sound")
         }
         (event["scale"], event["match"], event["reference"], event["support"], event["loud"]) =
             (plain.scale, plain.match, plain.reference, plain.support, plain.loud)
@@ -845,12 +845,12 @@ nonisolated enum WiFiProbe {
                 ).attempts
                 event["voiceOverOn"] = await on()
                 if (event["voiceOverOn"] as? String)?.contains("voiceOver") == true {
-                    let screenChange = await systemFile(
+                    let screenChange = await d.systemFile(
                         ["System/Library/CoreServices/VoiceOverTouch.app/Sounds/ScreenChange.aiff"],
                         agent: agent
                     )
                     try? await Task.sleep(for: .seconds(8))  // past the speech VoiceOver starts with
-                    let vo = await lockSound(
+                    let vo = await d.lockSound(
                         references: [lockFile, screenChange].compactMap { $0 },
                         wav: wav,
                         label: "lock-sound-voiceover"
@@ -878,65 +878,6 @@ nonisolated enum WiFiProbe {
             }
         }
         emit("systemSound", event)
-    }
-
-    /// The first of `paths` (volume-relative) the guest has, copied into `d.dir`: through the agent, or read from the
-    /// base's system volume, rebuilt from its NAND store (VolumeRebuild), where there is no agent.
-    func systemFile(_ paths: [String], agent: GuestAgent?) async -> URL? {
-        var found: (path: String, data: Data)?
-        if let agent {
-            for path in paths where found == nil {
-                if let data = try? await agent.get("/" + path, limit: 64 << 20) { found = (path, data) }
-            }
-        } else {
-            found = baseSystemFile(base: b, paths: paths, work: d.dir.appendingPathComponent("system-volume"))
-        }
-        guard let found else { return nil }
-        let url = d.dir.appendingPathComponent((found.path as NSString).lastPathComponent)
-        try? found.data.write(to: url)
-        return url
-    }
-
-    /// Hold pressed and the WAV's next 3 s against each of `references` in turn: the scale, match and support
-    /// (SoundScale) and which file (-1 and "" without a sound or a file), and the loud samples. The device is left
-    /// locked.
-    func lockSound(references: [URL], wav: String, label: String) async -> (
-        scale: Double, match: Double, reference: String, support: Int, loud: Int
-    ) {
-        // The WAV's samples are stereo S16 after its 44-byte header (unwritten until QEMU closes it).
-        let size = max(44, FileManager.default.contents(atPath: wav)?.count ?? 0)
-        let start = size - (size - 44) % 4
-        d.process.link.send(.button(1, down: true))
-        try? await Task.sleep(for: .milliseconds(150))
-        d.process.link.send(.button(1, down: false))
-        try? await Task.sleep(for: .seconds(3))
-        let tail = FileManager.default.contents(atPath: wav)?.dropFirst(start) ?? Data()
-        try? tail.write(to: d.dir.appendingPathComponent("\(label).raw"))
-        let recording = tail.withUnsafeBytes { raw in
-            stride(from: 0, to: raw.count / 4 * 2, by: 2).map {
-                Float(raw.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self)) / 32768
-            }
-        }
-        // The first file at least two stretches of the recording agree on (SoundScale), else the best match.
-        var best: (scale: Double, match: Double, reference: String, support: Int) = (-1, -1, "", 0)
-        for reference in references where best.support < 2 {
-            guard let file = try? AVAudioFile(forReading: reference),
-                let buffer = AVAudioPCMBuffer(
-                    pcmFormat: file.processingFormat,
-                    frameCapacity: AVAudioFrameCount(file.length)
-                ),
-                (try? file.read(into: buffer)) != nil, let channel = buffer.floatChannelData?[0],
-                let found = SoundScale.scale(
-                    reference: Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength))),
-                    referenceRate: file.processingFormat.sampleRate,
-                    recording: recording,
-                    recordingRate: 44100
-                ), found.support >= 2 || found.match > best.match
-            else { continue }
-            best = (found.factor, found.match, reference.lastPathComponent, found.support)
-        }
-        let loud = recording.reduce(0) { $0 + (abs($1) > 1000.0 / 32768 ? 1 : 0) }
-        return (best.scale, best.match, best.reference, best.support, loud)
     }
 
     /// Test-only clean shutdown: stock gesture or qualified agent halt, confirmed by PMU.

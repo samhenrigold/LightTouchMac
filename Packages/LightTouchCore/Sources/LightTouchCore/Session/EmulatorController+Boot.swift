@@ -131,7 +131,7 @@ extension EmulatorController {
             cycle.begin()
             logEmulatorBuild()
         }
-        return config
+        return config.map(EmulatorHostServices.current.bootConfiguration)
     }
 
     /// The UDID the guest reports over USB (Board.guestUDID), or the record's for a base without one.

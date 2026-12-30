@@ -51,15 +51,8 @@ final class MainQueueLink: HelperLink {
         PanelCapture.quarterTurns(guestTurn: Board.guestTurn(scan: scan), deviceDegrees: rotation.degrees)
     }
 
-    /// A point on the window's picture (0...1, top-left origin) as the touch the app sends: over the surface as
-    /// published, so the inverse of `turns`.
     func touchPoint(shown u: Double, _ v: Double) -> (Double, Double) {
-        switch turns {
-        case 1: (v, 1 - u)
-        case 2: (1 - u, 1 - v)
-        case 3: (1 - v, u)
-        default: (u, v)
-        }
+        SessionKit.touchPoint(shown: u, v, turns: turns)
     }
 
     /// The dumped frame at `source` turned as the window shows it, written to `destination`.

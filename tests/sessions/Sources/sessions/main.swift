@@ -51,7 +51,7 @@ struct Inputs: ParsableArguments {
     var allowStale = false
     @Flag(
         help: """
-            Checks that need only a booted, unlocked Home screen (clipboard, flick, keyboard, scrolltop, respring) \
+            Checks that need only a booted, unlocked Home screen (flick, scrolltop, respring) \
             resume a cached snapshot of one instead of booting cold; it is taken on first use and keyed by the base's \
             lock, the dylib, the helper and the guest package (HomeSnapshot.swift). Every other check boots cold.
             """
@@ -81,11 +81,11 @@ struct Sessions: ParsableCommand {
             firmwarekit are built (cached in .build/sessions-xcode) and scripts/vendor's directory supplies the rest.
             """,
         subcommands: [
-            SingleCheck.self, PairCheck.self, ProxyTrustCheck.self, LocalNetworkCheck.self, HelperCheck.self,
-            HelperBootCheck.self, PhoneCheck.self, RotationCheck.self, KeyboardCheck.self, CameraCheck.self,
+            SingleCheck.self, FeaturesCheck.self, PairCheck.self, ProxyTrustCheck.self, LocalNetworkCheck.self,
+            HelperCheck.self, HelperBootCheck.self, PhoneCheck.self, RotationCheck.self, CameraCheck.self,
             FlickCheck.self,
             ScrollTopCheck.self, MatrixCheck.self, AffectedCheck.self, ListingsCheck.self, ResumeCheck.self,
-            TweaksCheck.self, RespringCheck.self, ClipboardCheck.self, ToldCheck.self, SiriCheck.self, BasesCheck.self,
+            TweaksCheck.self, RespringCheck.self, ToldCheck.self, SiriCheck.self, BasesCheck.self,
             ReprepareCheck.self, PerfCheck.self
         ]
     )
@@ -347,19 +347,6 @@ struct CameraCheck: ParsableCommand {
     func run() { cameraCheck(self) }
 }
 
-struct KeyboardCheck: ParsableCommand {
-    static let configuration = CommandConfiguration(
-        commandName: "keyboard",
-        abstract: "An n81ap or n90ap base: the Mac's keys type into a new note (key_mac -> usb-kbd), read back."
-    )
-    @Argument var base: String
-    @Option(help: "The overlay of a boot that walked Setup (5.x-7.x without --skip-setup), cloned.", transform: path)
-    var overlay: URL?
-    @OptionGroup var inputs: Inputs
-
-    func run() { keyboardCheck(self) }
-}
-
 struct ScrollTopCheck: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "scrolltop",
@@ -407,33 +394,6 @@ struct FlickCheck: ParsableCommand {
     @OptionGroup var inputs: Inputs
 
     func run() { flickCheck(self) }
-}
-
-struct ClipboardCheck: ParsableCommand {
-    static let configuration = CommandConfiguration(
-        commandName: "clipboard",
-        abstract: """
-            An iOS 3.0 or later base: a copy on the device reaches the host once, the host's text reaches the \
-            device's pasteboard, non-ASCII both ways (the guest agent's spawn of it_pbtool sets and reads it).
-            """
-    )
-    @Argument var base: String
-    @Option(
-        help: """
-            The guest's pasteboard tool (default: the pinned qemu-ios's contrib/it-pasteboard/it_pbtool, or \
-            build/ipad1-guest/it_pbtool on an armv7 board).
-            """,
-        transform: path
-    )
-    var pbtool: URL?
-    @Option(
-        help: "The guest package offered at boot (default: the guest archive's for the base's arch).",
-        transform: path
-    )
-    var itpack: URL?
-    @OptionGroup var inputs: Inputs
-
-    func run() { clipboardCheck(self) }
 }
 
 // App code in the drivers logs and keeps state under the run's own directories, never the user's library.

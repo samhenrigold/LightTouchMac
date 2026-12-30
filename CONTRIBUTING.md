@@ -204,6 +204,13 @@ swift run --package-path tests/sessions sessions affected main [--run] [--bases 
 # in tests/sessions/listings (paths, owners, modes, flags, sizes, content hashes, link targets); --record rewrites them
 # and prints every change, and the commit that re-records says why each changed path changed
 swift run --package-path tests/sessions sessions listings [ROW …] [--record]
+# every feature the app offers for the device, used once on the app's own DeviceSessionHost and EmulatorController in
+# one headless run: buttons, touch, turns, keys, clipboard, sound, microphone, phone, network, apps, media, captures,
+# pause, restart, stop, jailbreak, Siri, erase. Each works, is broken, isn't offered, or can't be judged, with the
+# evidence, in features.json; the guest's Safari answers from a page the driver serves it, so a board with no agent is
+# judged too. Prepare 5.x and later with --skip-setup; an A5 or A6 is jailbroken from its --ipsw. Its guest tools
+# are the qemu-ios checkout's it_pbtool (contrib/it-pasteboard, build/ipad1-guest) and it_heading
+swift run --package-path tests/sessions sessions features BASE [--ipsw IPSW] [--only NAME,NAME]
 # snapshot resume (an n72ap base): Home saved after a cold boot, booted again from it, and a tap that opens Settings
 # shown on the screen (since snapshot version 7, qemu-ios e501163a03, keeps each GL surface's page list); a check of
 # resume, which no other check uses yet in place of a cold boot

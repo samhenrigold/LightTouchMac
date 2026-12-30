@@ -173,58 +173,6 @@ func localNetwork(_ host: String, dnsServers: Set<String>) -> Bool {
     return NetworkPolicy.address(host).map { NetworkPolicy.reach($0) == .localNetwork } ?? false
 }
 
-/// A one-page HTTP listener on `address` standing in for a host on the Mac's LAN: the paths it was asked for.
-final class LANProbe: @unchecked Sendable {
-    let port: Int
-    private let fd: Int32
-    private let lock = NSLock()
-    private var paths: [String] = []
-    var hits: [String] { lock.withLock { paths } }
-
-    init?(address: String) {
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
-        var addr = sockaddr_in()
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        inet_pton(AF_INET, address, &addr.sin_addr)
-        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
-        let bound = withUnsafeMutablePointer(to: &addr) { p in
-            p.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                bind(fd, $0, size) == 0 && listen(fd, 8) == 0 && getsockname(fd, $0, &size) == 0
-            }
-        }
-        guard bound else {
-            close(fd)
-            return nil
-        }
-        self.fd = fd
-        port = Int(UInt16(bigEndian: addr.sin_port))
-        Thread.detachNewThread { [self] in
-            while true {
-                let client = accept(fd, nil, nil)
-                if client < 0 { return }
-                var buffer = [UInt8](repeating: 0, count: 4096)
-                var request = Data()
-                while !request.contains(Data("\r\n\r\n".utf8)) {
-                    let n = read(client, &buffer, buffer.count)
-                    if n <= 0 { break }
-                    request.append(contentsOf: buffer[0..<n])
-                }
-                let line = String(decoding: request, as: UTF8.self).split(separator: "\r\n").first ?? ""
-                let parts = line.split(separator: " ")
-                if parts.count > 1 {
-                    let p = String(parts[1])
-                    lock.withLock { paths.append(p) }
-                }
-                let reply = "HTTP/1.0 200 OK\r\nContent-Length: 9\r\n\r\nlan probe"
-                _ = reply.withCString { write(client, $0, strlen($0)) }
-                close(client)
-            }
-        }
-    }
-    func stop() { close(fd) }
-}
-
 /// `sessions local-network BASE [--restricted]` (an n72 or k48 base: its PAC sends private addresses DIRECT): Attach to Local Network is off
 /// by default. One iPod boots as the app does (the helper's web proxy on the wifi guestfwd, slirp's lan=off); a listener
 /// on this Mac's LAN address stands in for a LAN host. The guest's httpget reaches the internet (through the proxy) and
@@ -237,22 +185,17 @@ func localNetworkCheck(_ args: LocalNetworkCheck) -> Never {
     let base = Base(args.base, args.inputs)
     guard ["n72ap", "k48ap"].contains(base.board) else { die("local-network boots an n72ap or k48ap base") }
     let restricted = args.restricted
-    guard
-        let lanIP = ["en0", "en1"].lazy.map({
-            output("/usr/sbin/ipconfig", ["getifaddr", $0]).trimmingCharacters(in: .whitespacesAndNewlines)
-        })
-        .first(where: { !$0.isEmpty })
-    else {
+    guard let lanIP = PageServer.lanAddress else {
         print("SKIP: this Mac has no en0/en1 address to stand in for a LAN host")
         exit(0)
     }
     let work = workDirectory(args.inputs, "local-network")
     let tools = Tools.resolve(args.inputs, work: work)
-    guard let probe = LANProbe(address: lanIP) else { die("could not listen on \(lanIP)") }
+    guard let probe = PageServer(address: lanIP) else { die("could not listen on \(lanIP)") }
     let lanURL = "http://\(lanIP):\(probe.port)/lan-probe"
     // This Mac's own services, never the device's: through slirp's gateway, and through the proxy (the PAC sends
     // these there) by the unspecified address, a v4-mapped one, and a public name that resolves to loopback.
-    guard let loopback = LANProbe(address: "127.0.0.1") else { die("could not listen on 127.0.0.1") }
+    guard let loopback = PageServer(address: "127.0.0.1") else { die("could not listen on 127.0.0.1") }
     let loopbackURLs = [
         "10.0.2.2:\(loopback.port)/nat", "0.0.0.0:\(loopback.port)/zero",
         "[::ffff:127.0.0.1]:\(loopback.port)/mapped", "localtest.me:\(loopback.port)/name"
