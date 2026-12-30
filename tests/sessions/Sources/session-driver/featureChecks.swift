@@ -134,23 +134,27 @@ extension FeatureRun {
 
     // MARK: Safari's page: touch, turns, keys
 
+    /// Waits for the board's own Wi-Fi, by the guest's fetch from wifi0: a phone goes over 3G until it joins, and an
+    /// iPod's Safari asks for a network.
+    func joinWiFi() async throws {
+        guard let agent, let client = try? Data(contentsOf: URL(fileURLWithPath: c.httpget)) else { return }
+        var said = ""
+        let joined = await until(60) {
+            do {
+                let tool = try await agent.httpget(client)
+                said = String(decoding: try await agent.spawn([tool, "http://\(GuestPage.address)/"]), as: UTF8.self)
+            } catch { said = "\(error)" }
+            return said.contains("HTTP 200")
+        }
+        guard joined else { throw Verdict.broken("a minute on, the guest can't fetch from wifi0: \(said.suffix(160))") }
+    }
     /// The test page in Safari, typed into its address field.
     func openPage() async throws {
         if let pageFailure { throw Verdict.unjudged("the test page never opened: \(pageFailure)") }
-        // A phone goes over 3G until Wi-Fi joins, and an iPod asks for a network.
-        if let agent, page.reports.isEmpty, let client = try? Data(contentsOf: URL(fileURLWithPath: c.httpget)) {
-            var said = ""
-            let joined = await until(60) {
-                do {
-                    let tool = try await agent.httpget(client)
-                    said = String(
-                        decoding: try await agent.spawn([tool, "http://\(GuestPage.address)/"]), as: UTF8.self)
-                } catch { said = "\(error)" }
-                return said.contains("HTTP 200")
-            }
-            guard joined else {
+        if page.reports.isEmpty {
+            do { try await joinWiFi() } catch {
                 pageFailure = "the guest can't fetch it"
-                throw Verdict.broken("a minute on, the guest can't fetch from wifi0: \(said.suffix(160))")
+                throw error
             }
         }
         try await open(Self.safariApp, icon: "Safari")

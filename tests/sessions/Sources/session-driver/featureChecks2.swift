@@ -479,17 +479,12 @@ extension FeatureRun {
             return "\(app) is there, and Files shows the whole disk"
         }
         await goHome()
-        await feature("Siri", 150) { [self] in
+        await feature("Siri", 240) { [self] in
             guard board.hasSiri else { throw Verdict.notOffered("no Siri on this device") }
             guard !(board == .j1 && !isAtLeast("6.0")) else {
                 throw Verdict.unjudged("the iPad 3's 5.1 has dictation alone, though the app's menu offers Siri")
             }
-            let native = emulator.instance.paths.logs.appendingPathComponent("native.log")
-            @MainActor func answered() -> Bool {
-                ((try? String(contentsOf: native, encoding: .utf8)) ?? "").split(separator: "\n").contains {
-                    $0.contains("siri: ") && $0.contains("characters") && !$0.contains(", 0 characters")
-                }
-            }
+            try await joinWiFi()
             // The first hold after a boot may only open it.
             for attempt in 0..<3 {
                 let before = try look()
@@ -503,19 +498,16 @@ extension FeatureRun {
                 }
                 try? await Task.sleep(for: .seconds(1))
                 guard monitor.setMicrophone(c.question).contains("return") else { throw Verdict.unjudged("no monitor") }
-                guard await until(45, { answered() }) else { continue }
                 // The answer is the time, on the screen.
-                let shown = await until(20) {
-                    self.image().map { TextReader.read($0).contains { $0.text.contains(#/\d{1,2}:\d\d [AP]M/#) } }
-                        ?? false
+                let answered = await until(50) {
+                    self.image().map {
+                        TextReader.read($0).contains { $0.text.contains(#/It.s \d{1,2}:\d\d [AP]M/#) }
+                    } ?? false
                 }
-                shot("siri")
-                guard shown else {
-                    throw Verdict.broken("the helper answered, and the screen doesn't show the time it said")
-                }
-                return "asked the time, it was heard and the answer is on the screen"
+                shot("siri-\(attempt)")
+                if answered { return "asked the time, and the answer is on the screen" }
             }
-            throw Verdict.broken("no question reached the helper in two tries")
+            throw Verdict.broken("asked the time twice, no answer on the screen")
         }
         await recover()
     }
