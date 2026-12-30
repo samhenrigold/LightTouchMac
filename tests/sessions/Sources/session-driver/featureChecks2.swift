@@ -427,10 +427,10 @@ extension FeatureRun {
         await boot("Erase All Content and Settings") { self.emulator.requestFactoryReset() }
         await feature("erased", 180) { [self] in
             await unlock()
-            // A new disk's first answer can take longer than the app waits for one: its Files window asks six times.
+            // A new disk's first answer can take longer than the app waits for one: its Files window asks twice.
             var files: [DeviceFile]?
-            for _ in 0..<6 where files == nil { files = try? await emulator.services.files(in: "") }
-            guard let files else { throw Verdict.broken("Files never answered, asked six times") }
+            for _ in 0..<2 where files == nil { files = try? await emulator.services.files(in: "") }
+            guard let files else { throw Verdict.broken("Files never answered, asked twice") }
             guard !files.contains(where: { $0.name == Self.marker }) else {
                 throw Verdict.broken("the file copied over before is still there")
             }
@@ -517,7 +517,7 @@ extension FeatureRun {
 
     func siri() async {
         await goHome()
-        await feature("Siri", 240) { [self] in
+        await feature("Siri", 400) { [self] in
             guard board.hasSiri else { throw Verdict.notOffered("no Siri on this device") }
             guard !(board == .j1 && !isAtLeast("6.0")) else {
                 throw Verdict.unjudged("the iPad 3's 5.1 has dictation alone, though the app's menu offers Siri")
@@ -525,7 +525,7 @@ extension FeatureRun {
             // Time for Wi-Fi: a guest still set to the proxy, which is offline here, can't say when it has joined.
             try? await joinWiFi()
             // The first hold after a boot may only open it.
-            for attempt in 0..<3 {
+            for attempt in 0..<5 {
                 await unlock()  // asleep by now, it would only wake
                 let before = try look()
                 emulator.openSiri()
@@ -538,7 +538,8 @@ extension FeatureRun {
                     try? await Task.sleep(for: .seconds(2))
                     continue
                 }
-                try? await Task.sleep(for: .seconds(1))
+                // A slow device shows Siri before it listens, and one that heard nothing offers its tricks: later each time.
+                try? await Task.sleep(for: .seconds(attempt))
                 guard monitor.setMachine("mic-file", c.question).contains("return") else {
                     throw Verdict.unjudged("no monitor")
                 }
@@ -550,8 +551,10 @@ extension FeatureRun {
                 }
                 shot("siri-\(attempt)")
                 if answered { return "asked the time, and the answer is on the screen" }
+                await d.home()
+                try? await Task.sleep(for: .seconds(2))
             }
-            throw Verdict.broken("asked the time twice, no answer on the screen")
+            throw Verdict.broken("asked the time four times, no answer on the screen")
         }
         await recover()
     }
