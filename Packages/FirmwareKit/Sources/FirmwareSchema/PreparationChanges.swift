@@ -353,6 +353,32 @@ nonisolated public enum PreparationChanges {
             boards: ["p101ap", "n42ap"],
             builds: ["12B435", "12B440", "12B466", "12D508"],
             what: "its activation answer reads as no (the true object's address ends in 00), so it stays in Setup"
+        ),
+        Change(
+            serial: 25,
+            commit: "98011ed9",
+            landed: "2026-12-30T09:30:00Z",
+            boards: ["m68ap", "n45ap"],
+            versions: ["1"],
+            what: "nothing flushes its disk, so a Force Stop loses every file made since the boot"
+        ),
+        Change(
+            serial: 26,
+            commit: "0892b0e9",
+            landed: "2026-12-30T09:47:10Z",
+            boards: ["n42ap", "n94ap", "k93ap", "j1ap", "p101ap"],
+            versions: ["9", "10"],
+            what: """
+                its guest agent is the one it was prepared with (before serial 52), which doesn't share the clipboard \
+                with the Mac on 9.x, nor send a copy to it on 10.x
+                """
+        ),
+        Change(
+            serial: 27,
+            commit: "22171970",
+            landed: "2026-12-30T12:00:00Z",
+            boards: ["m68ap", "n45ap"],
+            what: "its flash blocks aren't marked finished, so after a Force Stop the device can erase its own system"
         )
     ]
 }

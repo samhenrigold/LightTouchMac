@@ -33,6 +33,8 @@ nonisolated struct Config: Decodable {
     var single: SingleConfig?
     /// The web proxy's certificate trusted through the guest agent, no profile screen (proxy.swift).
     var proxy: ProxyConfig?
+    /// Every feature the app offers, on the app's own controller (features.swift).
+    var features: FeaturesConfig?
     /// The driver's own deadline in seconds (default 560; 6.x/7.x and --reboot need more).
     var timeout: Double?
     /// Hello/lease followed by a preparation error; never sends a boot request.
@@ -202,6 +204,16 @@ extension String {
         self.base = base
     }
     var dir: URL { work.appendingPathComponent(name) }
+    /// The app's own controller, where it runs the device (`features`): this driver's gestures and shots on its helper.
+    private(set) var controller: EmulatorController?
+    init(controller: EmulatorController) {
+        name = controller.profile.rawValue
+        profile = controller.profile
+        base = controller.instance.paths.base
+        self.controller = controller
+        process = controller.process?.process
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    }
     /// An app device (`sessions single --managed`: State/Devices/<uuid> under the run's state, LTM_STATE_DIR): each
     /// boot is admitted, built and offered from its record as a Start is (EmulatorController: FirmwareTool.admitStart,
     /// DeviceInstance.preparedBoot, the record's `guest`). nil: the base booted directly on `dir`'s overlay.
@@ -434,8 +446,9 @@ extension String {
 
     /// By the UDID the app opens the device with: one the guest doesn't report fails here as it does there.
     var services: DeviceServices {
-        DeviceServices(
-            clientSocket: mux.clientSocket, udid: profile.guestUDID(base: base), session: serviceSession)
+        if let controller, let services = try? controller.services { return services }
+        return DeviceServices(
+            clientSocket: mux?.clientSocket ?? "", udid: profile.guestUDID(base: base), session: serviceSession)
     }
 
     func brightness() -> Double? { process.link.frontSurface().map { FrameTools.brightness($0.surface) } }
@@ -1179,6 +1192,8 @@ Task { @MainActor in
         await runSingle(single)
     } else if let proxy = config.proxy {
         await runProxy(proxy)
+    } else if let features = config.features {
+        await FeatureRun(features).run()
     } else {
         await run()
     }

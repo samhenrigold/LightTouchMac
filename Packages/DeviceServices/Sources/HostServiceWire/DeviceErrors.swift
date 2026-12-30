@@ -168,6 +168,8 @@ public nonisolated enum Timeouts {
     // nonisolated(unsafe): calibration knobs the offline checks shorten before any device work starts; read-only after.
     public nonisolated(unsafe) static var serviceProbe: Double = 5
     public nonisolated(unsafe) static var browse: Double = 20
+    /// A folder's files: just erased, an iPhone 4S or 5 can take over 20 s to start its file service.
+    public nonisolated(unsafe) static var listing: Double = 60
     public nonisolated(unsafe) static var uninstall: Double = 120
     public nonisolated(unsafe) static var query: Double = 15
     public nonisolated(unsafe) static var stage: Double = 300  // whole-.ipa AFC upload backstop

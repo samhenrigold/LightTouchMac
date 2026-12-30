@@ -108,8 +108,11 @@ func purchaseArtworkCache(version: String, staging: String) -> String? {
 
 /// Songs and videos per title in the music library (ML3's MediaLibrary.sqlitedb from 5.x, else iTunes Library.itlp's
 /// Library.itdb), and Saved Photos: the JPEG originals under DCIM and the assets Photos' own database lists (4.x on).
-/// Emits `mediaCount`.
-@MainActor func mediaCounts(_ d: Device, agent: GuestAgent, generation: Int, stage: String, titles: [String]) async {
+/// Emits `mediaCount`, and returns it.
+@discardableResult
+@MainActor func mediaCounts(
+    _ d: Device, agent: GuestAgent, generation: Int, stage: String, titles: [String]
+) async -> [String: Any] {
     let dir = d.dir.appendingPathComponent("media-\(generation)-\(stage)")
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     /// The database and its WAL copied out; its path, or nil when the guest has none.
@@ -176,4 +179,5 @@ func purchaseArtworkCache(version: String, staging: String) -> String? {
             ?? query(photos, "SELECT count(*) FROM ZGENERICASSET") ?? query(photos, "SELECT count(*) FROM Photo") ?? -1
     }
     emit("mediaCount", fields)
+    return fields
 }

@@ -32,31 +32,38 @@ enum FrameTools {
     }
 
     /// BGRA, alpha ignored (the iPod's framebuffer leaves it 0).
-    @discardableResult
-    static func writePNG(_ surface: IOSurface, to url: URL) -> Bool {
+    static func image(_ surface: IOSurface) -> CGImage? {
         surface.incrementUseCount()
         surface.lock(options: .readOnly, seed: nil)
         let data = Data(bytes: surface.baseAddress, count: surface.bytesPerRow * surface.height)
         surface.unlock(options: .readOnly, seed: nil)
         surface.decrementUseCount()
-        guard let provider = CGDataProvider(data: data as CFData),
-            let image = CGImage(
-                width: surface.width,
-                height: surface.height,
-                bitsPerComponent: 8,
-                bitsPerPixel: 32,
-                bytesPerRow: surface.bytesPerRow,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGBitmapInfo(
-                    rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue
-                        | CGBitmapInfo.byteOrder32Little.rawValue
-                ),
-                provider: provider,
-                decode: nil,
-                shouldInterpolate: false,
-                intent: .defaultIntent
+        guard let provider = CGDataProvider(data: data as CFData) else { return nil }
+        return CGImage(
+            width: surface.width,
+            height: surface.height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: surface.bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(
+                rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
             ),
-            let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        )
+    }
+
+    @discardableResult
+    static func writePNG(_ surface: IOSurface, to url: URL) -> Bool {
+        image(surface).map { writePNG($0, to: url) } ?? false
+    }
+
+    @discardableResult
+    static func writePNG(_ image: CGImage, to url: URL) -> Bool {
+        guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
         else { return false }
         CGImageDestinationAddImage(destination, image, nil)
         return CGImageDestinationFinalize(destination)

@@ -189,7 +189,8 @@ import Testing
             #expect(flags(d.base) & UInt32(UF_IMMUTABLE) != 0 && flags(d.nand) & UInt32(UF_IMMUTABLE) != 0)
             #expect(access(d.nand.appendingPathComponent("cs0.pages").path, W_OK) != 0)
             let left = try FileManager.default.contentsOfDirectory(atPath: d.overlay.path).sorted()
-            #expect(left == [".base-identity", N45Migration.stamp, "nand"].sorted(), "\(left)")
+            #expect(
+                left == [".base-identity", N45Migration.finishedStamp, N45Migration.stamp, "nand"].sorted(), "\(left)")
             let kept = try FileManager.default.contentsOfDirectory(
                 atPath: d.layout.legacy.appendingPathComponent("overlay").path
             )

@@ -392,6 +392,8 @@ public nonisolated enum BootRecipe {
         if let offer = d.guestPackage { machine += ",guest-package=\(escape(offer))" }
         let radio = hardware.hasCellular
         if radio { machine += ",baseband=on" }
+        // the A5 and A6 boards' locks say it themselves (N42Recipe)
+        if Board(rawValue: hardware.board)?.hasCamera == true { machine += ",camera=on" }
         machine += options(d.machineOptions)
         // The modem's packet data goes to its own slirp, cell0: Wi-Fi's (the web proxy's guestfwd, the Setup
         // restriction) under that id, so a PAC answer cached on Wi-Fi still reaches the proxy over cellular.

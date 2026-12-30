@@ -62,11 +62,14 @@ final class DriverProcess {
     /// Just before the driver started: no process it started is older (killLeftovers).
     let started = Date()
 
-    init(_ tool: String, _ arguments: [String], out: URL, environment: [String: String] = [:]) {
+    /// `executable`: a copy of the tool to run in its place.
+    init(
+        _ tool: String, _ arguments: [String], out: URL, environment: [String: String] = [:], executable: URL? = nil
+    ) {
         self.out = out
         FileManager.default.createFile(atPath: out.path, contents: nil)
         upToDate(tool)
-        process.executableURL = binDirectory.appendingPathComponent(tool)
+        process.executableURL = executable ?? binDirectory.appendingPathComponent(tool)
         process.arguments = arguments
         var merged = ProcessInfo.processInfo.environment.merging(environment) { $1 }
         if let tools = vendorTools { merged["PATH"] = tools.path + ":" + (merged["PATH"] ?? "/usr/bin:/bin") }
@@ -108,9 +111,9 @@ final class DriverProcess {
 
 /// session-driver with `config` (written to work/config.json): its events and exit status. Leftover processes it
 /// started are killed.
-func sessionDriver(_ config: [String: Any], work: URL, timeout: Double, environment: [String: String] = [:]) -> (
-    Events, Int32?
-) {
+func sessionDriver(
+    _ config: [String: Any], work: URL, timeout: Double, environment: [String: String] = [:], driver: URL? = nil
+) -> (Events, Int32?) {
     let file = work.appendingPathComponent("config.json")
     do {
         try JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys]).write(to: file)
@@ -119,7 +122,8 @@ func sessionDriver(_ config: [String: Any], work: URL, timeout: Double, environm
         "session-driver",
         [file.path],
         out: work.appendingPathComponent("driver.jsonl"),
-        environment: environment
+        environment: environment,
+        executable: driver
     )
     let status = d.wait(timeout + 10)
     let events = d.events

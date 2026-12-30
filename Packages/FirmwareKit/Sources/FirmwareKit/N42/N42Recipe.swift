@@ -241,7 +241,7 @@ final class N42Board: Board {
             argv: config.argv,
             machine: config.machine,
             serial: serial,
-            stop: nil,
+            stop: "A6RESTORE FAIL",  // the initializer doesn't halt after it
             timeout: restoreTimeout,
             work: work,
             grants: [.init(c.o.out, .readWrite), .init(nand, .readWrite)],

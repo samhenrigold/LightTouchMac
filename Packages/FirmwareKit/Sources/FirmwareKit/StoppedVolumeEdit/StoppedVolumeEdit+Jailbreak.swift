@@ -49,11 +49,12 @@ extension StoppedVolumeEdit {
             guard let point = try await mount(device: device, id: session.id, policy: policy).mountPoint else {
                 throw FirmwareError(.internal, "jailbreak: the volume isn't mounted")
             }
-            let jb = try SystemEdits.installJailbreak(
-                MountedVolume(root: URL(fileURLWithPath: point)),
-                bootstrap: bootstrap,
-                typeinBySubstrate: true
-            )
+            let volume = MountedVolume(root: URL(fileURLWithPath: point))
+            let jb = try SystemEdits.installJailbreak(volume, bootstrap: bootstrap, typeinBySubstrate: true)
+            // 7.x's read-only root kept setup's one shutdown (it_seal). Now that it can delete itself, it would take
+            // the device for one just set up and shut it down once more.
+            try volume.remove("System/Library/LaunchDaemons/" + SystemEdits.Helpers.sealJob)
+            try volume.remove(SystemEdits.Helpers.seal.1)
             log(jb.afc2)
             log(jb.cydia)
             var iboot: Data?

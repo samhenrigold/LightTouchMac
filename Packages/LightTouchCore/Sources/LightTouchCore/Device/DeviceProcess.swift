@@ -7,7 +7,7 @@ import HostRuntime
 /// Spawn, boot, cancellation, death ordering and exclusive reaping live in DeviceRuntime.
 @MainActor public final class DeviceProcess {
     public let profile: Board
-    private let process: DeviceSessionProcess
+    let process: DeviceSessionProcess
     private let log: ProcessLogCapture?
     public private(set) var deathReason: String?
     public var link: DeviceLink { process.link }

@@ -38,7 +38,9 @@ import Testing
     /// than the prepared one), logical block 0 remapped to virtual block 60 with page 10 changed, and a log block
     /// (virtual block 61) holding a newer copy of logical block 1's page 5. `clean: false` ends the context block
     /// on a map page instead of the context.
-    static func booted(_ ovl: URL, _ base: URL, clean: Bool = true, changeData: Bool = true) throws {
+    static func booted(_ ovl: URL, _ base: URL, clean: Bool = true, changeData: Bool = true, log logBlock: Int = 61)
+        throws
+    {
         try FileManager.default.createDirectory(at: ovl, withIntermediateDirectories: true)
         let live = try PageNANDImage.Store(PreparedDeviceBoot.liveNAND(base: base, overlay: ovl), writable: true)
         func put(_: URL, vpn: Int, _ data: [UInt8], _ spare: [UInt8]) throws {
@@ -75,7 +77,7 @@ import Testing
         var cxt = N45NAND.ftlMeta(banks: banks)
         for i in 0..<N45NAND.mapTables { le(&cxt, 0x38 + 4 * i, start + 1 + i, 4) }
         for i in 0..<offsetPages { le(&cxt, 0x110 + 4 * i, start + 5 + i, 4) }
-        le(&cxt, 0x1A4 + 4, 61, 2)
+        le(&cxt, 0x1A4 + 4, logBlock, 2)
         le(&cxt, 0x1A4 + 6, 1, 2)
         for i in 0..<3 { le(&cxt, 0x312 + 2 * i, ctxVB + i, 2) }
         let last = start + 5 + offsetPages
@@ -98,7 +100,14 @@ import Testing
             changeData
             ? [UInt8](repeating: 0xB2, count: pp)
             : read(N45NAND.location(lpn: sb + 5, banks: banks))!.data
-        try put(ovl, vpn: 61 * sb + 2, log, N45NAND.dataSpare(sb + 5))
+        // The bad-block table's block, 4095, is virtual block 3894, and the VFL has the first reserved block in its place.
+        if logBlock == 3894 {
+            let at = N45NAND.location(vpn: 2, banks: banks)
+            let page = N45NAND.reservedStart * N45NAND.pagesPerBlock + at.page % N45NAND.pagesPerBlock
+            try live.write(.init(bank: at.bank, page: page), log + N45NAND.dataSpare(sb + 5, banks: banks))
+        } else {
+            try put(ovl, vpn: logBlock * sb + 2, log, N45NAND.dataSpare(sb + 5, banks: banks))
+        }
     }
 
     /// The same device in format 1: the base image as bank<N> page files, and the live clone's records that differ
@@ -172,6 +181,20 @@ import Testing
         )
     }
 
+    /// The FTL comes to use the virtual block the bad-block table is in: the VFL has a reserved block in its place, and
+    /// both what is read and what an edit writes over are there, never the table.
+    @Test func swappedBlock() throws {
+        let dir = try Fixtures.tempDir("n45ftl-swapped")
+        defer { TemporaryTrees.remove(dir) }
+        let (base, _) = try Self.prepared(dir)
+        let ovl = dir.appendingPathComponent("overlay")
+        try Self.booted(ovl, base, log: 3894)
+        let ftl = try N45FTL(base: base, overlay: ovl)
+        #expect(ftl.read(lpn: Self.sb + 5)?.data.allSatisfy { $0 == 0xB2 } == true)
+        let at = try #require(ftl.location(lpn: Self.sb + 5))
+        #expect(at.page / N45NAND.pagesPerBlock == N45NAND.reservedStart)
+    }
+
     /// The context block not ending in the context (an unclean stop) is refused, not guessed at.
     @Test func uncleanRefused() throws {
         let dir = try Fixtures.tempDir("n45ftl-unclean")
@@ -180,6 +203,26 @@ import Testing
         let ovl = dir.appendingPathComponent("overlay")
         try Self.booted(ovl, base, clean: false)
         #expect(throws: FirmwareError.self) { try N45FTL(base: base, overlay: ovl) }
+    }
+
+    /// An edit that can't begin (here its volume is no file system) leaves the device able to start.
+    @Test func failedBeginLeavesNoEdit() async throws {
+        let root = try Fixtures.tempDir("n45ftl-failed")
+        defer { TemporaryTrees.remove(root) }
+        let base = root.appendingPathComponent("base")
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        _ = try Self.prepared(base)
+        let overlay = root.appendingPathComponent("overlay")
+        try Self.booted(overlay, base.appendingPathComponent("nand"))
+        try Data("{}".utf8).write(to: base.appendingPathComponent("device.lock.json"))
+        let record: [String: Any] = [
+            "id": UUID().uuidString, "board": "m68ap", "firmware": "test",
+            "base": ["kind": "prepared", "path": base.path],
+            "storage": ["key": "old", "overlay": overlay.path, "snapshot": "old-snapshot"]
+        ]
+        try DeviceRecord.data(record).write(to: root.appendingPathComponent(DeviceRecord.name))
+        await #expect(throws: (any Error).self) { try await StoppedVolumeEdit.begin(device: root) }
+        _ = try OwnedStorageRecord.acquire(device: root, policy: .standalone)
     }
 
     /// A stopped edit of a booted 1.x device: begin, an edit through the real HFS driver, commit. The generation's
@@ -209,6 +252,11 @@ import Testing
             filID: 0x4330_3030,
             banks: Self.banks,
             allocatedOnly: true
+        )
+        // As every base from 2.x on was before preparation serial 27: a page the volume doesn't use never programmed.
+        try PageNANDImage.Store(base.appendingPathComponent("nand"), writable: true).write(
+            N45NAND.location(lpn: Self.sb - 1, banks: Self.banks),
+            [UInt8](repeating: 0xFF, count: N45NAND.page + N45NAND.spare)
         )
         let overlay = device.appendingPathComponent("overlay")
         try Self.booted(overlay, base.appendingPathComponent("nand"), changeData: false)
@@ -247,12 +295,55 @@ import Testing
         let hello = try volume.record(at: "Applications/Hello.app/Hello")
         #expect(try volume.contents(hello) == Data("hello".utf8) && hello.uid == 0 && hello.gid == 80)
         #expect(try volume.contents(volume.record(at: "Applications/Stock")) == Data("stock".utf8))
-        let used = try volume.usesBlock()
-        let unwritten = (0..<volume.totalBlocks * volume.blockSize / Self.pp).filter {
-            used($0 * Self.pp / volume.blockSize) && ftl.read(lpn: N45NAND.firstLBA + $0) == nil
-        }
-        #expect(unwritten.isEmpty, "the device reads these pages of the volume as ones")
+        #expect(Self.holed(ftl) == [], "a power cut would lose these flash blocks")
         #expect(try Self.tree(overlay) == before)  // the original generation is untouched
+    }
+
+    /// A base from before preparation serial 27 (a hole, and no block's last page marked) after its guest was cut off:
+    /// the FTL's recovery erased such blocks, and the device never started again. They are finished before it runs, and
+    /// the guest's are left as they are.
+    @Test func anOlderBasesBlocksAreFinished() throws {
+        let dir = try Fixtures.tempDir("n45ftl-finish")
+        defer { TemporaryTrees.remove(dir) }
+        let (image, base, ovl) = (
+            dir.appendingPathComponent("volume.img"), dir.appendingPathComponent("nand"),
+            dir.appendingPathComponent("o")
+        )
+        try HFSPlusWriter.makeHFS(image, size: 16 << 20, journaled: false)
+        try N45NAND.write(volume: image, out: base, filID: 0x4330_3034, banks: Self.banks, allocatedOnly: true)
+        try Self.booted(ovl, base, clean: false)
+        let live = try PageNANDImage.Store(ovl.appendingPathComponent("nand"), writable: true)
+        let (hole, last) = (Self.sb + 7, 2 * Self.sb - 1)
+        let whole = try live.read(N45NAND.location(lpn: last, banks: Self.banks))
+        try live.write(N45NAND.location(lpn: hole, banks: Self.banks), live.image.blankRecord)
+        try live.write(
+            N45NAND.location(lpn: last, banks: Self.banks),
+            Array(whole[..<Self.pp])
+                + N45NAND.dataSpare(0, banks: 4)
+                .enumerated().map { $0.offset < 4 ? whole[Self.pp + $0.offset] : $0.element })
+        let guests = try (0..<2 * Self.sb).map {
+            try live.read(N45NAND.location(vpn: 60 * Self.sb + $0, banks: Self.banks))
+        }
+
+        #expect(try N45NAND.finishBlocks(live) == 1)
+        #expect(try live.read(N45NAND.location(lpn: last, banks: Self.banks)) == whole && whole[Self.pp + 9] == 0x41)
+        #expect(
+            try live.read(N45NAND.location(lpn: hole, banks: Self.banks))
+                == [UInt8](repeating: 0, count: Self.pp) + N45NAND.dataSpare(hole, banks: Self.banks))
+        #expect(
+            try guests
+                == (0..<2 * Self.sb).map {
+                    try live.read(N45NAND.location(vpn: 60 * Self.sb + $0, banks: Self.banks))
+                })
+        #expect(try N45NAND.finishBlocks(live) == 0)
+    }
+
+    /// The logical blocks of a 16 MiB volume with some pages written and some not.
+    static func holed(_ ftl: N45FTL) -> [Int] {
+        (0..<17).filter { lbn in
+            let written = (lbn * sb..<(lbn + 1) * sb).count { ftl.read(lpn: $0) != nil }
+            return written != 0 && written != sb
+        }
     }
 
     static func tree(_ dir: URL) throws -> [String: Data] {
@@ -264,8 +355,8 @@ import Testing
         return out
     }
 
-    /// 2.x on: a volume of the whole disk costs what its files do. Free blocks stay never programmed, the volume's own
-    /// (its alternate header in the last one among them) are all written, and the export reads the volume back.
+    /// 2.x on: a volume of the whole disk costs what its files do. Free flash blocks stay never programmed, the volume's
+    /// own (its alternate header in the last one among them) are written whole, and the export reads the volume back.
     @Test func freeBlocksStayErased() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -274,8 +365,6 @@ import Testing
         let out = dir.appendingPathComponent("nand")
         try HFSPlusWriter.makeHFS(image, size: 16 << 20, journaled: false)
         let hfs = try HFSPlusVolume(image)
-        let used = try hfs.allocation().reduce(0) { $0 + $1.nonzeroBitCount }
-        #expect(used == hfs.totalBlocks - hfs.freeBlocks && used < 1024)
         let (volume, _) = try N45NAND.write(
             volume: image,
             out: out,
@@ -283,10 +372,10 @@ import Testing
             banks: Self.banks,
             allocatedOnly: true
         )
-        #expect(volume == used * 2)
+        #expect(volume < 4 * Self.sb)
         let ftl = try N45FTL(base: out, overlay: nil)
         #expect(ftl.read(lpn: N45NAND.firstLBA + 2 * (hfs.totalBlocks - 1)) != nil, "the alternate volume header")
-        #expect(ftl.read(lpn: N45NAND.firstLBA + 2 * (hfs.totalBlocks - 2)) == nil, "a free block")
+        #expect(Self.holed(ftl) == [], "a power cut would lose these flash blocks")
         let export = try VolumeRebuild.rebuild(base: out, overlay: nil, into: dir)
         #expect(try Data(contentsOf: export[0].image) == Data(contentsOf: image))
     }

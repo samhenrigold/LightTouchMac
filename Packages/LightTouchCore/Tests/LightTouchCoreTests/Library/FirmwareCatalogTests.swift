@@ -83,6 +83,12 @@ struct FirmwareCatalogTests {
         #expect(throws: DecodingError.self) { try JSONDecoder().decode(FirmwareCatalog.Entry.self, from: future) }
     }
 
+    /// The A5 and A6 devices are always prepared past Setup: the checkbox would do nothing.
+    @Test(arguments: ["n94ap-12F70": false, "p101ap-10B329": false, "n90ap-11D257": true, "k48ap-8L1": false])
+    func skipSetupIsOfferedWhereItActs(_ id: String, _ offered: Bool) throws {
+        #expect(FirmwareJobs.offersSkipSetup(try #require(ShippedResources.catalog.entry(id: id))) == offered)
+    }
+
     @Test func shippedEntriesRoundTripThroughBothProjections() throws {
         for entry in ShippedResources.catalog.entries {
             let exported = try JSONEncoder().encode(entry)

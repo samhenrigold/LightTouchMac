@@ -78,6 +78,7 @@ extension MainWindowController {
     @objc func toggleKeyboardInput(_ sender: Any?) { emulator?.toggleKeyboardInput() }
     @objc func toggleHardwareKeyboard(_ sender: Any?) { emulator?.toggleHardwareKeyboard() }
     @objc func toggleMicrophone(_ sender: Any?) { emulator?.toggleMicrophone() }
+    @objc func toggleCamera(_ sender: Any?) { emulator?.toggleCamera() }
 
     @objc func toggleFiles(_ sender: Any?) {
         if filesWindow == nil {

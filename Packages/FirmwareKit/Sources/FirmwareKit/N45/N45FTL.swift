@@ -7,6 +7,8 @@
 // virtual block 3), so the current one is found as the context-typed (0x43-0x4F) virtual block whose first page
 // has the lowest usnDec, and its last written page must be the context itself (0x43); anything else is an
 // unclean shutdown, which this reader refuses (that state needs FTL_Restore's scan).
+// Under the FTL, the VFL swaps a bad block for a reserved one: the bad-block table's own, 4095, always (N45NAND
+// vflContext), and it is the FTL's virtual block 3894, which a device in use comes to.
 //
 //   let ftl = try N45FTL(base: nand, overlay: ovl)
 //   ftl.read(lpn:)      // the logical page's 2048 bytes and spare, nil when it was never written
@@ -21,6 +23,8 @@ public struct N45FTL {
 
     public let banks: Int
     let page: @Sendable (N45NAND.Page) -> (data: [UInt8], spare: [UInt8])?
+    /// Per bank, the blocks the VFL swapped and where each went.
+    let swaps: [[Int: Int]]
     let map: [UInt16]
     let logTable: [UInt16: (vbn: UInt16, slot: Int)]
     let offsets: [UInt16]
@@ -29,7 +33,10 @@ public struct N45FTL {
         let image = try PageNANDImage.s5l8900(at: base)
         let banks = image.chips
         self.banks = banks
-        let page = try Self.reader(image, base: base, overlay: overlay)
+        let physical = try Self.reader(image, base: base, overlay: overlay)
+        let swaps = try (0..<banks).map { try Self.swaps(bank: $0, physical) }
+        self.swaps = swaps
+        let page = { @Sendable (p: N45NAND.Page) in physical(Self.swapped(p, swaps)) }
         self.page = page
         let sb = N45NAND.superblock(banks)
         let read = { (vpn: Int) in page(N45NAND.location(vpn: vpn, banks: banks)) }
@@ -122,13 +129,48 @@ public struct N45FTL {
         let (lbn, off) = lpn.quotientAndRemainder(dividingBy: sb)
         if let log = logTable[UInt16(lbn)] {
             let o = offsets[log.slot * sb + off]
-            if o != 0xFFFF { return N45NAND.location(vpn: Int(log.vbn) * sb + Int(o), banks: banks) }
+            if o != 0xFFFF {
+                return Self.swapped(N45NAND.location(vpn: Int(log.vbn) * sb + Int(o), banks: banks), swaps)
+            }
         }
-        return N45NAND.location(vpn: Int(map[lbn]) * sb + off, banks: banks)
+        return Self.swapped(N45NAND.location(vpn: Int(map[lbn]) * sb + off, banks: banks), swaps)
     }
 
     /// The logical page's 2048 bytes and spare; nil when it was never written or is past the map.
     public func read(lpn: Int) -> (data: [UInt8], spare: [UInt8])? { location(lpn: lpn).flatMap(page) }
+
+    static func swapped(_ p: N45NAND.Page, _ swaps: [[Int: Int]]) -> N45NAND.Page {
+        let (block, page) = p.page.quotientAndRemainder(dividingBy: N45NAND.pagesPerBlock)
+        guard let to = swaps[p.bank][block] else { return p }
+        return N45NAND.Page(bank: p.bank, page: to * N45NAND.pagesPerBlock + page)
+    }
+
+    /// The swaps in the bank's newest VFL context (its age counts down): the swapped blocks in order from 0x20, their
+    /// number at 0x1A, the n-th's stand-in the n-th block of the reserved pool, which starts at the block at 0x1C.
+    private static func swaps(bank: Int, _ read: (N45NAND.Page) -> (data: [UInt8], spare: [UInt8])?) throws -> [Int:
+        Int]
+    {
+        let first = N45NAND.vflCxtBlock * N45NAND.pagesPerBlock
+        var newest: (age: UInt32, data: [UInt8])?
+        for page in first..<N45NAND.reservedStart * N45NAND.pagesPerBlock {
+            guard let (data, spare) = read(N45NAND.Page(bank: bank, page: page)), spare[8] == 0, spare[9] == 0x80
+            else { continue }
+            let age = try parsing(data, "VFL context") { try $0.le32(at: 0xC) }
+            if newest.map({ age <= $0.age }) ?? true { newest = (age, data) }
+        }
+        guard let data = newest?.data else { return [:] }
+        return try parsing(data, "VFL context") { s in
+            func half(_ at: Int) throws -> Int {
+                var h = try s.seeking(toAbsoluteOffset: at)
+                return Int(try UInt16(parsingLittleEndian: &h))
+            }
+            let (count, reserved) = (try half(0x1A), try half(0x1C))
+            guard count <= N45NAND.maxReserved, reserved + count <= N45NAND.ftlStart else {
+                throw FirmwareError(.unsupported, "bank \(bank)'s VFL context swaps blocks past its reserved ones")
+            }
+            return Dictionary(try (0..<count).map { (try half(0x20 + 2 * $0), reserved + $0) }) { $1 }
+        }
+    }
 
     /// Pages as the guest reads them (PageNANDImage.reader); nil for an erased or unreadable page.
     static func reader(_ image: PageNANDImage, base: URL, overlay: URL?) throws

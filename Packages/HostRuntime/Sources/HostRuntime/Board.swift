@@ -252,6 +252,9 @@ public enum Board: String, Sendable, CaseIterable, Codable {
         }
     }
 
+    /// Its cameras work: the emulator has their image processor.
+    public var hasCamera: Bool { [.n90, .n81, .n94, .n42, .k93, .j1, .p101].contains(self) }
+
     /// Siri, from iOS 5 (the iPad 3's 5.1: dictation alone). The helper answers it (SiriServer), where preparation
     /// points it.
     public var hasSiri: Bool { [.n94, .n42, .j1, .p101].contains(self) }

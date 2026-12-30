@@ -95,7 +95,7 @@ tools="$(cd "$R" && {
         HEAD:build-support
     printf '\n%s\n%s\n\n' "$(scripts/vendor-check --print)" "${LTM_HELPER_SANDBOX:-YES}"
     xcodebuild -version
-    printf '\nlayout 2'
+    printf '\nlayout 3'
 } | shasum -a 256 | cut -c1-20)"
 for name in "$tools" 00000000000000000000 ffffffffffffffffffff; do mkdir -p "$S/.sessions-tools/$name/Tools.app"; done
 old "$S/.sessions-tools"

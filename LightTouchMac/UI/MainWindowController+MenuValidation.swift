@@ -200,6 +200,13 @@ extension MainWindowController: NSMenuItemValidation {
                 ? "Light Touch may not use the microphone. Allow it in System Settings ▸ Privacy & Security ▸ Microphone."
                 : nil
             return microphone != .none
+        case #selector(toggleCamera(_:)):
+            menuItem.state = emulator.profile.hasCamera && emulator.cameraEnabled ? .on : .off
+            menuItem.toolTip =
+                [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video))
+                ? "Light Touch may not use the camera. Allow it in System Settings ▸ Privacy & Security ▸ Camera."
+                : nil
+            return emulator.profile.hasCamera
         case #selector(deviceShutDown(_:)): return emulator.canShutDown
         case #selector(deviceForceStop(_:)): return emulator.canForceStop
         case #selector(deviceReset(_:)): return apply(deviceMenu.validate(.restart), to: menuItem)

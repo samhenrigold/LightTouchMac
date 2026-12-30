@@ -49,9 +49,12 @@ public enum A6NAND {
         }
         put(0xdead_cafe, 0x224)
         checksum(0x224, 42)
+        // The drivers keep plog, nvrm and firm in blocks borrowed from the FTL, wherever the table puts them. Only iOS 5's
+        // for the iPad 2's chip leaves them there, so each needs blocks of its own, before the FTL's.
+        let (plog, firm, fsys) = major == 0 && chip.pageBytes == 8192 ? (1, 5, 6) : (4, 2, 1)
         let parts = [
-            ("boot", 0, 1, 2), ("plog", 4, 1, 0x108), ("nvrm", 2, 3, 0x108),
-            ("firm", 2, 1, 0x308), ("fsys", 1, chip.blocksPerCE - 1, 6),
+            ("boot", 0, 1, 2), ("plog", plog, 1, 0x108), ("nvrm", 2, 3, 0x108),
+            ("firm", firm, 1, 0x308), ("fsys", fsys, chip.blocksPerCE - fsys, 6),
             ("scfg", 0, 1, 1), ("diag", 0, 1, 1), ("fbbt", 0, 1, 1)
         ]
         for i in 0..<32 {

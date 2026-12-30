@@ -282,6 +282,8 @@ final class FakeSession: MachineHost, ConnectionHost, ActivationServices, Readin
     func discardInstalls() { steps.append("discard") }
     func stopGuestWatches() { steps.append("stopWatches") }
     @discardableResult func halt() -> Task<Bool, Never> { ladder.halt() }
+    @discardableResult func shutDown() -> Task<ShutdownOutcome, Never> { ladder.shutDown() }
+    var isShuttingDownCleanly: Bool { ladder.isShuttingDownCleanly }
     var onRestart: (() -> Void)?
     func restart() {
         steps.append("restart")

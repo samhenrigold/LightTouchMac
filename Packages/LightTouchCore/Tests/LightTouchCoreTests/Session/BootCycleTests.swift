@@ -95,6 +95,25 @@ struct BootCycleTests {
         }
     }
 
+    /// The first iPod's Restart cut the power: a file copied before it was gone, and the proxy's certificate could
+    /// not be written. A Force Stop while it shuts down stops it for good.
+    @Test func theFirstIPodShutsDownToRestartUnlessForceStopped() async throws {
+        try await withScratchDirectory { directory in
+            for forced in [false, true] {
+                let c = FakeSession(directory: directory, profile: .n45)
+                c.state = .running
+                c.hasGuestTools = false
+                c.link.onCommand = { if $0 == .machine(.quit) { c.fakeHelper!.exit() } }
+                c.cycle.reset()
+                await eventually("asked to shut down") { c.link.commands == [.machine(.shutdown)] }
+                if forced { c.ladder.forceStop() } else { c.state = .poweredOff }
+                await c.bootScope[.reset]?.value
+                #expect(c.steps.contains("restart") == !forced, "\(c.steps)")
+                #expect(c.fakeHelper!.terms == (forced ? 1 : 0))
+            }
+        }
+    }
+
     @Test func restartWaitsForTheBootsPreparationAndSkipsStoppedDevices() async throws {
         try await withScratchDirectory { directory in
             let c = session(directory)

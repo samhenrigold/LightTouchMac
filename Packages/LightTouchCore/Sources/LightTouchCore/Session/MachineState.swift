@@ -74,6 +74,7 @@ extension MachineHost {
         guard !storageFailed else { return }
         helperLink?.send(.machine(.resume))
         if state == .paused { transition(to: .running) }
+        resyncTimeZone()  // 1.x's clock stood still
     }
 }
 
@@ -134,13 +135,12 @@ public final class HostPower {
         logEvent("host sleep: paused")
     }
 
-    /// Awake: resume, then set the guest's clock again.
+    /// Awake: resume, which sets the guest's clock again.
     public func hostDidWake() {
         hostAsleep = false
         guard pausedForHostSleep else { return }
         pausedForHostSleep = false
         host.resume()
         logEvent("host wake: resumed")
-        host.resyncTimeZone()
     }
 }
