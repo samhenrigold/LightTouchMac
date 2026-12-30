@@ -581,21 +581,36 @@ extension FeatureRun {
             if board.microphone == .headset, !emulator.microphoneEnabled { emulator.toggleMicrophone() }
             let known = Set(((try? await d.services.files(in: "Recordings")) ?? []).map(\.name))
             try await open("com.apple.VoiceMemos", icon: "Voice Memos")
-            let button = isAtLeast("7.0") ? (0.5, 0.815) : (0.13, 0.91)
             let seven = isAtLeast("7.0")
+            // From 7.0 the button is 391 points down on every phone, tall or not.
+            let points = image().map { 320 * Double($0.height) / Double($0.width) } ?? 480
+            let button = seven ? (0.5, 391 / points) : (0.13, 0.91)
+            if seven {
+                // A tap while the app still fades in is lost, and its clock coming up would pass for a start.
+                _ = await until(20) {
+                    self.image().map { TextReader.read($0).contains { $0.text.contains("New Recording") } } ?? false
+                }
+                await settle()
+            }
             // The clock over the microphone, or above the button from 7.0, starts.
-            try await press(button.0, button.1, shows: seven ? 0.55...0.65 : 0.06...0.12, "Voice Memos' Record")
+            let clock = seven ? 264 / points...312 / points : 0.06...0.12
+            // The first start can take seconds, and a second tap would stop it.
+            try await press(button.0, button.1, shows: clock, within: 15, "Voice Memos' Record")
             _ = monitor.setMachine("mic-file", c.tone)
             try? await Task.sleep(for: .seconds(6))
             shot("recording")
             await tap(seven ? 0.5 : 0.875, button.1)
             if seven {
                 try? await Task.sleep(for: .seconds(1))
-                await tap(0.75, button.1)  // Done, then the sheet that names it
-                await settle()
-                shot("memo-name")
-                let save = image().flatMap { TextReader.read($0).last { $0.text.contains("Save") || $0.text == "OK" } }
-                if let save { await tap(save.x, save.y) }
+                await tap(0.75, button.1)  // Done, then the sheet that names it, which an A5 takes a while to show
+                _ = await until(20) {
+                    let words = self.image().map { TextReader.read($0) } ?? []
+                    guard let save = words.last(where: { ["Save", "OK"].contains($0.text) }) else { return false }
+                    await settle()
+                    shot("memo-name")
+                    await tap(save.x, save.y)
+                    return true
+                }
             }
             var memo: DeviceFile?
             _ = await until(15) {

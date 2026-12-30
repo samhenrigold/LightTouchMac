@@ -172,11 +172,17 @@ enum Verdict: Error {
 
     /// A tap that must show in `rows` of the picture, made again if it doesn't: a guest still busy with the last thing
     /// can miss one, as it can a person's.
-    func press(_ u: Double, _ v: Double, shows rows: ClosedRange<Double>, _ what: String) async throws {
+    func press(
+        _ u: Double,
+        _ v: Double,
+        shows rows: ClosedRange<Double>,
+        within seconds: Double = 4,
+        _ what: String
+    ) async throws {
         let before = try look()
         for _ in 0..<3 {
             await tap(u, v)
-            if await until(4, { (try? self.look().changed(from: before, rows: rows)) ?? 0 > 0.003 }) { return }
+            if await until(seconds, { (try? self.look().changed(from: before, rows: rows)) ?? 0 > 0.003 }) { return }
         }
         throw Verdict.broken("\(what) did nothing, tapped three times")
     }
