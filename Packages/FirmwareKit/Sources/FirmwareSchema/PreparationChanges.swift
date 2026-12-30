@@ -364,6 +364,17 @@ nonisolated public enum PreparationChanges {
         ),
         Change(
             serial: 26,
+            commit: "0892b0e9",
+            landed: "2026-12-30T09:47:10Z",
+            boards: ["n42ap", "n94ap", "k93ap", "j1ap", "p101ap"],
+            versions: ["9", "10"],
+            what: """
+                its guest agent is the one it was prepared with (before serial 52), which doesn't share the clipboard \
+                with the Mac on 9.x, nor send a copy to it on 10.x
+                """
+        ),
+        Change(
+            serial: 27,
             commit: "22171970",
             landed: "2026-12-30T12:00:00Z",
             boards: ["m68ap", "n45ap"],
