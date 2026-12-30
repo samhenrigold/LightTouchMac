@@ -22,7 +22,7 @@ struct TweaksCheck: ParsableCommand {
 /// boot. The steps go through helper-driver's `tweaks` (TweakApplier, as DeviceTweaks applies it) and `ocr`.
 func tweaksCheck(_ args: TweaksCheck) -> Never {
     let base = Base(args.base, args.inputs)
-    guard !["k48ap", "j1ap", "p101ap"].contains(base.board) else {
+    guard !["k48ap", "k93ap", "j1ap", "p101ap"].contains(base.board) else {
         die("tweaks slides an iPhone's or iPod's lock screen: boot one of those")
     }
     guard !base.firstGeneration else { die("iPhone OS 1 has no guest tools: tweaks boots a 2.x or later base") }

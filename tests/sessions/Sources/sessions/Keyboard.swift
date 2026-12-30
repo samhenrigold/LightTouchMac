@@ -7,7 +7,7 @@ import SessionKit
 /// it with --skip-setup, or pass --overlay, the overlay of a boot that walked Setup, cloned.
 func keyboardCheck(_ args: KeyboardCheck) -> Never {
     let base = Base(args.base, args.inputs)
-    let iPad = ["k48ap", "j1ap", "p101ap"].contains(base.board)
+    let iPad = ["k48ap", "k93ap", "j1ap", "p101ap"].contains(base.board)
     guard iPad || ["n81ap", "n90ap", "n94ap", "n42ap"].contains(base.board) else {
         die("\(base.board) has no USB keyboard")
     }

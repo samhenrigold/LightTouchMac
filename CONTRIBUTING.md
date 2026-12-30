@@ -3,7 +3,7 @@
 Light Touch is a native macOS (AppKit) app that runs a library of emulated legacy iOS devices.
 The device catalog covers the iPhone (m68ap), iPhone 3GS (n88ap), iPhone 4 (n90ap), iPhone 4s (n94ap),
 iPhone 5 (n42ap), iPod touch 1G to 4G (n45ap, n72ap, n18ap, n81ap), iPad (k48ap),
-iPad 3 (j1ap) and iPad 4 (p101ap). Each device is prepared
+iPad 2 (k93ap), iPad 3 (j1ap) and iPad 4 (p101ap). Each device is prepared
 from a stock Apple IPSW by the bundled Swift preparer, `firmwarekit` (`Packages/FirmwareKit`), using
 the keys pinned in `LightTouchMac/Resources/firmware-catalog.json`; there are no hand-prepared images
 per firmware. Each running device is its own helper process (`LightTouchDevice`), which is the only
@@ -144,7 +144,7 @@ A release is an Xcode archive made by `scripts/ship`; nothing edits the bundle a
    and usbmuxd, and the prepare matrix: the bundled `firmwarekit create`, with its default helper and guest tools,
    prepares one firmware per preparation route (`Packages/ReleaseChecks/boots.json`: n45ap-4A102, n45ap-7E18, n72ap-7E18,
    k48ap-7B500, n90ap-8A293, n88ap-10B500, n94ap-11A465, n42ap-10A405,
-   j1ap-11A465, p101ap-11A465; two at a time) and each is booted the same way.
+   k93ap-9B206, j1ap-11A465, p101ap-11A465; two at a time) and each is booted the same way.
 
    Then Amore makes an unsigned DMG of the stapled app (`--skip-notarization`), which is signed with the app's own
    Developer ID identity (or `LTM_SIGN_IDENTITY`), notarized, stapled, checked by Gatekeeper and uploaded as a draft
