@@ -1,7 +1,7 @@
 import Foundation
 
-/// QEMU's monitor (QMP), for the guest's microphone and cameras alone: on a loopback port that was free, as a sandboxed helper binds
-/// no path.
+/// QEMU's monitor (QMP), for the guest's microphone and cameras and a key the app has no way to send: on a loopback port
+/// that was free, as a sandboxed helper binds no path.
 public struct Monitor: Sendable {
     private let port: UInt16
     public var arguments: [String] { ["-qmp", "tcp:127.0.0.1:\(port),server=on,wait=off"] }
@@ -31,6 +31,16 @@ public struct Monitor: Sendable {
     /// Sets a property of the machine: mic-file (the guest's microphone hears a 16-bit PCM WAV once, from now) or
     /// camera-file (its cameras see a picture). QEMU's answer.
     public func setMachine(_ property: String, _ path: String) -> String {
+        execute("qom-set", ["path": "/machine", "property": property, "value": path])
+    }
+
+    /// A key with Command held, by QEMU's name for it: the app keeps those for its own menus.
+    @discardableResult public func pressCommand(_ key: String) -> String {
+        let keys = ["meta_l", key].map { ["type": "qcode", "data": $0] }
+        return execute("send-key", ["keys": keys, "hold-time": 100])
+    }
+
+    private func execute(_ command: String, _ arguments: [String: Any]) -> String {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         let monitor = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         var address = Self.loopback(port)
@@ -40,10 +50,9 @@ public struct Monitor: Sendable {
             }
         }
         guard connected else { return "no monitor" }
-        let file: [String: Any] = ["path": "/machine", "property": property, "value": path]
         var answer = ""
         for command: [String: Any] in [
-            ["execute": "qmp_capabilities"], ["execute": "qom-set", "arguments": file, "id": "set"]
+            ["execute": "qmp_capabilities"], ["execute": command, "arguments": arguments, "id": "set"]
         ] {
             try? monitor.write(contentsOf: JSONSerialization.data(withJSONObject: command) + Data("\n".utf8))
         }

@@ -180,6 +180,8 @@ extension FeatureRun {
             await tap(0.35, field)
             try? await Task.sleep(for: .seconds(1.5))
             if onScreen { await touchType() } else { await type(GuestPage.address + "\n") }
+            // A key the guest drops is the keyboard check's to report: Return again.
+            if !onScreen, await page.wait(6, after: count, { _ in true }) == nil { await type("\n") }
             if await page.wait(20, after: count, { _ in true }) != nil {
                 await settle()
                 return
@@ -515,10 +517,26 @@ extension FeatureRun {
                     "a copy on the device never reached the app: set by a tool of ours, the device's pasteboard "
                         + (await kept(text)))
             }
-            guard isAtLeast("10.0") else { return "a copy on the device reached the app" }
-            // Safari itself copies there, asked by a tap, and names its text's type otherwise than an app does.
+            guard isAtLeast("9.0") else { return "a copy on the device reached the app" }
+            // An app's own copy: 9.x's pasteboard answers no tool, which goes by its file as the agent does, and 10.x's
+            // Safari names its text's type otherwise than our tool.
             try await openPage()
             let copied = "Copied in Safari: é \(Int.random(in: 1000...9999))"
+            guard isAtLeast("10.0") else {
+                try await focusField()
+                page.run("i.value='\(copied)'")
+                try? await Task.sleep(for: .seconds(2))
+                for key in ["a", "c"] {
+                    monitor.pressCommand(key)
+                    try? await Task.sleep(for: .seconds(1))
+                }
+                guard await until(15, { self.copies.contains(copied) }) else {
+                    throw Verdict.broken(
+                        "a tool's copy reached the app; Safari's didn't, and the device's pasteboard "
+                            + (await kept(copied)))
+                }
+                return "copies by a tool and in Safari reached the app"
+            }
             page.run(
                 "document.ontouchend=function(){i.value='\(copied)';i.focus();i.setSelectionRange(0,99);"
                     + "r('copy','&c='+document.execCommand('copy'));document.ontouchend=null}")
@@ -549,6 +567,17 @@ extension FeatureRun {
                 throw Verdict.broken("the device's pasteboard holds “\(held.prefix(80))”")
             }
             guard !copies.contains(text) else { throw Verdict.broken("the device told the Mac's own text back to it") }
+            if isAtLeast("9.0"), !isAtLeast("10.0") {  // the tool reads the file it goes by; an app must have it too
+                try await openPage()
+                try await focusField()
+                page.run("i.value=''")
+                try? await Task.sleep(for: .seconds(2))
+                let count = page.reports.count
+                monitor.pressCommand("v")
+                guard await page.wait(10, after: count, { $0["v"] == text }) != nil else {
+                    throw Verdict.broken("pasted in Safari, the field holds “\(page.last["v"] ?? "")”")
+                }
+            }
             return "the device's pasteboard holds the Mac's text"
         }
     }
