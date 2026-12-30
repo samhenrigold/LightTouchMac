@@ -42,8 +42,8 @@ func cameraCheck(_ args: CameraCheck) -> Never {
         (["OK", "Cancel", "Cancel"] + (base.major < 7 ? ["Later", "Dismiss"] : ["Allow", "Trust"]))
         .flatMap { ["tapword \($0)", "wait 2"] }
         + (iPad && base.major == 7 ? ["tapshown 0.588 0.567", "wait 2"] : [])  // an OK too small to read
-    // iOS 4's Camera is Photos under another name.
-    let launch = base.major < 5 ? "tapword Camera" : "agentop launch com.apple.camera"
+    // iOS 4's Camera is Photos under another name: its icon, top right.
+    let launch = base.major < 5 ? "tapshown 0.857 0.13" : "agentop launch com.apple.camera"
     let photos = "/var/mobile/Media/DCIM/100APPLE/IMG_000"
     let d = HelperDriver(
         "camera",
