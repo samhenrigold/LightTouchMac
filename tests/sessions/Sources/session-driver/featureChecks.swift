@@ -71,7 +71,7 @@ extension FeatureRun {
             guard await until(10, { await self.isHome() }) else { throw Verdict.broken("it didn't unlock to Home") }
             return "slept, woke and unlocked"
         }
-        await feature("double-press Home") { [self] in
+        await feature("double-press Home", 90) { [self] in
             guard isAtLeast("4.0") else { throw Verdict.notOffered("the app switcher arrived with 4.0") }
             var seen: [String] = []
             for gap: Int64 in [180, 300, 100] {
@@ -83,16 +83,17 @@ extension FeatureRun {
                         .button(0, down: true, at: 0), .button(0, down: false, at: 100),
                         .button(0, down: true, at: 100 + gap), .button(0, down: false, at: 200 + gap)
                     ], "double-press")
-                try? await Task.sleep(for: .seconds(2))
+                // An iPad 3 takes 5 s to draw it on 9.x. Less of the screen changes as Settings finishes opening.
+                _ = await until(10) { (try? self.look().changed(from: before)) ?? 0 > 0.25 }
                 await settle()
                 let now = try look()
                 shot("switcher-\(gap)")
                 let (moved, home) = (now.changed(from: before), homePicture.map { now.changed(from: $0) } ?? 1)
                 await goHome()
-                if moved > 0.08, home > 0.15 {
+                if moved > 0.25, home > 0.15 {
                     return String(format: "the app switcher (%.0f%% of the screen changed)", moved * 100)
                 }
-                seen.append(moved > 0.08 ? "Home" : "nothing")
+                seen.append(moved > 0.25 ? "Home" : "nothing")
             }
             throw Verdict.broken(
                 "no switcher from two presses 180, 300 and 100 ms apart: \(seen.joined(separator: ", "))")
@@ -471,9 +472,15 @@ extension FeatureRun {
                 try await focusField()
             } else {
                 try await open("com.apple.mobilenotes", icon: "Notes")
-                await tap(pad ? 0.95 : 0.92, pad ? 0.045 : 0.088)  // a new note
+                if pad {
+                    await tap(0.5, 0.4)  // it opens on a new note, which waits for a tap
+                } else {
+                    // A new note: its date at the top. Notes misses the tap while it opens.
+                    try await press(0.92, 0.088, shows: 0.12...0.18, "Notes' New Note")
+                }
                 await settle()
             }
+            let empty = try look()
             // Something to undo, typed on the screen's own keyboard where there is one.
             if board.canToggleHardwareKeyboard {
                 await type("ab")
@@ -482,6 +489,9 @@ extension FeatureRun {
             }
             await settle()
             let before = try look()
+            guard before.changed(from: empty, rows: 0.06...0.5) > 0 else {
+                throw Verdict.unjudged("nothing typed, so nothing to undo")
+            }
             let count = page.reports.count
             // A page is told of it from 4.2; Shake to Undo's alert dims the screen from 3.0. Again, as a person would.
             var shaken = false
@@ -573,7 +583,8 @@ extension FeatureRun {
             guard let file else { throw Verdict.unjudged("the guest's own lock sound can't be read") }
             let heard = await d.lockSound(references: [file], wav: wav.path, label: "lock-sound")
             await unlock()
-            guard heard.loud > 0 else { throw Verdict.broken("locking made no sound") }
+            // An iPad 4 plays it far quieter than the rest, and it is still the lock sound.
+            guard heard.loud > 0 || heard.support >= 2 else { throw Verdict.broken("locking made no sound") }
             guard heard.support >= 2 else {
                 throw Verdict.unjudged(
                     String(format: "heard, but not matched to %@ (%.2f)", heard.reference, heard.match))
