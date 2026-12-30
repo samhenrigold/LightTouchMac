@@ -195,7 +195,7 @@ extension FeatureRun {
         // .?123, the digits' row and pitch, the period, Go
         let (plane, digits, pitch, period, go) =
             pad
-            ? ((0.06, 0.964), (0.046, 0.775), 0.0903, (0.33, 0.9), (0.92, 0.839))
+            ? ((0.06, 0.964), (0.046, 0.775), 0.0903, (0.84, 0.903), (0.92, 0.839))
             : ((0.12, 0.945), (0.05, 0.61), 0.1, (0.33, 0.945), (0.88, 0.945))
         await tap(plane.0, plane.1)
         try? await Task.sleep(for: .seconds(1))
