@@ -38,7 +38,9 @@ import Testing
     /// than the prepared one), logical block 0 remapped to virtual block 60 with page 10 changed, and a log block
     /// (virtual block 61) holding a newer copy of logical block 1's page 5. `clean: false` ends the context block
     /// on a map page instead of the context.
-    static func booted(_ ovl: URL, _ base: URL, clean: Bool = true, changeData: Bool = true) throws {
+    static func booted(_ ovl: URL, _ base: URL, clean: Bool = true, changeData: Bool = true, log logBlock: Int = 61)
+        throws
+    {
         try FileManager.default.createDirectory(at: ovl, withIntermediateDirectories: true)
         let live = try PageNANDImage.Store(PreparedDeviceBoot.liveNAND(base: base, overlay: ovl), writable: true)
         func put(_: URL, vpn: Int, _ data: [UInt8], _ spare: [UInt8]) throws {
@@ -75,7 +77,7 @@ import Testing
         var cxt = N45NAND.ftlMeta(banks: banks)
         for i in 0..<N45NAND.mapTables { le(&cxt, 0x38 + 4 * i, start + 1 + i, 4) }
         for i in 0..<offsetPages { le(&cxt, 0x110 + 4 * i, start + 5 + i, 4) }
-        le(&cxt, 0x1A4 + 4, 61, 2)
+        le(&cxt, 0x1A4 + 4, logBlock, 2)
         le(&cxt, 0x1A4 + 6, 1, 2)
         for i in 0..<3 { le(&cxt, 0x312 + 2 * i, ctxVB + i, 2) }
         let last = start + 5 + offsetPages
@@ -98,7 +100,14 @@ import Testing
             changeData
             ? [UInt8](repeating: 0xB2, count: pp)
             : read(N45NAND.location(lpn: sb + 5, banks: banks))!.data
-        try put(ovl, vpn: 61 * sb + 2, log, N45NAND.dataSpare(sb + 5))
+        // The bad-block table's block, 4095, is virtual block 3894, and the VFL has the first reserved block in its place.
+        if logBlock == 3894 {
+            let at = N45NAND.location(vpn: 2, banks: banks)
+            let page = N45NAND.reservedStart * N45NAND.pagesPerBlock + at.page % N45NAND.pagesPerBlock
+            try live.write(.init(bank: at.bank, page: page), log + N45NAND.dataSpare(sb + 5))
+        } else {
+            try put(ovl, vpn: logBlock * sb + 2, log, N45NAND.dataSpare(sb + 5))
+        }
     }
 
     /// The same device in format 1: the base image as bank<N> page files, and the live clone's records that differ
@@ -172,6 +181,20 @@ import Testing
         )
     }
 
+    /// The FTL comes to use the virtual block the bad-block table is in: the VFL has a reserved block in its place, and
+    /// both what is read and what an edit writes over are there, never the table.
+    @Test func swappedBlock() throws {
+        let dir = try Fixtures.tempDir("n45ftl-swapped")
+        defer { TemporaryTrees.remove(dir) }
+        let (base, _) = try Self.prepared(dir)
+        let ovl = dir.appendingPathComponent("overlay")
+        try Self.booted(ovl, base, log: 3894)
+        let ftl = try N45FTL(base: base, overlay: ovl)
+        #expect(ftl.read(lpn: Self.sb + 5)?.data.allSatisfy { $0 == 0xB2 } == true)
+        let at = try #require(ftl.location(lpn: Self.sb + 5))
+        #expect(at.page / N45NAND.pagesPerBlock == N45NAND.reservedStart)
+    }
+
     /// The context block not ending in the context (an unclean stop) is refused, not guessed at.
     @Test func uncleanRefused() throws {
         let dir = try Fixtures.tempDir("n45ftl-unclean")
@@ -180,6 +203,26 @@ import Testing
         let ovl = dir.appendingPathComponent("overlay")
         try Self.booted(ovl, base, clean: false)
         #expect(throws: FirmwareError.self) { try N45FTL(base: base, overlay: ovl) }
+    }
+
+    /// An edit that can't begin (here its volume is no file system) leaves the device able to start.
+    @Test func failedBeginLeavesNoEdit() async throws {
+        let root = try Fixtures.tempDir("n45ftl-failed")
+        defer { TemporaryTrees.remove(root) }
+        let base = root.appendingPathComponent("base")
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        _ = try Self.prepared(base)
+        let overlay = root.appendingPathComponent("overlay")
+        try Self.booted(overlay, base.appendingPathComponent("nand"))
+        try Data("{}".utf8).write(to: base.appendingPathComponent("device.lock.json"))
+        let record: [String: Any] = [
+            "id": UUID().uuidString, "board": "m68ap", "firmware": "test",
+            "base": ["kind": "prepared", "path": base.path],
+            "storage": ["key": "old", "overlay": overlay.path, "snapshot": "old-snapshot"]
+        ]
+        try DeviceRecord.data(record).write(to: root.appendingPathComponent(DeviceRecord.name))
+        await #expect(throws: (any Error).self) { try await StoppedVolumeEdit.begin(device: root) }
+        _ = try OwnedStorageRecord.acquire(device: root, policy: .standalone)
     }
 
     /// A stopped edit of a booted 1.x device: begin, an edit through the real HFS driver, commit. The generation's
