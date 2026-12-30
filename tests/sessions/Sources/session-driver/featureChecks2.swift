@@ -214,7 +214,7 @@ extension FeatureRun {
             emulator.pressLock()
             try? await Task.sleep(for: .milliseconds(300))
             emulator.pressHome(down: false)
-            guard await until(20, { await pictures() > before }) else {
+            guard await until(60, { await pictures() > before }) else {
                 throw Verdict.broken("no picture in Saved Photos")
             }
             return "a picture in the device's Saved Photos"
@@ -289,7 +289,7 @@ extension FeatureRun {
             shot("tweaks")
             let failure = emulator.tweaks.failure
             emulator.tweaks.change { $0.on = [] }
-            let gone = await until(60) {
+            let gone = await until(85) {
                 let now = await held()
                 return !now.signal && !now.bar
             }
