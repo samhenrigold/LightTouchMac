@@ -185,6 +185,13 @@ extension FeatureRun {
         for onScreen in [false, true] where !onScreen || pad || !isAtLeast("7.0") {
             if onScreen, board.canToggleHardwareKeyboard { emulator.toggleHardwareKeyboard() }
             defer { if !emulator.hardwareKeyboardConnected { emulator.toggleHardwareKeyboard() } }
+            // iOS 6's "Can Siri Help You?", which comes when it likes and would take the keys.
+            if let picture = image(),
+                let dismiss = TextReader.read(picture, languageCorrection: false).first(where: { $0.text == "Dismiss" })
+            {
+                await tap(dismiss.x, dismiss.y)
+                await settle()
+            }
             // The field's own rows: the Favorites below it are still drawing their icons.
             try? await press(0.35, field, shows: (field - 0.03)...(field + 0.03), "Safari's address field")
             try? await Task.sleep(for: .seconds(1.5))
