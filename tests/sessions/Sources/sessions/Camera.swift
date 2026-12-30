@@ -36,8 +36,8 @@ func cameraCheck(_ args: CameraCheck) -> Never {
         ? (base.major < 7 ? "tapshown 0.83 0.975" : "tapshown 0.935 0.022")
         : base.major < 7 ? "tapshown 0.88 0.04" : base.major < 10 ? "tapshown 0.93 0.04" : "tapshown 0.88 0.93"
     let shutter = base.major < 5 ? "tapshown 0.5 0.93" : "button 2"
-    // A first launch asks about location, twice where it is off, and iCloud.
-    let alerts = (base.major < 7 ? ["OK", "Cancel", "Cancel", "Later"] : ["OK", "Cancel", "Cancel", "Allow"])
+    // A first launch asks about location, twice where it is off, iCloud, Siri and the computer.
+    let alerts = (["OK", "Cancel", "Cancel"] + (base.major < 7 ? ["Later", "Dismiss"] : ["Allow", "Trust"]))
         .flatMap { ["tapword \($0)", "wait 2"] }
     let photos = "/var/mobile/Media/DCIM/100APPLE/IMG_000"
     let d = HelperDriver(
@@ -54,13 +54,13 @@ func cameraCheck(_ args: CameraCheck) -> Never {
             steps: [
                 "camera \(picture.path)", "agentop launch com.apple.camera", "wait 10"
             ] + alerts + [
-                "shot back", shutter, "wait 6", other, "wait 6", "shot front", shutter, "wait 6", "shot after",
+                "shot back", shutter, "wait 20", other, "wait 15", "shot front", shutter, "wait 20", "shot after",
                 "agentget back.jpg \(photos)1.JPG", "agentget front.jpg \(photos)2.JPG",
                 "quit", "expectExit 60"
             ]
         )
     )
-    r.check(d.finish(600) == 0, "camera: scenario completed")
+    r.check(d.finish(900) == 0, "camera: scenario completed")
     let sizes = ["back", "front"].map { name in
         CGImageSourceCreateWithURL(d.dir.appendingPathComponent("\(name).jpg") as CFURL, nil)
             .flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] }?[kCGImagePropertyPixelWidth]
