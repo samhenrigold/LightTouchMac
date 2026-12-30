@@ -361,6 +361,13 @@ nonisolated public enum PreparationChanges {
             boards: ["m68ap", "n45ap"],
             versions: ["1"],
             what: "nothing flushes its disk, so a Force Stop loses every file made since the boot"
+        ),
+        Change(
+            serial: 26,
+            commit: "22171970",
+            landed: "2026-12-30T12:00:00Z",
+            boards: ["m68ap", "n45ap"],
+            what: "its flash blocks aren't marked finished, so after a Force Stop the device can erase its own system"
         )
     ]
 }
