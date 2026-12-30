@@ -10,6 +10,19 @@ struct A6NANDTests {
             Preparer.sha256(A6NAND.factoryHeader())
                 == "e78a752b1f3402c36510ffdffa24f90460eb7b513ad6c7b2162240688b339f15")
     }
+    /// iOS 5 on the iPad 2 uses these where the table puts them: where two met, one driver erased the other's blocks,
+    /// and the data-protection key in them.
+    @Test func iPad2OnIOS5PartitionsShareNoBlocks() {
+        let chip = A6NAND.Chip.iPad2
+        let table = [UInt8](A6NAND.factoryHeader(major: 0, chip: chip))
+        func word(_ at: Int) -> Int { (0..<4).reduce(0) { $0 | Int(table[at + $1]) << (8 * $1) } }
+        let ranges = stride(from: 0x400, to: 0x600, by: 16).map { word($0 + 4)..<(word($0 + 4) + word($0 + 8)) }
+            .filter { !$0.isEmpty && $0 != 0..<1 }
+            .sorted { $0.lowerBound < $1.lowerBound }
+        #expect(ranges.count == 4)
+        #expect(zip(ranges, ranges.dropFirst()).allSatisfy { $0.upperBound <= $1.lowerBound })
+        #expect(ranges.last?.upperBound == chip.blocksPerCE)
+    }
     @Test func createsErasedSparseBanksAndRefusesOverwrite() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { TemporaryTrees.remove(root) }

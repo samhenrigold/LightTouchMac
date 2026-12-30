@@ -242,6 +242,16 @@ enum Verdict: Error {
             }
         }
         await settle()
+        await dismissSiriOffer()
+    }
+    /// 6.x offers Siri once, some time after the first unlock, in an alert that takes Home and Lock for itself.
+    func dismissSiriOffer() async {
+        guard board.hasSiri, version.hasPrefix("6."), let words = image().map({ TextReader.read($0) }),
+            words.contains(where: { $0.text.contains("Can Siri Help") }),
+            let button = words.first(where: { $0.text == "Dismiss" })
+        else { return }
+        await tap(button.x, button.y)
+        await settle()
     }
     func guestCopied(_ text: String) {
         // As the app's ClipboardSharing takes a copy while the user is at the device; the Mac's pasteboard isn't here.
