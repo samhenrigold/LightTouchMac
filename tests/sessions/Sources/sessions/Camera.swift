@@ -33,7 +33,8 @@ func cameraCheck(_ args: CameraCheck) -> Never {
     // The other camera's button; the shutter, which the volume button is from iOS 5.
     let other =
         iPad
-        ? (base.major < 7 ? "tapshown 0.83 0.975" : "tapshown 0.935 0.022")
+        ? (base.major < 7
+            ? "tapshown 0.83 0.975" : base.major < 10 ? "tapshown 0.935 0.022" : "tapshown 0.947 0.393")
         : base.major < 7 ? "tapshown 0.88 0.04" : base.major < 10 ? "tapshown 0.93 0.04" : "tapshown 0.88 0.93"
     let shutter = base.major < 5 ? "tapshown 0.5 0.93" : "button 2"
     // A first launch asks about location, twice where it is off, iCloud, Siri and the computer.
