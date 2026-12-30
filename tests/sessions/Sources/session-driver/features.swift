@@ -208,6 +208,7 @@ enum Verdict: Error {
     }
     /// An app to the front: as the app opens one where there is an agent, else its icon.
     func open(_ bundleID: String, icon: String) async throws {
+        if await isLockedOrAsleep() { await unlock() }  // after a pause its idle timer is long over
         if agent != nil {
             if await front()?.bundleID == bundleID { return }
             do { try await emulator.launchApp(bundleID) } catch {
