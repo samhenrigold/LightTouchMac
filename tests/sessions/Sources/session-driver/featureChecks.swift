@@ -177,7 +177,7 @@ extension FeatureRun {
         for onScreen in [false, true] where !onScreen || pad || !isAtLeast("7.0") {
             if onScreen, board.canToggleHardwareKeyboard { emulator.toggleHardwareKeyboard() }
             defer { if !emulator.hardwareKeyboardConnected { emulator.toggleHardwareKeyboard() } }
-            await tap(0.35, field)
+            try? await press(0.35, field, shows: 0...0.2, "Safari's address field")
             try? await Task.sleep(for: .seconds(1.5))
             if onScreen { await touchType() } else { await type(GuestPage.address + "\n") }
             // A key the guest drops is the keyboard check's to report: Return again.
