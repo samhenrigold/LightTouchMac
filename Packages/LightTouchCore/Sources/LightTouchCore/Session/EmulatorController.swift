@@ -274,7 +274,7 @@ public final class EmulatorController {
     @ObservationIgnored public var lastAgentStatusCheck = Date.distantPast
     public var agentStatus = 0
     /// Set by the status poll: when the agent last went stale (2), nil while it answers.
-    @ObservationIgnored public var agentStaleSince: Date?
+    @ObservationIgnored public var agentStaleSince: SuspendingClock.Instant?
     /// When lockdown first answered this boot.
     @ObservationIgnored public var reachableSince: Date?
     /// This boot ends in Setup, not the Home screen: iOS 5 or later on an overlay that hasn't finished it.
