@@ -89,7 +89,8 @@ public protocol AppsHost: AnyObject {
     public var installPipeline: AppInstallPipeline {
         get throws {
             AppInstallPipeline(
-                services: try services, agent: host.guestAgent, deviceOS: host.iosVersion, soc: host.profile.soc)
+                services: try services, agent: host.guestAgent, deviceOS: host.iosVersion,
+                productType: host.profile.productType, soc: host.profile.soc)
         }
     }
 

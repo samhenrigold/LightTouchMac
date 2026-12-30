@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import HostRuntime
 import HostServiceWire
@@ -97,13 +98,41 @@ struct AppBinaryTests {
         #expect(problem([v7, v7sEncrypted], .s5l8950)?.contains("encrypted") == true)
     }
 
+    /// An ARMv7 Mach-O of 9000 bytes and its signature: a SHA-1 code directory of three pages.
+    static func signed() -> Data {
+        func words(_ values: [UInt32]) -> Data {
+            values.reduce(into: Data()) { data, word in
+                withUnsafeBytes(of: word.bigEndian) { data.append(contentsOf: $0) }
+            }
+        }
+        let little: [UInt32] = [0xfeed_face, 12, 9, 6, 1, 16, 0x85, 0x1d, 16, 9000, 124]
+        var image = words(little.map(\.byteSwapped))
+        image.append(Data((image.count..<9000).map { UInt8(truncatingIfNeeded: $0) }))
+        let hashes = [0..<4096, 4096..<8192, 8192..<9000].map { Data(Insecure.SHA1.hash(data: image[$0])) }
+        let directory = words([0xfade_0c02, 104, 0x20001, 0, 44, 0, 0, 3, 9000]) + Data([20, 1, 0, 12]) + Data(count: 4)
+        return image + words([0xfade_0cc0, 124, 1, 0, 20]) + directory + hashes.reduce(Data(), +)
+    }
+
+    /// A decrypted copy's framework keeps the encrypted header's hash, and iOS 10 kills the app that loads it.
+    @Test func aStalePageHashIsPutRight() throws {
+        #expect(AppBinary.resealed(Self.signed()) == nil)
+        var changed = Self.signed()
+        changed[24] ^= 1  // the header's flags, in page 0
+        let fixed = try #require(AppBinary.resealed(changed))
+        #expect(AppBinary.resealed(fixed) == nil)
+        let differing = (0..<fixed.count).filter { fixed[$0] != changed[$0] }
+        #expect(differing.allSatisfy { (9000 + 20 + 44..<9000 + 20 + 64).contains($0) }, "only page 0's hash")
+        #expect(AppBinary.resealed(changed.dropLast(80)) == nil)
+    }
+
     func install(_ executable: Data, soc: Board.SoC) async throws -> (calls: [String], error: Error?) {
         try await withTemporaryState { dir in
             let ipa = dir.appendingPathComponent("x.ipa")
             try makeIPA(at: ipa, executable: executable)
             let services = AppInstallPipelineTests.Services(answersFrom: 1)
             let pipeline = AppInstallPipeline(
-                services: services, agent: AppInstallPipelineTests.NoAgent(), deviceOS: "6.1.3", soc: soc)
+                services: services, agent: AppInstallPipelineTests.NoAgent(), deviceOS: "6.1.3",
+                productType: "iPhone3,1", soc: soc)
             do {
                 try await pipeline.install(ipa)
                 return (services.calls, nil)
