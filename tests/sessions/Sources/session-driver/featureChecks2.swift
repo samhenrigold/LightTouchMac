@@ -146,6 +146,8 @@ extension FeatureRun {
 
     func capture() async {
         await feature("screenshot") { [self] in
+            // An app that closes can leave the screen black for a moment.
+            _ = await until(10) { self.image().flatMap(Picture.init)?.brightness ?? 0 > 0.02 }
             guard let image = image(), let picture = Picture(image) else { throw Verdict.broken("no picture") }
             let size = board.uprightScreenPixels
             guard image.width == Int(size.width), image.height == Int(size.height) else {
