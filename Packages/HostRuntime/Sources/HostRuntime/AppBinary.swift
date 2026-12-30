@@ -3,6 +3,7 @@
 // built only for a newer processor, would upload for minutes, install, and then die at launch with nothing said. An
 // iPhone OS 1.x package's Mach-Os are held to the same rule (FirmwareKit's Package1x).
 
+import CryptoKit
 import Foundation
 
 public enum AppBinary {
@@ -63,6 +64,62 @@ public enum AppBinary {
         return taken.isEncrypted
             ? "“\(name)” is still encrypted, so it can’t open in Light Touch. Use a decrypted copy of the app."
             : nil
+    }
+
+    /// `file` with each 32-bit ARM slice's primary code directory agreeing with its pages; nil when they all do. Many
+    /// decrypted copies keep the encrypted header's hash for page 0 of each framework, and iOS 10's kernel, the only one
+    /// here that enforces signing, kills an app that maps such a page. It takes any directory amfid's AppSync names.
+    public static func resealed(_ file: Data) -> Data? {
+        let file = Data(file)
+        var fixed = file
+        for base in (try? bases(file)) ?? [] { try? reseal(&fixed, of: file, at: base) }
+        return fixed == file ? nil : fixed
+    }
+
+    /// Where the file's Mach-Os start.
+    private static func bases(_ file: Data) throws -> [Int] {
+        guard try word(file, 0, bigEndian: true) == 0xcafe_babe else { return [0] }
+        let count = Int(try word(file, 4, bigEndian: true))
+        guard (1..<20).contains(count) else { throw Unreadable() }
+        return try (0..<count).map { Int(try word(file, 16 + 20 * $0, bigEndian: true)) }
+    }
+
+    private static func reseal(_ fixed: inout Data, of file: Data, at base: Int) throws {
+        guard try word(file, base) == 0xfeed_face, try word(file, base + 4) == 12 else { return }
+        var command = base + 28
+        for _ in 0..<(try word(file, base + 16)) {
+            let size = Int(try word(file, command + 4))
+            guard size >= 8 else { throw Unreadable() }
+            if try word(file, command) == 0x1d {  // LC_CODE_SIGNATURE
+                let blob = base + Int(try word(file, command + 8))
+                guard try word(file, blob, bigEndian: true) == 0xfade_0cc0 else { throw Unreadable() }
+                for index in 0..<min(32, Int(try word(file, blob + 8, bigEndian: true)))
+                where try word(file, blob + 12 + 8 * index, bigEndian: true) == 0 {
+                    let directory = blob + Int(try word(file, blob + 16 + 8 * index, bigEndian: true))
+                    try rehash(&fixed, of: file, at: base, directory: directory)
+                }
+            }
+            command += size
+        }
+    }
+
+    private static func rehash(_ fixed: inout Data, of file: Data, at base: Int, directory: Int) throws {
+        guard try word(file, directory, bigEndian: true) == 0xfade_0c02 else { throw Unreadable() }
+        let hashes = directory + Int(try word(file, directory + 16, bigEndian: true))
+        let count = Int(try word(file, directory + 28, bigEndian: true))
+        let limit = Int(try word(file, directory + 32, bigEndian: true))
+        let kinds = try word(file, directory + 36, bigEndian: true)
+        let (size, kind, shift) = (Int(kinds >> 24), kinds >> 16 & 0xff, kinds & 0xff)
+        guard size == (kind == 2 ? 32 : 20), (1...3).contains(kind), (12...16).contains(shift),
+            count == (limit + (1 << shift) - 1) >> shift,
+            base + limit <= file.count, hashes + count * size <= file.count
+        else { throw Unreadable() }
+        for page in 0..<count {
+            let bytes = file[base + page << shift..<base + min(limit, (page + 1) << shift)]
+            let hash = kind == 1 ? Data(Insecure.SHA1.hash(data: bytes)) : Data(SHA256.hash(data: bytes)).prefix(size)
+            let slot = hashes + page * size..<hashes + (page + 1) * size
+            if file[slot] != hash { fixed.replaceSubrange(slot, with: hash) }
+        }
     }
 
     private static func parse(_ read: (Range<Int>) -> Data?) throws -> [Slice] {
