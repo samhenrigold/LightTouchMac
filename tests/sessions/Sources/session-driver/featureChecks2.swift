@@ -369,6 +369,8 @@ extension FeatureRun {
             }
             return "Photos shows it full size"
         }
+        await d.home()  // the photo is a picture of the Home screen, which goHome takes for it
+        await settle()
     }
     /// One file through Import Media's queue, then the guest's own library read back.
     func imported(_ file: URL, _ library: String) async throws -> String {
