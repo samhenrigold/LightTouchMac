@@ -22,6 +22,8 @@ struct FeaturesCheck: ParsableCommand {
             (Force Stop, Jailbreak, Shut Down, erased).
             """) var only: String?
     @Option(transform: path) var ipa: URL?
+    @Option(help: "The imported song's codec, as afconvert names it: aac, or alac for Apple Lossless.") var codec =
+        "aac"
     @OptionGroup var inputs: Inputs
 
     func run() { features(self) }
@@ -58,7 +60,7 @@ func features(_ args: FeaturesCheck) -> Never {
     run(
         "/usr/bin/say",
         ["-v", "Samantha", "-o", question.path, "--data-format=LEI16@44100", "[[slnc 900]] What time is it?"])
-    run("/usr/bin/afconvert", ["-f", "m4af", "-d", "aac", tone.path, song.path])
+    run("/usr/bin/afconvert", ["-f", "m4af", "-d", args.codec, tone.path, song.path])
     let upgrade = files.appendingPathComponent("upgrade.ipa")
     guard newerVersion(of: ipa, at: upgrade) else { die("can't make a newer version of \(ipa.path)", code: 3) }
 

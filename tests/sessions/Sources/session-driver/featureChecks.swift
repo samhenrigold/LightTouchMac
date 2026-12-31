@@ -823,6 +823,15 @@ extension FeatureRun {
         let crossings = zip(part, part.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count
         return Double(crossings) * Double(second) / Double(part.count)
     }
+    /// How much of a tone is missing, from where it starts to where it ends: the 10 ms parts with no sound in them.
+    func quietShare(_ samples: [Float], rate: Int) -> Double {
+        let part = rate / 100
+        let quiet = stride(from: 0, to: samples.count - part, by: part).map {
+            energy(samples, $0, part) < 0.0001 * Float(part)
+        }
+        guard let first = quiet.firstIndex(of: false), let last = quiet.lastIndex(of: false) else { return 1 }
+        return Double(quiet[first...last].filter { $0 }.count) / Double(last - first + 1)
+    }
     private func energy(_ x: [Float], _ start: Int, _ count: Int) -> Float {
         x[start..<min(x.count, start + count)].reduce(0) { $0 + $1 * $1 }
     }
