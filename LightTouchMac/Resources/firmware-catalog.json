@@ -22460,7 +22460,7 @@
   "build": "14G60",
   "released": "2017-07-19",
   "status": "available",
-  "media": ["Music", "Photos"],
+  "media": ["Music", "Photos", "Videos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.3.3/091-23117-20170719-CA973B02-6977-11E7-953B-279100BA0AE3/iPad_32bit_10.3.3_14G60_Restore.ipsw",
@@ -50202,7 +50202,7 @@
   "build": "14A403",
   "released": "2016-09-13",
   "status": "available",
-  "media": ["Photos"],
+  "media": ["Music", "Photos"],
   "source": {
    "kind": "ipsw",
    "url": "https://secure-appldnld.apple.com/ios10.0/031-76540-20160907-1701C70E-71FE-11E6-B803-1CB934D2D062/iPhone_4.0_32bit_10.0.1_14A403_Restore.ipsw",

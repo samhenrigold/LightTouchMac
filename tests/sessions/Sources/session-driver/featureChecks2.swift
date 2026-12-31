@@ -204,15 +204,18 @@ extension FeatureRun {
     /// The imported video in Videos, where the device has that app for it; on a first or second version's iPhone, in the
     /// iPod's Videos.
     func playVideo(_ when: String) async {
-        await feature("play the video" + when, 300) { [self] in
+        await feature("play the video" + when, 420) { [self] in
             let first = FirstGenLibrary.usesBinaryDatabase(iosVersion: version)
             guard MediaSupport.supports("Videos", on: emulator.mediaFirmware), first || isAtLeast("5.0"), let movie
             else {
                 throw Verdict.unjudged("no video imported, or none in an app of its own")
             }
             let title = movie.deletingPathExtension().lastPathComponent
+            // 10.2 put TV in the place of Videos: a library behind its own first pages.
+            let tv = isAtLeast("10.2")
+            var doors = tv ? ["Continue", "Not Now", "OK", "Home Videos", "Movies", "Library"] : []
             if !first {
-                try await open("com.apple.videos", icon: "Videos")
+                try await open(tv ? "com.apple.tv" : "com.apple.videos", icon: tv ? "TV" : "Videos")
             } else if board.isPhone {
                 try await open(Self.iPodApp, icon: "iPod")
                 @MainActor func videos() -> TextReader.Line? {
@@ -236,11 +239,19 @@ extension FeatureRun {
                 try await open("com.apple.mobileipod-VideoPlayer", icon: "Videos")
             }
             var item: TextReader.Line?
-            _ = await until(20) {
-                item = self.image().flatMap { TextReader.read($0).last { $0.text.contains(title) } }
-                return item != nil
+            for step in 1...(tv ? 90 : 10) {
+                shot("videos-\(step)")
+                let lines = image().map { TextReader.read($0) } ?? []
+                item = lines.last { $0.text.contains(title) }
+                if item != nil { break }
+                // Once each: a second tap starts its page over.
+                if let door = doors.lazy.compactMap({ name in lines.last { $0.text == name } }).first {
+                    doors.removeAll { $0 == door.text }
+                    await tap(door.x, door.y)
+                }
+                try? await Task.sleep(for: .seconds(2))
             }
-            guard let item else { throw Verdict.broken("Videos never listed it") }
+            guard let item else { throw Verdict.broken("\(tv ? "TV" : "Videos") never listed it") }
             await tap(item.x, item.y)
             if first {
                 // It is Settings, filmed upright, and they turn it on its side: its rows, read on the turned screen, from
@@ -263,11 +274,21 @@ extension FeatureRun {
                 return "Videos lists it and plays it"
             }
             await settle()
+            // TV opens the video's page, slowly: it is there when its running time is.
+            if tv {
+                _ = await until(90) {
+                    self.image().map { TextReader.read($0).contains { $0.text.hasSuffix("min") } } ?? false
+                }
+                await settle()
+            }
             shot("video-item")
             let page = try look()
-            // It plays, or opens its page and that has a Play: an iPad's at the top right, an iPhone's, from 7.0, 53
-            // points below the title.
-            if pad {
+            // In Videos it plays, or opens its page and that has a Play: an iPad's at the top right, an iPhone's, from 7.0,
+            // 53 points below the title.
+            let play = pad ? (x: 0.844, y: 0.116) : (x: 0.755, y: 0.204)
+            if tv {
+                await tap(play.x, play.y)
+            } else if pad {
                 await tap(0.98, 0.09)
             } else if isAtLeast("7.0"), let picture = image(),
                 let name = TextReader.read(picture).first(where: { $0.text.contains(title) })
@@ -276,10 +297,27 @@ extension FeatureRun {
             }
             // It is Settings, filmed in the light: a page of it, then the item's again.
             guard await until(15, { (try? self.look().changed(from: page)) ?? 0 > 0.4 }) else {
-                throw Verdict.broken("Videos lists it, and Play showed nothing")
+                throw Verdict.broken("\(tv ? "TV" : "Videos") lists it, and Play showed nothing")
+            }
+            // TV's player is black until it has loaded, then the film's own picture has Settings, its icon or its page. It is
+            // over in a few seconds: played again when its page is back.
+            if tv {
+                let shown = await until(60) {
+                    let lines = self.image().map { TextReader.read($0) } ?? []
+                    if lines.contains(where: { $0.text == "Settings" }), await self.front()?.bundleID == "com.apple.tv"
+                    {
+                        return true
+                    }
+                    if lines.contains(where: { $0.text.hasSuffix("min") }) { await self.tap(play.x, play.y) }
+                    return false
+                }
+                guard shown else {
+                    shot("video-playing")
+                    throw Verdict.broken("TV lists it, and its player stayed black")
+                }
             }
             shot("video-playing" + when)
-            return "Videos lists it and plays it"
+            return "\(tv ? "TV" : "Videos") lists it and plays it"
         }
     }
     /// The imported photo, full size, in Photos' album.
