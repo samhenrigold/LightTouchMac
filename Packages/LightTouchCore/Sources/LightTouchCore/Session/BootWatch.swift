@@ -18,6 +18,10 @@ public protocol BootWatchHost: AnyObject {
     var helper: DeviceHelper? { get }
     /// iOS is up: lockdown answered (or, without a USB bridge, the display paints).
     var bootFinished: Bool { get }
+    /// Stop's halt, started now (ShutdownLadder.halt).
+    @discardableResult func halt() -> Task<Bool, Never>
+    /// A fresh helper on the same device (DeviceSessionHost.restart).
+    func restart()
     /// Whether boot time counts toward the deadline now (HostPower.countsBootTime).
     var countsBootTime: Bool { get }
     var readiness: ReadinessWatch { get }
@@ -54,6 +58,7 @@ public enum BootEnd: Equatable {
     public static func deadlineReason(_ profile: Board) -> String {
         "The \(profile.shortName) didn’t start within \(Int(profile.bootBudget)) seconds."
     }
+    public static func panicReason(_ profile: Board) -> String { "The \(profile.shortName) crashed while starting." }
     /// A boot file the base lacks (BootRecipe.preparedFiles), else the storage error as it is.
     public static func bootFilesReason(_ error: Error, profile: Board) -> String {
         if let cocoa = error as? CocoaError, cocoa.code == .fileNoSuchFile,
@@ -67,6 +72,8 @@ public enum BootEnd: Equatable {
 
     /// Why the helper died, for the row and the dead overlay.
     public private(set) var deathReason: String?
+    /// This start is the one after a kernel panic (`panicked`); the device's next session keeps it.
+    public var startedAgain = false
     /// The board's boot budget (shorter in tests).
     @ObservationIgnored lazy var budget: TimeInterval = host.profile.bootBudget
     /// How long an aborted boot's helper gets to exit before it is killed.
@@ -116,7 +123,11 @@ public enum BootEnd: Equatable {
             var spent = BootBudget(.milliseconds(Int(budget * 1000)))
             while true {
                 do { try await Task.sleep(for: .milliseconds(100), clock: .suspending) } catch { return }
-                guard let self, generation == host.bootScope.generation, !host.bootFinished else { return }
+                guard let self, generation == host.bootScope.generation else { return }
+                if host.bootFinished {
+                    startedAgain = false
+                    return
+                }
                 if spent.tick(counting: host.countsBootTime) { break }
             }
             guard let self else { return }
@@ -130,12 +141,28 @@ public enum BootEnd: Equatable {
         }
     }
 
+    /// The kernel panicked. Before iOS is up nothing else will happen, so the device starts once more by itself; a
+    /// second panic in a row ends the start.
+    public func panicked() {
+        guard !host.bootFinished, canAbort else { return }
+        guard !startedAgain else { return abort(Self.panicReason(host.profile)) }
+        logEvent("boot: the kernel panicked; starting once more")
+        startedAgain = true
+        let halt = host.halt()
+        Task { [host] in
+            if await halt.value { host.restart() }
+        }
+    }
+
+    private var canAbort: Bool {
+        !host.state.isDead && host.state != .poweredOff && !host.shuttingDown && !host.halting
+            && host.helper?.isDead == false
+    }
+
     /// The guest will not come up (recovery mode, or out of time): halt the helper and become `.dead` with
     /// `reason`; the row offers Start again.
     public func abort(_ reason: String) {
-        guard !host.state.isDead, host.state != .poweredOff, !host.shuttingDown, !host.halting,
-            let process = host.helper, !process.isDead
-        else { return }
+        guard canAbort, let process = host.helper else { return }
         logEvent("boot: \(reason)")
         deathReason = reason
         task?.cancel()

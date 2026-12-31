@@ -114,6 +114,30 @@ struct BootWatchTests {
         }
     }
 
+    /// iPad 3.2.2 panicked 2 s into a start and sat on "Starting the system" for the whole 300 s budget.
+    @Test func aKernelPanicStartsTheDeviceOnceMoreThenEndsTheStart() async throws {
+        try await withScratchDirectory { directory in
+            let first = session(directory, .k48)
+            first.bootWatch.panicked()
+            await eventually("started again") { first.steps.contains("restart") }
+            #expect(first.bootWatch.startedAgain && first.bootWatch.deathReason == nil)
+
+            let second = session(directory, .k48)
+            second.bootWatch.startedAgain = true
+            second.bootWatch.panicked()
+            await eventually("ended") { second.isDead }
+            #expect(!second.steps.contains("restart"))
+            #expect(second.bootWatch.deathReason == BootWatch.panicReason(.k48))
+
+            let up = session(directory, .k48)
+            up.bootWatch.startedAgain = true
+            up.bootFinished = true
+            up.bootWatch.start()
+            await up.bootWatch.current?.value
+            #expect(!up.bootWatch.startedAgain, "the start worked: a later one gets its own second try")
+        }
+    }
+
     @Test func aHelperIgnoringSIGTERMIsKilledAndStoppingSessionsAreLeftAlone() async throws {
         try await withScratchDirectory { directory in
             let stuck = session(directory)
