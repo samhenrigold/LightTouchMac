@@ -234,7 +234,11 @@ enum Verdict: Error {
             }
         } else {
             await goHome()
-            guard let label = image().flatMap({ image in TextReader.read(image).first { $0.text.contains(icon) } })
+            // The reader misses the first iPhone's "iPod" on its dock.
+            let dock = icon == "iPod" ? TextReader.Line(text: icon, x: 0.875, y: 0.985) : nil
+            guard
+                let label = image().flatMap({ image in TextReader.read(image).first { $0.text.contains(icon) } })
+                    ?? dock
             else { throw Verdict.broken("no \(icon) icon read on the Home screen") }
             let before = try look()
             await tap(label.x, label.y - 0.06)

@@ -32,9 +32,18 @@ extension FeatureRun {
             await settle()
             if agent == nil {
                 // No agent to name the screen: the Home screen has its Settings icon.
-                guard let image = image(), TextReader.read(image).contains(where: { $0.text.contains("Settings") })
+                // Under load a read can come back empty.
+                guard
+                    await until(
+                        120,
+                        {
+                            guard let image = image(),
+                                TextReader.read(image).contains(where: { $0.text.contains("Settings") })
+                            else { return false }
+                            homePicture = Picture(image)
+                            return true
+                        })
                 else { throw Verdict.broken("no Settings icon on the screen after the slide to unlock") }
-                homePicture = Picture(image)
                 return "the Home screen, by its Settings icon (no guest agent)"
             }
             guard await goHome() else {
