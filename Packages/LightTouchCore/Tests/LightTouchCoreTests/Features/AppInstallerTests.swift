@@ -352,5 +352,43 @@ extension SharedState {
             }
         }
 
+        @Test func anImportGoesOnByItselfOnceWhenTheDeviceComesBack() async throws {
+            try await withInstallerState { _, _ in
+                let device = FakeDevice()
+                let id = device.instance.id
+                let photo = media("Photo.png", to: device)
+                try await until { device.started == ["Photo"] }
+                device.deviceReachable = false
+                device.finish("Photo", error: DeviceError.notAttached)
+                try await until { photo.status == "Waiting for device…" }
+                #expect(device.started == ["Photo"] && !AppInstaller.isPaused(id))
+                device.deviceReachable = true
+                try await until { device.started == ["Photo", "Photo"] }
+                device.finish("Photo")
+                try await until { photo.isFinished }
+                #expect(photo.status == "Added to Photos" && device.committed == ["Photo"] && device.failures == 0)
+
+                // A second time it pauses.
+                let twice = media("Twice.png", to: device)
+                for attempt in 1...2 {
+                    try await until { device.started.filter { $0 == "Twice" }.count == attempt }
+                    device.finish("Twice", error: DeviceError.upload(.other(30), written: 1, total: 2))
+                }
+                try await until { twice.isFinished }
+                #expect(twice.failed && AppInstaller.isPaused(id) && device.failures == 1)
+                AppInstaller.resume(id)
+                device.deviceReachable = true
+
+                // What may already be in the library isn't added again.
+                device.lostInCommit = .notAttached
+                let committing = media("Committing.png", to: device)
+                try await until { device.started.last == "Committing" }
+                device.finish("Committing")
+                try await until { committing.isFinished }
+                #expect(committing.failed && device.started.filter { $0 == "Committing" }.count == 1)
+                AppInstaller.resume(id)
+                #expect(!device.overlapped)
+            }
+        }
     }
 }

@@ -18,6 +18,8 @@ final class FakeDevice: InstallDevice {
     var deviceReachable: Bool? = true
     var failures = 0, overlapped = false
     var errors: [Error] = []
+    /// Every import fails with this once it has begun to commit.
+    var lostInCommit: DeviceError?
     /// Imports (by title) and removals (by bundle id) as they reach the guest, and imports that committed.
     var started: [String] = [], committed: [String] = []
     private var waiting: [String: CheckedContinuation<Void, Error>] = [:]
@@ -63,6 +65,7 @@ final class FakeDevice: InstallDevice {
         try await guestWork(media.title) { progress(0.25) }
         try Task.checkCancellation()  // the upload is interruptible; the removal call below is not
         willCommit()
+        if let lostInCommit { throw lostInCommit }
         committed.append(media.title)
     }
 
@@ -90,6 +93,7 @@ final class FakeDevice: InstallDevice {
     func installPlaceholder(_ action: String, bundleID: String, after previous: Task<Void, Never>?) -> Task<
         Void, Never
     >? { nil }
+    func deviceReady() async -> Bool { deviceReachable == true }
     func reportConnectionFailure(_ error: Error, operation: String) {
         failures += 1
         deviceReachable = false
