@@ -297,7 +297,7 @@ extension FeatureRun {
             if tv {
                 await tap(play.x, play.y)
             } else if pad {
-                await tap(0.98, 0.09)
+                await tap(0.963, 0.087)
             } else if isAtLeast("7.0"), let picture = image(),
                 let name = TextReader.read(picture).first(where: { $0.text.contains(title) })
             {
