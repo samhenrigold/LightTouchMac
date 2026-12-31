@@ -146,4 +146,31 @@ struct GuestFaultsTests {
         #expect(!GuestFaults.isIdleJetsam(report(idle + "," + #"{"name":"a","reason":"highwater","states":["idle"]}"#)))
         #expect(!GuestFaults.isIdleJetsam(Data("not a report".utf8)))
     }
+
+    /// Calendar's refresh right after a start (10.0.2, and the 10.2.1 crash report beside it) and routined's hold on
+    /// sleep (10.0.1) are no fault; Setup that couldn't open in time (9.2.1) is, though the watchdog's code is the same.
+    @Test func backgroundWorkPastItsTimeIsNoFault() {
+        let refresh = """
+            "exception" : "0x8badf00d",
+            "reason" : "<BKNewProcess: 0x14d424f0; com.apple.mobilecal; pid: 180; hostpid: -1> has active assertions \
+            beyond permitted time: permittedBackgroundDuration: 30.000000 reason: backgroundContentFetching owner pid:47
+            """
+        let ended = """
+            Process:             MobileCal [179]
+            Role:                Non UI
+            Termination Reason: Namespace SPRINGBOARD, Code 0x8badf00d
+            """
+        let hold =
+            #""reason" : "Power assertion timeout for \"com.apple.routined.location\".  Simply releasing it now."#
+        for report in [refresh, ended, hold] {
+            #expect(GuestFaults.isBackgroundOverrun(Data(report.utf8)), "\(report)")
+        }
+        let setup = """
+            "exception" : "0x8badf00d",
+            "reason" : "com.apple.purplebuddy failed to scene-create after 17.79s (launch took 2.21s of total time limit \
+            20.00s)
+            """
+        #expect(!GuestFaults.isBackgroundOverrun(Data(setup.utf8)))
+        #expect(!GuestFaults.isBackgroundOverrun(Data(ended.replacing("Non UI", with: "Foreground").utf8)))
+    }
 }
