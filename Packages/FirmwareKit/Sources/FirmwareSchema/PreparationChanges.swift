@@ -379,6 +379,13 @@ nonisolated public enum PreparationChanges {
             landed: "2026-12-30T12:00:00Z",
             boards: ["m68ap", "n45ap"],
             what: "its flash blocks aren't marked finished, so after a Force Stop the device can erase its own system"
+        ),
+        Change(
+            serial: 28,
+            commit: "e5db0cd3",
+            landed: "2026-12-30T20:10:24Z",
+            versions: ["9.1", "9.2"],
+            what: "it opens in Setup's upgrade pages the first time (SetupVersion 9, where 9.1 on wants 10)"
         )
     ]
 }

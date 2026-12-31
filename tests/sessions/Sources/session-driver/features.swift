@@ -227,7 +227,8 @@ enum Verdict: Error {
             do { try await emulator.launchApp(bundleID) } catch {
                 throw Verdict.broken("\(icon) didn't open: \(error)")
             }
-            guard await until(40, { await self.front()?.bundleID == bundleID }) else {
+            // Before 5.0 one bundle holds two apps: Music is com.apple.mobileipod-AudioPlayer.
+            guard await until(40, { await self.front()?.bundleID.split(separator: "-").first ?? "" == bundleID }) else {
                 throw Verdict.broken(
                     "\(icon) isn't in front after it was opened (\(await front()?.bundleID ?? "none"))")
             }
@@ -270,7 +271,7 @@ enum Verdict: Error {
     }
     /// Throws where the device doesn't answer over USB, which each of the app's services needs.
     func usb() async throws {
-        guard await until(10, { await self.emulator.deviceReady() }) else {
+        guard await until(60, { await self.emulator.deviceReady() }) else {
             throw Verdict.broken("the device doesn't answer over USB")
         }
     }

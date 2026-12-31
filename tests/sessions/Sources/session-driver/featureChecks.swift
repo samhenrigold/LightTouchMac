@@ -280,10 +280,12 @@ extension FeatureRun {
             let (_, top, height) = try await landed(0.9, 0.6)
             v = (top + 28) / height
         }
+        // Not a focus from before the tap: Safari gives it back to the field as it comes to the front.
+        let tapped = page.reports.count
         var focused = false
         for _ in 0..<2 where !focused {
             await tap(0.4, v)
-            focused = await page.wait(5, after: count, { $0["k"] == "focus" }) != nil
+            focused = await page.wait(5, after: tapped, { $0["k"] == "focus" }) != nil
         }
         guard focused else {
             throw Verdict.broken("a tap on the page's field didn't focus it")
@@ -790,8 +792,11 @@ extension FeatureRun {
         else { throw Verdict.broken("the recording is empty") }
         try file.read(into: buffer)
         guard let channel = buffer.floatChannelData?[0] else { throw Verdict.broken("the recording can't be read") }
-        let samples = Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
-        let second = Int(file.processingFormat.sampleRate)
+        return try dominantPitch(
+            Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength))),
+            rate: Int(file.processingFormat.sampleRate))
+    }
+    func dominantPitch(_ samples: [Float], rate second: Int) throws -> Double {
         let loudest = stride(from: 0, to: max(1, samples.count - second), by: second / 4).max {
             energy(samples, $0, second) < energy(samples, $1, second)
         }
@@ -855,6 +860,8 @@ extension FeatureRun {
         await recover()
         await feature("incoming call", 90) { [self] in
             guard emulator.hasCellular else { throw Verdict.notOffered("no modem") }
+            // iOS 8 stops the motor when a banner goes, the ring's too: the text's, 6 s, is let go first.
+            try? await Task.sleep(for: .seconds(8))
             let before = try look()
             emulator.modem("incoming-call", "15555550100")
             guard await until(20, { (try? self.look().changed(from: before)) ?? 0 > 0.4 }) else {

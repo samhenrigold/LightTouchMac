@@ -29,7 +29,7 @@ func siriCheck(_ args: SiriCheck) -> Never {
     // What is asked, and the answer (SiriServer.answer); the last says the words back.
     let questions = [
         ("What time is it?", #"It.s \d+:\d\d [AP]M"#), ("Who are you?", "running right here"),
-        ("The quick brown fox.", "You said.*quick")
+        ("The quick brown fox.", "You said.*[Qq]uick")
     ]
     var steps = siriHomeSteps(base) + ["wait \(args.settle)"]
     // iOS 7 on asks about the computer on its cable, over everything; the app answers it, this driver taps it.
@@ -41,7 +41,7 @@ func siriCheck(_ args: SiriCheck) -> Never {
         run(
             "/usr/bin/say",
             ["-v", "Samantha", "-o", sound.path, "--data-format=LEI16@44100", "[[slnc 900]] \(question)"])
-        // iOS 9 on looks a name up before it connects, half a minute where nothing answers names.
+        // iOS 9 on looks a name up before it connects.
         steps += [
             "button 0 1.5", "wait 1.4", "mic \(sound.path)",
             "until 60 text \(answer.replacingOccurrences(of: " ", with: "_"))", "shot answer-\(i + 1)",

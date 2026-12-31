@@ -84,12 +84,13 @@ extension SystemEdits {
             if major == 9 {
                 // Qualified against native 13A344's setup predicate and the
                 // completed-setup Data records; no Setup executable edits.
+                // 9.1's predicate (13B143) wants 10.
                 buddy.removeValue(forKey: "AppleIDPB5Presented")
                 buddy["AppleIDPB9Presented"] = true
                 buddy["AssistantPresented"] = true
                 buddy["Passcode4Presented"] = true
                 buddy["PBDiagnostics2Presented"] = true
-                buddy["SetupVersion"] = productVersion?.hasPrefix("9.3") == true ? 10 : 9
+                buddy["SetupVersion"] = productVersion?.hasPrefix("9.0") == true ? 9 : 10
             }
             if major == 10 {
                 // 14G61's native BYBuddyIOSCurrentVersion is 10; its qualified
