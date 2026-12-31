@@ -294,7 +294,12 @@ extension FeatureRun {
             shot("photo-album" + when)
             await tap(0.13, 0.22)
             await settle()
+            // Its 160-pixel preview stands in at first, and reads as nothing: the photo is a Home screen, with labels.
+            let sharp = await until(20) {
+                self.image().map { TextReader.read($0).contains { $0.text.contains("Calculator") } } ?? false
+            }
             shot("photo-shown" + when)
+            guard sharp else { throw Verdict.broken("only its blurred preview shows, 20 seconds on") }
             // Between its bars.
             let off = try look().changed(from: photo, rows: 0.25...0.75, tolerance: 40)
             guard off < 0.1 else {
