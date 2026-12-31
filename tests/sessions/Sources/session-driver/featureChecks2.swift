@@ -14,6 +14,8 @@ import SessionKit
 
 extension FeatureRun {
     static let marker = "ltm-features.bin"
+    /// 2.x's iPhone's, by the role SpringBoard opens it in.
+    static let iPodApp = "com.apple.mobileipod-MediaPlayer"
     static let markerBytes = Data((0..<65_536).map { UInt8(truncatingIfNeeded: $0 &* 2_654_435_761 >> 11) })
 
     // MARK: Apps, media, files
@@ -104,6 +106,7 @@ extension FeatureRun {
 
     var photoFile: URL { d.dir.appendingPathComponent("photo.png") }
     func media() async {
+        await settle()
         shot("photo")
         await feature("import a photo", 120) { [self] in
             try await imported(photoFile, "Photos")
@@ -119,10 +122,10 @@ extension FeatureRun {
         await playVideo(when)
         if FirstGenLibrary.usesBinaryDatabase(iosVersion: version) { await showPhoto(when) }
     }
-    /// The first of `ids` the guest has, where one app's name changed with the version; without an agent, `icon`.
+    /// The first of `ids` the guest has, where one app's name changed with the version.
     func openFirst(_ ids: [String], icon: String) async throws {
         for (n, id) in ids.enumerated() {
-            do { return try await open(id, icon: icon) } catch { if n == ids.count - 1 || agent == nil { throw error } }
+            do { return try await open(id, icon: icon) } catch { if n == ids.count - 1 { throw error } }
         }
     }
     /// The imported song in Music itself, after a Force Stop and a start with nothing beyond the helper to reach: online,
@@ -135,7 +138,9 @@ extension FeatureRun {
             let title = song.deletingPathExtension().lastPathComponent
             // An iPhone's keeps its older name longer than an iPad's.
             try await openFirst(
-                ["com.apple.Music", "com.apple.mobileipod", "com.apple.mobileipod-AudioPlayer"],
+                FirstGenLibrary.usesBinaryDatabase(iosVersion: version)
+                    ? [board.isPhone ? Self.iPodApp : "com.apple.mobileipod-AudioPlayer"]
+                    : ["com.apple.Music", "com.apple.mobileipod"],
                 icon: board.isPhone ? "iPod" : "Music")
             // What stands between Music's first opening and its list of songs.
             let doors = [
@@ -209,12 +214,16 @@ extension FeatureRun {
             if !first {
                 try await open("com.apple.videos", icon: "Videos")
             } else if board.isPhone {
-                try await openFirst(["com.apple.mobileipod"], icon: "iPod")
+                try await open(Self.iPodApp, icon: "iPod")
                 @MainActor func videos() -> TextReader.Line? {
                     image().flatMap { TextReader.read($0).last { $0.text == "Videos" && $0.y > 0.9 } }
                 }
-                var tab = videos()
-                if tab == nil {  // Now Playing, which has no bar: back
+                // Its launch picture has the bar without its names, and Now Playing has no bar: back.
+                var tab: TextReader.Line?
+                if !(await until(10) {
+                    tab = videos()
+                    return tab != nil
+                }) {
                     await tap(0.08, 0.09)
                     await settle()
                     tab = videos()
@@ -223,7 +232,8 @@ extension FeatureRun {
                 await tap(tab.x, tab.y)
                 await settle()
             } else {
-                try await openFirst(["com.apple.mobileipod-VideoPlayer"], icon: "Videos")
+                await goHome()  // Music is the same app in another role, and it is not left for this one
+                try await open("com.apple.mobileipod-VideoPlayer", icon: "Videos")
             }
             var item: TextReader.Line?
             _ = await until(20) {
@@ -246,8 +256,8 @@ extension FeatureRun {
                 let read = looks.first { look in
                     TextReader.read(look).contains { $0.text.contains(#/General|Brightness|Carrier|Usage|Sounds/#) }
                 }
-                if let look = read ?? looks.dropFirst(looks.count / 2).first {
-                    FrameTools.writePNG(look, to: d.dir.appendingPathComponent("video-playing\(when).png"))
+                for (n, look) in (read.map { [$0] } ?? looks).enumerated() {
+                    FrameTools.writePNG(look, to: d.dir.appendingPathComponent("video-playing\(when)-\(n).png"))
                 }
                 guard read != nil else { throw Verdict.broken("Videos lists it, and what plays isn't the movie") }
                 return "Videos lists it and plays it"
@@ -272,7 +282,7 @@ extension FeatureRun {
             guard let file = CGImageSourceCreateWithURL(photoFile as CFURL, nil),
                 let photo = CGImageSourceCreateImageAtIndex(file, 0, nil).flatMap(Picture.init)
             else { throw Verdict.unjudged("no photo imported") }
-            try await openFirst(["com.apple.mobileslideshow", "com.apple.mobileslideshow-Photos"], icon: "Photos")
+            try await open("com.apple.mobileslideshow-Photos", icon: "Photos")
             // An iPhone lists its Camera Roll first, also where the photo is in the other.
             let albums =
                 FirstGenLibrary.usesPhotoLibrary(profile: board, iosVersion: version)
