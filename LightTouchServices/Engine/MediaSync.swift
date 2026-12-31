@@ -6,17 +6,31 @@
 import Foundation
 import HostServiceWire
 
+nonisolated private let lockStatePosted: np_notify_cb_t = { name, semaphore in
+    guard let name, name.pointee != 0, let semaphore else { return }
+    Unmanaged<DispatchSemaphore>.fromOpaque(semaphore).takeUnretainedValue().signal()
+}
+
 extension DeviceServices {
     func syncLibraryFile(_ source: URL, remote: String) async throws {
         try Self.validateFilePath(remote)
         let data = try Data(contentsOf: source)
         try await run(Timeouts.stage, "library sync") { device in
+            var proxy: OpaquePointer?
+            guard np_client_start_service(device, &proxy, "LightTouchMac").ok, let proxy else {
+                throw DeviceError.failed("The device's notification service didn't start.")
+            }
+            let panel = DispatchSemaphore(value: 0)
+            defer {
+                _ = np_client_free(proxy)  // joins the thread that calls lockStatePosted
+                withExtendedLifetime(panel) {}
+            }
+            guard np_observe_notification(proxy, "com.apple.springboard.lockstate").ok,
+                np_set_notify_callback(proxy, lockStatePosted, Unmanaged.passUnretained(panel).toOpaque()).ok
+            else {
+                throw DeviceError.failed("The device's notification service didn't answer.")
+            }
             func post(_ name: String) throws {
-                var proxy: OpaquePointer?
-                guard np_client_start_service(device, &proxy, "LightTouchMac").ok, let proxy else {
-                    throw DeviceError.failed("The device's notification service didn't start.")
-                }
-                defer { _ = np_client_free(proxy) }
                 guard np_post_notification(proxy, name).ok else {
                     throw DeviceError.failed("The device didn't take the \(name) notification.")
                 }
@@ -25,6 +39,9 @@ extension DeviceServices {
             defer { afc.close() }
             let client = afc.client
             try post("com.apple.itunes-mobdev.syncWillStart")
+            // SpringBoard locks to show "Sync in Progress". A sync that ends before it has is not noticed, and the
+            // screen stays for good. A device already locked shows it at once and posts nothing.
+            _ = panel.wait(timeout: .now() + 5)
             var lock: UInt64 = 0
             let opened = afc_file_open(client, "/com.apple.itunes.lock_sync", AFC_FOPEN_RW, &lock)
             guard opened.ok else {

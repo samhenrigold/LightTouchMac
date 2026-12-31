@@ -346,6 +346,13 @@ extension FeatureRun {
         guard await until(20, { ((try? await count(job.name)) ?? 0) > want }) else {
             throw Verdict.broken("“\(job.status)”, and the device's library doesn't have “\(job.name)”")
         }
+        if FirstGenLibrary.usesBinaryDatabase(iosVersion: version) {
+            try? await Task.sleep(for: .seconds(2))  // it can come up after the sync has ended, and then stays
+            guard
+                await until(
+                    15, { self.image().map { TextReader.read($0).contains { $0.text.contains("Sync in") } } == false })
+            else { throw Verdict.broken("“Sync in Progress” stays on the screen") }
+        }
         return "“\(job.name)” is in the device's \(library)"
     }
 
