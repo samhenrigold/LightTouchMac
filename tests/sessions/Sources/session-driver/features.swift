@@ -227,7 +227,8 @@ enum Verdict: Error {
             do { try await emulator.launchApp(bundleID) } catch {
                 throw Verdict.broken("\(icon) didn't open: \(error)")
             }
-            guard await until(40, { await self.front()?.bundleID == bundleID }) else {
+            // Before 5.0 one bundle holds two apps: Music is com.apple.mobileipod-AudioPlayer.
+            guard await until(40, { await self.front()?.bundleID.split(separator: "-").first ?? "" == bundleID }) else {
                 throw Verdict.broken(
                     "\(icon) isn't in front after it was opened (\(await front()?.bundleID ?? "none"))")
             }

@@ -130,6 +130,7 @@ extension FeatureRun {
             ]
             var seen: [String] = []
             var silent = 0
+            var opened = ""
             for step in 1...40 {
                 shot("music-\(step)")
                 let lines = image().map { TextReader.read($0) } ?? []
@@ -165,7 +166,7 @@ extension FeatureRun {
                     await settle()
                     continue
                 }
-                let door = doors.lazy.compactMap { name in
+                let door = doors.lazy.filter { $0 != opened }.compactMap { name in  // twice starts its page over
                     lines.last { $0.text.uppercased() == name.uppercased() }
                 }.first
                 guard let door else {
@@ -174,6 +175,7 @@ extension FeatureRun {
                     try? await Task.sleep(for: .seconds(2))
                     continue
                 }
+                opened = doors.first { $0.uppercased() == door.text.uppercased() } ?? ""
                 await tap(door.x, door.y)
                 await settle()
             }
@@ -198,8 +200,9 @@ extension FeatureRun {
             await settle()
             shot("video-item")
             let page = try look()
-            // An iPhone's tap plays it; an iPad's opens its page, whose Play is at the top right.
-            if pad { await tap(0.98, 0.09) }
+            // It plays, or opens its page and that has a Play: an iPad's at the top right, an iPhone's, from 7.0, below
+            // the title.
+            if pad || isAtLeast("7.0") { await tap(pad ? 0.98 : 0.5, pad ? 0.09 : 0.283) }
             // It is Settings, filmed in the light: a page of it, then the item's again.
             guard await until(15, { (try? self.look().changed(from: page)) ?? 0 > 0.4 }) else {
                 throw Verdict.broken("Videos lists it, and Play showed nothing")
