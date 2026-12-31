@@ -274,7 +274,7 @@ extension SystemEdits {
         // SpringBoard lists a system app outside its own set only with this key (the bootstrap's copy of the file
         // gives it, unless the firmware has the file already).
         let hadPrefs = exists(Cydia.springBoardPrefs)
-        try seedPlist(v, Cydia.springBoardPrefs) { $0["SBShowNonDefaultSystemApps"] = true }
+        try seedSettings(v, Cydia.springBoardPrefs) { $0["SBShowNonDefaultSystemApps"] = true }
         // Cydia's first launch would otherwise stash /Applications, /usr/share and the rest onto the data volume
         // ("Preparing Filesystem", then exit) to free a stock-sized root; this root is grown, so no stash, as Legacy
         // iOS Kit's own restores mark it.
