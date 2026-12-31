@@ -8,9 +8,12 @@
 import Foundation
 
 public nonisolated enum GuestFaults {
+    public static let panicked = "the iOS kernel panicked"
+
     /// Phrases that are a fault wherever they appear, and what each means.
     public static let phrases: [String: String] = [
-        "panic(cpu ": "the iOS kernel panicked",
+        "panic(cpu ": panicked,
+        "Debugger message: Fatal Exception": panicked,  // an exception's, before iOS 4, which prints no "panic(cpu "
         "Exited abnormally": "a system process crashed",
         "fwexec(mount_tool": "launchd couldn't mount the device's volumes",
         "Invalid content in Journal": "a volume's journal is unreadable"

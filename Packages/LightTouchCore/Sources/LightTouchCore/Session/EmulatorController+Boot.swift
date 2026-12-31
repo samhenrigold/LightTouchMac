@@ -248,6 +248,7 @@ extension EmulatorController {
                         if let meaning = GuestFaults.phrases[phrase] {
                             logEvent("guest: \(self.instance.name): error: \(meaning) (Device Console: “\(phrase)”)")
                             let serial = self.instance.paths.logs.appendingPathComponent("serial.log")
+                            let generation = self.bootScope.generation
                             Task {
                                 try? await Task.sleep(for: .seconds(2))  // the rest of the phrase's line
                                 let line = await Self.serialLine(phrase, at: serial) ?? ""
@@ -255,6 +256,9 @@ extension EmulatorController {
                                     "Guest.fault",
                                     self.analyticsParameters.merging(["fault": phrase, "line": line]) { $1 }
                                 )
+                                if meaning == GuestFaults.panicked, generation == self.bootScope.generation {
+                                    self.bootWatch.panicked()
+                                }
                             }
                         }
                     default: self.noteBoot(.serial(phrase))

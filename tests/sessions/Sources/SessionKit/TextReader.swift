@@ -23,6 +23,7 @@ public enum TextReader {
         /// The line's words (split at spaces), each centered where Vision places it: a status bar can read as one
         /// line, carrier and clock together ("Light Touch 2:38 PM").
         public var words: [Line]? = nil
+        public init(text: String, x: Double, y: Double) { (self.text, self.x, self.y) = (text, x, y) }
     }
 
     /// The status bar's clock (h:mm) among `lines`: the word, where Vision places one, else the line.

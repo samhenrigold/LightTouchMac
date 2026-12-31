@@ -7,12 +7,15 @@ import Foundation
 import HostRuntime
 import HostServiceClient
 import HostServiceWire
+import ImageIO
 import SessionKit
 
 @testable import LightTouchCore
 
 extension FeatureRun {
     static let marker = "ltm-features.bin"
+    /// 2.x's iPhone's, by the role SpringBoard opens it in.
+    static let iPodApp = "com.apple.mobileipod-MediaPlayer"
     static let markerBytes = Data((0..<65_536).map { UInt8(truncatingIfNeeded: $0 &* 2_654_435_761 >> 11) })
 
     // MARK: Apps, media, files
@@ -101,28 +104,44 @@ extension FeatureRun {
         await media()
     }
 
+    var photoFile: URL { d.dir.appendingPathComponent("photo.png") }
     func media() async {
+        await settle()
         shot("photo")
-        let photo = d.dir.appendingPathComponent("photo.png")
         await feature("import a photo", 120) { [self] in
-            try await imported(photo, "Photos")
+            try await imported(photoFile, "Photos")
         }
         await feature("import a song", 120) { [self] in
             try await imported(URL(fileURLWithPath: c.song), "Music")
         }
     }
+    /// What was imported, in the guest's own apps: `when` it is, for the first two versions, whose libraries the Mac writes
+    /// itself, so that each start is judged by itself.
+    func playMedia(_ when: String = "") async {
+        await playSong(when, URL(fileURLWithPath: c.song))
+        await playVideo(when)
+        if FirstGenLibrary.usesBinaryDatabase(iosVersion: version) { await showPhoto(when) }
+    }
+    /// The first of `ids` the guest has, where one app's name changed with the version.
+    func openFirst(_ ids: [String], icon: String) async throws {
+        for (n, id) in ids.enumerated() {
+            do { return try await open(id, icon: icon) } catch { if n == ids.count - 1 { throw error } }
+        }
+    }
     /// The imported song in Music itself, after a Force Stop and a start with nothing beyond the helper to reach: online,
     /// 8.4 on opens Music on its offers of Apple Music.
-    func playSong() async {
-        await feature("play the song", 150) { [self] in
-            guard MediaSupport.supports("Music", on: emulator.mediaFirmware), isAtLeast("2.0") else {
+    func playSong(_ when: String, _ song: URL) async {
+        await feature("play the song" + when, 150) { [self] in
+            guard MediaSupport.supports("Music", on: emulator.mediaFirmware) else {
                 throw Verdict.notOffered("no song to play")
             }
-            let title = URL(fileURLWithPath: c.song).deletingPathExtension().lastPathComponent
+            let title = song.deletingPathExtension().lastPathComponent
             // An iPhone's keeps its older name longer than an iPad's.
-            do { try await open("com.apple.Music", icon: "Music") } catch {
-                try await open("com.apple.mobileipod", icon: "Music")
-            }
+            try await openFirst(
+                FirstGenLibrary.usesBinaryDatabase(iosVersion: version)
+                    ? [board.isPhone ? Self.iPodApp : "com.apple.mobileipod-AudioPlayer"]
+                    : ["com.apple.Music", "com.apple.mobileipod"],
+                icon: board.isPhone ? "iPod" : "Music")
             // What stands between Music's first opening and its list of songs.
             let doors = [
                 "Go to My Music", "Go to Your Music", "No Thanks", "Not Now", "Dismiss", "Continue", "OK",
@@ -154,6 +173,7 @@ extension FeatureRun {
                         continue
                     }
                     guard abs(pitch - 1000) < 30 else {
+                        try? heard.write(to: d.dir.appendingPathComponent("broken-song.raw"))
                         throw Verdict.broken(String(format: "a 1000 Hz song played as %.0f Hz", pitch))
                     }
                     return String(format: "Music lists it and plays its 1000 Hz (%.0f Hz)", pitch)
@@ -182,34 +202,176 @@ extension FeatureRun {
             throw Verdict.broken("Music never listed it: \(seen.prefix(12).joined(separator: " | "))")
         }
     }
-    /// The imported video in Videos, where the device has that app for it.
-    func playVideo() async {
-        await feature("play the video", 120) { [self] in
-            guard MediaSupport.supports("Videos", on: emulator.mediaFirmware), isAtLeast("5.0"), let movie else {
+    /// The imported video in Videos, where the device has that app for it; on a first or second version's iPhone, in the
+    /// iPod's Videos.
+    func playVideo(_ when: String) async {
+        await feature("play the video" + when, 420) { [self] in
+            let first = FirstGenLibrary.usesBinaryDatabase(iosVersion: version)
+            guard MediaSupport.supports("Videos", on: emulator.mediaFirmware), first || isAtLeast("5.0"), let movie
+            else {
                 throw Verdict.unjudged("no video imported, or none in an app of its own")
             }
             let title = movie.deletingPathExtension().lastPathComponent
-            try await open("com.apple.videos", icon: "Videos")
-            var item: TextReader.Line?
-            _ = await until(20) {
-                item = self.image().flatMap { TextReader.read($0).last { $0.text.contains(title) } }
-                return item != nil
+            // 10.2 put TV in the place of Videos: a library behind its own first pages.
+            let tv = isAtLeast("10.2")
+            var doors = tv ? ["Continue", "Not Now", "OK", "Home Videos", "Movies", "Library"] : []
+            if !first {
+                try await open(tv ? "com.apple.tv" : "com.apple.videos", icon: tv ? "TV" : "Videos")
+            } else if board.isPhone {
+                try await open(Self.iPodApp, icon: "iPod")
+                @MainActor func videos() -> TextReader.Line? {
+                    image().flatMap { TextReader.read($0).last { $0.text == "Videos" && $0.y > 0.9 } }
+                }
+                // Its launch picture has the bar without its names, and Now Playing has no bar: back.
+                var tab: TextReader.Line?
+                if !(await until(10) {
+                    tab = videos()
+                    return tab != nil
+                }) {
+                    await tap(0.08, 0.09)
+                    await settle()
+                    tab = videos()
+                }
+                guard let tab else { throw Verdict.broken("no Videos in the iPod's bar") }
+                await tap(tab.x, tab.y)
+                await settle()
+            } else {
+                await goHome()  // Music is the same app in another role, and it is not left for this one
+                try await open("com.apple.mobileipod-VideoPlayer", icon: "Videos")
             }
-            guard let item else { throw Verdict.broken("Videos never listed it") }
+            var item: TextReader.Line?
+            for step in 1...(tv ? 90 : 10) {
+                shot("videos-\(step)")
+                let lines = image().map { TextReader.read($0) } ?? []
+                item = lines.last { $0.text.contains(title) }
+                if item != nil { break }
+                // Once each: a second tap starts its page over.
+                if let door = doors.lazy.compactMap({ name in lines.last { $0.text == name } }).first {
+                    doors.removeAll { $0 == door.text }
+                    await tap(door.x, door.y)
+                }
+                try? await Task.sleep(for: .seconds(2))
+            }
+            guard let item else { throw Verdict.broken("\(tv ? "TV" : "Videos") never listed it") }
+            var page = try look()
             await tap(item.x, item.y)
-            await settle()
-            shot("video-item")
-            let page = try look()
-            // It plays, or opens its page and that has a Play: an iPad's at the top right, an iPhone's, from 7.0, below
-            // the title.
-            if pad || isAtLeast("7.0") { await tap(pad ? 0.98 : 0.5, pad ? 0.09 : 0.283) }
+            if first {
+                // It is Settings, filmed upright, and they turn it on its side: its rows, read on the turned screen, from
+                // looks taken all through it, since a read can take longer than the movie.
+                var looks: [CGImage] = []
+                _ = await until(16) {
+                    if let turned = image().flatMap({ PanelCapture.rotated($0, clockwiseQuarterTurns: 3) }) {
+                        looks.append(turned)
+                    }
+                    try? await Task.sleep(for: .milliseconds(800))
+                    return false
+                }
+                let read = looks.first { look in
+                    TextReader.read(look).contains { $0.text.contains(#/General|Brightness|Carrier|Usage|Sounds/#) }
+                }
+                for (n, look) in (read.map { [$0] } ?? looks).enumerated() {
+                    FrameTools.writePNG(look, to: d.dir.appendingPathComponent("video-playing\(when)-\(n).png"))
+                }
+                guard read != nil else { throw Verdict.broken("Videos lists it, and what plays isn't the movie") }
+                return "Videos lists it and plays it"
+            }
+            // An iPhone's plays at the tap before 7.0, and may be over by the time the screen is still again.
+            if pad || isAtLeast("7.0") {
+                await settle()
+                // TV opens the video's page, slowly: it is there when its running time is.
+                if tv {
+                    _ = await until(90) {
+                        self.image().map { TextReader.read($0).contains { $0.text.hasSuffix("min") } } ?? false
+                    }
+                    await settle()
+                } else if isAtLeast("7.0") {
+                    _ = await until(20) {
+                        self.image().map { TextReader.read($0).contains { $0.text == "Run Time" } } ?? false
+                    }
+                }
+                shot("video-item")
+                page = try look()
+            }
+            // In Videos it plays, or opens its page and that has a Play: an iPad's at the top right, an iPhone's, from 7.0,
+            // 53 points below the title.
+            let play = pad ? (x: 0.844, y: 0.116) : (x: 0.755, y: 0.204)
+            if tv {
+                await tap(play.x, play.y)
+            } else if pad {
+                await tap(0.963, 0.087)
+            } else if isAtLeast("7.0"), let picture = image(),
+                let name = TextReader.read(picture).first(where: { $0.text.contains(title) })
+            {
+                await tap(0.5, name.y + 53 * Double(picture.width) / 320 / Double(picture.height))
+            }
             // It is Settings, filmed in the light: a page of it, then the item's again.
             guard await until(15, { (try? self.look().changed(from: page)) ?? 0 > 0.4 }) else {
-                throw Verdict.broken("Videos lists it, and Play showed nothing")
+                throw Verdict.broken("\(tv ? "TV" : "Videos") lists it, and Play showed nothing")
             }
-            shot("video-playing")
-            return "Videos lists it and plays it"
+            // TV's player is black until it has loaded, then the film's own picture has Settings, its icon or its page. It is
+            // over in a few seconds: played again when its page is back.
+            if tv {
+                let shown = await until(60) {
+                    let lines = self.image().map { TextReader.read($0) } ?? []
+                    if lines.contains(where: { $0.text == "Settings" }), await self.front()?.bundleID == "com.apple.tv"
+                    {
+                        return true
+                    }
+                    if lines.contains(where: { $0.text.hasSuffix("min") }) { await self.tap(play.x, play.y) }
+                    return false
+                }
+                guard shown else {
+                    shot("video-playing")
+                    throw Verdict.broken("TV lists it, and its player stayed black")
+                }
+            }
+            shot("video-playing" + when)
+            return "\(tv ? "TV" : "Videos") lists it and plays it"
         }
+    }
+    /// The imported photo, full size, in Photos' album.
+    func showPhoto(_ when: String) async {
+        await feature("show the photo" + when, 90) { [self] in
+            guard let file = CGImageSourceCreateWithURL(photoFile as CFURL, nil),
+                let photo = CGImageSourceCreateImageAtIndex(file, 0, nil).flatMap(Picture.init)
+            else { throw Verdict.unjudged("no photo imported") }
+            try await open("com.apple.mobileslideshow-Photos", icon: "Photos")
+            // An iPhone lists its Camera Roll first, also where the photo is in the other.
+            let albums =
+                FirstGenLibrary.usesPhotoLibrary(profile: board, iosVersion: version)
+                ? ["Photo Library"] : ["Camera Roll", "Saved Photos"]
+            var album: TextReader.Line?
+            _ = await until(20) {
+                album = self.image().flatMap { image in
+                    TextReader.read(image).first { line in albums.contains { line.text.hasPrefix($0) } }
+                }
+                return album != nil
+            }
+            guard let album else { throw Verdict.broken("Photos lists no album") }
+            let list = try look()
+            await tap(album.x, album.y)
+            guard await until(15, { (try? self.look().changed(from: list)) ?? 0 > 0.02 }) else {
+                throw Verdict.broken("its album didn't open")
+            }
+            await settle()
+            shot("photo-album" + when)
+            await tap(0.13, 0.22)
+            await settle()
+            // Its 160-pixel preview stands in at first, and reads as nothing: the photo is a Home screen, with labels.
+            let sharp = await until(20) {
+                self.image().map { TextReader.read($0).contains { $0.text.contains("Calculator") } } ?? false
+            }
+            shot("photo-shown" + when)
+            guard sharp else { throw Verdict.broken("only its blurred preview shows, 20 seconds on") }
+            // Between its bars.
+            let off = try look().changed(from: photo, rows: 0.25...0.75, tolerance: 40)
+            guard off < 0.1 else {
+                throw Verdict.broken(String(format: "%.0f%% of what it shows isn't the photo", off * 100))
+            }
+            return "Photos shows it full size"
+        }
+        await d.home()  // the photo is a picture of the Home screen, which goHome takes for it
+        await settle()
     }
     /// One file through Import Media's queue, then the guest's own library read back.
     func imported(_ file: URL, _ library: String) async throws -> String {
@@ -239,6 +401,13 @@ extension FeatureRun {
         guard await until(20, { ((try? await count(job.name)) ?? 0) > want }) else {
             throw Verdict.broken("“\(job.status)”, and the device's library doesn't have “\(job.name)”")
         }
+        if FirstGenLibrary.usesBinaryDatabase(iosVersion: version) {
+            try? await Task.sleep(for: .seconds(2))  // it can come up after the sync has ended, and then stays
+            guard
+                await until(
+                    15, { self.image().map { TextReader.read($0).contains { $0.text.contains("Sync in") } } == false })
+            else { throw Verdict.broken("“Sync in Progress” stays on the screen") }
+        }
         return "“\(job.name)” is in the device's \(library)"
     }
 
@@ -267,7 +436,8 @@ extension FeatureRun {
                 destination: { url })
             try? await Task.sleep(for: .seconds(2))
             try await open(Self.settingsApp, icon: "Settings")
-            try? await Task.sleep(for: .seconds(1))
+            // Long enough for playVideo's looks at the first two versions' movie, which starts by itself.
+            try? await Task.sleep(for: .seconds(FirstGenLibrary.usesBinaryDatabase(iosVersion: version) ? 6 : 1))
             recording.stop()
             guard await until(30, { !recording.isActive }), case .saved = recording.phase else {
                 throw Verdict.broken("not saved: \(recording.failure.map { "\($0)" } ?? "\(recording.phase)")")
@@ -294,6 +464,8 @@ extension FeatureRun {
             guard let movie else { throw Verdict.unjudged("no recording to import") }
             return try await imported(movie, "Videos")
         }
+        let first = FirstGenLibrary.usesBinaryDatabase(iosVersion: version)
+        if first { await playMedia(" after import") }
         await feature("Home and Lock screenshot", 220) { [self] in
             guard isAtLeast("2.0") else { throw Verdict.notOffered("iPhone OS 1 takes none") }
             try await usb()
@@ -465,6 +637,19 @@ extension FeatureRun {
         await unlock()
         if trustsAfterRestart { await proxy(restarted: true) }
         await feature("state kept by Restart", 90) { [self] in try await stateKept() }
+        // The libraries of the first two versions are the Mac's to write: read at each start, and one more song in after
+        // the last clean shutdown, half a minute before the power is cut.
+        let first = FirstGenLibrary.usesBinaryDatabase(iosVersion: version)
+        let second = d.dir.appendingPathComponent("Late Song.wav")
+        if first {
+            await playMedia(" after Restart")
+            try? FileManager.default.copyItem(at: URL(fileURLWithPath: c.tone), to: second)
+            await feature("import a song before Force Stop", 120) { [self] in
+                let result = try await imported(second, "Music")
+                try? await Task.sleep(for: .seconds(40))
+                return result
+            }
+        }
 
         // Force Stop, the offline jailbreak, and a Start: a fresh helper, its networks reaching nothing but the helper
         // (Siri is only ever asked so) and its Debug Port on.
@@ -497,8 +682,8 @@ extension FeatureRun {
         }
         if !afterShutDown { await jailbroken() }
         await siri()
-        await playSong()
-        await playVideo()
+        if first { await playSong(" added before Force Stop", second) }
+        await playMedia()
         await feature("uninstall an app", 90) { [self] in
             guard let installedID, let app = try await installed(installedID) else {
                 throw entry.managesApps

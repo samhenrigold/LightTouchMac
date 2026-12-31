@@ -37,6 +37,19 @@ struct GuestFaultsTests {
         #expect(GuestFaults.faults(log: twice, dataVolume: true).contains { $0.hasSuffix("(on 1 of 2 boots)") })
     }
 
+    /// iPad 3.2.2: an exception in the kernel before iOS 4 prints no "panic(cpu".
+    @Test func anExceptionInAnOldKernelIsAPanic() {
+        let log = """
+            kernel abort type 4: fault_type=0x1, fault_addr=0x0
+            r0: 0x00000000  r1: 0xed313f8c  r2: 0xc0290cac  r3: 0x00000003
+
+            Debugger message: Fatal Exception
+            OS version: Not set yet
+            """
+        let faults = GuestFaults.faults(log: log, dataVolume: false)
+        #expect(faults.count == 1 && faults[0].hasPrefix("the iOS kernel panicked"), "\(faults)")
+    }
+
     @Test func crashesPanicsAndFailedChecksAreFaults() {
         let log = """
             Oct 17 11:11:18 launchd[1]: 16/com.apple.mediaserverd: Exited abnormally: Abort trap

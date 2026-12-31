@@ -32,9 +32,18 @@ extension FeatureRun {
             await settle()
             if agent == nil {
                 // No agent to name the screen: the Home screen has its Settings icon.
-                guard let image = image(), TextReader.read(image).contains(where: { $0.text.contains("Settings") })
+                // Under load a read can come back empty.
+                guard
+                    await until(
+                        120,
+                        {
+                            guard let image = image(),
+                                TextReader.read(image).contains(where: { $0.text.contains("Settings") })
+                            else { return false }
+                            homePicture = Picture(image)
+                            return true
+                        })
                 else { throw Verdict.broken("no Settings icon on the screen after the slide to unlock") }
-                homePicture = Picture(image)
                 return "the Home screen, by its Settings icon (no guest agent)"
             }
             guard await goHome() else {
@@ -752,12 +761,8 @@ extension FeatureRun {
             return String(format: "Voice Memos recorded the 1000 Hz tone (%.0f Hz)", pitch)
         }
         await goHome()
-        await feature("compass") { [self] in
+        await feature("compass", 150) { [self] in
             guard emulator.hasCompass else { throw Verdict.notOffered("no magnetometer the emulator models") }
-            guard !isAtLeast("7.0") else {
-                throw Verdict.unjudged(
-                    "locationd lets the probe that would read it in only from /usr/, read only here")
-            }
             var read: [Int: Double] = [:]
             var uncalibrated = true
             for degrees in [90, 180] {
@@ -765,15 +770,17 @@ extension FeatureRun {
                 guard await until(3, { self.emulator.compassHeading == degrees }) else {
                     throw Verdict.broken("the machine refused \(degrees)°")
                 }
-                let said = try await spawn(probe: c.heading)
+                // locationd lets the probe in only from /usr/, which is read only from 7.0: there Safari says.
+                let said = try await isAtLeast("7.0") ? safariHeading() : spawn(probe: c.heading)
                 guard let match = said.matches(of: #/magnetic ([-0-9.]+)/#).last, let heading = Double(match.1) else {
                     throw Verdict.broken("CoreLocation gives no heading: \(said.suffix(120))")
                 }
-                read[degrees] = heading
+                read[degrees] = (heading * 10).rounded() / 10
                 uncalibrated = uncalibrated && !said.contains(#/accuracy [0-9]/#)
             }
             let what = "for 90° and 180° CoreLocation reads \(read[90] ?? -1)° and \(read[180] ?? -1)°"
-            let right = read.allSatisfy { abs(Double($0) - $1) < 5 }
+            // The shake before it leaves 5.x up to 7° off, inside the 10° to 30° CoreLocation itself claims.
+            let right = read.allSatisfy { abs(Double($0) - $1) < 10 }
             // 4.0 gives one heading, without the tilt, until it has been turned about enough to calibrate.
             if !right, uncalibrated, version.hasPrefix("4.0") {
                 throw Verdict.unjudged("\(what), uncalibrated: 4.0 learns its compass by being turned")
@@ -781,6 +788,17 @@ extension FeatureRun {
             guard right else { throw Verdict.broken(what) }
             return what
         }
+    }
+
+    /// CoreLocation's heading as Safari hands it to a page, in the probe's words.
+    private func safariHeading() async throws -> String {
+        try await openPage()
+        let count = page.reports.count
+        page.run(
+            "var c={};window.addEventListener('deviceorientation',function(e){c=e});setTimeout(function(){"
+                + "r('compass','&c='+c.webkitCompassHeading+'&a='+c.webkitCompassAccuracy)},8000)")
+        let report = await page.wait(20, after: count) { $0["k"] == "compass" }
+        return "magnetic \(report?["c"] ?? "none") accuracy \(report?["a"] ?? "none")"
     }
 
     /// The pitch of the loudest second of a recording, by its zero crossings.
