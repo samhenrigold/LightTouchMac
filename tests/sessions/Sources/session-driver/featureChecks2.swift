@@ -252,6 +252,7 @@ extension FeatureRun {
                 try? await Task.sleep(for: .seconds(2))
             }
             guard let item else { throw Verdict.broken("\(tv ? "TV" : "Videos") never listed it") }
+            var page = try look()
             await tap(item.x, item.y)
             if first {
                 // It is Settings, filmed upright, and they turn it on its side: its rows, read on the turned screen, from
@@ -273,16 +274,23 @@ extension FeatureRun {
                 guard read != nil else { throw Verdict.broken("Videos lists it, and what plays isn't the movie") }
                 return "Videos lists it and plays it"
             }
-            await settle()
-            // TV opens the video's page, slowly: it is there when its running time is.
-            if tv {
-                _ = await until(90) {
-                    self.image().map { TextReader.read($0).contains { $0.text.hasSuffix("min") } } ?? false
-                }
+            // An iPhone's plays at the tap before 7.0, and may be over by the time the screen is still again.
+            if pad || isAtLeast("7.0") {
                 await settle()
+                // TV opens the video's page, slowly: it is there when its running time is.
+                if tv {
+                    _ = await until(90) {
+                        self.image().map { TextReader.read($0).contains { $0.text.hasSuffix("min") } } ?? false
+                    }
+                    await settle()
+                } else if isAtLeast("7.0") {
+                    _ = await until(20) {
+                        self.image().map { TextReader.read($0).contains { $0.text == "Run Time" } } ?? false
+                    }
+                }
+                shot("video-item")
+                page = try look()
             }
-            shot("video-item")
-            let page = try look()
             // In Videos it plays, or opens its page and that has a Play: an iPad's at the top right, an iPhone's, from 7.0,
             // 53 points below the title.
             let play = pad ? (x: 0.844, y: 0.116) : (x: 0.755, y: 0.204)
