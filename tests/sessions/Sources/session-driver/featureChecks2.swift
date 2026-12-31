@@ -265,9 +265,15 @@ extension FeatureRun {
             await settle()
             shot("video-item")
             let page = try look()
-            // It plays, or opens its page and that has a Play: an iPad's at the top right, an iPhone's, from 7.0, below
-            // the title.
-            if pad || isAtLeast("7.0") { await tap(pad ? 0.98 : 0.5, pad ? 0.09 : 0.283) }
+            // It plays, or opens its page and that has a Play: an iPad's at the top right, an iPhone's, from 7.0, 53
+            // points below the title.
+            if pad {
+                await tap(0.98, 0.09)
+            } else if isAtLeast("7.0"), let picture = image(),
+                let name = TextReader.read(picture).first(where: { $0.text.contains(title) })
+            {
+                await tap(0.5, name.y + 53 * Double(picture.width) / 320 / Double(picture.height))
+            }
             // It is Settings, filmed in the light: a page of it, then the item's again.
             guard await until(15, { (try? self.look().changed(from: page)) ?? 0 > 0.4 }) else {
                 throw Verdict.broken("Videos lists it, and Play showed nothing")
