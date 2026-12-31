@@ -14,7 +14,7 @@ final class InlineLiveTextView: NSView, ImageAnalysisOverlayViewDelegate {
     private var analysisTask: Task<Void, Never>?
     var onClose: (() -> Void)?
     let capturedImage: CGImage
-    override var isFlipped: Bool { true }
+    nonisolated override var isFlipped: Bool { true }
 
     init(image: CGImage) {
         capturedImage = image

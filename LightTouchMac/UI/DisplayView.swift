@@ -307,7 +307,7 @@ final class DisplayView: NSView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    override var isFlipped: Bool { true }  // y-down, matching the guest
+    nonisolated override var isFlipped: Bool { true }  // y-down, matching the guest
     override var acceptsFirstResponder: Bool { true }
     /// A click into a window in the background touches the device at once, as on a real screen.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
