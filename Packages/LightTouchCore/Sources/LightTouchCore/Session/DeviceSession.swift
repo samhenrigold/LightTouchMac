@@ -170,7 +170,7 @@ extension DeviceSession: LibrarySession {
                 return
             }
             sessions.removeAll { $0 === session }
-            start(entry)
+            start(entry)?.emulator.bootWatch.startedAgain = session.emulator.bootWatch.startedAgain
             NotificationCenter.default.post(name: Self.didChangeNotification, object: self)
         }
     }

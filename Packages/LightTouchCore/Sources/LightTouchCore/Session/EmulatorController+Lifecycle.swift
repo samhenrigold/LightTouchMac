@@ -154,9 +154,13 @@ extension EmulatorController {
         if !halting, !shuttingDown, !state.isDead {
             // an aborted boot (BootWatch.abort) has its reason already, and its helper stopped as asked
             if let aborted = deathReason {
-                let recovery = aborted == BootWatch.recoveryReason(profile)
-                EmulatorHostServices.current.failure(
-                    recovery ? "Device.recoveryMode" : "Device.bootTimedOut", nil, parameters)
+                let event =
+                    switch aborted {
+                    case BootWatch.recoveryReason(profile): "Device.recoveryMode"
+                    case BootWatch.panicReason(profile): "Device.panicked"
+                    default: "Device.bootTimedOut"
+                    }
+                EmulatorHostServices.current.failure(event, nil, parameters)
             } else if let death = process?.death, death != .stopped {
                 let telemetry = DeviceProcess.deathTelemetry(
                     death: death,
