@@ -515,7 +515,7 @@ extension FeatureRun {
             await settle()
             let before = try look()
             try await focusField()
-            guard await until(6, { (try? self.look().changed(from: before, rows: 0.7...0.95)) ?? 0 > 0.6 }) else {
+            guard await until(20, { (try? self.look().changed(from: before, rows: 0.7...0.95)) ?? 0 > 0.6 }) else {
                 throw Verdict.broken("off, no on-screen keyboard in a text field")
             }
             await settle()

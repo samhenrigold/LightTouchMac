@@ -657,6 +657,7 @@ extension FeatureRun {
             guard await until(30, { (try? await self.emulator.services.lockdownValue("ProductType")) != nil }) else {
                 throw Verdict.broken("USB didn't come back")
             }
+            _ = await until(20) { agent != nil || !runsAgent }  // it says whether the device locked itself meanwhile
             try await openPage()
             let count = page.reports.count
             guard await page.wait(30, after: count, { _ in true }) != nil else {
