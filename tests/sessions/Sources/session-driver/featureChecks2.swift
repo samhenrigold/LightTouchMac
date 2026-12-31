@@ -232,6 +232,10 @@ extension FeatureRun {
             guard !pad, !isAtLeast("7.0"), MediaSupport.supports("Music", on: emulator.mediaFirmware) else {
                 throw Verdict.notOffered("no Cover Flow")
             }
+            let inFront = await front()?.bundleID
+            guard agent == nil || inFront?.contains("mobileipod") == true else {
+                throw Verdict.unjudged("Music isn't in front")
+            }
             // As the panel scans it, so that Music staying upright is no change.
             @MainActor func panel() -> Picture? {
                 (emulator.link?.frontSurface()?.surface).flatMap { FrameTools.image($0) }.flatMap(Picture.init)

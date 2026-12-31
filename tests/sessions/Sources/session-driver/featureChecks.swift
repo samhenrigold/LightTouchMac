@@ -507,13 +507,14 @@ extension FeatureRun {
         await feature("Connect Hardware Keyboard") { [self] in
             guard board.canToggleHardwareKeyboard else { throw Verdict.notOffered("no USB keyboard on this board") }
             try await openPage()
+            await settle()
+            let before = try look()  // while the Mac's keyboard keeps the screen's away
             emulator.toggleHardwareKeyboard()
             defer { if !emulator.hardwareKeyboardConnected { emulator.toggleHardwareKeyboard() } }
             try? await Task.sleep(for: .seconds(2))
             page.run("i.blur()")
             try? await Task.sleep(for: .seconds(2))
             await settle()
-            let before = try look()
             try await focusField()
             guard await until(20, { (try? self.look().changed(from: before, rows: 0.7...0.95)) ?? 0 > 0.6 }) else {
                 throw Verdict.broken("off, no on-screen keyboard in a text field")
