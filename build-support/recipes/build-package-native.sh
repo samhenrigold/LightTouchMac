@@ -205,7 +205,8 @@ fetch_group tools
 LTM_ARCH="$ARCH" bash "$SRC/build-support/recipes/build-iboot32patcher.sh" "$ROOT/src" "$ROOT/build/iBoot32Patcher"
 # AMC audio, incremental H.264 slices and Siri's Speex use libavcodec/libavutil. Keep the closure native
 # to macOS 14, with no automatically discovered Homebrew codec dependencies.
-(cd ffmpeg-9.0.1 && patch -p1 < "$QEMU/contrib/ffmpeg/h264-chunk-er.patch" && patch -p1 < "$QEMU/contrib/ffmpeg/h264-cavlc-pcm-offset.patch")
+(cd ffmpeg-9.0.1 && patch -p1 < "$QEMU/contrib/ffmpeg/h264-chunk-er.patch" && patch -p1 < "$QEMU/contrib/ffmpeg/h264-cavlc-pcm-offset.patch" \
+    && patch -p1 < "$QEMU/contrib/ffmpeg/alac-several-frames.patch")
 (cd ffmpeg-9.0.1 && ./configure --prefix="$NEUTRAL" ${FFMPEG_CROSS[@]+"${FFMPEG_CROSS[@]}"} \
     --disable-everything --disable-autodetect --disable-programs --disable-doc \
     --disable-avdevice --disable-avformat --disable-avfilter --disable-swscale --disable-swresample \
@@ -217,9 +218,9 @@ mkdir -p "$P/share/licenses/ffmpeg"
 cp ffmpeg-9.0.1/COPYING.LGPLv2.1 "$P/share/licenses/ffmpeg/"
 printf '%s\n' 'FFmpeg 9.0.1: https://ffmpeg.org/releases/ffmpeg-9.0.1.tar.xz' \
     'SHA256: cf38e0e28c7e5605942c4a77755349b0145804a397af37eb1fb4c77cb237f635' \
-    'Apply h264-chunk-er.patch and h264-cavlc-pcm-offset.patch; build options are in build-package-native.sh.' \
+    'Apply h264-chunk-er.patch, h264-cavlc-pcm-offset.patch and alac-several-frames.patch; build options are in build-package-native.sh.' \
     > "$P/share/licenses/ffmpeg/SOURCE.txt"
-cp "$SRC/build-support/recipes/build-package-native.sh" "$QEMU/contrib/ffmpeg/h264-chunk-er.patch" "$QEMU/contrib/ffmpeg/h264-cavlc-pcm-offset.patch" "$P/share/licenses/ffmpeg/"
+cp "$SRC/build-support/recipes/build-package-native.sh" "$QEMU/contrib/ffmpeg/h264-chunk-er.patch" "$QEMU/contrib/ffmpeg/h264-cavlc-pcm-offset.patch" "$QEMU/contrib/ffmpeg/alac-several-frames.patch" "$P/share/licenses/ffmpeg/"
 # Retain the native UI, CGL renderer, CoreAudio and Wi-Fi/slirp; avoid accidental optional
 # Homebrew dependencies. Board AES/SHA use the declared static libcrypto; QEMU's own cipher API, the static Nettle.
 export PKG_CONFIG_LIBDIR="$P/lib/pkgconfig:$STATIC/lib/pkgconfig"
