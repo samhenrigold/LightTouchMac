@@ -91,7 +91,7 @@ struct StepPlan: Sendable {
         seconds: 336,
         text: "Starting iOS",
         milestones: [
-            .init(file: "seal.log", marker: "FTL_Open", at: 4, text: "Opening the flash"),
+            .init(file: "seal.log", marker: "FTL_Open", at: 4, text: "Starting iOS"),
             .init(file: "seal.log", marker: "launchd[1] has started", at: 8, text: "Starting iOS"),
             .init(file: "seal.log", marker: "AirPort: Link Up", at: 60, text: "Starting iOS"),
             .init(file: "seal.log", marker: "SpringBoard[", at: 204, text: "Starting the Home screen"),

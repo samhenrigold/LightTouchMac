@@ -29,6 +29,8 @@ import HostServiceWire
         Void, Never
     >?
     func uninstall(_ bundleID: String) async throws
+    /// The device answers over USB.
+    func deviceReady() async -> Bool
     func reportConnectionFailure(_ error: Error, operation: String)
     /// A failed removal's (or a refused command's) alert.
     func present(_ error: Error, in window: AnyObject?)
@@ -260,18 +262,20 @@ public enum AppInstaller {
                 job.status = "Copying media…"
                 job.downloadProgress = 0
                 NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
-                try await emulator.importMedia(media) { fraction in
-                    Task { @MainActor in
-                        guard !job.isFinished, job.isCancellable else { return }
-                        job.downloadProgress = fraction
-                        job.status = "Copying media… \(Int(fraction * 100))%"
+                try await againOnceReconnected(job, with: emulator) {
+                    try await emulator.importMedia(media) { fraction in
+                        Task { @MainActor in
+                            guard !job.isFinished, job.isCancellable else { return }
+                            job.downloadProgress = fraction
+                            job.status = "Copying media… \(Int(fraction * 100))%"
+                            NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
+                        }
+                    } willCommit: {
+                        job.isCancellable = false
+                        job.downloadProgress = nil
+                        job.status = "Adding to \(media.destination)…"
                         NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
                     }
-                } willCommit: {
-                    job.isCancellable = false
-                    job.downloadProgress = nil
-                    job.status = "Adding to \(media.destination)…"
-                    NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
                 }
                 job.status = "Added to \(media.destination)"
                 AppReports.used("Media.imported", reportParameters(job, ["destination": media.destination]))
@@ -442,13 +446,15 @@ public enum AppInstaller {
         job.status = "Installing…"
         NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
         do {
-            let output = try await emulator.install(ipa, placeholderRaised: placeholderRaised) { line in
-                Task { @MainActor in
-                    job.status = line
-                    // The upload is still interruptible; the install itself
-                    // is not (AppInstallPipeline checks cancellation between them).
-                    if line.hasPrefix("Installing") { job.isCancellable = false }
-                    NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
+            let output = try await againOnceReconnected(job, with: emulator) {
+                try await emulator.install(ipa, placeholderRaised: placeholderRaised) { line in
+                    Task { @MainActor in
+                        job.status = line
+                        // The upload is still interruptible; the install itself
+                        // is not (AppInstallPipeline checks cancellation between them).
+                        if line.hasPrefix("Installing") { job.isCancellable = false }
+                        NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
+                    }
                 }
             }
             // Only when the app's own MinimumOSVersion is above the device's —
@@ -534,6 +540,30 @@ public enum AppInstaller {
                 }
             }
         )
+    }
+
+    /// `transfer`, and once more if the device only left USB for a moment, as iOS 7 does by itself soon after
+    /// “Trust This Computer?”. Not once the import or install itself began (the job can't be cancelled then): that could do
+    /// it twice.
+    private static func againOnceReconnected<T>(
+        _ job: InstallJob,
+        with emulator: any InstallDevice,
+        _ transfer: () async throws -> T
+    ) async throws -> T {
+        do { return try await transfer() } catch let error as DeviceError
+            where error.isDisconnection && job.isCancellable
+        {
+            log("install: \(job.name) interrupted: \(error)")
+            job.status = "Waiting for device…"
+            NotificationCenter.default.post(name: .ltmInstallProgress, object: job)
+            let deadline = ContinuousClock.now + .seconds(30)
+            while await !emulator.deviceReady() {
+                guard ContinuousClock.now < deadline else { throw error }
+                try await Task.sleep(for: .seconds(1))
+            }
+            try Task.checkCancellation()
+            return try await transfer()
+        }
     }
 
     /// Every queued mutation of one device shares this policy: an unavailable

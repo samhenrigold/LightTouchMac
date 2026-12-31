@@ -165,7 +165,8 @@ public enum Preparer {
     /// to shut down `delay` s after the serial log shows `marker` (`powerdownAtHome`: or once the guest agent has SpringBoard's answer), and the boot
     /// ends at its halt. `during` runs on its own
     /// thread once the helper is started (the iPod keybag's gdbstub handoff); if it throws, the helper is stopped
-    /// and the error rethrown. `grants`: what argv opens outside `work`, by role, for a sandboxed helper.
+    /// and the error rethrown. `stopWhenStuck`: a guest that is stuck (StuckGuest) ends as at the timeout, without
+    /// waiting for it. `grants`: what argv opens outside `work`, by role, for a sandboxed helper.
     static func oneshot(
         _ helper: URL,
         argv: [String],
@@ -175,6 +176,7 @@ public enum Preparer {
         stopPattern: String? = nil,
         powerdown: (marker: String, delay: Double)? = nil,
         powerdownAtHome: Bool = false,
+        stopWhenStuck: Bool = false,
         timeout: Double,
         work: URL,
         grants: [SandboxExtension.Grant],
@@ -184,7 +186,8 @@ public enum Preparer {
     ) throws -> (OneShot, String) {
         var config: [String: Any] = [
             "boot": ["argv": argv, "environment": [String: String](), "machine": machine],
-            "serialLog": serial.path, "timeout": timeout * HostRuntime.Board.hostSlowdown
+            "serialLog": serial.path, "timeout": timeout * HostRuntime.Board.hostSlowdown,
+            "stopWhenStuck": stopWhenStuck
         ]
         if let stop { config["stopMarker"] = stop }
         if let stopPattern { config["stopPattern"] = stopPattern }
