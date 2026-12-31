@@ -173,6 +173,7 @@ extension FeatureRun {
                         continue
                     }
                     guard abs(pitch - 1000) < 30 else {
+                        try? heard.write(to: d.dir.appendingPathComponent("broken-song.raw"))
                         throw Verdict.broken(String(format: "a 1000 Hz song played as %.0f Hz", pitch))
                     }
                     return String(format: "Music lists it and plays its 1000 Hz (%.0f Hz)", pitch)
