@@ -273,7 +273,8 @@ final class N42Board: Board {
 
     /// The first normal boot (needsSeal; the other boards' seal boot): kboot.bin on the restored store until
     /// SpringBoard is up, then the guest's own shutdown (the machine's powerdown, through the agent's halt), so the
-    /// store keeps the migration done and a clean FTL. Fails unless the guest halted by itself after SpringBoard.
+    /// store keeps the migration done and a clean FTL. One that ends without both before its limit (a guest
+    /// that is stuck, or panicked) is started again once, from a copy of the store taken before it.
     func seal(_ c: Recipe.Context) throws {
         let serial = c.work.appendingPathComponent("seal.log")
         var options = machineOptions
@@ -296,24 +297,36 @@ final class N42Board: Board {
             netdev: nil,
             restore: []
         )
-        let (r, text) = try Preparer.oneshot(
-            helper.filled("the helper"),
-            argv: config.argv,
-            machine: config.machine,
-            serial: serial,
-            stop: nil,
-            powerdown: (Self.firstBootDone, 30),
-            powerdownAtHome: true,
-            timeout: firstBootTimeout,
-            work: c.work,
-            grants: [.init(c.o.out, .readWrite)],
-            log: c.log
-        )
-        let home = r.home || text.contains(Self.firstBootDone)
-        guard r.exited, home else {
-            throw FirmwareError(
-                .oneshotFailed, "first boot: \(home ? "no clean halt" : "no Home screen") after \(Int(r.seconds)) s")
+        let fm = FileManager.default
+        let pre = c.work.appendingPathComponent("store.pre")
+        try fm.copyItem(at: c.nand, to: pre)
+        let attempts = 2
+        for attempt in 1...attempts {
+            let (r, text) = try Preparer.oneshot(
+                helper.filled("the helper"),
+                argv: config.argv,
+                machine: config.machine,
+                serial: serial,
+                stop: nil,
+                powerdown: (Self.firstBootDone, 30),
+                powerdownAtHome: true,
+                stopWhenStuck: true,
+                timeout: firstBootTimeout,
+                work: c.work,
+                grants: [.init(c.o.out, .readWrite)],
+                log: c.log
+            )
+            let home = r.home || text.contains(Self.firstBootDone)
+            if r.exited, home { break }
+            let why = "\(home ? "no clean halt" : "no Home screen") after \(Int(r.seconds)) s"
+            guard attempt < attempts, r.seconds < firstBootTimeout else {
+                throw FirmwareError(.oneshotFailed, "first boot: \(why)")
+            }
+            c.emit(.warning("first boot attempt \(attempt)/\(attempts) failed: \(why); retrying"))
+            try fm.removeItem(at: c.nand)
+            try fm.copyItem(at: pre, to: c.nand)
         }
+        try? fm.removeItem(at: pre)
     }
 
     func lock(_ c: Recipe.Context) throws -> [String: Any] {

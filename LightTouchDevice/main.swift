@@ -380,7 +380,20 @@ struct OneShotConfig: Decodable {
     var powerdownDelay: Double?
     /// The same once the guest agent has SpringBoard's answer (iOS 7 to 9 print nothing at their Home screen).
     var powerdownAtHome: Bool?
+    /// Or stop as at the timeout as soon as the guest is stuck (StuckGuest).
+    var stopWhenStuck: Bool?
     var timeout: Double
+}
+
+/// The processor time this process has had and waited for, in seconds.
+func wantedProcessorTime() -> Double {
+    var usage = rusage_info_v4()
+    let rc = withUnsafeMutablePointer(to: &usage) {
+        $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0) }
+    }
+    var timebase = mach_timebase_info()
+    guard rc == 0, mach_timebase_info(&timebase) == KERN_SUCCESS else { return .infinity }
+    return Double(usage.ri_runnable_time) * Double(timebase.numer) / Double(timebase.denom) / 1e9
 }
 
 /// The guest agent's report has SpringBoard's own answer about its lock (LightTouchCore's GuestReport): it doesn't
@@ -436,6 +449,7 @@ func homeIsUp(_ report: String) -> Bool {
     Thread.detachNewThread {
         var poweringDown: Double?  // in seconds()
         var reportSerial: UInt64 = 0
+        var guest = StuckGuest()
         while !host.hasExited {
             usleep(500_000)
             if let marker = config.powerdownMarker, poweringDown == nil,
@@ -466,7 +480,9 @@ func homeIsUp(_ report: String) -> Bool {
                     flags.withLock { $0.marker = true }
                 }
             }
-            if flags.withLock({ $0.marker }) || seconds() > config.timeout {
+            let stuck = config.stopWhenStuck == true && guest.check(at: seconds(), wanted: wantedProcessorTime())
+            if stuck { helperLog("one-shot: the guest is stuck after \(Int(seconds())) s") }
+            if flags.withLock({ $0.marker }) || stuck || seconds() > config.timeout {
                 flags.withLock { $0.stopping = true }
                 qemu.quit()
                 let deadline = Date().addingTimeInterval(5)
