@@ -13,7 +13,7 @@ import HostRuntime
 import HostServiceWire
 
 public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
-    case signalNumbers, keynoteClock, cleanStatusBar
+    case signalNumbers, keynoteClock, cleanStatusBar, buildNumber
     case slowAnimations, coreAnimationColors, emojiEverywhere
     case location
     case safariDebug, developerSettings, prototypeSettings
@@ -32,6 +32,7 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
         case .signalNumbers: "Signal as Numbers"
         case .keynoteClock: "Keynote Clock"
         case .cleanStatusBar: "Marketing Status Bar"
+        case .buildNumber: "iOS Build"
         case .slowAnimations: "Slow Animations"
         case .coreAnimationColors: "Core Animation Colors"
         case .emojiEverywhere: "Emoji Keyboard Everywhere"
@@ -45,7 +46,7 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
 
     public var section: Section {
         switch self {
-        case .signalNumbers, .keynoteClock, .cleanStatusBar: .statusBar
+        case .signalNumbers, .keynoteClock, .cleanStatusBar, .buildNumber: .statusBar
         case .slowAnimations, .coreAnimationColors, .emojiEverywhere: .interface
         case .location: .location
         case .safariDebug, .developerSettings, .prototypeSettings: .developer
@@ -65,6 +66,8 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
         // SpringBoard's demo keys to 4.1 (1.0's has no SBFakeCarrier, 1.1.4's has), then UIKit's
         // +[UIStatusBarServer postStatusBarOverrideData:] from 4.2.1 (StatusBarOverride has both).
         case .cleanStatusBar: ("1.0", "10.3.4")
+        // UIKit's status bar has its build number for a carrier; 8.4.1's has not.
+        case .buildNumber: ("9.1", "10.3.4")
         // UIKit reads com.apple.UIKit UIAnimationDragCoefficient from 3.0 to 10.3.3; 1.x and 2.x have the function and
         // no key.
         case .slowAnimations: ("3.0", "10.3.4")
@@ -126,7 +129,7 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
     public static func writtenWhileStopped(version: String) -> Bool { TweakSettings.before(version, "2.0") }
 
     /// It is a preference of the device's, which from iOS 8 only cfprefsd changes (GuestServices.writeDefaults).
-    var setsPreference: Bool { [.signalNumbers, .slowAnimations, .safariDebug].contains(self) }
+    var setsPreference: Bool { [.signalNumbers, .buildNumber, .slowAnimations, .safariDebug].contains(self) }
 
     static func system(_ version: String) -> String { TweakSettings.before(version, "4.0") ? "iPhone OS" : "iOS" }
 
@@ -141,6 +144,7 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
                 : StatusBarStyle.takesCarrier(version: version)
                     ? "SBFakeTime, SBFakeTimeString, SBFakeCarrier, SBFakeBars"
                     : "SBFakeTime, SBFakeTimeString, SBFakeBars"
+        case .buildNumber: "UIStatusBarShowBuildVersion"
         case .slowAnimations: "UIAnimationDragCoefficient"
         case .coreAnimationColors: "CARenderServerSetDebugFlags"
         case .emojiEverywhere: "KeyboardEmojiEverywhere"
@@ -263,6 +267,9 @@ public nonisolated struct TweakSettings: Codable, Equatable, Sendable {
         if marketing { keys += statusBar.keys(version: version) }
         if applies(.keynoteClock, version: version), !keys.contains(where: { $0.key == "SBFakeTime" }) {
             keys.append(GuestDefault("com.apple.springboard", "SBFakeTime", .bool(true)))
+        }
+        if applies(.buildNumber, version: version) {
+            keys.append(GuestDefault("com.apple.UIKit", "UIStatusBarShowBuildVersion", .bool(true)))
         }
         if applies(.slowAnimations, version: version) {
             // UIAnimationDragCoefficient() reads it with CFPreferencesGetAppIntegerValue, which takes a real as 0
