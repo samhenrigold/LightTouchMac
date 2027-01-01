@@ -11,7 +11,7 @@ nonisolated final class FakeGuestLink: GuestAgentLink, @unchecked Sendable {
     var agent = 1, hold = false, version = 2, locked = false, launchFails = false, angle = "90"
     var files: [String: Data] = [:], modes: [String: String] = [:], owners: [String: String] = [:]
     var cancelled: [String] = [], ops: [String] = [], spawns: [[String]] = [], shells: [String] = [], halts = 0
-    var spawnOutput: [String: (Int, String)] = [:]
+    var spawnOutput: [String: (Int, String)] = [:], onSpawn: (() -> Void)?
     /// The v4 agent's live ops (it_agent v4): what statusbar and cadebug were sent.
     var v4 = false, statusBars: [Data] = [], caDebug: [String] = []
     /// A v5 agent's statusbarget: what SpringBoard holds (the last post; nil after a respring, read as zeros).
@@ -72,6 +72,7 @@ nonisolated final class FakeGuestLink: GuestAgentLink, @unchecked Sendable {
                 String(decoding: $0, as: UTF8.self)
             }
             spawns.append(argv)
+            onSpawn?()
             precondition(argv[0].hasPrefix("/"), "argv[0] absolute")
             if let (status, out) = spawnOutput[argv[0]] { return (status, Data(out.utf8)) }
             if argv.dropFirst().first == "stop" { onStop?() }

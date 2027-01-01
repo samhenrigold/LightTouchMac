@@ -117,7 +117,10 @@ extension EmulatorController {
     }
     public func setupFinished(generation: Int) { timeZone.schedule(generation: generation) }
     public func applyTweaks(generation: Int) async throws {
+        let simulated = tweaks.simulatesLocation
         try await tweaks.apply(guest: guest, isCurrent: { generation == self.bootGeneration })
+        // iOS set its zone to the place's, and keeps it: the Mac's again.
+        if simulated, !tweaks.simulatesLocation { resyncTimeZone() }
         if let services = try? services { await tweaks.mountDeveloperImage(services: services) }
     }
 

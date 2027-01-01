@@ -169,6 +169,9 @@ import Observation
                 || applied.map { $0 != settings.applied(version: version) } ?? false)
     }
 
+    /// The device was told a simulated location and has it.
+    public var simulatesLocation: Bool { applied?.location != nil }
+
     /// Brings the running guest to the saved settings when they changed since this boot's last apply (or at its
     /// first). `isCurrent` says the boot is still this one.
     public func apply(guest: GuestServices, isCurrent: () -> Bool) async throws {
@@ -193,9 +196,7 @@ import Observation
                 retry: failures > 0
             )
             if target.location != applied?.location {
-                try await guest.simulateLocation(target.location) { name in
-                    try Data(contentsOf: MediaImport.guestTool(name, in: "it-location"))
-                }
+                try await guest.simulateLocation(target.location, localTool: GuestServices.locationTool)
             }
             guard isCurrent() else { throw CancellationError() }
             applied = target

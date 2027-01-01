@@ -200,7 +200,7 @@ public nonisolated struct TweakSettings: Codable, Equatable, Sendable {
     /// Marketing Status Bar's status bar.
     public var statusBar = StatusBarStyle()
     /// Simulated Location's place.
-    public var location = GPSLocation.applePark
+    public var location = GPSLocation.mac
     /// Time Machine's moment: each start begins there and the clock runs on.
     public var clock: Date = TweakSettings.macworld2007
     /// The preference keys ("domain key") these settings have written into the device, so turning a tweak off removes
@@ -228,7 +228,7 @@ public nonisolated struct TweakSettings: Codable, Equatable, Sendable {
             (try c.decodeIfPresent(UInt32.self, forKey: .coreAnimationColor)).flatMap(CoreAnimationColor.init)
             ?? .blendedLayers
         statusBar = try c.decodeIfPresent(StatusBarStyle.self, forKey: .statusBar) ?? StatusBarStyle()
-        location = try c.decodeIfPresent(GPSLocation.self, forKey: .location) ?? .applePark
+        location = try c.decodeIfPresent(GPSLocation.self, forKey: .location) ?? .mac
         clock = try c.decodeIfPresent(Date.self, forKey: .clock) ?? Self.macworld2007
         written = try c.decodeIfPresent([String].self, forKey: .written) ?? []
     }

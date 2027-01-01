@@ -220,8 +220,11 @@ import Testing
             return link.spawns
         }
         #expect(try await said().isEmpty)
-        tweaks.change { $0.on = [.location] }
-        #expect(try await said() == [[tool, "37.3349", "-122.009"]])
+        tweaks.change {
+            $0.location = GPSLocation(latitude: 48.8584, longitude: 2.2945)
+            $0.on = [.location]
+        }
+        #expect(try await said() == [[tool, "48.8584", "2.2945"]])
         #expect(try await said().isEmpty, "not at every poll")
         tweaks.change { $0.location = GPSLocation(latitude: -33.8568, longitude: 151.2153) }
         #expect(try await said() == [[tool, "-33.8568", "151.2153"]])
