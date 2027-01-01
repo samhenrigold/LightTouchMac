@@ -210,7 +210,8 @@ extension DeviceSession: LibrarySession {
         return Task {
             try await erase.value
             let settings = DeviceSettingsFile(directory: instance.paths.directory)
-            DeviceErase.erased(DeviceNotices(settings: settings, shortName: "", storageFailed: { false }))
+            DeviceErase.erased(
+                DeviceNotices(settings: settings, shortName: "", storageFailed: { false }), settings: settings)
         }
     }
 

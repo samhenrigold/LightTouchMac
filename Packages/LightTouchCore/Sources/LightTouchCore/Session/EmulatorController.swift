@@ -91,7 +91,8 @@ public final class EmulatorController {
     public var webProxyAvailable: Bool { proxy.available }
     public func configureWebProxy(_ value: WebProxyConfiguration) throws { try proxy.configure(value) }
     /// This device's settings.plist (DeviceSettings), read once and written on every change.
-    @ObservationIgnored private lazy var settingsFile = DeviceSettingsFile(directory: instance.paths.directory)
+    @ObservationIgnored public private(set) lazy var settingsFile = DeviceSettingsFile(
+        directory: instance.paths.directory)
     public typealias NoticeOperation = DeviceNotices.Operation
     @ObservationIgnored public private(set) lazy var notices = DeviceNotices(
         settings: settingsFile,
@@ -303,7 +304,7 @@ public final class EmulatorController {
         settings: settingsFile,
         version: iosVersion,
         guestTools: GuestPackage.runsAgent(firmware: instance.firmware),
-        clockPinned: lock?.pinsClock == true,
+        lock: lock,
         cellular: profile.hasCellular
     )
 

@@ -14,7 +14,7 @@ struct TweaksPanel: View {
         Form {
             ForEach(Tweak.Section.allCases, id: \.self) { section in
                 Section(section.rawValue) {
-                    ForEach(Tweak.allCases.filter { $0.section == section }, id: \.self) { tweak in
+                    ForEach(model.tweaks.offered.filter { $0.section == section }, id: \.self) { tweak in
                         row(tweak)
                     }
                     if section == .interface, let dots = model.fingerDots {
@@ -218,7 +218,7 @@ extension DeviceTweaks {
             settings: DeviceSettingsFile(directory: instance.paths.directory),
             version: FirmwareCatalog.bundled.entry(id: instance.firmware)?.version ?? "3.1.3",
             guestTools: GuestPackage.runsAgent(firmware: instance.firmware),
-            clockPinned: (try? DeviceLock.read(base: instance.paths.base))??.pinsClock == true,
+            lock: (try? DeviceLock.read(base: instance.paths.base)) ?? nil,
             cellular: instance.profile?.hasCellular ?? true
         )
     }

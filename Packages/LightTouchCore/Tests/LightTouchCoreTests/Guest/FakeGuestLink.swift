@@ -17,6 +17,11 @@ nonisolated final class FakeGuestLink: GuestAgentLink, @unchecked Sendable {
     /// A v5 agent's statusbarget: what SpringBoard holds (the last post; nil after a respring, read as zeros).
     var v5 = false, held: Data?
     var failPut: String?
+    /// The v8 agent's signal: what it was sent; nil for an agent without it. `onStop`: as launchctl or a signal ends
+    /// a daemon.
+    var signals: [String]?, onStop: (() -> Void)?
+    /// What its preference op set through cfprefsd (8.0 on), by "domain key"; nil where there is none.
+    var preferences: [String: Data]?
     /// Bytes `getrange` handed out: a get over 1 MiB comes in ranges, as it_agent's EFBIG makes it.
     var rangeBytes = 0
     var waiting: [String: CheckedContinuation<LinkReply, Error>] = [:]
@@ -57,7 +62,7 @@ nonisolated final class FakeGuestLink: GuestAgentLink, @unchecked Sendable {
                     (version == 2
                         ? "it_agent v\(v4 ? 4 : 2)\nops ping "
                             + (Self.v2ops + (v4 ? ["cadebug", "statusbar"] : []) + (v5 ? ["statusbarget"] : [])
-                            + (types ? ["type"] : []))
+                            + (types ? ["type"] : []) + (signals == nil ? [] : ["signal", "preference"]))
                             .joined(separator: " ") + "\n" : "it_agent v1\n").utf8
                 )
             )
@@ -69,9 +74,22 @@ nonisolated final class FakeGuestLink: GuestAgentLink, @unchecked Sendable {
             spawns.append(argv)
             precondition(argv[0].hasPrefix("/"), "argv[0] absolute")
             if let (status, out) = spawnOutput[argv[0]] { return (status, Data(out.utf8)) }
+            if argv.dropFirst().first == "stop" { onStop?() }
             if argv[0].hasPrefix("/tmp/") && files[argv[0]] == nil { return (-2, Data()) }
             if argv[0].hasPrefix("/usr/local/lighttouch/") && files[argv[0]] == nil { return (-2, Data()) }
             if argv[0].hasPrefix("/usr/local/bin/ltm-") && files[argv[0]] == nil { return (-2, Data()) }
+            return (0, Data())
+        case "preference":
+            guard let old = preferences?[args] else {
+                if preferences == nil { return (-78, Data()) }
+                preferences?[args] = body
+                return (0, Data("1".utf8))
+            }
+            preferences?[args] = body
+            return (0, Data((old == body ? "0" : "1").utf8))
+        case "signal":
+            signals?.append(args)
+            onStop?()
             return (0, Data())
         case "exec":
             shells.append(args)

@@ -225,7 +225,14 @@ public nonisolated struct GuestServices: Sendable {
             try await agent.get(Self.backboarddJob, limit: 1 << 20) != nil
             ? "com.apple.backboardd" : "com.apple.SpringBoard"
         let stopped = agent.report?.springBoard
-        do { try await agent.spawn([Self.launchctl, "stop", job]) } catch {
+        do {
+            do { try await agent.spawn([Self.launchctl, "stop", job]) } catch let error as GuestAgentError
+                where error.status == GuestAgentError.notFound
+            {
+                // 9.x and 10.x ship no launchctl; a jailbreak brings one.
+                try await agent.perform("signal", "\(SIGTERM) \(job.dropFirst("com.apple.".count))")
+            }
+        } catch {
             // 6.x: launchctl's own answer can be lost as backboardd goes ("Input/output error"), and it has stopped.
             guard !(error is CancellationError), let stopped, stopped > 1, await restarted(from: stopped) else {
                 throw error

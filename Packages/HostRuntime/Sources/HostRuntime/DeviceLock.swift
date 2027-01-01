@@ -231,6 +231,11 @@ public struct DeviceLock: Codable, Sendable, Equatable {
     public var jailbroken: Bool {
         entry?["content"]?["recipe"]?["options"]?["jailbreak"]?.bool == true || other["jailbroken"]?.bool == true
     }
+    /// The serial (PreparationChanges) of what prepared the System volume: the base's, or a later one's where
+    /// jailbreaking an A5 or A6 device wrote that volume again.
+    public var systemPreparation: Int {
+        max(other["preparation"]?.int ?? 0, other["system_preparation"]?.int ?? 0)
+    }
     /// Prepared past Setup Assistant (the Skip Setup option, or an A5 or A6 device, always): it boots to the Home screen.
     public var skippedSetup: Bool {
         entry?["content"]?["recipe"]?["options"]?["skip_setup"]?.bool == true || other["skip_setup"]?.bool == true

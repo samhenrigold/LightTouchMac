@@ -628,6 +628,39 @@ extension FeatureRun {
                 + " held by SpringBoard, and gone once off"
         }
         await recover()
+        await feature("Prototype Settings", 420) { [self] in
+            guard emulator.tweaks.isAvailable(.prototypeSettings) else {
+                throw Verdict.notOffered(emulator.tweaks.note(.prototypeSettings) ?? "none for this version")
+            }
+            @MainActor func open(_ tries: Int) async -> Bool {
+                for _ in 0..<tries {
+                    await unlock()
+                    emulator.pressVolumeUp()
+                    // The next press closes them: not before this one has had time to open them.
+                    try? await Task.sleep(for: .seconds(3))
+                    let opened = await until(3) {
+                        self.image().map { TextReader.read($0).contains { $0.text.contains("Test Recipe") } } ?? false
+                    }
+                    if opened { return true }
+                }
+                return false
+            }
+            emulator.tweaks.change { $0.on = [.prototypeSettings] }
+            let opened = await open(24)  // SpringBoard restarts first
+            shot("prototype-settings")
+            let saved = await guestFile(TweakSettings.prototypeSettingsFile) != nil
+            emulator.tweaks.change { $0.on = [] }
+            let gone = await until(120) { emulator.tweaks.settings.written.isEmpty }
+            guard opened else {
+                throw Verdict.broken("Volume Up didn't open them" + (emulator.tweaks.failure.map { ": \($0)" } ?? ""))
+            }
+            guard gone, await guestFile(TweakSettings.prototypeSettingsFile) == nil else {
+                throw Verdict.broken("turned off, and the guest still has them")
+            }
+            guard await !open(3) else { throw Verdict.broken("turned off, and Volume Up still opens them") }
+            return "Volume Up opened them, and no more once off" + (saved ? "; what they had saved is gone" : "")
+        }
+        await recover()
     }
 
     // MARK: The machine

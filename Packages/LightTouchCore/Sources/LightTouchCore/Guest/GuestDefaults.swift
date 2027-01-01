@@ -1,10 +1,12 @@
 // Preference keys in the guest user's own domains, as `defaults write` would set them, through the agent.
 //
-// No cfprefsd runs on any firmware the emulator boots (checked on 6.1.6, 7.0 beta and 7.1.2), so each process's
+// No cfprefsd runs before iOS 8 (checked on 6.1.6, 7.0 beta and 7.1.2), so each process's
 // CFPreferences reads its domain's plist straight from disk and reloads it when the file changes: writing the file
 // (as its owner, mobile) is the stock way to change a key from outside the process. Readers that cache a key at launch
 // take it at their next launch: SpringBoard at a respring. (6.x and 7.x SpringBoard also rereads its debugging
 // defaults on SIGUSR1, but its status bar keeps what it drew until something else changes it: a respring it is.)
+// From iOS 8 cfprefsd holds every domain, doesn't see its file change and writes it whole: there the agent sets the key
+// through it (from v8; before that the file is all there is).
 //
 // Foundation only, so tests/sessions' drivers compile it as the app does.
 
@@ -48,6 +50,7 @@ extension GuestServices {
     /// it only when a key changes. The domains whose files changed, in order.
     @discardableResult
     public func writeDefaults(_ defaults: [GuestDefault]) async throws -> [String] {
+        if let changed = try await setPreferences(defaults) { return changed }
         var changed: [String] = []
         var domains: [String] = []
         for d in defaults where !domains.contains(d.domain) { domains.append(d.domain) }
@@ -78,6 +81,21 @@ extension GuestServices {
             try await agent.put(path, mode: 0o600, data)
             try await agent.chown(501, 501, path)
             changed.append(domain)
+        }
+        return changed
+    }
+
+    /// The same through cfprefsd; nil where none runs or the agent can't.
+    private func setPreferences(_ defaults: [GuestDefault]) async throws -> [String]? {
+        guard try await agent.capabilities().has("preference") else { return nil }
+        var changed: [String] = []
+        for d in defaults {
+            let value = try PropertyListSerialization.data(
+                fromPropertyList: d.value.map { [$0.object] } ?? [], format: .binary, options: 0)
+            let (status, output) = try await agent.raw("preference", "\(d.domain) \(d.key)", body: value)
+            if status == GuestAgentError.notImplemented { return nil }
+            guard status == 0 else { throw GuestAgentError(operation: "preference", status: status, output: output) }
+            if output == Data("1".utf8), !changed.contains(d.domain) { changed.append(d.domain) }
         }
         return changed
     }
