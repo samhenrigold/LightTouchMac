@@ -14,6 +14,9 @@ public struct MediaImport: Sendable {
     public let guest: GuestServices
 
     public func stage(_ media: PreparedMedia, progress: @escaping @Sendable (Double) -> Void) async throws {
+        // Right after a first start or an erase on a busy Mac, afcd can stay silent past libimobiledevice's 30 s
+        // read limit while iOS finishes its data migration. Wait for it as Files does before opening a transfer.
+        _ = try await services.filesOnceReady(in: "")
         switch media {
         case .song(let song): try await services.stageSong(song, progress: progress)
         case .photo(let photo): try await services.stagePhoto(photo, progress: progress)
