@@ -41,7 +41,7 @@ public enum Preferences1x {
                     guard !domain.isEmpty, !domain.contains("/") else {
                         throw FirmwareError(.internal, "a preference change without a domain")
                     }
-                    try SystemEdits.seedPlist(v, "\(dir)/\(domain).plist") { d in
+                    try SystemEdits.seedSettings(v, "\(dir)/\(domain).plist") { d in
                         for change in keys {
                             guard let key = change["key"] as? String else { continue }
                             if let value = change["value"] { d[key] = value } else { d.removeObject(forKey: key) }

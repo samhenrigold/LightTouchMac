@@ -591,7 +591,9 @@ func single(_ args: SingleCheck) -> Never {
         (1...3).contains {
             FileManager.default.contents(
                 atPath: copies.appendingPathComponent("crash-\($0)/\((path as NSString).lastPathComponent)").path
-            ).map { GuestFaults.isIdleJetsam($0) || GuestFaults.isWatchdogWarning($0) } == true
+            ).map {
+                GuestFaults.isIdleJetsam($0) || GuestFaults.isWatchdogWarning($0) || GuestFaults.isBackgroundOverrun($0)
+            } == true
         }
     }
     let crashed = Set(

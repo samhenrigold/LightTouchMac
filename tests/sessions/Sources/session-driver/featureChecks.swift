@@ -69,13 +69,14 @@ extension FeatureRun {
                 throw Verdict.broken(
                     dark ? "the screen went dark, and the app still takes it for awake" : "Lock left the display on")
             }
+            emulator.pressHome()
+            guard await until(8, { !self.emulator.isSleeping }) else { throw Verdict.broken("Home didn't wake it") }
+            // Once it wakes: what it last said before it slept can be from before it locked.
             if let agent, (try? await agent.isLocked()) == false,
                 !(await until(5) { (try? await agent.isLocked()) == true })
             {
-                throw Verdict.broken("the display slept unlocked")
+                throw Verdict.broken("it woke unlocked")
             }
-            emulator.pressHome()
-            guard await until(8, { !self.emulator.isSleeping }) else { throw Verdict.broken("Home didn't wake it") }
             await unlock()
             guard await until(10, { await self.isHome() }) else { throw Verdict.broken("it didn't unlock to Home") }
             return "slept, woke and unlocked"
@@ -507,16 +508,19 @@ extension FeatureRun {
         await feature("Connect Hardware Keyboard") { [self] in
             guard board.canToggleHardwareKeyboard else { throw Verdict.notOffered("no USB keyboard on this board") }
             try await openPage()
+            await settle()
+            let before = try look()  // while the Mac's keyboard keeps the screen's away
             emulator.toggleHardwareKeyboard()
             defer { if !emulator.hardwareKeyboardConnected { emulator.toggleHardwareKeyboard() } }
-            try? await Task.sleep(for: .seconds(2))
-            page.run("i.blur()")
-            try? await Task.sleep(for: .seconds(2))
-            await settle()
-            let before = try look()
-            try await focusField()
-            guard await until(6, { (try? self.look().changed(from: before, rows: 0.7...0.95)) ?? 0 > 0.6 }) else {
-                throw Verdict.broken("off, no on-screen keyboard in a text field")
+            @MainActor func isUp() -> Bool {
+                ((try? look().changed(from: before, rows: 0.7...0.95)) ?? 0) > 0.6
+            }
+            // A field that still has the focus gets it at once.
+            if !(await until(6) { isUp() }) {
+                try await focusField()
+                guard await until(20, { isUp() }) else {
+                    throw Verdict.broken("off, no on-screen keyboard in a text field")
+                }
             }
             await settle()
             shot("on-screen-keyboard")
@@ -822,6 +826,15 @@ extension FeatureRun {
         guard (part.map(abs).max() ?? 0) > 0.01 else { throw Verdict.broken("the recording is silent") }
         let crossings = zip(part, part.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count
         return Double(crossings) * Double(second) / Double(part.count)
+    }
+    /// How much of a tone still playing is missing since it started: the 10 ms parts with no sound in them.
+    func quietShare(_ samples: [Float], rate: Int) -> Double {
+        let part = rate / 100
+        let quiet = stride(from: 0, to: samples.count - part, by: part).map {
+            energy(samples, $0, part) < 0.0001 * Float(part)
+        }
+        guard let first = quiet.firstIndex(of: false) else { return 1 }
+        return Double(quiet[first...].filter { $0 }.count) / Double(quiet.count - first)
     }
     private func energy(_ x: [Float], _ start: Int, _ count: Int) -> Float {
         x[start..<min(x.count, start + count)].reduce(0) { $0 + $1 * $1 }

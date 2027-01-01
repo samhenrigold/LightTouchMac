@@ -103,6 +103,16 @@ public nonisolated enum GuestFaults {
         return text.contains("0xfaded322") && text.contains("Watchdog: ")
     }
 
+    /// Whether `report` is iOS 9 or 10 ending background work that ran past its time, as it does right after a start on
+    /// a busy Mac: an app's background refresh (Calendar's, 30 s, which it tries again later) or a daemon's hold on the
+    /// device's sleep (routined's). Nothing a person had open.
+    public static func isBackgroundOverrun(_ report: Data) -> Bool {
+        let text = String(decoding: report.prefix(2048), as: UTF8.self)
+        return text.contains("\"Power assertion timeout for ")
+            || text.contains("0x8badf00d")
+                && (text.contains("reason: backgroundContentFetching") || text.contains(/Role: +Non UI/))
+    }
+
     /// iOS serves its crash reports over AFC (com.apple.crashreportcopymobile) from 3.0; 1.x and 2.x lockdownd refuse
     /// that service (2.2's says InvalidService) and have CrashReportCopyAgent (com.apple.crashreportcopy), a DeviceLink
     /// protocol, instead, which the services worker speaks for 2.x. 1.x's two boards, the iPhone 2G and iPod touch 1G,

@@ -112,13 +112,32 @@ extension FeatureRun {
             try await imported(photoFile, "Photos")
         }
         await feature("import a song", 120) { [self] in
-            try await imported(URL(fileURLWithPath: c.song), "Music")
+            try await imported(try await onAlbum(URL(fileURLWithPath: c.song)), "Music")
         }
+    }
+    static let album = "Features Album"
+    /// `song` as most files are: with an artist and an album, and no album artist.
+    func onAlbum(_ song: URL) async throws -> URL {
+        let copy = d.dir.appendingPathComponent(song.lastPathComponent)
+        let asset = AVURLAsset(url: song)
+        guard let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetPassthrough) else {
+            throw Verdict.unjudged("can't tag \(song.lastPathComponent)")
+        }
+        export.metadata = [
+            (AVMetadataIdentifier.iTunesMetadataAlbum, Self.album), (.iTunesMetadataArtist, "Features Artist")
+        ].map { identifier, text in
+            let item = AVMutableMetadataItem()
+            (item.identifier, item.value, item.extendedLanguageTag) = (identifier, text as NSString, "und")
+            return item
+        }
+        try await export.export(to: copy, as: .m4a)
+        return copy
     }
     /// What was imported, in the guest's own apps: `when` it is, for the first two versions, whose libraries the Mac writes
     /// itself, so that each start is judged by itself.
     func playMedia(_ when: String = "") async {
         await playSong(when, URL(fileURLWithPath: c.song))
+        await coverFlow(when)
         await playVideo(when)
         if FirstGenLibrary.usesBinaryDatabase(iosVersion: version) { await showPhoto(when) }
     }
@@ -145,7 +164,7 @@ extension FeatureRun {
             // What stands between Music's first opening and its list of songs.
             let doors = [
                 "Go to My Music", "Go to Your Music", "No Thanks", "Not Now", "Dismiss", "Continue", "OK",
-                "Unknown Album", "Songs", "My Music", "Library"
+                "Unknown Album", Self.album, "Songs", "My Music", "Library"
             ]
             var seen: [String] = []
             var silent = 0
@@ -176,6 +195,11 @@ extension FeatureRun {
                         try? heard.write(to: d.dir.appendingPathComponent("broken-song.raw"))
                         throw Verdict.broken(String(format: "a 1000 Hz song played as %.0f Hz", pitch))
                     }
+                    let quiet = quietShare(left, rate: 44100)
+                    guard quiet < 0.05 else {
+                        try? heard.write(to: d.dir.appendingPathComponent("broken-song.raw"))
+                        throw Verdict.broken(String(format: "the song plays with gaps: %.0f%% is silent", quiet * 100))
+                    }
                     return String(format: "Music lists it and plays its 1000 Hz (%.0f Hz)", pitch)
                 }
                 // Its "Not Now", too small on an iPad to be read.
@@ -200,6 +224,34 @@ extension FeatureRun {
                 await settle()
             }
             throw Verdict.broken("Music never listed it: \(seen.prefix(12).joined(separator: " | "))")
+        }
+    }
+    /// Music on its side, before 7.0 on a phone or an iPod touch: the albums' covers, the imported song's under its name.
+    func coverFlow(_ when: String) async {
+        await feature("Cover Flow" + when, 60) { [self] in
+            guard !pad, !isAtLeast("7.0"), MediaSupport.supports("Music", on: emulator.mediaFirmware) else {
+                throw Verdict.notOffered("no Cover Flow")
+            }
+            let inFront = await front()?.bundleID
+            guard agent == nil || inFront?.contains("mobileipod") == true else {
+                throw Verdict.unjudged("Music isn't in front")
+            }
+            // As the panel scans it, so that Music staying upright is no change.
+            @MainActor func panel() -> Picture? {
+                (emulator.link?.frontSurface()?.surface).flatMap { FrameTools.image($0) }.flatMap(Picture.init)
+            }
+            guard let upright = panel() else { throw Verdict.broken("no picture") }
+            emulator.rotate(clockwise: true)
+            let turned = await until(20) { (panel()?.changed(from: upright) ?? 0) > 0.3 }
+            await settle()
+            let seen = shot("cover-flow").flatMap { _ in image() }.map { TextReader.read($0).map(\.text) } ?? []
+            emulator.rotate(clockwise: false)
+            await settle()
+            guard turned else { throw Verdict.broken("Music stayed upright") }
+            guard seen.contains(where: { $0.contains(Self.album) }) else {
+                throw Verdict.broken("no “\(Self.album)” under the covers: \(seen.prefix(8).joined(separator: " | "))")
+            }
+            return "the album's cover, on its side"
         }
     }
     /// The imported video in Videos, where the device has that app for it; on a first or second version's iPhone, in the
@@ -609,6 +661,7 @@ extension FeatureRun {
             guard await until(30, { (try? await self.emulator.services.lockdownValue("ProductType")) != nil }) else {
                 throw Verdict.broken("USB didn't come back")
             }
+            _ = await until(20) { agent != nil || !runsAgent }  // it says whether the device locked itself meanwhile
             try await openPage()
             let count = page.reports.count
             guard await page.wait(30, after: count, { _ in true }) != nil else {
@@ -715,10 +768,10 @@ extension FeatureRun {
         await boot("Erase All Content and Settings") { self.emulator.requestFactoryReset() }
         await feature("erased", 300) { [self] in
             await unlock()
-            // A new disk's first answer can take longer than the app waits for one: its Files window asks four times.
-            var files: [DeviceFile]?
-            for _ in 0..<4 where files == nil { files = try? await emulator.services.files(in: "") }
-            guard let files else { throw Verdict.broken("Files never answered, asked four times") }
+            let files: [DeviceFile]
+            do { files = try await emulator.services.filesOnceReady(in: "") } catch {
+                throw Verdict.broken("Files never answered: \(error)")
+            }
             guard !files.contains(where: { $0.name == Self.marker }) else {
                 throw Verdict.broken("the file copied over before is still there")
             }

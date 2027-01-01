@@ -1015,6 +1015,16 @@ public enum SystemEdits {
         try v.put(PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0), at: path)
     }
 
+    /// `seedPlist` of settings the device itself writes: a file a power cut left half written is an empty one, as iOS
+    /// takes it.
+    static func seedSettings(_ v: any VolumeFiles, _ path: String, _ edit: (NSMutableDictionary) throws -> Void) throws
+    {
+        if v.isFile(path), v.plist(at: path) == nil {
+            try v.put(PropertyListSerialization.data(fromPropertyList: [:], format: .binary, options: 0), at: path)
+        }
+        try seedPlist(v, path, edit)
+    }
+
     /// Edits the plist in place, or creates it (XML, as configd writes) from an empty dictionary.
     static func seedPlist(_ url: URL, _ edit: (NSMutableDictionary) throws -> Void) throws {
         // a link there is replaced (put), never read through

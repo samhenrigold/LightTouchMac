@@ -278,6 +278,17 @@ struct CydiaInstallTests {
         return try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
     }
 
+    /// A device whose power was cut while SpringBoard wrote its preferences (a Force Stop) can still be jailbroken.
+    @Test func halfWrittenSpringBoardPreferencesDontStopTheJailbreak() throws {
+        let dir = fm.temporaryDirectory.appendingPathComponent("ltm-cydia-\(UUID().uuidString)")
+        defer { TemporaryTrees.remove(dir) }
+        let m = try firmware(in: dir, prefs: ["SBAutoLockTime": 60])
+        let prefs = m.appendingPathComponent(SystemEdits.Cydia.springBoardPrefs)
+        try Data(contentsOf: prefs).prefix(20).write(to: prefs)
+        _ = try SystemEdits.installCydia(MountedVolume(root: m), bootstrap: try bootstrap(in: dir))
+        #expect(try springBoard(m)["SBShowNonDefaultSystemApps"] as? Bool == true)
+    }
+
     @Test func cydiaLandsBesideTheFirmwaresOwnFiles() throws {
         let dir = fm.temporaryDirectory.appendingPathComponent("ltm-cydia-\(UUID().uuidString)")
         defer { TemporaryTrees.remove(dir) }
