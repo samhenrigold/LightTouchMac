@@ -71,9 +71,9 @@ extension FeatureRun {
             }
             emulator.pressHome()
             guard await until(8, { !self.emulator.isSleeping }) else { throw Verdict.broken("Home didn't wake it") }
-            // Once it wakes: what it last said before it slept can be from before it locked.
+            // Once it wakes, and a busy SpringBoard answers the agent again (16 s): what it last said can be older.
             if let agent, (try? await agent.isLocked()) == false,
-                !(await until(5) { (try? await agent.isLocked()) == true })
+                !(await until(20) { (try? await agent.isLocked()) == true })
             {
                 throw Verdict.broken("it woke unlocked")
             }
