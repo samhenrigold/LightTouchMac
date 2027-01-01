@@ -22,6 +22,8 @@ public struct ClipboardSync: Sendable, Equatable {
 
     /// The text both sides last held: what every device should have, and what's no news from any of them.
     public private(set) var shared: String?
+    /// Whether the Mac's pasteboard still holds `shared`; cleared when another kind of copy (such as an image) replaces it.
+    private var macHoldsShared = false
     /// The Mac pasteboard's changeCount as last seen (read or written here).
     private var macChangeCount: Int?
     /// When a device's copy was last put on the Mac's pasteboard.
@@ -49,7 +51,12 @@ public struct ClipboardSync: Sendable, Equatable {
     public mutating func macChanged(changeCount: Int, text: () -> String?) -> String? {
         guard changeCount != macChangeCount else { return nil }
         macChangeCount = changeCount
-        guard let text = text(), Self.fits(text), text != shared else { return nil }
+        guard let text = text(), Self.fits(text) else {
+            macHoldsShared = false
+            return nil
+        }
+        macHoldsShared = true
+        guard text != shared else { return nil }
         shared = text
         return text
     }
@@ -71,12 +78,13 @@ public struct ClipboardSync: Sendable, Equatable {
         lastInteraction: Date?,
         now: Date = .now
     ) -> GuestCopy {
-        guard Self.fits(text), text != shared else { return .ignored }
+        guard Self.fits(text), !(macHoldsShared && text == shared) else { return .ignored }
         guard focused, let lastInteraction, now.timeIntervalSince(lastInteraction) <= Self.interactionWindow,
             lastTaken.map({ now.timeIntervalSince($0) >= Self.minimumInterval }) ?? true
         else { return .refused }
         lastTaken = now
         shared = text
+        macHoldsShared = true
         return .take(text)
     }
 

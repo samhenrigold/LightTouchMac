@@ -611,7 +611,18 @@ extension FeatureRun {
                     "a copy on the device never reached the app: set by a tool of ours, the device's pasteboard "
                         + (await kept(text)))
             }
-            guard isAtLeast("9.0") else { return "a copy on the device reached the app" }
+            guard isAtLeast("9.0") else {
+                // Something else copied on the Mac in between (e.g. an image) leaves `shared` on the text; copying the
+                // same text again on the device still has to reach the Mac.
+                _ = clipboard.macChanged(changeCount: 1) { nil }
+                try? await Task.sleep(for: .seconds(1.1))
+                let before = copies.count
+                _ = try await spawn(probe: c.pbtool, ["set", text])
+                guard await until(10, { self.copies.count > before }) else {
+                    throw Verdict.broken("a copy on the device reached the app; the same text copied again didn't")
+                }
+                return "a copy on the device reached the app, and the same text again"
+            }
             // An app's own copy: 9.x's pasteboard answers no tool, which goes by its file as the agent does, and 10.x's
             // Safari names its text's type otherwise than our tool.
             try await openPage()
