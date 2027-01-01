@@ -20,8 +20,8 @@ import Observation
 
     /// Prototype Settings is for jailbroken devices: the others don't show it.
     private let offersPrototypeSettings: Bool
-    /// The device's guest tools can open the prototype settings.
-    private let opensPrototypeSettings: Bool
+    /// The device's guest tools can open the prototype settings, and from iOS 8 change a preference.
+    private let hasNewGuestTools: Bool
 
     /// The Developer Disk Image Developer Settings mounts: the app's for this version; nil where none fits.
     public let developerImage: URL?
@@ -42,7 +42,7 @@ import Observation
         let jailbroken = lock?.jailbroken == true
         offersPrototypeSettings = jailbroken
         // A jailbroken iPhone 4 can write its system volume: it takes the new guest package as it starts.
-        opensPrototypeSettings =
+        hasNewGuestTools =
             (lock?.systemPreparation ?? 0) >= PreparationChanges.prototypeSettings
             || jailbroken && lock?.board == Board.n90.rawValue
         self.cellular = cellular
@@ -68,16 +68,23 @@ import Observation
 
     public func isAvailable(_ tweak: Tweak) -> Bool {
         if tweak == .developerSettings, developerImage == nil { return false }
-        if tweak == .prototypeSettings, !offersPrototypeSettings || !opensPrototypeSettings { return false }
+        if tweak == .prototypeSettings, !offersPrototypeSettings { return false }
+        if needsNewGuestTools(tweak) { return false }
         return tweak.isAvailable(version: version, guestTools: guestTools, clockPinned: clockPinned)
+    }
+
+    /// The device was prepared with guest tools that can't do it, and keeps them.
+    private func needsNewGuestTools(_ tweak: Tweak) -> Bool {
+        guard !hasNewGuestTools else { return false }
+        return tweak == .prototypeSettings || tweak.setsPreference && !TweakSettings.before(version, "8.0")
     }
 
     /// The row's note: why it's off, or that it takes effect at the next start (Tweak.note).
     public func note(_ tweak: Tweak) -> String? {
-        if tweak == .prototypeSettings, !opensPrototypeSettings,
+        if needsNewGuestTools(tweak),
             tweak.isAvailable(version: version, guestTools: guestTools, clockPinned: clockPinned)
         {
-            return "Delete this device and prepare it again to use them."
+            return "Delete this device and prepare it again to use this."
         }
         if let why = tweak.note(version: version, guestTools: guestTools, clockPinned: clockPinned) { return why }
         return tweak == .developerSettings && developerImage == nil ? "No Developer Disk Image for this version." : nil

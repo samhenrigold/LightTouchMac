@@ -52,28 +52,29 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
     /// the decrypted root filesystems (1.0 to 7.1.2) carry the reader.
     public var versions: (first: String, last: String)? {
         switch self {
-        // SpringBoard reads both on every build from 1.0 to 7.1.2.
-        case .signalNumbers: ("1.0", "7.1.2")
+        // SpringBoard reads both on every build from 1.0 to 9.3.6, SpringBoardFoundation on 10.3.3.
+        case .signalNumbers: ("1.0", "10.3.4")
         // SpringBoard's status bar draws "9:42 AM" for SBFakeTime with no SBFakeTimeString from 1.0 to 4.0; 4.2.1
         // has neither the string nor SBFakeTimeString.
         case .keynoteClock: ("1.0", "4.0.2")
         // SpringBoard's demo keys to 4.1 (1.0's has no SBFakeCarrier, 1.1.4's has), then UIKit's
         // +[UIStatusBarServer postStatusBarOverrideData:] from 4.2.1 (StatusBarOverride has both).
-        case .cleanStatusBar: ("1.0", "7.1.2")
-        // UIKit reads com.apple.UIKit UIAnimationDragCoefficient from 3.0; 1.x and 2.x have the function and no key.
-        case .slowAnimations: ("3.0", "7.1.2")
-        // QuartzCore's CARenderServerSetDebugFlags, with the same CA_COLOR_* bits from 3.1.3 to 7.1.2.
-        case .coreAnimationColors: ("3.1", "7.1.2")
+        case .cleanStatusBar: ("1.0", "10.3.4")
+        // UIKit reads com.apple.UIKit UIAnimationDragCoefficient from 3.0 to 10.3.3; 1.x and 2.x have the function and
+        // no key.
+        case .slowAnimations: ("3.0", "10.3.4")
+        // QuartzCore's CARenderServerSetDebugFlags, with the same CA_COLOR_* bits from 3.1.3 to 10.3.3.
+        case .coreAnimationColors: ("3.1", "10.3.4")
         // UIKit reads it from 2.2 (2.1.1 doesn't), beside SoftBank's carrier and the Emoji regions, and 4.x
         // KeyboardSettings too; from 5.0 it is only a name in UIKit's (7.x TextInput's) list of keyboard preferences.
         case .emojiEverywhere: ("2.2", "4.3.5")
         // MobileSafariSettings' Developer.plist: com.apple.mobilesafari ConsoleEnabled from 1.1 (1.0's MobileSafari
-        // has no console) to 5.1.1, then com.apple.webinspectord RemoteInspectorEnabled (webinspectord, 6.1.6 and 7.x).
-        case .safariDebug: ("1.1", "7.1.2")
+        // has no console) to 5.1.1, then com.apple.webinspectord RemoteInspectorEnabled (webinspectord, from 6.1.6).
+        case .safariDebug: ("1.1", "10.3.4")
         // Preferences shows Developer while /Developer/Library/PreferenceBundles/Developer Settings.bundle exists
-        // (4.0 to 7.1.2); the Developer Disk Images carry that bundle from 4.2. DeviceTweaks also needs the app's
+        // (from 4.0); the Developer Disk Images carry that bundle from 4.2. DeviceTweaks also needs the app's
         // image for the version (DeveloperDiskImage).
-        case .developerSettings: ("4.2", "7.1.2")
+        case .developerSettings: ("4.2", "10.3.4")
         // SpringBoard's SBPrototypeController, which it opens on Apple's internal installs only: it_typein in it lets it
         // (qemu-ios contrib/it-agent, from guest package 55). DeviceTweaks has what else it needs.
         case .prototypeSettings: ("7.0", "10.3.4")
@@ -116,6 +117,9 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
 
     /// iPhone OS 1.x: no agent, so the keys go into the device while it is stopped.
     public static func writtenWhileStopped(version: String) -> Bool { TweakSettings.before(version, "2.0") }
+
+    /// It is a preference of the device's, which from iOS 8 only cfprefsd changes (GuestServices.writeDefaults).
+    var setsPreference: Bool { [.signalNumbers, .slowAnimations, .safariDebug].contains(self) }
 
     static func system(_ version: String) -> String { TweakSettings.before(version, "4.0") ? "iPhone OS" : "iOS" }
 
