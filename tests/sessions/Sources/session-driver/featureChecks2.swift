@@ -628,6 +628,28 @@ extension FeatureRun {
                 + " held by SpringBoard, and gone once off"
         }
         await recover()
+        await feature("Simulated Location", 120) { [self] in
+            guard emulator.tweaks.isAvailable(.location) else {
+                throw Verdict.notOffered(emulator.tweaks.note(.location) ?? "none for this version")
+            }
+            func reads(_ latitude: String) async throws -> Bool {
+                let said = try await spawn(probe: c.location, ["6"])
+                return said.contains(latitude)
+            }
+            emulator.tweaks.change {
+                $0.location = GPSLocation(latitude: 48.8584, longitude: 2.2945)
+                $0.on = [.location]
+            }
+            let there = try await until(40) { try await reads("<+48.8584") }
+            emulator.tweaks.change { $0.on = [] }
+            guard there else {
+                throw Verdict.broken("CoreLocation is elsewhere" + (emulator.tweaks.failure.map { ": \($0)" } ?? ""))
+            }
+            guard try await until(40, { try await !reads("<+48.8584") }) else {
+                throw Verdict.broken("turned off, and CoreLocation is still there")
+            }
+            return "CoreLocation reads 48.8584, and no more once off"
+        }
         await feature("Prototype Settings", 420) { [self] in
             guard emulator.tweaks.isAvailable(.prototypeSettings) else {
                 throw Verdict.notOffered(emulator.tweaks.note(.prototypeSettings) ?? "none for this version")

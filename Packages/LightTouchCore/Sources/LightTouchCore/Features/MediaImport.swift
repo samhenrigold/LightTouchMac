@@ -74,10 +74,10 @@ public struct MediaImport: Sendable {
     }
 
     /// The helper shipped with this app's media metadata contract.
-    private static func guestTool(_ name: String) throws -> URL {
+    static func guestTool(_ name: String, in component: String = "it-media") throws -> URL {
         guard
             let path = Bundled.resolve(
-                name, fallbacks: ["\(Bundled.filesRoot)/../qemu-ios/contrib/it-media/\(name)"])
+                name, fallbacks: ["\(Bundled.filesRoot)/../qemu-ios/contrib/\(component)/\(name)"])
         else {
             throw DeviceToolsError.toolMissing(name)
         }

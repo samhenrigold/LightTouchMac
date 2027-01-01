@@ -146,6 +146,18 @@ public nonisolated struct GuestServices: Sendable {
         return String(decoding: output, as: UTF8.self)
     }
 
+    // MARK: Location
+
+    /// Where the device says it is, whatever receiver it has (itlocation: locationd's own simulated location); nil
+    /// gives it back its own. locationd forgets it as it starts.
+    func simulateLocation(_ location: GPSLocation?, localTool: (String) throws -> Data) async throws {
+        _ = try await runTool(
+            "itlocation",
+            location.map { ["\($0.latitude)", "\($0.longitude)"] } ?? ["off"],
+            localTool: localTool
+        )
+    }
+
     // MARK: Time zone
 
     /// 4.x's locationd applies an external zone (lockdown's TimeZone, as iTunes

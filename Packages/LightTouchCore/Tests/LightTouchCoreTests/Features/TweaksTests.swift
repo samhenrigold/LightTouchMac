@@ -201,4 +201,34 @@ import Testing
         tweaks.change { $0.on.insert(.signalNumbers) }
         #expect(tweaks.cannotWait, "a change is applied though the lock screen has gone to sleep")
     }
+
+    /// The device is told its place once, again when it moves, and is given back its own only if it was told one.
+    @Test func aSimulatedLocationIsSetMovedAndTakenBack() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let link = FakeGuestLink()
+        let tool = "/usr/local/bin/ltm-itlocation"
+        link.files[tool] = Data()
+        let guest = GuestServices(agent: GuestAgent(link: link, cache: GuestAgentCache()))
+        let tweaks = DeviceTweaks(
+            settings: DeviceSettingsFile(directory: directory), version: "5.1.1", guestTools: true, lock: nil,
+            guestRoot: nil)
+        func said() async throws -> [[String]] {
+            link.spawns = []
+            try await tweaks.apply(guest: guest, isCurrent: { true })
+            return link.spawns
+        }
+        #expect(try await said().isEmpty)
+        tweaks.change { $0.on = [.location] }
+        #expect(try await said() == [[tool, "37.3349", "-122.009"]])
+        #expect(try await said().isEmpty, "not at every poll")
+        tweaks.change { $0.location = GPSLocation(latitude: -33.8568, longitude: 151.2153) }
+        #expect(try await said() == [[tool, "-33.8568", "151.2153"]])
+        tweaks.change { $0.on = [] }
+        #expect(try await said() == [[tool, "off"]])
+        tweaks.change { $0.on = [.location] }
+        tweaks.forgetBoot()
+        #expect(try await said().count == 1, "locationd forgets it with a restart")
+    }
 }

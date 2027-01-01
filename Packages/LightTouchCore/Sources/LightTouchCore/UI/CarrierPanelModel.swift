@@ -34,9 +34,6 @@ import Observation
     /// The last thing the panel or the modem refused.
     public private(set) var message: String?
     @ObservationIgnored private var lastMOCount: Int?
-    /// The GPS position as typed, applied with Set.
-    public var latitude: String
-    public var longitude: String
     /// Walking: the receiver moves at walkSpeed around a walkRadius circle through the set location, a step per poll.
     public private(set) var walking = false
     @ObservationIgnored private var walkAngle = 0.0
@@ -48,8 +45,6 @@ import Observation
         carrierName = backend.carrierSettings.carrier
         mcc = String(backend.carrierSettings.mccMNC.prefix(3))
         mnc = String(backend.carrierSettings.mccMNC.dropFirst(3))
-        latitude = Self.degrees(backend.carrierSettings.location.latitude)
-        longitude = Self.degrees(backend.carrierSettings.location.longitude)
     }
 
     /// The device's session was replaced (Restart, Erase, a free-form size): the panel drives the new session's modem
@@ -61,15 +56,11 @@ import Observation
         carrierName = settings.carrier
         mcc = String(settings.mccMNC.prefix(3))
         mnc = String(settings.mccMNC.dropFirst(3))
-        latitude = Self.degrees(settings.location.latitude)
-        longitude = Self.degrees(settings.location.longitude)
         walking = false
         status = nil
         message = nil
         lastMOCount = nil
     }
-
-    private static func degrees(_ value: Double) -> String { String(format: "%.6f", value) }
 
     public var typedPLMN: String { mcc + mnc }
     public var networkValid: Bool {
@@ -152,29 +143,10 @@ import Observation
         return parts.count >= 2 ? GPSLocation(latitude: parts[0], longitude: parts[1]) : settings.location
     }
 
-    /// Something to tell the user that the panel itself didn't decide (the Mac's location being unavailable).
-    public func notice(_ text: String) { message = text }
-
-    public var typedLocation: GPSLocation? {
-        guard let lat = Double(latitude), let lon = Double(longitude) else { return nil }
-        let location = GPSLocation(latitude: lat, longitude: lon)
-        return location.isValid ? location : nil
-    }
-
-    public func applyLocation() {
-        guard let location = typedLocation else {
-            message = "Latitude is −90 to 90 and longitude −180 to 180, in degrees."
-            return
-        }
-        set(location: location)
-    }
-
     /// A new position for the receiver (a preset, a click on the map, the Mac's own); it stops a walk.
     public func set(location: GPSLocation) {
         let walked = walking
         walking = false
-        latitude = Self.degrees(location.latitude)
-        longitude = Self.degrees(location.longitude)
         var s = settings
         s.location = location
         save(s)

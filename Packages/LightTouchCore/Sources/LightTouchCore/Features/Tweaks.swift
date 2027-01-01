@@ -9,17 +9,20 @@
 // TweakSettings.written which keys it has put there, so turning a tweak off removes only what it wrote.
 
 import Foundation
+import HostRuntime
 import HostServiceWire
 
 public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
     case signalNumbers, keynoteClock, cleanStatusBar
     case slowAnimations, coreAnimationColors, emojiEverywhere
+    case location
     case safariDebug, developerSettings, prototypeSettings
     case timeMachine
 
     public enum Section: String, CaseIterable, Sendable {
         case statusBar = "Status Bar"
         case interface = "Interface"
+        case location = "Location"
         case developer = "Developer"
         case time = "Time"
     }
@@ -32,6 +35,7 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
         case .slowAnimations: "Slow Animations"
         case .coreAnimationColors: "Core Animation Colors"
         case .emojiEverywhere: "Emoji Keyboard Everywhere"
+        case .location: "Simulated Location"
         case .safariDebug: "Safari Debugging"
         case .developerSettings: "Developer Settings"
         case .prototypeSettings: "Prototype Settings"
@@ -43,6 +47,7 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
         switch self {
         case .signalNumbers, .keynoteClock, .cleanStatusBar: .statusBar
         case .slowAnimations, .coreAnimationColors, .emojiEverywhere: .interface
+        case .location: .location
         case .safariDebug, .developerSettings, .prototypeSettings: .developer
         case .timeMachine: .time
         }
@@ -68,6 +73,8 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
         // UIKit reads it from 2.2 (2.1.1 doesn't), beside SoftBank's carrier and the Emoji regions, and 4.x
         // KeyboardSettings too; from 5.0 it is only a name in UIKit's (7.x TextInput's) list of keyboard preferences.
         case .emojiEverywhere: ("2.2", "4.3.5")
+        // CoreLocation's CLSimulationManager, in 5.1.1 to 10.3.3.
+        case .location: ("5.0", "10.3.4")
         // MobileSafariSettings' Developer.plist: com.apple.mobilesafari ConsoleEnabled from 1.1 (1.0's MobileSafari
         // has no console) to 5.1.1, then com.apple.webinspectord RemoteInspectorEnabled (webinspectord, from 6.1.6).
         case .safariDebug: ("1.1", "10.3.4")
@@ -137,6 +144,7 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
         case .slowAnimations: "UIAnimationDragCoefficient"
         case .coreAnimationColors: "CARenderServerSetDebugFlags"
         case .emojiEverywhere: "KeyboardEmojiEverywhere"
+        case .location: "CLSimulationManager"
         case .safariDebug:
             TweakSettings.before(version, "6.0")
                 ? "com.apple.mobilesafari ConsoleEnabled" : "com.apple.webinspectord RemoteInspectorEnabled"
@@ -187,6 +195,8 @@ public nonisolated struct TweakSettings: Codable, Equatable, Sendable {
     public var coreAnimationColor = CoreAnimationColor.blendedLayers
     /// Marketing Status Bar's status bar.
     public var statusBar = StatusBarStyle()
+    /// Simulated Location's place.
+    public var location = GPSLocation.applePark
     /// Time Machine's moment: each start begins there and the clock runs on.
     public var clock: Date = TweakSettings.macworld2007
     /// The preference keys ("domain key") these settings have written into the device, so turning a tweak off removes
@@ -214,6 +224,7 @@ public nonisolated struct TweakSettings: Codable, Equatable, Sendable {
             (try c.decodeIfPresent(UInt32.self, forKey: .coreAnimationColor)).flatMap(CoreAnimationColor.init)
             ?? .blendedLayers
         statusBar = try c.decodeIfPresent(StatusBarStyle.self, forKey: .statusBar) ?? StatusBarStyle()
+        location = try c.decodeIfPresent(GPSLocation.self, forKey: .location) ?? .applePark
         clock = try c.decodeIfPresent(Date.self, forKey: .clock) ?? Self.macworld2007
         written = try c.decodeIfPresent([String].self, forKey: .written) ?? []
     }
@@ -223,12 +234,13 @@ public nonisolated struct TweakSettings: Codable, Equatable, Sendable {
         try c.encode(on.map(\.rawValue).sorted(), forKey: .on)
         try c.encode(coreAnimationColor.rawValue, forKey: .coreAnimationColor)
         try c.encode(statusBar, forKey: .statusBar)
+        try c.encode(location, forKey: .location)
         try c.encode(clock, forKey: .clock)
         try c.encode(written, forKey: .written)
     }
 
     enum CodingKeys: String, CodingKey {
-        case on, coreAnimationColor, statusBar, clock, written
+        case on, coreAnimationColor, statusBar, location, clock, written
     }
 
     /// Whether `tweak` is on and works on `version` (with the guest tools: the device is running them).
@@ -307,13 +319,16 @@ public nonisolated struct TweakSettings: Codable, Equatable, Sendable {
     /// What one apply sends: the keys and the live state, so a change made since is told apart.
     public func applied(version: String) -> Applied {
         let live = live(version: version)
-        return Applied(changes: changes(version: version), statusBar: live.statusBar, colors: live.colors)
+        return Applied(
+            changes: changes(version: version), statusBar: live.statusBar, colors: live.colors,
+            location: applies(.location, version: version) ? location : nil)
     }
 
     public struct Applied: Equatable, Sendable {
         var changes: [GuestDefault]
         var statusBar: Data?
         var colors: UInt32?
+        var location: GPSLocation?
     }
 }
 

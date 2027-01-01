@@ -192,6 +192,11 @@ import Observation
                 again: applied != nil || failures > 0,
                 retry: failures > 0
             )
+            if target.location != applied?.location {
+                try await guest.simulateLocation(target.location) { name in
+                    try Data(contentsOf: MediaImport.guestTool(name, in: "it-location"))
+                }
+            }
             guard isCurrent() else { throw CancellationError() }
             applied = target
             failures = 0

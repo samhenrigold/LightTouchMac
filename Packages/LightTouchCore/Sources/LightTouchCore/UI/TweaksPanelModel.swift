@@ -3,6 +3,7 @@
 // dots, the touches every firmware shows.
 
 import Foundation
+import HostRuntime
 import Observation
 
 @Observable public final class TweaksPanelModel {
@@ -43,6 +44,7 @@ import Observation
     public func set(coreAnimationColor: CoreAnimationColor) {
         tweaks.change { $0.coreAnimationColor = coreAnimationColor }
     }
+    public func set(location: GPSLocation) { tweaks.change { $0.location = location } }
     public func set(clock: Date) { tweaks.change { $0.clock = clock } }
     public func setStatusBar(_ change: (inout StatusBarStyle) -> Void) { tweaks.change { change(&$0.statusBar) } }
 
