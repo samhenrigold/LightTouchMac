@@ -69,6 +69,9 @@ extension FeatureRun {
                 throw Verdict.broken(
                     dark ? "the screen went dark, and the app still takes it for awake" : "Lock left the display on")
             }
+            guard await until(5, { ((try? self.look().brightness) ?? 1) < 0.02 }) else {
+                throw Verdict.broken("it sleeps with its last picture still lit")
+            }
             emulator.pressHome()
             guard await until(8, { !self.emulator.isSleeping }) else { throw Verdict.broken("Home didn't wake it") }
             // Once it wakes, and a busy SpringBoard answers the agent again (16 s): what it last said can be older.
