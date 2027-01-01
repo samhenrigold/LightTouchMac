@@ -163,6 +163,19 @@ extension DeviceServices {
         _ = try? await remote(.remove(path), seconds: Timeouts.query)
     }
 
+    /// `files(in:)` of a device that may just have been set up or erased. It has so much to do that its first answer can
+    /// take over a minute, and libimobiledevice takes 30 s of silence for a lost connection (AFC_E_MUX_ERROR, 30); and
+    /// iOS 7 leaves USB for some ten seconds once it trusts the Mac.
+    public func filesOnceReady(in path: String) async throws -> [DeviceFile] {
+        for _ in 1...3 {
+            do { return try await files(in: path) } catch DeviceError.timedOut, DeviceError.afc(.other(30)) {
+            } catch let error as DeviceError where error.isDisconnection {
+                try await Task.sleep(for: .seconds(6))
+            }
+        }
+        return try await files(in: path)
+    }
+
     public func files(in path: String) async throws -> [DeviceFile] {
         let result = try await remote(.files(path, root: afcRoot), seconds: Timeouts.listing)
         guard case .files(let files) = result else {

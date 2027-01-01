@@ -34,8 +34,8 @@ public nonisolated enum DeviceError: Error, LocalizedError, Codable, Sendable {
     public var isDisconnection: Bool {
         switch self {
         case .notAttached: return true
-        // LOCKDOWN_E_SSL_ERROR, MUX_ERROR, UNKNOWN_ERROR
-        case .lockdown(let code): return [-5, -8, -256].contains(code)
+        // LOCKDOWN_E_PLIST_ERROR (an answer cut short), SSL_ERROR, MUX_ERROR, UNKNOWN_ERROR
+        case .lockdown(let code): return [-3, -5, -8, -256].contains(code)
         case .afc(let error), .upload(let error, _, _): return error == .other(11) || error == .other(30)
         default: return false
         }

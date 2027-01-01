@@ -768,14 +768,9 @@ extension FeatureRun {
         await boot("Erase All Content and Settings") { self.emulator.requestFactoryReset() }
         await feature("erased", 300) { [self] in
             await unlock()
-            // A new disk's first answer can take longer than the app waits for one: its Files window asks four times.
-            var files: [DeviceFile]?
-            var refusal: Error?
-            for _ in 0..<4 where files == nil {
-                do { files = try await emulator.services.files(in: "") } catch { refusal = error }
-            }
-            guard let files else {
-                throw Verdict.broken("Files never answered, asked four times: \(refusal.map { "\($0)" } ?? "")")
+            let files: [DeviceFile]
+            do { files = try await emulator.services.filesOnceReady(in: "") } catch {
+                throw Verdict.broken("Files never answered: \(error)")
             }
             guard !files.contains(where: { $0.name == Self.marker }) else {
                 throw Verdict.broken("the file copied over before is still there")

@@ -69,13 +69,14 @@ extension FeatureRun {
                 throw Verdict.broken(
                     dark ? "the screen went dark, and the app still takes it for awake" : "Lock left the display on")
             }
+            emulator.pressHome()
+            guard await until(8, { !self.emulator.isSleeping }) else { throw Verdict.broken("Home didn't wake it") }
+            // Once it wakes: what it last said before it slept can be from before it locked.
             if let agent, (try? await agent.isLocked()) == false,
                 !(await until(5) { (try? await agent.isLocked()) == true })
             {
-                throw Verdict.broken("the display slept unlocked")
+                throw Verdict.broken("it woke unlocked")
             }
-            emulator.pressHome()
-            guard await until(8, { !self.emulator.isSleeping }) else { throw Verdict.broken("Home didn't wake it") }
             await unlock()
             guard await until(10, { await self.isHome() }) else { throw Verdict.broken("it didn't unlock to Home") }
             return "slept, woke and unlocked"
@@ -511,13 +512,15 @@ extension FeatureRun {
             let before = try look()  // while the Mac's keyboard keeps the screen's away
             emulator.toggleHardwareKeyboard()
             defer { if !emulator.hardwareKeyboardConnected { emulator.toggleHardwareKeyboard() } }
-            try? await Task.sleep(for: .seconds(2))
-            page.run("i.blur()")
-            try? await Task.sleep(for: .seconds(2))
-            await settle()
-            try await focusField()
-            guard await until(20, { (try? self.look().changed(from: before, rows: 0.7...0.95)) ?? 0 > 0.6 }) else {
-                throw Verdict.broken("off, no on-screen keyboard in a text field")
+            @MainActor func isUp() -> Bool {
+                ((try? look().changed(from: before, rows: 0.7...0.95)) ?? 0) > 0.6
+            }
+            // A field that still has the focus gets it at once.
+            if !(await until(6) { isUp() }) {
+                try await focusField()
+                guard await until(20, { isUp() }) else {
+                    throw Verdict.broken("off, no on-screen keyboard in a text field")
+                }
             }
             await settle()
             shot("on-screen-keyboard")
