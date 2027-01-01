@@ -26,6 +26,8 @@ public protocol ForegroundHost: AnyObject {
     func setupFinished(generation: Int)
     /// Brings the guest to the device's tweaks (DeviceTweaks.apply); throws CancellationError to end the watch.
     func applyTweaks(generation: Int) async throws
+    /// The tweaks are to be applied though the device isn't ready (DeviceTweaks.cannotWait).
+    var tweaksCannotWait: Bool { get }
 }
 
 @Observable public final class ForegroundWatch {
@@ -88,6 +90,8 @@ public protocol ForegroundHost: AnyObject {
                         appName = nil
                         _ = setupGate?.observe(bundleID: nil, name: nil)  // a failed poll breaks the streak
                     }
+                } else if host.guestAgentAlive, host.tweaksCannotWait, !host.isInstalling, !host.installerUsesDevice {
+                    do { try await host.applyTweaks(generation: generation) } catch { return }
                 }
                 do { try await Task.sleep(for: interval) } catch { return }
             }

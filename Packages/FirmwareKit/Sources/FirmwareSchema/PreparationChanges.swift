@@ -132,6 +132,9 @@ nonisolated public enum PreparationChanges {
         return Verdict(fingerprint: fingerprint, stale: stale)
     }
 
+    /// The change a base needs for the app's Prototype Settings (LightTouchCore's DeviceTweaks).
+    public static let prototypeSettings = 29
+
     /// Serial 1 to 11 were listed when serials began (2026-10-20), from the preparation commits since the oldest
     /// firmwarekit base then (2026-10-04); a later change for the same rows stands for the ones before it. A change the
     /// catalog's recipe makes alone (an option turned on or off: 0248ff8f's bluetooth, 36f54957's and 61e549e2's
@@ -386,6 +389,16 @@ nonisolated public enum PreparationChanges {
             landed: "2026-12-30T20:10:24Z",
             versions: ["9.1", "9.2"],
             what: "it opens in Setup's upgrade pages the first time (SetupVersion 9, where 9.1 on wants 10)"
+        ),
+        Change(
+            serial: prototypeSettings,
+            commit: "a9752f17",
+            landed: "2027-01-01T00:15:00Z",
+            versions: ["7", "8", "9", "10"],
+            what: """
+                its guest tools are the ones it was prepared with (before serial 55), which neither open SpringBoard's \
+                prototype settings nor restart it on 9.x and 10.x
+                """
         )
     ]
 }

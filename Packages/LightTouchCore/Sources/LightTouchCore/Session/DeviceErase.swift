@@ -15,6 +15,7 @@ public protocol EraseHost: AnyObject {
     var helper: DeviceHelper? { get }
     var helperLink: HelperLink? { get }
     var notices: DeviceNotices { get }
+    var settingsFile: DeviceSettingsFile { get }
     var profile: Board { get }
     /// What the erase removes.
     var eraseTargets: DeviceErase.Targets { get }
@@ -89,8 +90,13 @@ public final class DeviceErase {
         }
     }
 
-    /// An erase clears the notices whose remedy it was.
-    public static func erased(_ notices: DeviceNotices) {
+    /// An erase clears the notices whose remedy it was, and turns Prototype Settings off: it is a way out of what
+    /// they did, and a device jailbroken since it was prepared is no longer. No tweak's keys are on it now.
+    public static func erased(_ notices: DeviceNotices, settings: DeviceSettingsFile) {
+        settings.change {
+            $0.tweaks?.on.remove(.prototypeSettings)
+            $0.tweaks?.written = []
+        }
         notices.resolve(.erase)
         notices.resolve(.activation)
     }
@@ -131,7 +137,7 @@ public final class DeviceErase {
             let targets = host.eraseTargets
             do {
                 try await Task.detached { try targets.remove() }.value
-                Self.erased(host.notices)
+                Self.erased(host.notices, settings: host.settingsFile)
                 AppReports.used("Device.erased", ["board": host.profile.rawValue])
                 host.isErasing = false
                 if host.started {

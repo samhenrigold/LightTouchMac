@@ -14,7 +14,7 @@ import HostServiceWire
 public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
     case signalNumbers, keynoteClock, cleanStatusBar
     case slowAnimations, coreAnimationColors, emojiEverywhere
-    case safariDebug, developerSettings
+    case safariDebug, developerSettings, prototypeSettings
     case timeMachine
 
     public enum Section: String, CaseIterable, Sendable {
@@ -34,6 +34,7 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
         case .emojiEverywhere: "Emoji Keyboard Everywhere"
         case .safariDebug: "Safari Debugging"
         case .developerSettings: "Developer Settings"
+        case .prototypeSettings: "Prototype Settings"
         case .timeMachine: "Time Machine"
         }
     }
@@ -42,7 +43,7 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
         switch self {
         case .signalNumbers, .keynoteClock, .cleanStatusBar: .statusBar
         case .slowAnimations, .coreAnimationColors, .emojiEverywhere: .interface
-        case .safariDebug, .developerSettings: .developer
+        case .safariDebug, .developerSettings, .prototypeSettings: .developer
         case .timeMachine: .time
         }
     }
@@ -73,6 +74,9 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
         // (4.0 to 7.1.2); the Developer Disk Images carry that bundle from 4.2. DeviceTweaks also needs the app's
         // image for the version (DeveloperDiskImage).
         case .developerSettings: ("4.2", "7.1.2")
+        // SpringBoard's SBPrototypeController, which it opens on Apple's internal installs only: it_typein in it lets it
+        // (qemu-ios contrib/it-agent, from guest package 55). DeviceTweaks has what else it needs.
+        case .prototypeSettings: ("7.0", "10.3.4")
         case .timeMachine: nil
         }
     }
@@ -105,6 +109,7 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
     /// isn't right away.
     public func note(version: String, guestTools: Bool, clockPinned: Bool) -> String? {
         if let why = unavailable(version: version, guestTools: guestTools, clockPinned: clockPinned) { return why }
+        if self == .prototypeSettings { return "Volume Up opens them." }
         return self != .timeMachine && Self.writtenWhileStopped(version: version)
             ? "Takes effect at the next start." : nil
     }
@@ -132,6 +137,7 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
             TweakSettings.before(version, "6.0")
                 ? "com.apple.mobilesafari ConsoleEnabled" : "com.apple.webinspectord RemoteInspectorEnabled"
         case .developerSettings: "DeveloperDiskImage.dmg on /Developer"
+        case .prototypeSettings: TweakSettings.prototypeSettings.key
         // The machine's clock, and its network's: qemu-ios answers NTP in it, so timed keeps it with network time on.
         case .timeMachine: "rtc-epoch"
         }
@@ -260,7 +266,18 @@ public nonisolated struct TweakSettings: Codable, Equatable, Sendable {
                     : GuestDefault("com.apple.webinspectord", "RemoteInspectorEnabled", .bool(true))
             )
         }
+        if applies(.prototypeSettings, version: version) { keys.append(Self.prototypeSettings) }
         return keys
+    }
+
+    static let prototypeSettings = GuestDefault("com.apple.springboard", "SBPrototypeSettingsEnabled", .bool(true))
+    /// Where SpringBoard keeps what was changed in its prototype settings, which it follows with them off too.
+    static let prototypeSettingsFile =
+        "/var/mobile/Documents/com.apple.springboard.settings/RootSettings.plist"
+
+    /// The device was given the prototype settings and is to lose them.
+    func leavesPrototypeSettings(version: String) -> Bool {
+        written.contains(Self.prototypeSettings.id) && !applies(.prototypeSettings, version: version)
     }
 
     /// What to write so the device has `defaults(version:)`: those keys, and the removal of every key it wrote before
@@ -324,18 +341,30 @@ public nonisolated enum TweakApplier {
 
     /// The keys now written (TweakSettings.written), whether SpringBoard was restarted, and the live ops the agent
     /// lacks (an older guest package). `again`: an earlier apply of this boot may have left a live op on, so one
-    /// that is off now is turned off (a fresh SpringBoard starts with neither).
+    /// that is off now is turned off (a fresh SpringBoard starts with neither). `retry`: the last one failed, and may
+    /// have written the keys without restarting SpringBoard.
     public static func apply(
         _ settings: TweakSettings,
         version: String,
         guest: GuestServices,
-        again: Bool
+        again: Bool,
+        retry: Bool = false
     ) async throws -> (written: [String], resprung: Bool, missing: [Tweak]) {
-        let changed = try await guest.writeDefaults(settings.changes(version: version))
-        let respring = changed.contains { Tweak.respringDomains.contains($0) }
+        let changes = settings.changes(version: version)
+        let changed = try await guest.writeDefaults(changes)
+        let leavesPrototypeSettings = settings.leavesPrototypeSettings(version: version)
+        let respring =
+            leavesPrototypeSettings
+            || (retry ? changes.map(\.domain) : changed).contains { Tweak.respringDomains.contains($0) }
+        if leavesPrototypeSettings { try await guest.agent.unlink(TweakSettings.prototypeSettingsFile) }
         if respring {
-            try await guest.respring()
-            try await springBoardBack(guest)
+            // Whoever had the domain open may have written its own copy over the keys: then once more.
+            for _ in 0..<3 {
+                try await guest.respring()
+                try await springBoardBack(guest)
+                _ = await guest.agent.waitAlive(seconds: 60)  // a busy device can keep it waiting
+                if try await guest.writeDefaults(changes).isEmpty { break }
+            }
         }
         // timed reads its switches when it starts: removing those an earlier Time Machine wrote (network time off,
         // which also dropped every zone change) holds once launchd starts it again on demand.
@@ -359,6 +388,10 @@ public nonisolated enum TweakApplier {
             } else if settings.isOn(.coreAnimationColors) {
                 missing.append(.coreAnimationColors)
             }
+        }
+        // The library that lets them open has no op of its own; `signal` came with it.
+        if settings.applies(.prototypeSettings, version: version), !ops.has("signal") {
+            missing.append(.prototypeSettings)
         }
         return (settings.defaults(version: version).map(\.id), respring, missing)
     }

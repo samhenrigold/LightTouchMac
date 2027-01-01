@@ -1,6 +1,7 @@
 // Tweaks (Tweaks.swift) for one device: its saved TweakSettings, and on a running device the foreground watch's
 // apply (DeviceTweaks.apply), which brings the guest to them whenever they change, and once at every start.
 
+import FirmwareSchema
 import Foundation
 import HostRuntime
 import HostServiceWire
@@ -17,27 +18,45 @@ import Observation
     /// The board has a cellular modem: the status bar has cellular bars.
     public let cellular: Bool
 
+    /// Prototype Settings is for jailbroken devices: the others don't show it.
+    private let offersPrototypeSettings: Bool
+    /// The device's guest tools can open the prototype settings.
+    private let opensPrototypeSettings: Bool
+
     /// The Developer Disk Image Developer Settings mounts: the app's for this version; nil where none fits.
     public let developerImage: URL?
 
-    /// `guestRoot`: the unpacked guest archive, which holds the app's Developer Disk Images.
+    /// `lock`: its base's. `guestRoot`: the unpacked guest archive, which holds the app's Developer Disk Images.
     public init(
         settings: DeviceSettingsFile,
         version: String,
         guestTools: Bool,
-        clockPinned: Bool,
+        lock: DeviceLock?,
         cellular: Bool = true,
         guestRoot: URL? = Bundled.guestRoot
     ) {
         settingsFile = settings
         self.version = version
         self.guestTools = guestTools
-        self.clockPinned = clockPinned
+        clockPinned = lock?.pinsClock == true
+        let jailbroken = lock?.jailbroken == true
+        offersPrototypeSettings = jailbroken
+        // A jailbroken iPhone 4 can write its system volume: it takes the new guest package as it starts.
+        opensPrototypeSettings =
+            (lock?.systemPreparation ?? 0) >= PreparationChanges.prototypeSettings
+            || jailbroken && lock?.board == Board.n90.rawValue
         self.cellular = cellular
         developerImage = DeveloperDiskImage.image(version: version, in: guestRoot)
     }
 
-    public var settings: TweakSettings { settingsFile.value.tweaks ?? TweakSettings() }
+    public var settings: TweakSettings {
+        var settings = settingsFile.value.tweaks ?? TweakSettings()
+        if !offersPrototypeSettings { settings.on.remove(.prototypeSettings) }
+        return settings
+    }
+
+    /// The switches the device's panel has, those off for its version included.
+    public var offered: [Tweak] { Tweak.allCases.filter { $0 != .prototypeSettings || offersPrototypeSettings } }
 
     public func change(_ change: (inout TweakSettings) -> Void) {
         settingsFile.change { s in
@@ -49,11 +68,17 @@ import Observation
 
     public func isAvailable(_ tweak: Tweak) -> Bool {
         if tweak == .developerSettings, developerImage == nil { return false }
+        if tweak == .prototypeSettings, !offersPrototypeSettings || !opensPrototypeSettings { return false }
         return tweak.isAvailable(version: version, guestTools: guestTools, clockPinned: clockPinned)
     }
 
     /// The row's note: why it's off, or that it takes effect at the next start (Tweak.note).
     public func note(_ tweak: Tweak) -> String? {
+        if tweak == .prototypeSettings, !opensPrototypeSettings,
+            tweak.isAvailable(version: version, guestTools: guestTools, clockPinned: clockPinned)
+        {
+            return "Delete this device and prepare it again to use them."
+        }
         if let why = tweak.note(version: version, guestTools: guestTools, clockPinned: clockPinned) { return why }
         return tweak == .developerSettings && developerImage == nil ? "No Developer Disk Image for this version." : nil
     }
@@ -65,6 +90,8 @@ import Observation
 
     /// What this boot last sent; nil until its first apply.
     @ObservationIgnored private var applied: TweakSettings.Applied?
+    /// The applies in a row that failed: a busy device's agent can miss one.
+    @ObservationIgnored private var failures = 0
     /// The tweaks the running guest's agent can't apply (an older guest package), for the panel.
     public private(set) var needsNewerGuestTools: [Tweak] = []
     /// The last apply's failure, for the panel.
@@ -72,6 +99,7 @@ import Observation
 
     public func forgetBoot() {
         applied = nil
+        failures = 0
         mountedImage = false
         mountFailure = nil
         needsNewerGuestTools = []
@@ -125,6 +153,10 @@ import Observation
         }
     }
 
+    /// Prototype Settings was turned off. One of them may be what keeps SpringBoard from starting, so this doesn't
+    /// wait for a device that is ready.
+    public var cannotWait: Bool { guestTools && settings.leavesPrototypeSettings(version: version) }
+
     /// Brings the running guest to the saved settings when they changed since this boot's last apply (or at its
     /// first). `isCurrent` says the boot is still this one.
     public func apply(guest: GuestServices, isCurrent: () -> Bool) async throws {
@@ -137,15 +169,20 @@ import Observation
             }
             return
         }
+        // Noted before they are written: a restart in between leaves them on the device.
+        let asked = settings.defaults(version: version).map(\.id).filter { !settings.written.contains($0) }
+        if !asked.isEmpty { change { $0.written += asked } }
         do {
             let result = try await TweakApplier.apply(
                 settings,
                 version: version,
                 guest: guest,
-                again: applied != nil
+                again: applied != nil || failures > 0,
+                retry: failures > 0
             )
             guard isCurrent() else { throw CancellationError() }
             applied = target
+            failures = 0
             needsNewerGuestTools = result.missing
             failure = nil
             if result.written != settings.written { change { $0.written = result.written } }
@@ -154,9 +191,12 @@ import Observation
             throw CancellationError()
         } catch {
             guard isCurrent() else { throw CancellationError() }
+            logEvent("tweaks: \(error)")
+            failures += 1
+            guard failures == 3 else { return }
+            failures = 0
             applied = target  // not again every poll: the next change, or the next start, tries again
             failure = error.localizedDescription
-            logEvent("tweaks: \(error)")
         }
     }
 }
