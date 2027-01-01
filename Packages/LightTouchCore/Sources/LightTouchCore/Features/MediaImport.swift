@@ -3,6 +3,7 @@
 // guest's itmedia (Music, Videos) or itphoto (Saved Photos) through the agent.
 
 import Foundation
+import HostServiceClient
 import HostServiceWire
 
 public struct MediaImport: Sendable {
