@@ -14,7 +14,12 @@ public struct CarrierSettings: Codable, Equatable, Sendable {
     public var bars = 5
     /// Where the GPS receiver is. The 3GS's is part of its modem (qemu-ios ios_baseband_gps.c); every modem takes
     /// the position, and only one with a receiver (ModemStatus.hasGPS) reports it to the phone.
-    public var location = GPSLocation.applePark
+    /// The Mac's city until one is chosen (`place`).
+    public var location: GPSLocation {
+        get { place ?? .mac }
+        set { place = newValue }
+    }
+    private var place: GPSLocation?
 
     public init() {}
 
@@ -76,7 +81,7 @@ public struct CarrierSettings: Codable, Equatable, Sendable {
 
 extension CarrierSettings {
     private enum CodingKeys: String, CodingKey {
-        case carrier, mccMNC, registered, simPresent, bars, location
+        case carrier, mccMNC, registered, simPresent, bars, place, location
     }
 
     /// The default name was "LightTouch" before 2026-10: a device saved with it takes the new default, and any other
@@ -89,7 +94,19 @@ extension CarrierSettings {
         registered = try c.decode(Bool.self, forKey: .registered)
         simPresent = try c.decode(Bool.self, forKey: .simPresent)
         bars = try c.decode(Int.self, forKey: .bars)
-        location = try c.decodeIfPresent(GPSLocation.self, forKey: .location) ?? Self().location
+        // Before 2027 `location` was saved with any other change: Apple Park is no one's choice there.
+        let saved = try c.decodeIfPresent(GPSLocation.self, forKey: .location)
+        place = try c.decodeIfPresent(GPSLocation.self, forKey: .place) ?? (saved == .applePark ? nil : saved)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(carrier, forKey: .carrier)
+        try c.encode(mccMNC, forKey: .mccMNC)
+        try c.encode(registered, forKey: .registered)
+        try c.encode(simPresent, forKey: .simPresent)
+        try c.encode(bars, forKey: .bars)
+        try c.encodeIfPresent(place, forKey: .place)
     }
 }
 
@@ -104,6 +121,37 @@ public struct GPSLocation: Codable, Equatable, Sendable {
     }
 
     public static let applePark = GPSLocation(latitude: 37.3349, longitude: -122.0090)
+
+    /// The city of the Mac's time zone. iOS sets its zone by where it is, so a device anywhere else would leave the
+    /// Mac's. Apple Park for a zone without a city (UTC).
+    public static var mac: GPSLocation { city(of: TimeZone.current.identifier) ?? .applePark }
+
+    /// The system's own table of zones: country, "+DDMM-DDDMM" or "+DDMMSS-DDDMMSS", zone, comment.
+    public static func city(of zone: String) -> GPSLocation? {
+        let root = URL(fileURLWithPath: "/usr/share/zoneinfo")
+        guard let table = try? String(contentsOf: root.appendingPathComponent("zone.tab"), encoding: .utf8) else {
+            return nil
+        }
+        let rows = table.split(separator: "\n").filter { !$0.hasPrefix("#") }.map { $0.split(separator: "\t") }
+        func rules(_ zone: String) -> Data? { try? Data(contentsOf: root.appendingPathComponent(zone)) }
+        // An older name (Asia/Calcutta) isn't in it: the zone with the same rules is.
+        let row =
+            rows.first { $0.count > 2 && $0[2] == zone }
+            ?? rules(zone).flatMap { own in rows.first { $0.count > 2 && rules(String($0[2])) == own } }
+        guard let row, let second = row[1].dropFirst().firstIndex(where: { "+-".contains($0) }) else { return nil }
+        func degrees(_ text: Substring, whole: Int) -> Double? {
+            let digits = text.dropFirst()
+            guard let d = Double(digits.prefix(whole)), let m = Double(digits.dropFirst(whole).prefix(2)) else {
+                return nil
+            }
+            let s = Double(digits.dropFirst(whole + 2)) ?? 0
+            return (text.hasPrefix("-") ? -1 : 1) * (d + m / 60 + s / 3600)
+        }
+        guard let latitude = degrees(row[1][..<second], whole: 2),
+            let longitude = degrees(row[1][second...], whole: 3)
+        else { return nil }
+        return GPSLocation(latitude: latitude, longitude: longitude)
+    }
 
     public var isValid: Bool { abs(latitude) <= 90 && abs(longitude) <= 180 }
 
