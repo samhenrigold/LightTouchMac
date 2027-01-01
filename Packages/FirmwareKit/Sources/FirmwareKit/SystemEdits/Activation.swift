@@ -156,11 +156,13 @@ public enum Activation {
             data.vmaddr - text.vmaddr == data.fileoff
         else { return nil }
         let b = [UInt8](before)
-        // the CFString objects of the state: isa, flags, characters, length
-        let characters = withUnsafeBytes(of: (text.vmaddr + UInt32(factory)).littleEndian) { Array($0) }
-        let state = Set(
-            stride(from: 8, to: b.count - 4, by: 4).filter { b[$0..<($0 + 4)].elementsEqual(characters) }.map { $0 - 8 }
-        )
+        /// The CFString objects of the string at `name`: isa, flags, characters, length.
+        func objects(_ name: Int) -> Set<Int> {
+            let characters = withUnsafeBytes(of: (text.vmaddr + UInt32(name)).littleEndian) { Array($0) }
+            let found = stride(from: 8, to: b.count - 4, by: 4).filter { b[$0..<($0 + 4)].elementsEqual(characters) }
+            return Set(found.map { $0 - 8 })
+        }
+        let state = objects(factory)
         /// Whether an instruction at `i` ends taking `name`: only an add rN, pc can.
         func ends(_ name: Int, at i: Int) -> Bool {
             b[i + 1] == 0x44 && b[i] & 0x78 == 0x78 && takes([name], in: max(0, i - 0x20)..<(i + 2), of: b)
@@ -176,14 +178,15 @@ public enum Activation {
             return next.map { ends(old, at: $0) } ?? false
         }
         guard found.count == 1, let at = found.first.map({ $0 + 2 }) else { return nil }
-        let failed = strings("Failed to verify the AR - deleteing")
+        // 8.0's betas from the second log a CFString, 8.3's and later a C string
+        let failed = strings("Failed to verify the AR - deleteing").map { objects($0).union([$0]) }
         let deactivations =
             failed.map { message in
                 stride(from: 0, to: min(new, old), by: 2).filter { i in
                     // cmp r0, #0; beq
                     guard b[i] == 0x00, b[i + 1] == 0x28, b[i + 3] == 0xd0 else { return false }
                     let target = i + 6 + 2 * Int(Int8(bitPattern: b[i + 2]))
-                    return target > i && takes([message], in: target..<(target + 0x20), of: b)
+                    return target > i && takes(message, in: target..<(target + 0x20), of: b)
                 }
             } ?? []
         guard deactivations.count == (failed == nil ? 0 : 1) else { return nil }
