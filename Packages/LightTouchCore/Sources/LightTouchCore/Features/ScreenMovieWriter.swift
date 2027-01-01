@@ -20,6 +20,8 @@ public actor ScreenMovieWriter {
     private var capture: GuestAudioCapture?
     private var finishing = false
     private var audioFrame: Int64 = 0
+    /// The last picture, and when it came.
+    private var last: (buffer: CVPixelBuffer, seconds: Double)?
 
     /// `audio`: the device's capture (EmulatorController.startAudioCapture), or nil for a silent movie.
     /// `screenSize`: the screen's pixels as they're upright at the start (320×480 for the shipped iPod in portrait),
@@ -101,7 +103,9 @@ public actor ScreenMovieWriter {
         guard !finishing else { return }
         _ = try await drainAudio()
         guard let image else { return }
-        let seconds = capture?.seconds ?? seconds
+        // The first from the start: the sound's clock runs already while the encoder gets ready, which on a busy Mac can
+        // take a second, and the movie would have no picture until then.
+        let seconds = count == 0 ? 0 : capture?.seconds ?? seconds
         guard let writer, let input, let adaptor else { return }
         if writer.status == .failed { throw writer.error ?? CaptureError.failed("Recording failed.") }
         guard input.isReadyForMoreMediaData, let pool = adaptor.pixelBufferPool else { return }
@@ -192,6 +196,7 @@ public actor ScreenMovieWriter {
             throw writer.error ?? CaptureError.failed("Couldn’t record the screen.")
         }
         count += 1
+        last = (buffer, seconds)
     }
     private func drainAudio(through end: Double? = nil) async throws -> Bool {
         guard let capture, let audioInput else { return true }
@@ -320,6 +325,7 @@ public actor ScreenMovieWriter {
         writer = nil
         input = nil
         adaptor = nil
+        last = nil
         finishing = false
     }
 
@@ -335,6 +341,7 @@ public actor ScreenMovieWriter {
             self.writer = nil
             self.input = nil
             self.adaptor = nil
+            last = nil
             finishing = false
         }
         do {
@@ -352,6 +359,17 @@ public actor ScreenMovieWriter {
                 try await Task.sleep(for: .milliseconds(10))
             }
             try await appendAudio(Data(), seconds: end, through: end)
+            // Beside sound a movie's last picture lasts no longer than the one before it, whenever the session ends: a busy
+            // Mac's last second had none. It is there once more at the end.
+            if let last, end - last.seconds > 0.01 {
+                while !input.isReadyForMoreMediaData, writer.status == .writing, ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+                if input.isReadyForMoreMediaData {
+                    adaptor?.append(
+                        last.buffer, withPresentationTime: CMTime(seconds: end - 0.005, preferredTimescale: 600))
+                }
+            }
             writer.endSession(atSourceTime: CMTime(seconds: end, preferredTimescale: 44100))
             input.markAsFinished()
             audioInput?.markAsFinished()

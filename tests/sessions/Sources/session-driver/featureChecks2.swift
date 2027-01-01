@@ -478,7 +478,7 @@ extension FeatureRun {
             guard picture.brightness > 0.02 else { throw Verdict.broken("a dark picture") }
             return "\(image.width) x \(image.height), upright"
         }
-        await feature("screen recording", 60) { [self] in
+        await feature("screen recording", 150) { [self] in
             let url = d.dir.appendingPathComponent("recording.mov")
             try? FileManager.default.removeItem(at: url)
             let recording = ScreenRecordingSession(folder: d.dir.appendingPathComponent("takes"))
@@ -503,9 +503,25 @@ extension FeatureRun {
             }
             let frames = AVAssetImageGenerator(asset: asset)
             (frames.requestedTimeToleranceBefore, frames.requestedTimeToleranceAfter) = (.zero, .zero)
-            let first = try await frames.image(at: CMTime(seconds: 1, preferredTimescale: 600)).image
-            let last = try await frames.image(at: CMTime(seconds: seconds - 0.3, preferredTimescale: 600)).image
-            guard let a = Picture(first), let b = Picture(last), b.changed(from: a) > 0.2 else {
+            func picture(at time: Double) async throws -> Picture? {
+                do {
+                    return Picture(try await frames.image(at: CMTime(seconds: time, preferredTimescale: 600)).image)
+                } catch {
+                    let parts = try await video[0].load(.segments).map { part in
+                        let range = part.timeMapping.target
+                        return String(
+                            format: "%@ %.2f to %.2f", part.isEmpty ? "none" : "video", range.start.seconds,
+                            range.end.seconds)
+                    }
+                    throw Verdict.broken(
+                        String(
+                            format: "no picture at %.2f of %.2f s (%@): ", time, seconds, parts.joined(separator: ", "))
+                            + "\((error as NSError).code); the movie is kept")
+                }
+            }
+            guard let a = try await picture(at: 1), let b = try await picture(at: seconds - 0.3),
+                b.changed(from: a) > 0.2
+            else {
                 throw Verdict.broken("Settings opened while it recorded, and the movie shows no change")
             }
             movie = url
