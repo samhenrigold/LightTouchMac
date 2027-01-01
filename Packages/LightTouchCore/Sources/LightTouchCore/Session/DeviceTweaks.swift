@@ -153,9 +153,14 @@ import Observation
         }
     }
 
-    /// Prototype Settings was turned off. One of them may be what keeps SpringBoard from starting, so this doesn't
-    /// wait for a device that is ready.
-    public var cannotWait: Bool { guestTools && settings.leavesPrototypeSettings(version: version) }
+    /// What doesn't wait for a device that is ready and awake: a change since this boot's last apply (a restarted
+    /// SpringBoard's lock screen is asleep again in seconds), and Prototype Settings turned off, one of which may be
+    /// what keeps SpringBoard from starting.
+    public var cannotWait: Bool {
+        guestTools
+            && (settings.leavesPrototypeSettings(version: version)
+                || applied.map { $0 != settings.applied(version: version) } ?? false)
+    }
 
     /// Brings the running guest to the saved settings when they changed since this boot's last apply (or at its
     /// first). `isCurrent` says the boot is still this one.
