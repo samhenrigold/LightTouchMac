@@ -358,10 +358,12 @@ public nonisolated enum TweakApplier {
             || (retry ? changes.map(\.domain) : changed).contains { Tweak.respringDomains.contains($0) }
         if leavesPrototypeSettings { try await guest.agent.unlink(TweakSettings.prototypeSettingsFile) }
         if respring {
-            // Whoever had the domain open may have written its own copy over the keys: then once more.
+            // Whoever had the domain open may have written its own copy over the keys: then once more. Seen on 7.1.2, on a
+            // device's first start; never before 7.0.
             for _ in 0..<3 {
                 try await guest.respring()
                 try await springBoardBack(guest)
+                if TweakSettings.before(version, "7.0") { break }
                 _ = await guest.agent.waitAlive(seconds: 60)  // a busy device can keep it waiting
                 if try await guest.writeDefaults(changes).isEmpty { break }
             }

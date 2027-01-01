@@ -191,5 +191,8 @@ import Testing
         #expect(link.spawns == [["/bin/launchctl", "stop", "com.apple.SpringBoard"]] && tweaks.failure == nil)
         try await tweaks.apply(guest: guest, isCurrent: { true })
         #expect(link.spawns.count == 1, "done: not again at every poll")
+        #expect(!tweaks.cannotWait)
+        tweaks.change { $0.on.insert(.signalNumbers) }
+        #expect(tweaks.cannotWait, "a change is applied though the lock screen has gone to sleep")
     }
 }
