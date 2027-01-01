@@ -871,7 +871,17 @@ extension FeatureRun {
             guard await until(45, { self.statusBar().contains("Testnet") }) else {
                 throw Verdict.broken("the status bar reads “\(statusBar())”, not Testnet")
             }
-            return "registered, and the status bar shows Testnet"
+            // Its switches, which a phone that asks the modem for nothing has to be told of.
+            settings.registered = false
+            emulator.setCarrierSettings(settings)
+            let lost = await until(45) { await self.unlocked { !self.statusBar().contains("Testnet") } }
+            settings.registered = true
+            emulator.setCarrierSettings(settings)
+            guard lost else { throw Verdict.broken("Registered is off, and the status bar reads “\(statusBar())”") }
+            guard await until(60, { await self.unlocked { self.statusBar().contains("Testnet") } }) else {
+                throw Verdict.broken("Registered is on again, and the status bar reads “\(statusBar())”")
+            }
+            return "registered, the status bar shows Testnet, and not while Registered is off"
         }
         await feature("incoming text", 90) { [self] in
             guard emulator.hasCellular else { throw Verdict.notOffered("no modem") }
@@ -915,6 +925,11 @@ extension FeatureRun {
             }
             return "rang (\(state)), vibrated after \(Int(Date().timeIntervalSince(start))) s, hung up"
         }
+    }
+    /// `condition` with the screen on: asleep, its status bar reads as nothing.
+    private func unlocked(_ condition: () -> Bool) async -> Bool {
+        if await isLockedOrAsleep() { await unlock() }
+        return condition()
     }
     func statusBar() -> String {
         guard let image = image(),
