@@ -1,4 +1,5 @@
 import Foundation
+import HostRuntime
 import Testing
 
 @testable import LightTouchCore
@@ -72,4 +73,126 @@ import Testing
         )
     }
 
+    private static let springBoard = "/var/mobile/Library/Preferences/com.apple.springboard.plist"
+
+    /// Off is the way out of a setting that keeps SpringBoard from working: what was changed goes too, and SpringBoard
+    /// starts again. 10.x has no launchctl, and a cfprefsd that a change to the file would miss.
+    @Test(arguments: ["7.1.2", "10.3.3"]) func prototypeSettingsOffForgetsWhatTheyChanged(version: String) async throws
+    {
+        let link = FakeGuestLink()
+        let guest = GuestServices(agent: GuestAgent(link: link, cache: GuestAgentCache()))
+        link.signals = []
+        let newer = version == "10.3.3"
+        if newer {
+            link.preferences = [:]
+            link.spawnOutput["/bin/launchctl"] = (-2, "")
+        }
+        func keys() throws -> [String: Bool]? {
+            if newer {
+                let set = link.preferences?["com.apple.springboard SBPrototypeSettingsEnabled"]
+                let value = try PropertyListSerialization.propertyList(from: set!, format: nil) as? [Bool]
+                return value?.first.map { ["SBPrototypeSettingsEnabled": $0] } ?? [:]
+            }
+            return try PropertyListSerialization.propertyList(from: link.files[Self.springBoard]!, format: nil)
+                as? [String: Bool]
+        }
+        var s = TweakSettings()
+        s.on = [.prototypeSettings]
+        s.written = try await TweakApplier.apply(s, version: version, guest: guest, again: false).written
+        #expect(try keys() == ["SBPrototypeSettingsEnabled": true])
+        #expect((link.files[Self.springBoard] == nil) == newer)
+        link.files[TweakSettings.prototypeSettingsFile] = Data("changed".utf8)
+        (link.spawns, link.signals) = ([], [])
+        s.on = []
+        let off = try await TweakApplier.apply(s, version: version, guest: guest, again: true)
+        #expect(off.resprung && off.written.isEmpty)
+        #expect(link.files[TweakSettings.prototypeSettingsFile] == nil)
+        #expect(try keys() == [:])
+        #expect(link.spawns == [["/bin/launchctl", "stop", "com.apple.SpringBoard"]])
+        #expect(link.signals == (newer ? ["15 SpringBoard"] : []))
+    }
+
+    /// Who had SpringBoard's preferences open writes its own copy over the key as it quits: it is written again.
+    @Test func aKeyWrittenOverIsWrittenAgain() async throws {
+        let link = FakeGuestLink()
+        let guest = GuestServices(agent: GuestAgent(link: link, cache: GuestAgentCache()))
+        link.onStop = { [unowned link] in
+            link.files[Self.springBoard] = nil
+            link.onStop = nil
+        }
+        var s = TweakSettings()
+        s.on = [.prototypeSettings]
+        let applied = try await TweakApplier.apply(s, version: "7.1.2", guest: guest, again: false)
+        #expect(applied.missing == [.prototypeSettings], "this agent is older than the library that opens them")
+        let plist = try PropertyListSerialization.propertyList(from: link.files[Self.springBoard]!, format: nil)
+        #expect((plist as? [String: Bool]) == ["SBPrototypeSettingsEnabled": true])
+        #expect(link.spawns.count == 2, "SpringBoard restarted for each")
+    }
+
+    /// A device prepared with guest tools that can't open them is told to be prepared again, for this switch alone;
+    /// one whose System volume a later jailbreak wrote again is not. An erase turns them off.
+    @Test func prototypeSettingsNeedNewGuestTools() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let settings = DeviceSettingsFile(directory: directory)
+        func tweaks(_ lock: [String: Any]) throws -> DeviceTweaks {
+            DeviceTweaks(
+                settings: settings, version: "7.1.2", guestTools: true, lock: try DeviceLock(json: lock), guestRoot: nil
+            )
+        }
+        let old = try tweaks(["preparation": 28, "jailbroken": true])
+        #expect(!old.isAvailable(.prototypeSettings))
+        #expect(old.note(.prototypeSettings)?.contains("prepare it again") == true)
+        #expect(old.isAvailable(.signalNumbers) && old.note(.signalNumbers) == nil)
+        #expect(try tweaks(["preparation": 28, "jailbroken": true, "board": "n90ap"]).isAvailable(.prototypeSettings))
+        for lock in [
+            ["preparation": 29, "jailbroken": true], ["preparation": 28, "system_preparation": 29, "jailbroken": true]
+        ]
+            as [[String: Any]]
+        {
+            #expect(try tweaks(lock).isAvailable(.prototypeSettings))
+        }
+        settings.change { $0.tweaks = TweakSettings() }
+        settings.change { $0.tweaks?.on = [.prototypeSettings] }
+        let stock = try tweaks(["preparation": 29])
+        #expect(!stock.offered.contains(.prototypeSettings) && old.offered.contains(.prototypeSettings))
+        #expect(!stock.isAvailable(.prototypeSettings) && stock.settings.on.isEmpty, "nor applied, whatever is saved")
+        settings.change {
+            $0.tweaks?.on = [.prototypeSettings, .signalNumbers]
+            $0.tweaks?.written = [TweakSettings.prototypeSettings.id]
+        }
+        DeviceErase.erased(
+            DeviceNotices(settings: settings, shortName: "", storageFailed: { false }), settings: settings)
+        #expect(settings.value.tweaks?.on == [.signalNumbers])
+        #expect(try !tweaks([:]).cannotWait, "nothing to take away: no respring in the erased device's Setup")
+    }
+
+    /// An apply that ends halfway has left its keys on the device. The next one still restarts SpringBoard for them;
+    /// turning the tweak off still takes them away, with SpringBoard up or not.
+    @Test func anUnfinishedApplyIsFinished() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let link = FakeGuestLink()
+        let guest = GuestServices(agent: GuestAgent(link: link, cache: GuestAgentCache()))
+        let tweaks = DeviceTweaks(
+            settings: DeviceSettingsFile(directory: directory), version: "7.1.2", guestTools: true,
+            lock: try DeviceLock(json: ["jailbroken": true]),
+            guestRoot: nil)
+        tweaks.change { $0.on = [.prototypeSettings] }
+        link.spawnOutput["/bin/launchctl"] = (-54, "")
+        try await tweaks.apply(guest: guest, isCurrent: { true })
+        tweaks.change { $0.on = [] }
+        #expect(tweaks.cannotWait)
+        tweaks.change { $0.on = [.prototypeSettings] }
+        (link.spawnOutput, link.spawns) = ([:], [])
+        try await tweaks.apply(guest: guest, isCurrent: { true })
+        #expect(link.spawns == [["/bin/launchctl", "stop", "com.apple.SpringBoard"]] && tweaks.failure == nil)
+        try await tweaks.apply(guest: guest, isCurrent: { true })
+        #expect(link.spawns.count == 1, "done: not again at every poll")
+        #expect(!tweaks.cannotWait)
+        tweaks.change { $0.on.insert(.signalNumbers) }
+        #expect(tweaks.cannotWait, "a change is applied though the lock screen has gone to sleep")
+    }
 }

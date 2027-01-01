@@ -121,6 +121,8 @@ extension EmulatorController {
         if let services = try? services { await tweaks.mountDeveloperImage(services: services) }
     }
 
+    public var tweaksCannotWait: Bool { tweaks.cannotWait }
+
     /// Guest audio for a recording (ScreenMovieWriter). Its clock is the
     /// dylib's: monotonic seconds since the capture started.
     public func startAudioCapture() async throws -> GuestAudioCapture {

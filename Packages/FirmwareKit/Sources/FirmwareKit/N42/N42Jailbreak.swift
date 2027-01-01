@@ -101,7 +101,7 @@ extension StoppedVolumeEdit {
                 let json = Recipe.merged(
                     lock,
                     [
-                        "jailbroken": true, "fit": c.fit.object,
+                        "jailbroken": true, "fit": c.fit.object, "system_preparation": PreparationChanges.serial,
                         "outputs": ["kboot": ["path": "kboot.bin", "sha256": try Preparer.digest(kboot, SHA256())]],
                         "maintenance": [
                             "kind": "system-replaced", "generation": edit.id.uuidString,
