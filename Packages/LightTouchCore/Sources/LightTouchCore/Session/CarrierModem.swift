@@ -8,17 +8,20 @@ import Observation
 
 @Observable public final class CarrierModem: CarrierBackend {
     public let hasCellular: Bool
+    private let iosVersion: String
     @ObservationIgnored private let settings: DeviceSettingsFile
     @ObservationIgnored private let scope: BootSessionScope
     @ObservationIgnored private let link: () -> HelperLink?
 
     public init(
         hasCellular: Bool,
+        iosVersion: String,
         settings: DeviceSettingsFile,
         scope: BootSessionScope,
         link: @escaping () -> HelperLink?
     ) {
         self.hasCellular = hasCellular
+        self.iosVersion = iosVersion
         self.settings = settings
         self.scope = scope
         self.link = link
@@ -26,7 +29,9 @@ import Observation
 
     /// The saved settings when valid, else the defaults.
     public var carrierSettings: CarrierSettings {
-        settings.value.carrier.flatMap { $0.isValid ? $0 : nil } ?? CarrierSettings()
+        var saved = settings.value.carrier.flatMap { $0.isValid ? $0 : nil } ?? CarrierSettings()
+        saved.iosVersion = iosVersion
+        return saved
     }
 
     /// Saves valid settings and writes what changed to the running modem; false (nothing saved) for invalid ones.

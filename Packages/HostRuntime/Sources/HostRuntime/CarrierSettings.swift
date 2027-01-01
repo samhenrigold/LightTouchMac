@@ -18,14 +18,17 @@ public struct CarrierSettings: Codable, Equatable, Sendable {
 
     public init() {}
 
-    /// The modem reports rssi = (dBm + 113) / 2, 0...31; iOS draws its bars from rssi.
-    public static func signalDBM(bars: Int) -> Int { [-113, -103, -97, -89, -81, -63][max(0, min(5, bars))] }
-    /// The bars a dBm value shows, the inverse of signalDBM (the nearest step at or below it).
-    public static func bars(signalDBM dbm: Int) -> Int {
-        (0...5).last { signalDBM(bars: $0) <= dbm } ?? 0
-    }
+    /// The version that draws the bars (CarrierModem), for `signalDBM`; not saved.
+    public var iosVersion = ""
 
-    public var signalDBM: Int { Self.signalDBM(bars: bars) }
+    /// A level each version shows as that many bars, where it has settled: iOS 4.0.1 drew the lines anew. None shows no
+    /// bars while the phone is registered.
+    public var signalDBM: Int {
+        let levels =
+            iosVersion.compare("4.0.1", options: .numeric) == .orderedAscending
+            ? [-113, -103, -93, -88, -84, -63] : [-113, -109, -99, -92, -83, -63]
+        return levels[max(0, min(5, bars))]
+    }
 
     /// The modem's properties for these settings, in the order a boot applies them.
     public var properties: [(name: String, value: String)] {
@@ -72,6 +75,10 @@ public struct CarrierSettings: Codable, Equatable, Sendable {
 }
 
 extension CarrierSettings {
+    private enum CodingKeys: String, CodingKey {
+        case carrier, mccMNC, registered, simPresent, bars, location
+    }
+
     /// The default name was "LightTouch" before 2026-10: a device saved with it takes the new default, and any other
     /// name is kept as typed.
     public init(from decoder: any Decoder) throws {
