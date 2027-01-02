@@ -36,9 +36,11 @@ EOF
     touch "$CHECKOUT/.synced"
 fi
 A="$CHECKOUT/angle"
-# build-support/patches/angle-metal-strong.patch: Metal linked strongly (applied once to the checkout, which keeps it).
-PATCH="$HERE/build-support/patches/angle-metal-strong.patch"
-git -C "$A" apply --reverse --check "$PATCH" 2>/dev/null || git -C "$A" apply "$PATCH"
+# build-support/patches/angle-*.patch, each saying what it changes (applied once to the checkout, which keeps them).
+PATCHES=("$HERE"/build-support/patches/angle-*.patch)
+for patch in "${PATCHES[@]}"; do
+    git -C "$A" apply --reverse --check "$patch" 2>/dev/null || git -C "$A" apply "$patch"
+done
 ARGS='is_debug=false is_component_build=false angle_enable_metal=true angle_enable_gl=false angle_enable_vulkan=false'
 ARGS="$ARGS angle_enable_null=false angle_build_tests=false angle_build_all=false angle_has_frame_capture=false"
 ARGS="$ARGS angle_enable_perfetto=false angle_has_astc_encoder=false use_remoteexec=false use_siso=false"
@@ -61,9 +63,10 @@ cp -R "$A/include" "$OUT/include"
 cp "$A/LICENSE" "$OUT/licenses/LICENSE"
 cp "$A/third_party/abseil-cpp/LICENSE" "$OUT/licenses/LICENSE.abseil-cpp"
 cp "$A/third_party/zlib/LICENSE" "$OUT/licenses/LICENSE.zlib"
-cp "$PATCH" "$OUT/licenses/"
+cp "${PATCHES[@]}" "$OUT/licenses/"
+PATCH_NAMES="$(printf '%s, ' "${PATCHES[@]##*/}")"
 printf '%s\n' "ANGLE $COMMIT: $URL (depot_tools $TOOLS; the rest from its DEPS)" \
     "License: $LICENSE (LICENSE); libGLESv2 links in Abseil (Apache-2.0, LICENSE.abseil-cpp) and zlib (Zlib, LICENSE.zlib)." \
-    "Modified: $(basename "$PATCH") (alongside) applied to that source." \
+    "Modified: ${PATCH_NAMES%, } (alongside) applied to that source." \
     "Built by build-support/recipes/build-angle.sh: gn args $ARGS, for ${LTM_ARCH:-arm64 x86_64}." \
     "The emulator opens libEGL and libGLESv2 for its experimental ANGLE renderer (Settings ▸ General)." > "$OUT/licenses/SOURCE.txt"
