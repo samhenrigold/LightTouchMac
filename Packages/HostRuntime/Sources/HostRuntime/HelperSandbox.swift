@@ -136,6 +136,25 @@ public nonisolated enum HelperSandbox {
         return String(cString: dir)
     }
 
+    /// Environment variable passed to the device helper (qemu-ios gles-host-angle.c.inc) for ANGLE's persistent
+    /// compiled shader blob cache.
+    public static let angleCacheEnvironmentKey = "LTM_ANGLE_CACHE_DIR"
+
+    /// Creates `directory` if needed (mode 0700) and returns a read-write sandbox grant so a sandboxed
+    /// LightTouchDevice helper can persist ANGLE Metal shaders across boots.
+    public static func angleCacheGrant(for directory: URL) -> SandboxExtension.Grant? {
+        do {
+            try FileManager.default.createDirectory(
+                at: directory,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
+        } catch {
+            return nil
+        }
+        return .init(directory, .readWrite)
+    }
+
     /// What a sandboxed Debug helper loads before anything else, outside its bundle, read-only: its LC_RPATH folders
     /// (QEMU_BUILD_DIR, the vendor directory) and `dylib`'s folder (LTM_QEMU_DYLIB). A Release helper loads only its
     /// bundle's emulator: nothing. Every spawner sends these (DeviceLink, DeviceInfo.list, firmwarekit's one-shots).

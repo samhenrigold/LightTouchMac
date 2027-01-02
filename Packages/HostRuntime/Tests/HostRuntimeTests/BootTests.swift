@@ -564,4 +564,48 @@ extension BootTests {
             }
         }
     }
+
+    /// An ANGLE boot passes LTM_ANGLE_CACHE_DIR and grants read-write sandbox access to the shader cache directory; an
+    /// OpenGL boot passes neither.
+    @Test func angleBootGrantsAndPassesShaderCacheDirectory() throws {
+        let f = try Fixture(board: .n90, strategy: "kboot")
+        let cache = f.root.appendingPathComponent("Caches/angle-shader-cache", isDirectory: true)
+        let prepared = try PreparedDeviceBoot.prepare(
+            board: .n90,
+            base: f.base,
+            overlay: f.overlay,
+            writableNOR: f.nor,
+            storageKey: "base-A",
+            bootrom: ""
+        )
+        let angleConfig = try prepared.configuration(
+            bootArgs: "",
+            usbAddress: nil,
+            wifi: false,
+            guestPackage: nil,
+            serial: "null",
+            audio: [],
+            netdev: nil,
+            angle: true,
+            angleCacheDirectory: cache
+        )
+        #expect(angleConfig.argv[2].contains("gl-renderer=angle"))
+        #expect(angleConfig.environment[HelperSandbox.angleCacheEnvironmentKey] == cache.standardizedFileURL.path)
+        #expect(angleConfig.files?.readWrite.contains(cache.standardizedFileURL.path) == true)
+
+        let glConfig = try prepared.configuration(
+            bootArgs: "",
+            usbAddress: nil,
+            wifi: false,
+            guestPackage: nil,
+            serial: "null",
+            audio: [],
+            netdev: nil,
+            angle: false,
+            angleCacheDirectory: cache
+        )
+        #expect(!glConfig.argv[2].contains("gl-renderer=angle"))
+        #expect(glConfig.environment[HelperSandbox.angleCacheEnvironmentKey] == nil)
+        #expect(glConfig.files?.readWrite.contains(cache.standardizedFileURL.path) != true)
+    }
 }

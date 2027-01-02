@@ -53,10 +53,25 @@ public final class EmulatorController {
         // A crash while a device starts keeps the next launch from starting it (CrashGuard).
         if isStartingUp != guardsStartup {
             guardsStartup = isStartingUp
-            if guardsStartup { CrashGuard.begin(.deviceStart) } else { CrashGuard.end(.deviceStart) }
+            if guardsStartup {
+                CrashGuard.begin(.deviceStart)
+            } else {
+                CrashGuard.end(.deviceStart)
+                if guardsANGLE {
+                    guardsANGLE = false
+                    CrashGuard.end(.angleRenderer)
+                }
+            }
         }
     }
     @ObservationIgnored private var guardsStartup = false
+    /// Active CrashGuard `.angleRenderer` span for the current startup; cleared on finish or fallback.
+    @ObservationIgnored public var guardsANGLE = false
+    public func beginANGLEStartupGuard() {
+        guard !guardsANGLE, isStartingUp else { return }
+        guardsANGLE = true
+        CrashGuard.begin(.angleRenderer)
+    }
 
     public var isSleeping = false
     /// The guest runs its vibration motor (an iPhone's), as of the last status poll; the display trembles with it.

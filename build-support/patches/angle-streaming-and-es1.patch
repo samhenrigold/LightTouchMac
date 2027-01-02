@@ -1,0 +1,82 @@
+Light Touch fixes four ES 1.1 differences in ANGLE and one Metal bug that its own frame-long command buffers reach:
+the Metal backend's streamed vertex pool had room for 160 buffers, and once a command buffer used them all handed back
+the one the same draw's earlier attribute was just written to (garbled geometry); it has no limit now, and starts at
+256 KB so that a draw's small arrays share a buffer. ES 1.1: glPointSize takes effect without another state change,
+point attenuation uses the distance from the eye, glDrawTex*OES counts from the window rather than the viewport, and
+GL_TEXTURE_FILTER_CONTROL (EXT_texture_lod_bias), which the ES 1.1 shader already applies, is accepted on every backend.
+
+diff --git a/src/libANGLE/Context.cpp b/src/libANGLE/Context.cpp
+index 5c0f686..bc6bae3 100644
+--- a/src/libANGLE/Context.cpp
++++ b/src/libANGLE/Context.cpp
+@@ -3992,6 +3992,7 @@ Extensions Context::generateSupportedExtensions() const
+         supportedExtensions.textureCubeMapOES        = true;
+         supportedExtensions.textureMirroredRepeatOES = true;
+         supportedExtensions.pointSpriteOES           = true;
++        supportedExtensions.textureLodBiasEXT        = true;
+         supportedExtensions.drawTextureOES           = true;
+         supportedExtensions.framebufferObjectOES     = true;
+         supportedExtensions.stencil8OES              = true;
+diff --git a/src/libANGLE/GLES1Renderer.cpp b/src/libANGLE/GLES1Renderer.cpp
+index bb6840c..0c40f21 100644
+--- a/src/libANGLE/GLES1Renderer.cpp
++++ b/src/libANGLE/GLES1Renderer.cpp
+@@ -365,7 +365,8 @@ angle::Result GLES1Renderer::prepareForDraw(PrimitiveMode mode,
+ 
+     // Client state / current vector enables
+     if (gles1State->isDirty(GLES1State::DIRTY_GLES1_CLIENT_STATE_ENABLE) ||
+-        gles1State->isDirty(GLES1State::DIRTY_GLES1_CURRENT_VECTOR))
++        gles1State->isDirty(GLES1State::DIRTY_GLES1_CURRENT_VECTOR) ||
++        gles1State->isDirty(GLES1State::DIRTY_GLES1_POINT_PARAMETERS))
+     {
+         if (!gles1State->isClientStateEnabled(ClientVertexArrayType::Normal))
+         {
+@@ -637,8 +638,8 @@ void GLES1Renderer::drawTexture(Context *context,
+ 
+     // Translate from viewport to NDC for feeding the shader.
+     // Recenter, rescale. (e.g., [0, 0, 1080, 1920] -> [-1, -1, 1, 1])
+-    float xNdc = scaleScreenCoordinateToNdc(x, static_cast<GLfloat>(viewport.width));
+-    float yNdc = scaleScreenCoordinateToNdc(y, static_cast<GLfloat>(viewport.height));
++    float xNdc = scaleScreenCoordinateToNdc(x - viewport.x, static_cast<GLfloat>(viewport.width));
++    float yNdc = scaleScreenCoordinateToNdc(y - viewport.y, static_cast<GLfloat>(viewport.height));
+     float wNdc = scaleScreenDimensionToNdc(width, static_cast<GLfloat>(viewport.width));
+     float hNdc = scaleScreenDimensionToNdc(height, static_cast<GLfloat>(viewport.height));
+ 
+diff --git a/src/libANGLE/GLES1Shaders.inc b/src/libANGLE/GLES1Shaders.inc
+index be5cd34..28330c8 100644
+--- a/src/libANGLE/GLES1Shaders.inc
++++ b/src/libANGLE/GLES1Shaders.inc
+@@ -302,7 +302,7 @@ vec4 calcNdcFromWorldPosition(vec4 worldPos)
+ 
+ float calcPointSize(vec4 ndcPos)
+ {
+-    float dist         = length(ndcPos.z);
++    float dist         = length(ndcPos.xyz);
+     float attConst     = point_distance_attenuation[0];
+     float attLinear    = point_distance_attenuation[1];
+     float attQuad      = point_distance_attenuation[2];
+@@ -378,7 +378,7 @@ void main()
+         // if we are not rendering points.
+         if (point_rasterization)
+         {
+-            gl_PointSize = calcPointSize(ndcPos);
++            gl_PointSize = calcPointSize(worldPos);
+         }
+         else
+         {
+diff --git a/src/libANGLE/renderer/metal/VertexArrayMtl.mm b/src/libANGLE/renderer/metal/VertexArrayMtl.mm
+index 9c66ebc..4f898e2 100644
+--- a/src/libANGLE/renderer/metal/VertexArrayMtl.mm
++++ b/src/libANGLE/renderer/metal/VertexArrayMtl.mm
+@@ -172,8 +172,9 @@ VertexArrayMtl::VertexArrayMtl(const gl::VertexArrayState &state,
+ {
+     reset(context);
+ 
+-    mDynamicVertexData.initialize(context, 0, mtl::kVertexAttribBufferStrideAlignment,
+-                                  /** maxBuffers */ 10 * mtl::kMaxVertexAttribs,
++    // Without a limit: at it, the pool hands back the buffer the same draw's earlier attribute was just streamed to.
++    mDynamicVertexData.initialize(context, 256 * 1024, mtl::kVertexAttribBufferStrideAlignment,
++                                  /** maxBuffers */ 0,
+                                   mtl::TrackBufferInContext::Yes);
+ 
+     mDynamicIndexData.initialize(context, kDynamicIndexDataSize, mtl::kIndexBufferOffsetAlignment,

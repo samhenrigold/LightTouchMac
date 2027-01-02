@@ -1,0 +1,194 @@
+Light Touch closes two OpenGL ES 1.1 fixed-function shader gaps in ANGLE:
+1. Two-sided lighting (GL_LIGHT_MODEL_TWO_SIDE): compute back-face lighting with the negated eye-space normal and
+   select the back-face primary color in the fragment shader when !gl_FrontFacing on polygon primitives (and accept
+   any nonzero float in glLightModelf(GL_LIGHT_MODEL_TWO_SIDE, ...), per the ES 1.1 spec).
+2. Smooth (round) points (GL_POINT_SMOOTH): clip fragments outside the circular disc and apply per-pixel edge
+   coverage when drawing GL_POINTS with GL_POINT_SMOOTH enabled and GL_POINT_SPRITE_OES disabled, and report
+   maxSmoothPointSize = maxAliasedPointSize for GL_SMOOTH_POINT_SIZE_RANGE.
+
+diff --git a/src/libANGLE/Context.cpp b/src/libANGLE/Context.cpp
+index bc6bae3..47d5dcf 100644
+--- a/src/libANGLE/Context.cpp
++++ b/src/libANGLE/Context.cpp
+@@ -4378,7 +4378,7 @@ void Context::initCaps()
+         caps->maxProjectionMatrixStackDepth = Caps::GlobalMatrixStackDepth;
+         caps->maxTextureMatrixStackDepth    = Caps::GlobalMatrixStackDepth;
+         caps->minSmoothPointSize            = 1.0f;
+-        caps->maxSmoothPointSize            = 1.0f;
++        caps->maxSmoothPointSize            = caps->maxAliasedPointSize;
+         caps->minSmoothLineWidth            = 1.0f;
+         caps->maxSmoothLineWidth            = 1.0f;
+     }
+diff --git a/src/libANGLE/GLES1Renderer.cpp b/src/libANGLE/GLES1Renderer.cpp
+index 0c40f21..29d8c07 100644
+--- a/src/libANGLE/GLES1Renderer.cpp
++++ b/src/libANGLE/GLES1Renderer.cpp
+@@ -241,8 +241,15 @@ angle::Result GLES1Renderer::prepareForDraw(PrimitiveMode mode,
+     mShaderState.mGLES1StateEnabled[GLES1StateEnables::ColorMaterial] =
+         glState->getEnableFeature(GL_COLOR_MATERIAL);
+ 
+-    // TODO (lfy@google.com): Implement two-sided lighting model (lightModel.twoSided)
+-    mShaderState.mGLES1StateEnabled[GLES1StateEnables::LightModelTwoSided] = false;
++    const bool isPolygon = mode == PrimitiveMode::Triangles ||
++                           mode == PrimitiveMode::TriangleStrip ||
++                           mode == PrimitiveMode::TriangleFan;
++    mShaderState.mGLES1StateEnabled[GLES1StateEnables::LightModelTwoSided] =
++        mShaderState.mGLES1StateEnabled[GLES1StateEnables::Lighting] &&
++        gles1State->mLightModel.twoSided && isPolygon && !mDrawTextureEnabled;
++    mShaderState.mGLES1StateEnabled[GLES1StateEnables::PointSmooth] =
++        mode == PrimitiveMode::Points && glState->getEnableFeature(GL_POINT_SMOOTH) &&
++        !glState->getEnableFeature(GL_POINT_SPRITE_OES);
+ 
+     GLES1ShaderState::BoolTexArray &pointSpriteCoordReplaces =
+         mShaderState.pointSpriteCoordReplaces;
+@@ -878,6 +885,8 @@ void GLES1Renderer::addFragmentShaderDefs(std::stringstream &outStream)
+     addShaderDefine(outStream, GLES1StateEnables::DrawTexture, "enable_draw_texture");
+     addShaderDefine(outStream, GLES1StateEnables::PointRasterization, "point_rasterization");
+     addShaderDefine(outStream, GLES1StateEnables::PointSprite, "point_sprite_enabled");
++    addShaderDefine(outStream, GLES1StateEnables::PointSmooth, "point_smooth_enabled");
++    addShaderDefine(outStream, GLES1StateEnables::LightModelTwoSided, "light_model_two_sided");
+     addShaderDefine(outStream, GLES1StateEnables::AlphaTest, "enable_alpha_test");
+     addShaderDefine(outStream, GLES1StateEnables::ShadeModelFlat, "shade_model_flat");
+ 
+diff --git a/src/libANGLE/GLES1Renderer.h b/src/libANGLE/GLES1Renderer.h
+index 64e2ebf..aa3811d 100644
+--- a/src/libANGLE/GLES1Renderer.h
++++ b/src/libANGLE/GLES1Renderer.h
+@@ -44,9 +44,10 @@ enum class GLES1StateEnables : uint64_t
+     ColorMaterial                  = 10,
+     LightModelTwoSided             = 11,
+     LogicOpThroughFramebufferFetch = 12,
++    PointSmooth                    = 13,
+ 
+-    InvalidEnum = 13,
+-    EnumCount   = 13,
++    InvalidEnum = 14,
++    EnumCount   = 14,
+ };
+ 
+ constexpr int kClipPlaneCount = 6;
+diff --git a/src/libANGLE/GLES1Shaders.inc b/src/libANGLE/GLES1Shaders.inc
+index 28330c8..681177d 100644
+--- a/src/libANGLE/GLES1Shaders.inc
++++ b/src/libANGLE/GLES1Shaders.inc
+@@ -40,6 +40,7 @@
+ // bool light_enables[kMaxLights]
+ // bool light_model_two_sided
+ // bool point_rasterization
++// bool point_smooth_enabled
+ // bool point_sprite_coord_replace
+ // bool point_sprite_enabled
+ // bool shade_model_flat
+@@ -134,6 +135,9 @@ out vec4 pos_varying;
+ out vec3 normal_varying;
+ out mediump vec4 color_varying;
+ flat out mediump vec4 color_varying_flat;
++out mediump vec4 back_color_varying;
++flat out mediump vec4 back_color_varying_flat;
++out float point_size_varying;
+ #if kTexUnits >= 1u
+ out mediump vec3 texcoord0_varying;
+ #endif
+@@ -152,7 +156,7 @@ float posDot(vec3 a, vec3 b)
+     return max(dot(a, b), 0.0);
+ }
+ 
+-mediump vec4 doLighting(mediump vec4 vertexColor)
++mediump vec4 doLighting(mediump vec4 vertexColor, vec3 lightingNormal)
+ {
+     mediump vec4 materialAmbientActual = material_ambient;
+     mediump vec4 materialDiffuseActual = material_diffuse;
+@@ -195,8 +199,8 @@ mediump vec4 doLighting(mediump vec4 vertexColor)
+         float lightDist = length(toLight);
+         vec3 toLightNormalized = normalize(toLight);
+         vec3 h                 = toLightNormalized + vec3(0.0, 0.0, 1.0);
+-        float ndotL            = posDot(normal_varying, toLightNormalized);
+-        float ndoth            = posDot(normal_varying, normalize(h));
++        float ndotL            = posDot(lightingNormal, toLightNormalized);
++        float ndoth            = posDot(lightingNormal, normalize(h));
+ 
+         float specAtt;
+ 
+@@ -399,11 +403,19 @@ void main()
+ #endif
+     }
+ 
++    point_size_varying = gl_PointSize;
++
+     mediump vec4 vertex_color = color;
+ 
+     if (enable_lighting)
+     {
+-        vertex_color = doLighting(color);
++        vertex_color = doLighting(color, normal_varying);
++        if (light_model_two_sided)
++        {
++            mediump vec4 back_color = clamp(doLighting(color, -normal_varying), vec4(0), vec4(1));
++            back_color_varying      = back_color;
++            back_color_varying_flat = back_color;
++        }
+     }
+ 
+     vertex_color = clamp(vertex_color, vec4(0), vec4(1));
+@@ -514,6 +526,9 @@ in vec4 pos_varying;
+ in vec3 normal_varying;
+ in mediump vec4 color_varying;
+ flat in mediump vec4 color_varying_flat;
++in mediump vec4 back_color_varying;
++flat in mediump vec4 back_color_varying_flat;
++in float point_size_varying;
+ #if kTexUnits >= 1u
+ in mediump vec3 texcoord0_varying;
+ #endif
+@@ -1231,7 +1246,18 @@ void main()
+ 
+     mediump vec4 vertex_color;
+ 
+-    if (shade_model_flat)
++    if (light_model_two_sided && !gl_FrontFacing)
++    {
++        if (shade_model_flat)
++        {
++            vertex_color = back_color_varying_flat;
++        }
++        else
++        {
++            vertex_color = back_color_varying;
++        }
++    }
++    else if (shade_model_flat)
+     {
+         vertex_color = color_varying_flat;
+     }
+@@ -1270,6 +1296,18 @@ void main()
+         currentFragment = doFog(currentFragment);
+     }
+ 
++    if (point_smooth_enabled)
++    {
++        float dist = length(gl_PointCoord - vec2(0.5));
++        if (dist > 0.5)
++        {
++            discard;
++        }
++        float ptSize   = max(point_size_varying, 1.0);
++        float coverage = clamp((0.5 - dist) * ptSize + 0.5, 0.0, 1.0);
++        currentFragment.a *= coverage;
++    }
++
+     if (enable_alpha_test && !doAlphaTest(currentFragment))
+     {
+         discard;
+diff --git a/src/libANGLE/queryutils.cpp b/src/libANGLE/queryutils.cpp
+index 1392d70..887e28b 100644
+--- a/src/libANGLE/queryutils.cpp
++++ b/src/libANGLE/queryutils.cpp
+@@ -2520,7 +2520,7 @@ void SetLightModelParameters(GLES1State *state, GLenum pname, const GLfloat *par
+             lightModel.color = ColorF::fromData(params);
+             break;
+         case GL_LIGHT_MODEL_TWO_SIDE:
+-            lightModel.twoSided = *params == 1.0f ? true : false;
++            lightModel.twoSided = *params != 0.0f;
+             break;
+         default:
+             break;

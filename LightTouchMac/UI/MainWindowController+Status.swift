@@ -142,14 +142,21 @@ extension MainWindowController {
             self?.updateDeviceNotice()
         }
         noticeAccessory?.onAction = { [weak self] in
-            CrashGuard.tryAgain(.model)
-            DisplayView.bezel = .model
+            if CrashGuard.unnoticed.contains(.model) {
+                CrashGuard.tryAgain(.model)
+                DisplayView.bezel = .model
+            } else if CrashGuard.unnoticed.contains(.angleRenderer) {
+                CrashGuard.tryAgain(.angleRenderer)
+            }
             self?.updateDeviceNotice()
         }
+        let action: String? =
+            CrashGuard.unnoticed.contains(.model)
+            ? "Try 3D Again" : CrashGuard.unnoticed.contains(.angleRenderer) ? "Try ANGLE Again" : nil
         noticeAccessory?.update(
             message,
             canDismiss: true,
-            action: CrashGuard.unnoticed.contains(.model) ? "Try 3D Again" : nil
+            action: action
         )
     }
 

@@ -13,11 +13,14 @@ public enum CrashGuard {
         case model
         /// A device starting, from its helper's launch until iOS answers: the launch starts the only device set up.
         case deviceStart
+        /// Starting a device with ANGLE on Metal (ANGLERenderer); a crash during startup falls back to Legacy OpenGL.
+        case angleRenderer
 
         public var title: String {
             switch self {
             case .model: "3D device"
             case .deviceStart: "starting a device at launch"
+            case .angleRenderer: "ANGLE renderer"
             }
         }
     }
@@ -62,7 +65,20 @@ public enum CrashGuard {
     public static func end(_ step: Step) {
         guard let count = depth[step], count > 0 else { return }
         depth[step] = count - 1
-        if count == 1 { mark(step, nil) }
+        if count == 1 {
+            skipped.remove(step)
+            mark(step, nil)
+        }
+    }
+
+    /// A step failed in a child process (such as a device helper crashing during startup on ANGLE) without crashing
+    /// the app itself: mark it crashed right away so subsequent starts fall back until it is tried again.
+    public static func recordCrash(_ step: Step) {
+        if let count = depth[step], count > 0 { depth[step] = count - 1 }
+        skipped.insert(step)
+        if !unnoticed.contains(step) { unnoticed.append(step) }
+        mark(step, "crashed")
+        logEvent("crash guard: step \(step.rawValue) crashed during startup; skipped until it runs again")
     }
 
     /// A clean quit: whatever is still running didn't crash.
@@ -80,17 +96,32 @@ public enum CrashGuard {
 
     public static func dismissNotice() { unnoticed = [] }
 
-    /// The window's notice for the steps the last run died in.
+    /// The window's notice for the steps the last run (or a device helper) died in.
     public static var notice: String? {
         let model = unnoticed.contains(.model)
         let start = unnoticed.contains(.deviceStart)
-        switch (model, start) {
-        case (false, false): return nil
-        case (true, false): return "Light Touch quit unexpectedly while showing the 3D device, so it shows 2D."
-        case (false, true):
+        let angle = unnoticed.contains(.angleRenderer)
+        switch (model, start, angle) {
+        case (false, false, false): return nil
+        case (true, false, false):
+            return "Light Touch quit unexpectedly while showing the 3D device, so it shows 2D."
+        case (false, true, false):
             return "Light Touch quit unexpectedly while a device was starting, so it didn’t start one this time."
-        case (true, true):
-            return "Light Touch quit unexpectedly while a device was starting, so it didn’t start one and shows 2D."
+        case (true, true, false):
+            return
+                "Light Touch quit unexpectedly while a device was starting, so it didn’t start one and shows 2D."
+        case (false, false, true):
+            return
+                "The device stopped unexpectedly with the ANGLE renderer, so Light Touch switched to Legacy OpenGL."
+        case (true, false, true):
+            return
+                "Light Touch quit unexpectedly while showing the 3D device and starting with ANGLE, so it shows 2D and uses Legacy OpenGL."
+        case (false, true, true):
+            return
+                "Light Touch quit unexpectedly while a device was starting with ANGLE, so it didn’t start one and switched to Legacy OpenGL."
+        case (true, true, true):
+            return
+                "Light Touch quit unexpectedly while a device was starting with ANGLE, so it didn’t start one, shows 2D, and switched to Legacy OpenGL."
         }
     }
 
