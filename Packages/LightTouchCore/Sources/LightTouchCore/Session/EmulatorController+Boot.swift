@@ -182,7 +182,8 @@ extension EmulatorController {
                 ) : nil
         }
         do {
-            return try prepared.configuration(
+            let useANGLE = ANGLERenderer.isOn
+            let config = try prepared.configuration(
                 hardware: machine,
                 bootArgs: DeviceOptions.bootArgs(),
                 usbAddress: usbSession?.guestAddress,
@@ -195,8 +196,11 @@ extension EmulatorController {
                 netdev: netdev,
                 carrier: profile.hasCellular ? carrierSettings : nil,
                 refreshHz: DisplayRefresh.hz,
-                angle: ANGLERenderer.isOn
+                angle: useANGLE,
+                angleCacheDirectory: useANGLE ? ANGLERenderer.cacheDirectory : nil
             )
+            if useANGLE { beginANGLEStartupGuard() }
+            return config
         } catch {
             failBoot(error)
             return nil

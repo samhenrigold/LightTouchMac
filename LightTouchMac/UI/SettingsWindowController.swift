@@ -116,7 +116,8 @@ struct GeneralSettingsView: View {
     @AppStorage(NetworkAccessPreference.key) private var internet: Bool?
     @AppStorage(VibrationSound.key) private var vibrationSound = true
     @AppStorage(DisplayRefresh.key) private var refresh120 = false
-    @AppStorage(ANGLERenderer.key) private var angle = false
+    @AppStorage(ANGLERenderer.key) private var anglePreference = ANGLERenderer.defaultValue
+    @State private var angleSkipped = CrashGuard.skips(.angleRenderer)
     @AppStorage(ClipboardSync.key) private var shareClipboard = true
     @AppStorage(Analytics.key) private var shareReports = true
     @AppStorage(Board.NameStyle.key) private var nameStyle = Board.NameStyle.marketing
@@ -153,9 +154,16 @@ struct GeneralSettingsView: View {
                     Text("120Hz refresh rate")
                     Text("Some games may run too fast when enabled.\nTakes effect when a device next starts.")
                 }
-                Toggle(isOn: $angle) {
-                    Text("ANGLE renderer")
-                    Text("Experimental. Takes effect when a device next starts.")
+                Picker(selection: rendererBinding) {
+                    Text("ANGLE (Metal)").tag(true)
+                    Text("Legacy OpenGL").tag(false)
+                } label: {
+                    Text("Graphics renderer")
+                    Text(
+                        angleSkipped
+                            ? "Switched to Legacy OpenGL after a startup crash. Takes effect when a device next starts."
+                            : "Takes effect when a device next starts."
+                    )
                 }
             }
 
@@ -168,6 +176,20 @@ struct GeneralSettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
+        .onAppear { angleSkipped = CrashGuard.skips(.angleRenderer) }
+    }
+
+    private var rendererBinding: Binding<Bool> {
+        Binding(
+            get: { anglePreference && !angleSkipped },
+            set: { useANGLE in
+                anglePreference = useANGLE
+                if useANGLE {
+                    CrashGuard.tryAgain(.angleRenderer)
+                    angleSkipped = false
+                }
+            }
+        )
     }
 
     /// This pane's settings only; the defaults are the ones declared above.
@@ -175,7 +197,9 @@ struct GeneralSettingsView: View {
         internet = nil
         vibrationSound = true
         refresh120 = false
-        angle = false
+        anglePreference = ANGLERenderer.defaultValue
+        CrashGuard.tryAgain(.angleRenderer)
+        angleSkipped = false
         shareClipboard = true
         shareReports = true
     }

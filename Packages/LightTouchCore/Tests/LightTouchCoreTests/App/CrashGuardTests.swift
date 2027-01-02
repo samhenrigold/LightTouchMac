@@ -1,3 +1,4 @@
+import DeviceRuntime
 import Foundation
 import Testing
 
@@ -68,5 +69,79 @@ import Testing
         CrashGuard.end(.deviceStart)
         CrashGuard.launch(defaults)
         #expect(!CrashGuard.skips(.deviceStart) && CrashGuard.skips(.model))
+    }
+
+    @Test func angleStartupCrashFallsBackToOpenGLUntilTriedAgain() {
+        defer { defaults.removePersistentDomain(forName: domain) }
+        CrashGuard.launch(defaults)
+        #if arch(arm64)
+            #expect(ANGLERenderer.defaultValue == true)
+            #expect(ANGLERenderer.isOn(in: defaults) == true)
+        #else
+            #expect(ANGLERenderer.defaultValue == false)
+            #expect(ANGLERenderer.isOn(in: defaults) == false)
+        #endif
+
+        // User explicitly turns ANGLE on (or relies on arm64 default), then helper crashes during startup.
+        defaults.set(true, forKey: ANGLERenderer.key)
+        #expect(ANGLERenderer.isOn(in: defaults) == true)
+        CrashGuard.begin(.angleRenderer)
+        CrashGuard.recordCrash(.angleRenderer)
+        #expect(CrashGuard.skips(.angleRenderer))
+        #expect(!ANGLERenderer.isOn(in: defaults), "CrashGuard must fall back to Legacy OpenGL immediately")
+        #expect(
+            CrashGuard.notice
+                == "The device stopped unexpectedly with the ANGLE renderer, so Light Touch switched to Legacy OpenGL."
+        )
+
+        // Persists across launches without repeating the notice.
+        #expect(CrashGuard.launch(defaults).isEmpty)
+        #expect(CrashGuard.skips(.angleRenderer) && CrashGuard.notice == nil)
+        #expect(!ANGLERenderer.isOn(in: defaults))
+
+        // Switching back to ANGLE clears the skip; explicit Legacy OpenGL stays off.
+        CrashGuard.tryAgain(.angleRenderer)
+        #expect(!CrashGuard.skips(.angleRenderer))
+        #expect(ANGLERenderer.isOn(in: defaults) == true)
+        defaults.set(false, forKey: ANGLERenderer.key)
+        #expect(ANGLERenderer.isOn(in: defaults) == false)
+
+        // Fallback trigger fires only for unexpected helper crashes or closed boot links during ANGLE startup.
+        #expect(
+            EmulatorController.shouldFallbackFromANGLE(
+                guardsANGLE: true, halting: false, shuttingDown: false, isDead: false, deathReason: nil,
+                death: .unexpected
+            )
+        )
+        #expect(
+            EmulatorController.shouldFallbackFromANGLE(
+                guardsANGLE: true, halting: false, shuttingDown: false, isDead: false, deathReason: nil,
+                death: .startFailed(.closed("helper exited"))
+            )
+        )
+        #expect(
+            !EmulatorController.shouldFallbackFromANGLE(
+                guardsANGLE: true, halting: true, shuttingDown: false, isDead: false, deathReason: nil,
+                death: .unexpected
+            )
+        )
+        #expect(
+            !EmulatorController.shouldFallbackFromANGLE(
+                guardsANGLE: true, halting: false, shuttingDown: false, isDead: false, deathReason: nil,
+                death: .stopped
+            )
+        )
+        #expect(
+            !EmulatorController.shouldFallbackFromANGLE(
+                guardsANGLE: true, halting: false, shuttingDown: false, isDead: false, deathReason: nil,
+                death: .startFailed(.helperFailure("lease refused"))
+            )
+        )
+        #expect(
+            !EmulatorController.shouldFallbackFromANGLE(
+                guardsANGLE: false, halting: false, shuttingDown: false, isDead: false, deathReason: nil,
+                death: .unexpected
+            )
+        )
     }
 }

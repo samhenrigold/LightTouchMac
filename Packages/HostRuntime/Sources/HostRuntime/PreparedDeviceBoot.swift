@@ -308,7 +308,8 @@ public struct PreparedDeviceBoot {
         cellular: BootRecipe.Cellular = .on,
         carrier: CarrierSettings? = nil,
         refreshHz: Int = 60,
-        angle: Bool = false
+        angle: Bool = false,
+        angleCacheDirectory: URL? = nil
     ) throws -> BootConfig {
         guard let hardware = hardware ?? board.hardware else {
             throw CocoaError(
@@ -317,8 +318,9 @@ public struct PreparedDeviceBoot {
             )
         }
         var machine = machineOptions()
-        // Settings ▸ General's experimental ANGLE renderer: the GL bridge draws through ANGLE on Metal.
-        if angle, board.machineOptions.contains("gl-renderer") { machine["gl-renderer"] = "angle" }
+        let usesANGLE = angle && board.machineOptions.contains("gl-renderer")
+        // ANGLE on Metal: the GL bridge draws through ANGLE instead of legacy OpenGL.
+        if usesANGLE { machine["gl-renderer"] = "angle" }
         var config: BootConfig
         switch board.soc {
         case .s5l8900:
@@ -422,6 +424,10 @@ public struct PreparedDeviceBoot {
         config.argv += board.refreshGlobals(refreshHz)
         config.webProxy = webProxy
         config.files = files(bootrom: bootrom, guestPackage: guestPackage, serial: serial, audio: audio)
+        if usesANGLE, let angleCacheDirectory, let grant = HelperSandbox.angleCacheGrant(for: angleCacheDirectory) {
+            config.environment[HelperSandbox.angleCacheEnvironmentKey] = grant.path
+            config.files?.readWrite.append(grant.path)
+        }
         return config
     }
 

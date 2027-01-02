@@ -148,13 +148,44 @@ extension EmulatorController {
         IPSWStore.lowSpaceWarning(at: url)
     }
 
+    /// Whether a helper's death during startup should trip CrashGuard's ANGLE fallback (unexpected exit or closed link
+    /// after `.boot` was built with ANGLE, and not a user stop, abort, or preparation/admission failure).
+    public static func shouldFallbackFromANGLE(
+        guardsANGLE: Bool,
+        halting: Bool,
+        shuttingDown: Bool,
+        isDead: Bool,
+        deathReason: String?,
+        death: DeviceProcessDeath?
+    ) -> Bool {
+        guard guardsANGLE, !halting, !shuttingDown, !isDead, deathReason == nil else { return false }
+        switch death {
+        case .unexpected, .startFailed(.closed): return true
+        default: return false
+        }
+    }
+
     /// The helper is gone (QEMU returned, it crashed or was killed). Flip to
     /// `.dead`; the window shows a Restart overlay, and the other devices keep running.
+    /// If the helper crashed during startup on ANGLE, CrashGuard switches to Legacy OpenGL and restarts once.
     public func helperDied(_ reason: String) {
         var parameters = analyticsParameters
         parameters["exit"] = process?.exitStatus
         // a boot that ended before iOS answered (a stop, a quit, a timeout): how far it got
         if reachableSince == nil { parameters["bootStage"] = "\(bootStage)" }
+        let crashedOnANGLE = Self.shouldFallbackFromANGLE(
+            guardsANGLE: guardsANGLE,
+            halting: halting,
+            shuttingDown: shuttingDown,
+            isDead: state.isDead,
+            deathReason: deathReason,
+            death: process?.death
+        )
+        if crashedOnANGLE {
+            guardsANGLE = false
+            CrashGuard.recordCrash(.angleRenderer)
+            EmulatorHostServices.current.fault("CrashGuard.angleRenderer", parameters)
+        }
         if !halting, !shuttingDown, !state.isDead {
             // an aborted boot (BootWatch.abort) has its reason already, and its helper stopped as asked
             if let aborted = deathReason {
@@ -180,6 +211,10 @@ extension EmulatorController {
             EmulatorHostServices.current.signal("Device.stopped", parameters, Date().timeIntervalSince(poweredOn))
         }
         bootWatch.helperDied(reason)
+        if crashedOnANGLE {
+            logEvent("crash guard: restarting \(instance.name) with Legacy OpenGL after ANGLE startup crash")
+            onRestartRequested?()
+        }
     }
 
     /// What every device signal carries: its firmware (board, iOS version and build), how it was prepared, its guest

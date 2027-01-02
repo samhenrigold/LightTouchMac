@@ -62,4 +62,19 @@ struct BugReportInfoTests {
         }
     }
 
+    @Test func reportsActiveGraphicsRendererAndAngleCrashSkip() {
+        let onANGLE = BugReportInfo.text(system: system, angle: true, devices: [], recentErrors: [], identity: identity)
+        #expect(onANGLE.contains("Graphics renderer: ANGLE (Metal)"))
+        let onOpenGL = BugReportInfo.text(
+            system: system,
+            angle: false,
+            skippedAfterCrash: [CrashGuard.Step.angleRenderer.title],
+            devices: [],
+            recentErrors: [],
+            identity: identity
+        )
+        #expect(onOpenGL.contains("Graphics renderer: Legacy OpenGL"))
+        #expect(onOpenGL.contains("Skipped after a crash: ANGLE renderer"))
+    }
+
 }

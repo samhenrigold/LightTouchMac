@@ -225,4 +225,20 @@ struct HelperSandboxTests {
         #expect(!HelperSandbox.isSandboxed(URL(fileURLWithPath: "/usr/bin/true")))
         #expect(!HelperSandbox.isSandboxed(URL(fileURLWithPath: "/nonexistent")))
     }
+
+    /// ANGLE's shader cache directory is created with 0700 permissions and issued a consumable read-write grant.
+    @Test func angleCacheGrantCreatesDirectoryAndIssuesWritableToken() throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cacheDir = root.appendingPathComponent("Caches/angle-shader-cache", isDirectory: true)
+        let grant = try #require(HelperSandbox.angleCacheGrant(for: cacheDir))
+        #expect(grant.access == .readWrite)
+        #expect(grant.path == cacheDir.standardizedFileURL.path)
+        var isDir: ObjCBool = false
+        #expect(FileManager.default.fileExists(atPath: cacheDir.path, isDirectory: &isDir) && isDir.boolValue)
+        let (tokens, refused) = SandboxExtension.issue([grant], to: .pid(getpid()))
+        #expect(refused.isEmpty && tokens.count == 1)
+        #expect(SandboxExtension.consume(tokens).isEmpty)
+        SandboxExtension.releaseAll()
+    }
 }
