@@ -1,4 +1,4 @@
-// Original IPSWs contain either an encrcdsa root image or an unencrypted UDIF.
+// Original IPSWs contain either an encrcdsa root image, an unencrypted UDIF, or a bare HFS+/HFSX volume.
 // Detect on the stream: clear images need no key and encrypted images retain VFDecrypt's validation.
 import BinaryParsing
 import Foundation
@@ -29,26 +29,50 @@ enum RootFilesystemImage {
                 try out.write(contentsOf: buffer.prefix(n))
             }
             // Check the container before admitting a keyless image. The normal UDIF extraction step
-            // subsequently validates block tables, compression and partition boundaries.
+            // subsequently validates block tables, compression and partition boundaries (or passes a bare HFS+ through).
             let input = try FileHandle(forReadingFrom: output)
             defer { try? input.close() }
             let size = try input.seekToEnd()
             guard size >= 512 else { throw FirmwareError(.unsupported, "short UDIF root filesystem") }
             try input.seek(toOffset: size - 512)
             let trailer = try input.read(upToCount: 512) ?? Data()
-            try parsing(trailer, "root filesystem UDIF trailer") { s in
-                guard trailer.starts(with: "koly".utf8) else {
+            if trailer.starts(with: "koly".utf8) {
+                try parsing(trailer, "root filesystem UDIF trailer") { s in
+                    try s.seek(toAbsoluteOffset: 4)
+                    guard try UInt32(parsingBigEndian: &s) == 4,
+                        try UInt32(parsingBigEndian: &s) == 512
+                    else { throw FirmwareError(.unsupported, "unsupported root filesystem UDIF header") }
+                    try s.seek(toAbsoluteOffset: 0xD8)
+                    let xmlAt = try UInt64(parsingBigEndian: &s)
+                    let xmlLength = try UInt64(parsingBigEndian: &s)
+                    guard xmlLength > 0, xmlAt < size - 512, xmlLength <= size - 512 - xmlAt else {
+                        throw FirmwareError(.unsupported, "root filesystem UDIF XML is outside the image")
+                    }
+                }
+            } else {
+                guard size >= 1536 else {
                     throw FirmwareError(.unsupported, "root filesystem is neither encrcdsa nor UDIF")
                 }
-                try s.seek(toAbsoluteOffset: 4)
-                guard try UInt32(parsingBigEndian: &s) == 4,
-                    try UInt32(parsingBigEndian: &s) == 512
-                else { throw FirmwareError(.unsupported, "unsupported root filesystem UDIF header") }
-                try s.seek(toAbsoluteOffset: 0xD8)
-                let xmlAt = try UInt64(parsingBigEndian: &s)
-                let xmlLength = try UInt64(parsingBigEndian: &s)
-                guard xmlLength > 0, xmlAt < size - 512, xmlLength <= size - 512 - xmlAt else {
-                    throw FirmwareError(.unsupported, "root filesystem UDIF XML is outside the image")
+                try input.seek(toOffset: 1024)
+                let hfsHeader = try input.read(upToCount: 512) ?? Data()
+                try parsing(hfsHeader, "root filesystem HFS+ header") { s in
+                    let sig = try UInt16(parsingBigEndian: &s)
+                    let version = try UInt16(parsingBigEndian: &s)
+                    guard (sig == 0x482B && version == 4) || (sig == 0x4858 && version == 5) else {
+                        throw FirmwareError(.unsupported, "root filesystem is neither encrcdsa nor UDIF")
+                    }
+                    try s.seek(toAbsoluteOffset: 40)
+                    let blockSize = UInt64(try UInt32(parsingBigEndian: &s))
+                    let totalBlocks = UInt64(try UInt32(parsingBigEndian: &s))
+                    let (volumeBytes, overflow) = blockSize.multipliedReportingOverflow(by: totalBlocks)
+                    guard (512...(1 << 24)).contains(blockSize),
+                        blockSize & (blockSize - 1) == 0,
+                        totalBlocks > 0,
+                        !overflow,
+                        volumeBytes <= size
+                    else {
+                        throw FirmwareError(.unsupported, "invalid bare HFS+ root filesystem header")
+                    }
                 }
             }
         }

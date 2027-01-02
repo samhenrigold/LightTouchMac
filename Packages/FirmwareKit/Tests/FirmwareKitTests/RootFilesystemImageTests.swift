@@ -52,4 +52,49 @@ struct RootFilesystemImageTests {
             #expect(!FileManager.default.fileExists(atPath: output.path))
         }
     }
+
+    private func bareHFS(signature: String, blockSize: UInt64 = 4096, totalBlocks: UInt64 = 2) -> Data {
+        var volume = Data(count: Int(blockSize * totalBlocks))
+        volume.replaceSubrange(1024..<1026, with: Data(signature.utf8))
+        volume.replaceSubrange(1026..<1028, with: be(signature == "HX" ? 5 : 4, 2))
+        volume.replaceSubrange(1024 + 40..<1024 + 44, with: be(blockSize, 4))
+        volume.replaceSubrange(1024 + 44..<1024 + 48, with: be(totalBlocks, 4))
+        return volume
+    }
+
+    @Test(arguments: ["H+", "HX"]) func bareHFSNeedsNoKeyAndPreservesBytes(_ signature: String) throws {
+        try Oracle.withTemp { dir in
+            let source = dir.appendingPathComponent("bare.dmg")
+            let output = dir.appendingPathComponent("out.dmg")
+            let bytes = bareHFS(signature: signature)
+            try bytes.write(to: source)
+            let input = try FileHandle(forReadingFrom: source)
+            defer { try? input.close() }
+            try RootFilesystemImage.extract(from: input.fileDescriptor, output: output) {
+                Issue.record("a bare HFS+ rootfs must not request a key")
+                throw FirmwareError(.keyMissing, "no key")
+            }
+            #expect(try Data(contentsOf: output) == bytes)
+        }
+    }
+
+    @Test(arguments: [0, 1, 2]) func rejectsMalformedBareHFS(_ damage: Int) throws {
+        try Oracle.withTemp { dir in
+            var bytes = bareHFS(signature: "HX")
+            switch damage {
+            case 0: bytes.replaceSubrange(1026..<1028, with: be(4, 2))  // HX requires version 5
+            case 1: bytes.replaceSubrange(1024 + 40..<1024 + 44, with: be(3000, 4))  // non-power-of-two block size
+            default: bytes.replaceSubrange(1024 + 44..<1024 + 48, with: be(100, 4))  // volume exceeds file size
+            }
+            let source = dir.appendingPathComponent("bad-hfs.dmg")
+            let output = dir.appendingPathComponent("out.dmg")
+            try bytes.write(to: source)
+            let input = try FileHandle(forReadingFrom: source)
+            defer { try? input.close() }
+            #expect(throws: FirmwareError.self) {
+                try RootFilesystemImage.extract(from: input.fileDescriptor, output: output) { Data() }
+            }
+            #expect(!FileManager.default.fileExists(atPath: output.path))
+        }
+    }
 }
