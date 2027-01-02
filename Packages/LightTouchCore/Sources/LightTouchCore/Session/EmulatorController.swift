@@ -295,6 +295,7 @@ public final class EmulatorController {
     /// The fake network's settings and the running modem (CarrierModem).
     @ObservationIgnored public private(set) lazy var carrier = CarrierModem(
         hasCellular: profile.hasCellular,
+        iosVersion: iosVersion,
         settings: settingsFile,
         scope: bootScope
     ) { [weak self] in self?.link }

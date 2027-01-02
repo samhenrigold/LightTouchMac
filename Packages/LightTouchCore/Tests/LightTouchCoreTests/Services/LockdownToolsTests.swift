@@ -90,41 +90,29 @@ import Testing
         }
     }
 
-    @Test func agentAppliesTimeZoneAndRegionWhenLockdownKeepsItsOwnZone() async throws {
+    /// iOS keeps the zone of the place it was last at: a fresh locationd hears of the Mac's city for a moment.
+    @Test func aZoneKeptForItsPlaceIsMovedByAnotherPlace() async throws {
         try await withTemporaryDirectoryAsync { dir in
-            try script(dir.appendingPathComponent("lockdown-tz"), Self.droppingTool)
+            let moved = dir.appendingPathComponent("moved").path
+            try script(
+                dir.appendingPathComponent("lockdown-tz"),
+                "#!/bin/sh\n[ -e '\(moved)' ] && { echo America/New_York; exit 0; }\necho Europe/Paris\nexit 4\n")
             let link = FakeGuestLink()
-            link.files["/var/db/timezone/zoneinfo/America/New_York"] = Data("TZif2".utf8)
-            link.files["/var/mobile/Library/Preferences/.GlobalPreferences.plist"] = try PropertyListSerialization.data(
-                fromPropertyList: ["AppleLanguages": ["en"]],
-                format: .binary,
-                options: 0
-            )
-            let state = dir.appendingPathComponent("state-\(UUID().uuidString)").path
-            try "99".write(toFile: state + ".drops", atomically: true, encoding: .utf8)
+            link.signals = []
+            let tool = "/usr/local/bin/ltm-itlocation"
+            link.files[tool] = Data()
+            link.onSpawn = { FileManager.default.createFile(atPath: moved, contents: nil) }
             let zone = try await DeviceServices.setTimeZone(
                 "America/New_York",
                 tool: dir.appendingPathComponent("lockdown-tz").path,
-                socket: state,
+                socket: "127.0.0.1:31411",
                 guest: GuestServices(agent: GuestAgent(link: link, cache: GuestAgentCache())),
-                region: ClockRegion(locale: "en_US", uses24HourClock: true),
-                retryInterval: .milliseconds(10)
+                retryInterval: .milliseconds(10),
+                movePause: .milliseconds(10)
             )
             #expect(zone == "America/New_York")
-            #expect(
-                link.spawns.contains([
-                    "/bin/ln", "-sfn", "/var/db/timezone/zoneinfo/America/New_York", "/var/db/timezone/localtime"
-                ]),
-                "expected localtime relink: \(link.spawns)"
-            )
-            #expect(link.ops.contains("settime"), "expected settime op: \(link.ops)")
-            let prefsData = try #require(link.files["/var/mobile/Library/Preferences/.GlobalPreferences.plist"])
-            let prefs = try #require(
-                PropertyListSerialization.propertyList(from: prefsData, format: nil) as? [String: Any]
-            )
-            #expect(prefs["AppleLocale"] as? String == "en_US")
-            #expect(prefs["AppleICUForce24HourTime"] as? Bool == true)
-            #expect(prefs["AppleICUForce12HourTime"] as? Bool == false)
+            #expect(link.signals == ["\(SIGSTOP) locationd", "\(SIGKILL) locationd"])
+            #expect(link.spawns.map { $0.dropFirst().first?.prefix(4) } == ["40.7", "off"], "\(link.spawns)")
         }
     }
 

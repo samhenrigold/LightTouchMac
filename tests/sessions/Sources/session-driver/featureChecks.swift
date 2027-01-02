@@ -69,6 +69,9 @@ extension FeatureRun {
                 throw Verdict.broken(
                     dark ? "the screen went dark, and the app still takes it for awake" : "Lock left the display on")
             }
+            guard await until(5, { ((try? self.look().brightness) ?? 1) < 0.02 }) else {
+                throw Verdict.broken("it sleeps with its last picture still lit")
+            }
             emulator.pressHome()
             guard await until(8, { !self.emulator.isSleeping }) else { throw Verdict.broken("Home didn't wake it") }
             // Once it wakes, and a busy SpringBoard answers the agent again (16 s): what it last said can be older.
@@ -608,7 +611,18 @@ extension FeatureRun {
                     "a copy on the device never reached the app: set by a tool of ours, the device's pasteboard "
                         + (await kept(text)))
             }
-            guard isAtLeast("9.0") else { return "a copy on the device reached the app" }
+            guard isAtLeast("9.0") else {
+                // Something else copied on the Mac in between (e.g. an image) leaves `shared` on the text; copying the
+                // same text again on the device still has to reach the Mac.
+                _ = clipboard.macChanged(changeCount: 1) { nil }
+                try? await Task.sleep(for: .seconds(1.1))
+                let before = copies.count
+                _ = try await spawn(probe: c.pbtool, ["set", text])
+                guard await until(10, { self.copies.count > before }) else {
+                    throw Verdict.broken("a copy on the device reached the app; the same text copied again didn't")
+                }
+                return "a copy on the device reached the app, and the same text again"
+            }
             // An app's own copy: 9.x's pasteboard answers no tool, which goes by its file as the agent does, and 10.x's
             // Safari names its text's type otherwise than our tool.
             try await openPage()
@@ -868,7 +882,17 @@ extension FeatureRun {
             guard await until(45, { self.statusBar().contains("Testnet") }) else {
                 throw Verdict.broken("the status bar reads “\(statusBar())”, not Testnet")
             }
-            return "registered, and the status bar shows Testnet"
+            // Its switches, which a phone that asks the modem for nothing has to be told of.
+            settings.registered = false
+            emulator.setCarrierSettings(settings)
+            let lost = await until(45) { await self.unlocked { !self.statusBar().contains("Testnet") } }
+            settings.registered = true
+            emulator.setCarrierSettings(settings)
+            guard lost else { throw Verdict.broken("Registered is off, and the status bar reads “\(statusBar())”") }
+            guard await until(60, { await self.unlocked { self.statusBar().contains("Testnet") } }) else {
+                throw Verdict.broken("Registered is on again, and the status bar reads “\(statusBar())”")
+            }
+            return "registered, the status bar shows Testnet, and not while Registered is off"
         }
         await feature("incoming text", 90) { [self] in
             guard emulator.hasCellular else { throw Verdict.notOffered("no modem") }
@@ -912,6 +936,11 @@ extension FeatureRun {
             }
             return "rang (\(state)), vibrated after \(Int(Date().timeIntervalSince(start))) s, hung up"
         }
+    }
+    /// `condition` with the screen on: asleep, its status bar reads as nothing.
+    private func unlocked(_ condition: () -> Bool) async -> Bool {
+        if await isLockedOrAsleep() { await unlock() }
+        return condition()
     }
     func statusBar() -> String {
         guard let image = image(),

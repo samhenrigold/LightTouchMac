@@ -46,6 +46,9 @@ struct ClipboardSyncTests {
         #expect(sync.macChanged(changeCount: 7) { "from the device" } == nil)
         // A real Mac copy after that still goes.
         #expect(sync.macChanged(changeCount: 8) { "next" } == "next")
+        // Non-text copied on the Mac (an image) replaces it there, so copying the same text again on the device takes.
+        #expect(sync.macChanged(changeCount: 9) { nil } == nil)
+        #expect(Self.userCopy(&sync, "next", at: Self.now + 2) == "next")
     }
 
     @Test func eachDeviceIsHandedTheSharedTextUntilItHasIt() {

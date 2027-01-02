@@ -72,6 +72,8 @@ import LightTouchCore
     func guestCopied(_ text: String, on emulator: EmulatorController) {
         guard Self.enabled, emulator.sharesClipboard, let process = emulator.process else { return }
         delivered[ObjectIdentifier(process)] = text
+        let board = NSPasteboard.general
+        _ = sync.macChanged(changeCount: board.changeCount) { board.string(forType: .string) }
         let copy = sync.guestCopied(
             text,
             focused: isFocused(emulator),
@@ -86,7 +88,6 @@ import LightTouchCore
             }
             return
         }
-        let board = NSPasteboard.general
         board.clearContents()
         board.setString(text, forType: .string)
         sync.wroteMac(changeCount: board.changeCount)

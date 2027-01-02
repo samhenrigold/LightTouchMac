@@ -507,7 +507,7 @@ func phone(_ args: PhoneCheck) -> Never {
         for x in e.find("reply") { if let m = x.string("modem") { replies[m] = x.string("reply") ?? "" } }
         if r.check(st.count == 5, "carrier: five statuses (\(st.count))") {
             r.check(
-                st[0].string("carrier") == "Saved, Carrier" && st[0].int("signal-dbm") == -81
+                st[0].string("carrier") == "Saved, Carrier" && st[0].int("signal-dbm") == -84
                     && st[0].string("mcc-mnc") == "00101"
                     && st[0].bool("registered"),
                 "carrier: booted registered with the saved settings (\(st[0]))"

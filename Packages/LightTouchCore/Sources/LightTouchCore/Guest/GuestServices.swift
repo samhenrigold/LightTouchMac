@@ -146,6 +146,23 @@ public nonisolated struct GuestServices: Sendable {
         return String(decoding: output, as: UTF8.self)
     }
 
+    // MARK: Location
+
+    /// The app's itlocation, to upload.
+    @MainActor static func locationTool(_ name: String) throws -> Data {
+        try Data(contentsOf: MediaImport.guestTool(name, in: "it-location"))
+    }
+
+    /// Where the device says it is, whatever receiver it has (itlocation: locationd's own simulated location); nil
+    /// gives it back its own. locationd forgets it as it starts.
+    func simulateLocation(_ location: GPSLocation?, localTool: (String) throws -> Data) async throws {
+        _ = try await runTool(
+            "itlocation",
+            location.map { ["\($0.latitude)", "\($0.longitude)"] } ?? ["off"],
+            localTool: localTool
+        )
+    }
+
     // MARK: Time zone
 
     /// 4.x's locationd applies an external zone (lockdown's TimeZone, as iTunes
@@ -155,8 +172,8 @@ public nonisolated struct GuestServices: Sendable {
     /// 0x910e0), so the Mac's zone reached a device once and never followed the
     /// Mac again. Clears that record with locationd unloaded (it writes the cache
     /// as it exits), so its next external zone applies as on a fresh device.
-    /// False, touching nothing, when the cache holds no such record.
-    public func forgetExternalTimeZone() async throws -> Bool {
+    /// False, touching nothing, when the cache holds no such record; `always` starts locationd again then too.
+    public func forgetExternalTimeZone(always: Bool = false) async throws -> Bool {
         let cache = "/var/root/Library/Caches/locationd/cache.plist"
         let job = "/System/Library/LaunchDaemons/com.apple.locationd.plist"
         func withoutRecord() async throws -> Data? {
@@ -166,7 +183,19 @@ public nonisolated struct GuestServices: Sendable {
             else { return nil }
             return try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
         }
-        guard try await withoutRecord() != nil else { return false }
+        guard try await withoutRecord() != nil || always else { return false }
+        if try await agent.capabilities().has("signal") {
+            // 9.x and 10.x have no launchctl. Stopped, it writes nothing; killed, it starts again from the edited cache.
+            try await agent.perform("signal", "\(SIGSTOP) locationd")
+            do {
+                if let edited = try await withoutRecord() { try await agent.put(cache, mode: 0o644, edited) }
+            } catch {
+                _ = try? await agent.perform("signal", "\(SIGKILL) locationd")
+                throw error
+            }
+            try await agent.perform("signal", "\(SIGKILL) locationd")
+            return true
+        }
         try await agent.spawn([Self.launchctl, "unload", job])
         do {
             if let edited = try await withoutRecord() { try await agent.put(cache, mode: 0o644, edited) }
@@ -178,38 +207,19 @@ public nonisolated struct GuestServices: Sendable {
         return true
     }
 
-    /// Fallback when lockdownd/timed refuses external TimeZone updates (e.g. iOS 10 keeping America/Los_Angeles):
-    /// relink /var/db/timezone/localtime directly to the zoneinfo file, sync the wall clock unless `keepClock`, and
-    /// write the Mac's locale and 24-hour preference into mobile's .GlobalPreferences.plist. Returns true when the
-    /// timezone link was updated.
-    public func applyTimeZone(_ identifier: String, keepClock: Bool = false, region: ClockRegion? = nil) async throws
-        -> Bool
-    {
-        guard !identifier.isEmpty, !identifier.contains(".."), !identifier.hasPrefix("/"),
-            identifier.unicodeScalars.allSatisfy({
-                CharacterSet.alphanumerics.contains($0) || $0 == "_" || $0 == "/" || $0 == "-" || $0 == "+"
-            })
-        else { return false }
-        let zoneFile = "/var/db/timezone/zoneinfo/\(identifier)"
-        guard (try? await agent.get(zoneFile, limit: 1 << 20)) != nil else { return false }
-        try await agent.spawn(["/bin/ln", "-sfn", zoneFile, "/var/db/timezone/localtime"])
-        if !keepClock {
-            _ = try? await agent.perform("settime", "\(Int(Date().timeIntervalSince1970))")
-        }
-        if let region {
-            let prefsPath = "/var/mobile/Library/Preferences/.GlobalPreferences.plist"
-            var plist =
-                (try? await agent.get(prefsPath, limit: 1 << 20)).flatMap {
-                    try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any]
-                } ?? [:]
-            plist["AppleLocale"] = region.locale
-            plist["AppleICUForce24HourTime"] = region.uses24HourClock
-            plist["AppleICUForce12HourTime"] = !region.uses24HourClock
-            if let encoded = try? PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0) {
-                try? await agent.put(prefsPath, mode: 0o600, encoded)
-                try? await agent.chown(501, 501, prefsPath)
-            }
-        }
+    /// For a zone lockdown sets and the device doesn't take. iOS 8 and later set it by where they are, and keep that over
+    /// any zone they are told, also once the place is gone. A fresh locationd sets it by the first place it hears of:
+    /// for a moment that is `identifier`'s city. False where there is none to tell.
+    func moveTimeZone(
+        to identifier: String,
+        pause: Duration = .seconds(20),
+        localTool: (String) throws -> Data
+    ) async throws -> Bool {
+        guard let city = GPSLocation.city(of: identifier) else { return false }
+        _ = try await forgetExternalTimeZone(always: true)
+        try await simulateLocation(city, localTool: localTool)
+        try await Task.sleep(for: pause)
+        try await simulateLocation(nil, localTool: localTool)
         return true
     }
 

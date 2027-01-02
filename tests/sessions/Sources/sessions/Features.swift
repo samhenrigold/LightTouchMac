@@ -75,6 +75,7 @@ func features(_ args: FeaturesCheck) -> Never {
             base.armv7 && base.major > 3 ? "build/ipad1-guest/it_pbtool" : "contrib/it-pasteboard/it_pbtool"
         ).path,
         "heading": qemu.appendingPathComponent("contrib/it-heading/it_heading").path,
+        "location": qemu.appendingPathComponent("contrib/it-location/it_location").path,
         "httpget": httpget(args.inputs, major: base.major).path,
         // beside the shared tools, downloaded once
         "cache": Tools.sharedTools.appendingPathComponent("cache").path

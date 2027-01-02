@@ -61,8 +61,8 @@ public enum Board: String, Sendable, CaseIterable, Codable {
         /// The image carries our guest agent and shell from preparation (iPod touch 2G); the others get theirs as
         /// a guest package at boot.
         public var guestTools = false
-        /// A GPS receiver the emulator models: the iPhone 3GS's, part of its modem (qemu-ios ios_baseband_gps.c,
-        /// docs/baseband/gps.md). The iPhone 4's BCM4750 isn't modeled; the original iPhone has none.
+        /// A GPS receiver the emulator models: the iPhone 3GS's and the iPhone 5's, part of their modems (qemu-ios
+        /// ios_baseband_gps.c, docs/baseband/gps.md). The iPhone 4's BCM4750 isn't modeled; the original iPhone has none.
         public var hasGPS = false
         public var art: Art
     }
@@ -185,6 +185,7 @@ public enum Board: String, Sendable, CaseIterable, Codable {
                 marketingName: "iPhone 5",
                 abbreviatedName: "iPhone 5",
                 guestTools: true,
+                hasGPS: true,
                 art: art("shell-iphone5", nil, (762, 1599), (65, 236, 640, 1136), home: 140, inset: 47, ppi: 326)
             )
         // Prepared as the iPhone 4s is, on the same chip (qemu-ios s5l8950.c's board_k93).

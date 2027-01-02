@@ -9,17 +9,20 @@
 // TweakSettings.written which keys it has put there, so turning a tweak off removes only what it wrote.
 
 import Foundation
+import HostRuntime
 import HostServiceWire
 
 public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
-    case signalNumbers, keynoteClock, cleanStatusBar
+    case signalNumbers, keynoteClock, cleanStatusBar, buildNumber
     case slowAnimations, coreAnimationColors, emojiEverywhere
+    case location
     case safariDebug, developerSettings, prototypeSettings
     case timeMachine
 
     public enum Section: String, CaseIterable, Sendable {
         case statusBar = "Status Bar"
         case interface = "Interface"
+        case location = "Location"
         case developer = "Developer"
         case time = "Time"
     }
@@ -29,9 +32,11 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
         case .signalNumbers: "Signal as Numbers"
         case .keynoteClock: "Keynote Clock"
         case .cleanStatusBar: "Marketing Status Bar"
+        case .buildNumber: "iOS Build"
         case .slowAnimations: "Slow Animations"
         case .coreAnimationColors: "Core Animation Colors"
         case .emojiEverywhere: "Emoji Keyboard Everywhere"
+        case .location: "Simulated Location"
         case .safariDebug: "Safari Debugging"
         case .developerSettings: "Developer Settings"
         case .prototypeSettings: "Prototype Settings"
@@ -41,8 +46,9 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
 
     public var section: Section {
         switch self {
-        case .signalNumbers, .keynoteClock, .cleanStatusBar: .statusBar
+        case .signalNumbers, .keynoteClock, .cleanStatusBar, .buildNumber: .statusBar
         case .slowAnimations, .coreAnimationColors, .emojiEverywhere: .interface
+        case .location: .location
         case .safariDebug, .developerSettings, .prototypeSettings: .developer
         case .timeMachine: .time
         }
@@ -52,28 +58,33 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
     /// the decrypted root filesystems (1.0 to 7.1.2) carry the reader.
     public var versions: (first: String, last: String)? {
         switch self {
-        // SpringBoard reads both on every build from 1.0 to 7.1.2.
-        case .signalNumbers: ("1.0", "7.1.2")
+        // SpringBoard reads both on every build from 1.0 to 9.3.6, SpringBoardFoundation on 10.3.3.
+        case .signalNumbers: ("1.0", "10.3.4")
         // SpringBoard's status bar draws "9:42 AM" for SBFakeTime with no SBFakeTimeString from 1.0 to 4.0; 4.2.1
         // has neither the string nor SBFakeTimeString.
         case .keynoteClock: ("1.0", "4.0.2")
         // SpringBoard's demo keys to 4.1 (1.0's has no SBFakeCarrier, 1.1.4's has), then UIKit's
         // +[UIStatusBarServer postStatusBarOverrideData:] from 4.2.1 (StatusBarOverride has both).
-        case .cleanStatusBar: ("1.0", "7.1.2")
-        // UIKit reads com.apple.UIKit UIAnimationDragCoefficient from 3.0; 1.x and 2.x have the function and no key.
-        case .slowAnimations: ("3.0", "7.1.2")
-        // QuartzCore's CARenderServerSetDebugFlags, with the same CA_COLOR_* bits from 3.1.3 to 7.1.2.
-        case .coreAnimationColors: ("3.1", "7.1.2")
+        case .cleanStatusBar: ("1.0", "10.3.4")
+        // UIKit's status bar has its build number for a carrier; 8.4.1's has not.
+        case .buildNumber: ("9.1", "10.3.4")
+        // UIKit reads com.apple.UIKit UIAnimationDragCoefficient from 3.0 to 10.3.3; 1.x and 2.x have the function and
+        // no key.
+        case .slowAnimations: ("3.0", "10.3.4")
+        // QuartzCore's CARenderServerSetDebugFlags, with the same CA_COLOR_* bits from 3.1.3 to 10.3.3.
+        case .coreAnimationColors: ("3.1", "10.3.4")
         // UIKit reads it from 2.2 (2.1.1 doesn't), beside SoftBank's carrier and the Emoji regions, and 4.x
         // KeyboardSettings too; from 5.0 it is only a name in UIKit's (7.x TextInput's) list of keyboard preferences.
         case .emojiEverywhere: ("2.2", "4.3.5")
+        // CoreLocation's CLSimulationManager, in 5.1.1 to 10.3.3.
+        case .location: ("5.0", "10.3.4")
         // MobileSafariSettings' Developer.plist: com.apple.mobilesafari ConsoleEnabled from 1.1 (1.0's MobileSafari
-        // has no console) to 5.1.1, then com.apple.webinspectord RemoteInspectorEnabled (webinspectord, 6.1.6 and 7.x).
-        case .safariDebug: ("1.1", "7.1.2")
+        // has no console) to 5.1.1, then com.apple.webinspectord RemoteInspectorEnabled (webinspectord, from 6.1.6).
+        case .safariDebug: ("1.1", "10.3.4")
         // Preferences shows Developer while /Developer/Library/PreferenceBundles/Developer Settings.bundle exists
-        // (4.0 to 7.1.2); the Developer Disk Images carry that bundle from 4.2. DeviceTweaks also needs the app's
+        // (from 4.0); the Developer Disk Images carry that bundle from 4.2. DeviceTweaks also needs the app's
         // image for the version (DeveloperDiskImage).
-        case .developerSettings: ("4.2", "7.1.2")
+        case .developerSettings: ("4.2", "10.3.4")
         // SpringBoard's SBPrototypeController, which it opens on Apple's internal installs only: it_typein in it lets it
         // (qemu-ios contrib/it-agent, from guest package 55). DeviceTweaks has what else it needs.
         case .prototypeSettings: ("7.0", "10.3.4")
@@ -117,6 +128,9 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
     /// iPhone OS 1.x: no agent, so the keys go into the device while it is stopped.
     public static func writtenWhileStopped(version: String) -> Bool { TweakSettings.before(version, "2.0") }
 
+    /// It is a preference of the device's, which from iOS 8 only cfprefsd changes (GuestServices.writeDefaults).
+    var setsPreference: Bool { [.signalNumbers, .buildNumber, .slowAnimations, .safariDebug].contains(self) }
+
     static func system(_ version: String) -> String { TweakSettings.before(version, "4.0") ? "iPhone OS" : "iOS" }
 
     /// The row's caption on `version`: exactly what it changes.
@@ -130,9 +144,11 @@ public nonisolated enum Tweak: String, Codable, CaseIterable, Sendable {
                 : StatusBarStyle.takesCarrier(version: version)
                     ? "SBFakeTime, SBFakeTimeString, SBFakeCarrier, SBFakeBars"
                     : "SBFakeTime, SBFakeTimeString, SBFakeBars"
+        case .buildNumber: "UIStatusBarShowBuildVersion"
         case .slowAnimations: "UIAnimationDragCoefficient"
         case .coreAnimationColors: "CARenderServerSetDebugFlags"
         case .emojiEverywhere: "KeyboardEmojiEverywhere"
+        case .location: "CLSimulationManager"
         case .safariDebug:
             TweakSettings.before(version, "6.0")
                 ? "com.apple.mobilesafari ConsoleEnabled" : "com.apple.webinspectord RemoteInspectorEnabled"
@@ -183,6 +199,8 @@ public nonisolated struct TweakSettings: Codable, Equatable, Sendable {
     public var coreAnimationColor = CoreAnimationColor.blendedLayers
     /// Marketing Status Bar's status bar.
     public var statusBar = StatusBarStyle()
+    /// Simulated Location's place.
+    public var location = GPSLocation.mac
     /// Time Machine's moment: each start begins there and the clock runs on.
     public var clock: Date = TweakSettings.macworld2007
     /// The preference keys ("domain key") these settings have written into the device, so turning a tweak off removes
@@ -210,6 +228,7 @@ public nonisolated struct TweakSettings: Codable, Equatable, Sendable {
             (try c.decodeIfPresent(UInt32.self, forKey: .coreAnimationColor)).flatMap(CoreAnimationColor.init)
             ?? .blendedLayers
         statusBar = try c.decodeIfPresent(StatusBarStyle.self, forKey: .statusBar) ?? StatusBarStyle()
+        location = try c.decodeIfPresent(GPSLocation.self, forKey: .location) ?? .mac
         clock = try c.decodeIfPresent(Date.self, forKey: .clock) ?? Self.macworld2007
         written = try c.decodeIfPresent([String].self, forKey: .written) ?? []
     }
@@ -219,12 +238,13 @@ public nonisolated struct TweakSettings: Codable, Equatable, Sendable {
         try c.encode(on.map(\.rawValue).sorted(), forKey: .on)
         try c.encode(coreAnimationColor.rawValue, forKey: .coreAnimationColor)
         try c.encode(statusBar, forKey: .statusBar)
+        try c.encode(location, forKey: .location)
         try c.encode(clock, forKey: .clock)
         try c.encode(written, forKey: .written)
     }
 
     enum CodingKeys: String, CodingKey {
-        case on, coreAnimationColor, statusBar, clock, written
+        case on, coreAnimationColor, statusBar, location, clock, written
     }
 
     /// Whether `tweak` is on and works on `version` (with the guest tools: the device is running them).
@@ -247,6 +267,9 @@ public nonisolated struct TweakSettings: Codable, Equatable, Sendable {
         if marketing { keys += statusBar.keys(version: version) }
         if applies(.keynoteClock, version: version), !keys.contains(where: { $0.key == "SBFakeTime" }) {
             keys.append(GuestDefault("com.apple.springboard", "SBFakeTime", .bool(true)))
+        }
+        if applies(.buildNumber, version: version) {
+            keys.append(GuestDefault("com.apple.UIKit", "UIStatusBarShowBuildVersion", .bool(true)))
         }
         if applies(.slowAnimations, version: version) {
             // UIAnimationDragCoefficient() reads it with CFPreferencesGetAppIntegerValue, which takes a real as 0
@@ -303,13 +326,16 @@ public nonisolated struct TweakSettings: Codable, Equatable, Sendable {
     /// What one apply sends: the keys and the live state, so a change made since is told apart.
     public func applied(version: String) -> Applied {
         let live = live(version: version)
-        return Applied(changes: changes(version: version), statusBar: live.statusBar, colors: live.colors)
+        return Applied(
+            changes: changes(version: version), statusBar: live.statusBar, colors: live.colors,
+            location: applies(.location, version: version) ? location : nil)
     }
 
     public struct Applied: Equatable, Sendable {
         var changes: [GuestDefault]
         var statusBar: Data?
         var colors: UInt32?
+        var location: GPSLocation?
     }
 }
 

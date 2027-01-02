@@ -26,9 +26,10 @@ struct FeaturesConfig: Decodable {
     var question: String
     /// The guest's HTTP client (contrib/it-proxy), which says when Wi-Fi has joined.
     var httpget: String
-    /// The guest's pasteboard and CoreLocation's heading, read by a tool of ours.
+    /// The guest's pasteboard and CoreLocation's heading and location, read by a tool of ours.
     var pbtool: String
     var heading: String
+    var location: String
     /// The device's IPSW, which jailbreaking an A5 or A6 needs.
     var ipsw: String?
     /// Where firmwarekit keeps what a jailbreak downloads: never the app's own caches.
@@ -120,10 +121,10 @@ enum Verdict: Error {
     var agent: GuestAgent? { runsAgent && emulator.guestAgentAlive ? emulator.guestAgent : nil }
     func isAtLeast(_ v: String) -> Bool { version.compare(v, options: .numeric) != .orderedAscending }
 
-    func until(_ seconds: Double, _ condition: () async -> Bool) async -> Bool {
+    func until(_ seconds: Double, _ condition: () async throws -> Bool) async rethrows -> Bool {
         let deadline = ContinuousClock.now + .seconds(seconds)
         repeat {
-            if await condition() { return true }
+            if try await condition() { return true }
             try? await Task.sleep(for: .milliseconds(200))
         } while ContinuousClock.now < deadline && !Task.isCancelled
         return false

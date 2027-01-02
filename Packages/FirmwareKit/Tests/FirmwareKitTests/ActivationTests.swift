@@ -56,12 +56,12 @@ struct ActivationTests {
         #expect(Activation.newerBasebandBranch(Data()) == nil)
     }
 
-    /// An iOS 9 beta's daemon: the older handler's question goes and every device takes that handler; the newer one's
+    /// An iOS 8 or 9 beta's daemon: the older handler's question goes and every device takes that handler; the newer one's
     /// question and one elsewhere stay, and two in the handler are refused.
     @Test func factoryQuestionIsTheOlderHandlersOwn() throws {
         /// `questions`: where a "was it FactoryActivated?" is; the older handler's message is at 0x280, the
         /// newer one's at 0xb0, after the branch, and 0x140.
-        func daemon(_ questions: [Int], deactivates: Bool = false) -> Data {
+        func daemon(_ questions: [Int], deactivates message: Int? = nil) -> Data {
             var b = [UInt8](repeating: 0, count: 0x800)
             func word(_ at: Int, _ value: Int) {
                 for i in 0..<4 { b[at + i] = UInt8(truncatingIfNeeded: value >> (8 * i)) }
@@ -92,10 +92,11 @@ struct ActivationTests {
             take(0xb0, 0x621)
             take(0x140, 0x621)
             take(0x280, 0x651)
-            if deactivates {
+            if let message {
                 b.replaceSubrange(0x680..<(0x680 + 37), with: "\0Failed to verify the AR - deleteing\0".utf8)
                 word(0x340, 0xd019_2800)  // cmp r0, #0; beq 0x378
-                take(0x378, 0x681)
+                take(0x378, message)
+                word(0x710 + 8, 0x4000 + 0x681)
             }
             for at in questions {
                 take(at, 0x700)
@@ -111,10 +112,12 @@ struct ActivationTests {
         #expect(patches[0].original == Data([0x00, 0xf0, 0x9e, 0x81]))
         #expect(patches[1].replacement == Data([0x00, 0xf0, 0x67, 0xbb]))
         #expect(Activation.factoryQuestion(daemon([0x100, 0x300])) == nil)
-        // one that deactivates at its start without a record
-        let started = try #require(Activation.factoryQuestion(daemon([0x200], deactivates: true)))
-        #expect(started.map(\.offset) == [0x342, 0x210, 0xaa])
-        #expect(started[0].replacement == Data([0x00, 0xbf]))
+        // one that deactivates at its start without a record, its message a C string (from 8.3) or a CFString (8.0)
+        for message in [0x681, 0x710] {
+            let started = try #require(Activation.factoryQuestion(daemon([0x200], deactivates: message)))
+            #expect(started.map(\.offset) == [0x342, 0x210, 0xaa])
+            #expect(started[0].replacement == Data([0x00, 0xbf]))
+        }
         #expect(Activation.factoryQuestion(daemon([0x1c0, 0x200])) == nil)
     }
 

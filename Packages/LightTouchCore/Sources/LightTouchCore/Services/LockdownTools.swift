@@ -45,7 +45,8 @@ extension DeviceServices {
             tool: tool,
             socket: clientSocket,
             guest: guest,
-            region: region
+            region: region,
+            localTool: GuestServices.locationTool
         )
         logEvent("timezone: guest zone now \(zone)")
     }
@@ -55,7 +56,8 @@ extension DeviceServices {
     /// guest agent, when there is one and it holds such a record), and a write that lands while locationd restarts
     /// (the guest package's it_prefs restarts it once Wi-Fi is up) is dropped, so the same write 5 s later takes.
     /// keepClock: leave the guest's clock alone (a dated device, lock machine rtc-epoch: the Mac's clock would expire it).
-    /// retryInterval: the wait before a write again without an agent (tests shorten it).
+    /// One it still keeps is where iOS was last: the device is moved (GuestServices.moveTimeZone, with `localTool`).
+    /// retryInterval: the wait before a write again without an agent; movePause: how long it is there (tests shorten both).
     public static func setTimeZone(
         _ identifier: String,
         keepClock: Bool = false,
@@ -63,7 +65,9 @@ extension DeviceServices {
         socket: String,
         guest: GuestServices? = nil,
         region: ClockRegion? = nil,
-        retryInterval: Duration = .seconds(5)
+        retryInterval: Duration = .seconds(5),
+        movePause: Duration = .seconds(20),
+        localTool: (String) throws -> Data = { _ in throw CocoaError(.fileNoSuchFile) }
     ) async throws -> String {
         try Task.checkCancellation()
         var kept: String
@@ -74,7 +78,7 @@ extension DeviceServices {
         let agent = await guest?.agent.waitAlive(seconds: 60) == true ? guest : nil
         for _ in 0..<3 {
             try Task.checkCancellation()
-            if let agent, try await agent.forgetExternalTimeZone() {
+            if let agent, (try? await agent.forgetExternalTimeZone()) == true {
                 logEvent("timezone: the device kept \(kept); cleared locationd's first zone, setting again")
             } else {
                 try await Task.sleep(for: retryInterval)
@@ -89,9 +93,12 @@ extension DeviceServices {
                 )
             } catch DeviceToolsError.zoneKept(let zone) { kept = zone }
         }
-        if let agent, (try? await agent.applyTimeZone(identifier, keepClock: keepClock, region: region)) == true {
-            logEvent("timezone: lockdown kept \(kept); applied \(identifier) through the guest agent")
-            return identifier
+        if let agent, (try? await agent.moveTimeZone(to: identifier, pause: movePause, localTool: localTool)) == true {
+            try Task.checkCancellation()
+            do {
+                return try await lockdownTZ(
+                    identifier, keepClock: keepClock, tool: tool, socket: socket, region: region)
+            } catch DeviceToolsError.zoneKept(let zone) { kept = zone }
         }
         throw DeviceToolsError.zoneKept(kept)
     }

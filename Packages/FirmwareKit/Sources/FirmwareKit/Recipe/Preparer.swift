@@ -280,14 +280,22 @@ public enum Preparer {
             posix_spawn_file_actions_destroy(&actions)
             posix_spawnattr_destroy(&attributes)
         }
+        func pass(_ parent: Int32, as child: Int32) {
+            if parent == child {
+                // Under POSIX_SPAWN_CLOEXEC_DEFAULT, adddup2(n, n) leaves FD_CLOEXEC set on Darwin.
+                posix_spawn_file_actions_addinherit_np(&actions, child)
+            } else {
+                posix_spawn_file_actions_adddup2(&actions, parent, child)
+            }
+        }
         if let stdin {
-            posix_spawn_file_actions_adddup2(&actions, stdin, 0)
+            pass(stdin, as: 0)
         } else {
             posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
         }
-        posix_spawn_file_actions_adddup2(&actions, stdout, 1)
-        posix_spawn_file_actions_adddup2(&actions, 2, 2)
-        for (child, parent) in inherit { posix_spawn_file_actions_adddup2(&actions, parent, child) }
+        pass(stdout, as: 1)
+        pass(2, as: 2)
+        for (child, parent) in inherit { pass(parent, as: child) }
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_CLOEXEC_DEFAULT))
         let argv = ([executable.path] + arguments).map { strdup($0) } + [nil]
         defer { for arg in argv { free(arg) } }

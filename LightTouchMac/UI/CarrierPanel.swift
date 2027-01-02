@@ -4,16 +4,12 @@
 // straight to the modem (qemu-ios ios-baseband's actions), and its state is polled once a second while visible.
 
 import Cocoa
-import CoreLocation
 import HostRuntime
 import LightTouchCore
-import MapKit
 import SwiftUI
 
 struct CarrierPanel: View {
     @Bindable var model: CarrierPanelModel
-    @State private var camera = MapCameraPosition.automatic
-    @State private var macLocation = MacLocation()
 
     var body: some View {
         Form {
@@ -100,41 +96,14 @@ struct CarrierPanel: View {
             }
             if model.status?.hasGPS == true {
                 Section("Location") {
-                    MapReader { map in
-                        Map(position: $camera) { Marker("GPS", coordinate: model.reportedLocation.coordinate) }
-                            .frame(height: 180)
-                            .onTapGesture(coordinateSpace: .local) { point in
-                                if let c = map.convert(point, from: .local) {
-                                    model.set(location: GPSLocation(latitude: c.latitude, longitude: c.longitude))
-                                }
-                            }
+                    LocationPicker(location: model.settings.location, pin: model.reportedLocation) { location in
+                        model.set(location: location)
                     }
-                    .onAppear { center(on: model.settings.location) }
-                    .onChange(of: model.settings.location) { center(on: model.settings.location) }
-                    LabeledContent("Coordinates") {
-                        HStack {
-                            TextField("Latitude", text: $model.latitude).labelsHidden()
-                            TextField("Longitude", text: $model.longitude).labelsHidden()
-                            Button("Set") { model.applyLocation() }.disabled(model.typedLocation == nil)
-                        }
+
+                    Button(model.walking ? "Stop Walking" : "Walk") {
+                        model.toggleWalk()
                     }
-                    HStack {
-                        Menu("Go To") {
-                            Button("Apple Park") { model.set(location: .applePark) }
-                            Button("This Mac’s Location") {
-                                macLocation.request { location in
-                                    guard let location else {
-                                        return model.notice("This Mac’s location isn’t available.")
-                                    }
-                                    model.set(location: location)
-                                }
-                            }
-                        }
-                        .fixedSize()
-                        Spacer()
-                        Button(model.walking ? "Stop Walking" : "Walk") { model.toggleWalk() }
-                            .help("Walk a circle 100 m across from here, at 1.4 m/s")
-                    }
+                    .help("Walk a circle 100 m across from here, at 1.4 m/s")
                 }
             }
             if let message = model.message {
@@ -150,49 +119,6 @@ struct CarrierPanel: View {
                 try? await Task.sleep(for: .seconds(1))
             }
             if model.walking { model.toggleWalk() }  // the walk steps with the poll: it ends with it
-        }
-    }
-}
-
-extension CarrierPanel {
-    fileprivate func center(on location: GPSLocation) {
-        camera = .region(
-            MKCoordinateRegion(center: location.coordinate, latitudinalMeters: 1500, longitudinalMeters: 1500)
-        )
-    }
-}
-
-extension GPSLocation {
-    fileprivate var coordinate: CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-    }
-}
-
-/// The Mac's own position, asked for only when the user picks it (Core Location prompts the first time).
-@MainActor final class MacLocation: NSObject, CLLocationManagerDelegate {
-    private let manager = CLLocationManager()
-    private var done: ((GPSLocation?) -> Void)?
-
-    /// `done` gets the position, or nil when Core Location has none to give (denied, no fix).
-    func request(_ done: @escaping (GPSLocation?) -> Void) {
-        self.done = done
-        manager.delegate = self
-        manager.requestWhenInUseAuthorization()
-        manager.requestLocation()
-    }
-
-    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let c = locations.last?.coordinate else { return }
-        MainActor.assumeIsolated {
-            done?(GPSLocation(latitude: c.latitude, longitude: c.longitude))
-            done = nil
-        }
-    }
-
-    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
-        MainActor.assumeIsolated {
-            done?(nil)
-            done = nil
         }
     }
 }

@@ -3,6 +3,7 @@
 // guest's itmedia (Music, Videos) or itphoto (Saved Photos) through the agent.
 
 import Foundation
+import HostServiceClient
 import HostServiceWire
 
 public struct MediaImport: Sendable {
@@ -14,6 +15,9 @@ public struct MediaImport: Sendable {
     public let guest: GuestServices
 
     public func stage(_ media: PreparedMedia, progress: @escaping @Sendable (Double) -> Void) async throws {
+        // Right after a first start or an erase on a busy Mac, afcd can stay silent past libimobiledevice's 30 s
+        // read limit while iOS finishes its data migration. Wait for it as Files does before opening a transfer.
+        _ = try await services.filesOnceReady(in: "")
         switch media {
         case .song(let song): try await services.stageSong(song, progress: progress)
         case .photo(let photo): try await services.stagePhoto(photo, progress: progress)
@@ -74,10 +78,10 @@ public struct MediaImport: Sendable {
     }
 
     /// The helper shipped with this app's media metadata contract.
-    private static func guestTool(_ name: String) throws -> URL {
+    static func guestTool(_ name: String, in component: String = "it-media") throws -> URL {
         guard
             let path = Bundled.resolve(
-                name, fallbacks: ["\(Bundled.filesRoot)/../qemu-ios/contrib/it-media/\(name)"])
+                name, fallbacks: ["\(Bundled.filesRoot)/../qemu-ios/contrib/\(component)/\(name)"])
         else {
             throw DeviceToolsError.toolMissing(name)
         }

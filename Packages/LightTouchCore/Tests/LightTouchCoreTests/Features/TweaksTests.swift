@@ -129,22 +129,28 @@ import Testing
         #expect(link.spawns.count == 2, "SpringBoard restarted for each")
     }
 
-    /// A device prepared with guest tools that can't open them is told to be prepared again, for this switch alone;
+    /// A device prepared with guest tools that can't open them is told to be prepared again, for this switch alone (and
+    /// from iOS 8 for those that are a preference);
     /// one whose System volume a later jailbreak wrote again is not. An erase turns them off.
     @Test func prototypeSettingsNeedNewGuestTools() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let settings = DeviceSettingsFile(directory: directory)
-        func tweaks(_ lock: [String: Any]) throws -> DeviceTweaks {
+        func tweaks(_ lock: [String: Any], version: String = "7.1.2") throws -> DeviceTweaks {
             DeviceTweaks(
-                settings: settings, version: "7.1.2", guestTools: true, lock: try DeviceLock(json: lock), guestRoot: nil
+                settings: settings, version: version, guestTools: true, lock: try DeviceLock(json: lock), guestRoot: nil
             )
         }
         let old = try tweaks(["preparation": 28, "jailbroken": true])
         #expect(!old.isAvailable(.prototypeSettings))
         #expect(old.note(.prototypeSettings)?.contains("prepare it again") == true)
         #expect(old.isAvailable(.signalNumbers) && old.note(.signalNumbers) == nil)
+        // From iOS 8 cfprefsd would write over what these older tools put in a preferences file.
+        let newer = try tweaks(["preparation": 28], version: "8.4.1")
+        #expect(!newer.isAvailable(.signalNumbers) && newer.isAvailable(.cleanStatusBar))
+        #expect(newer.note(.signalNumbers)?.contains("prepare it again") == true)
+        #expect(try tweaks(["preparation": 29], version: "8.4.1").isAvailable(.signalNumbers))
         #expect(try tweaks(["preparation": 28, "jailbroken": true, "board": "n90ap"]).isAvailable(.prototypeSettings))
         for lock in [
             ["preparation": 29, "jailbroken": true], ["preparation": 28, "system_preparation": 29, "jailbroken": true]
@@ -194,5 +200,38 @@ import Testing
         #expect(!tweaks.cannotWait)
         tweaks.change { $0.on.insert(.signalNumbers) }
         #expect(tweaks.cannotWait, "a change is applied though the lock screen has gone to sleep")
+    }
+
+    /// The device is told its place once, again when it moves, and is given back its own only if it was told one.
+    @Test func aSimulatedLocationIsSetMovedAndTakenBack() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let link = FakeGuestLink()
+        let tool = "/usr/local/bin/ltm-itlocation"
+        link.files[tool] = Data()
+        let guest = GuestServices(agent: GuestAgent(link: link, cache: GuestAgentCache()))
+        let tweaks = DeviceTweaks(
+            settings: DeviceSettingsFile(directory: directory), version: "5.1.1", guestTools: true, lock: nil,
+            guestRoot: nil)
+        func said() async throws -> [[String]] {
+            link.spawns = []
+            try await tweaks.apply(guest: guest, isCurrent: { true })
+            return link.spawns
+        }
+        #expect(try await said().isEmpty)
+        tweaks.change {
+            $0.location = GPSLocation(latitude: 48.8584, longitude: 2.2945)
+            $0.on = [.location]
+        }
+        #expect(try await said() == [[tool, "48.8584", "2.2945"]])
+        #expect(try await said().isEmpty, "not at every poll")
+        tweaks.change { $0.location = GPSLocation(latitude: -33.8568, longitude: 151.2153) }
+        #expect(try await said() == [[tool, "-33.8568", "151.2153"]])
+        tweaks.change { $0.on = [] }
+        #expect(try await said() == [[tool, "off"]])
+        tweaks.change { $0.on = [.location] }
+        tweaks.forgetBoot()
+        #expect(try await said().count == 1, "locationd forgets it with a restart")
     }
 }

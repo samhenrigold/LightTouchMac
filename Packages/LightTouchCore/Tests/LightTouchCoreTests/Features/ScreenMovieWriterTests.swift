@@ -198,6 +198,41 @@ struct ScreenMovieWriterTests {
         try await writer.finish(seconds: 999)
     }
 
+    /// The encoder took a second and a half to get ready: the movie still has a picture from its start.
+    @Test func aLateFirstFrameIsThereFromTheStart() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("take.mov")
+        let tones = ToneSource()
+        let writer = ScreenMovieWriter()
+        try await writer.start(url: url, audio: tones.capture(), screenSize: CGSize(width: 320, height: 480))
+        for time in [1.5, 1.6, 1.7] {
+            tones.time = time
+            try await writer.append(solid(320, 480, 1, 0.25, 0), seconds: 0)
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        try await writer.finish(seconds: 0)
+        _ = try await Movie(url).frame(at: 0.5)
+    }
+
+    /// A busy Mac drew nothing for the last second: the movie still shows the last picture at its end.
+    @Test func theLastPictureLastsToTheEnd() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("take.mov")
+        let tones = ToneSource()
+        let writer = ScreenMovieWriter()
+        try await writer.start(url: url, audio: tones.capture(), screenSize: CGSize(width: 320, height: 480))
+        for tick in 0...10 {
+            tones.time = Double(tick) / 10
+            try await writer.append(solid(320, 480, 1, 0.25, 0), seconds: 0)
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        tones.time = 2
+        try await writer.finish(seconds: 0)
+        _ = try await Movie(url).frame(at: 1.95)
+    }
+
     @Test(arguments: Mode.allCases)
     func geometryAudioAndPauseGap(_ mode: Mode) async throws {
         let directory = try temporaryDirectory()

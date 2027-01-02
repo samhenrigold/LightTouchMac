@@ -73,7 +73,11 @@ extension EmulatorController {
     public func setGuestTimeZone(_ identifier: String) async throws {
         // A pinned clock (a dated beta, or Tweaks' Time Machine) is the guest's own: the Mac's would undo it.
         let dated = lock?.pinsClock == true || tweaks.bootClock != nil
-        try await services.setTimeZone(identifier, keepClock: dated, guest: guest, region: .mac)
+        // Put somewhere by its user, it may keep that place's zone.
+        let placed =
+            tweaks.settings.applied(version: iosVersion).location != nil
+            || profile.hasGPS && carrierSettings.location != .mac
+        try await services.setTimeZone(identifier, keepClock: dated, guest: placed ? nil : guest, region: .mac)
     }
 
     /// App quit (after the clean shutdowns) and restarts. The helper gets

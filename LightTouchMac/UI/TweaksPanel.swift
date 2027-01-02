@@ -92,6 +92,10 @@ struct TweaksPanel: View {
             }
         case .cleanStatusBar:
             StatusBarOptions(model: model)
+        case .location:
+            LocationPicker(location: model.settings.location, pin: model.settings.location) { location in
+                model.set(location: location)
+            }
         case .timeMachine:
             DatePicker(
                 "Starts At",
