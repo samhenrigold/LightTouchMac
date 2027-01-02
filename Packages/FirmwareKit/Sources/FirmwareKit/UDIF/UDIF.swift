@@ -8,6 +8,11 @@ import BinaryParsing
 import Foundation
 
 public enum UDIF {
+    private static func isBareHFS(_ bytes: Data) -> Bool {
+        bytes.count >= 1026
+            && (bytes[1024..<1026] == Data("H+".utf8) || bytes[1024..<1026] == Data("HX".utf8))
+    }
+
     public static func extractRootfs(dmg src: URL, to out: URL) throws {
         let fm = FileManager.default
         if let h = try? FileHandle(forReadingFrom: src) {
@@ -29,10 +34,19 @@ public enum UDIF {
         let size = try f.seekToEnd()
         try f.seek(toOffset: 0)
         let header = try f.read(upToCount: 1 << 20) ?? Data()
-        let (off, len) =
-            header.count >= 520 && header[512..<520] == Data("EFI PART".utf8)
-            ? try GPT.hfsSlice(header, diskBytes: size)
-            : try APM.hfsSlice(header)
+        let (off, len): (Int, Int)
+        if header.count >= 520, header[512..<520] == Data("EFI PART".utf8) {
+            (off, len) = try GPT.hfsSlice(header, diskBytes: size)
+        } else if header.count >= 2, header[0..<2] == Data("ER".utf8) {
+            (off, len) = try APM.hfsSlice(header)
+        } else if Self.isBareHFS(header) {
+            try f.close()
+            try? fm.removeItem(at: out)
+            try fm.moveItem(at: raw, to: out)
+            return
+        } else {
+            (off, len) = try APM.hfsSlice(header)
+        }
         try f.seek(toOffset: UInt64(off))
         guard fm.createFile(atPath: out.path, contents: nil), let o = FileHandle(forWritingAtPath: out.path) else {
             throw FirmwareError(.internal, "cannot create \(out.path)")
