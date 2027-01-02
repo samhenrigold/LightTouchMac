@@ -20,6 +20,9 @@ public enum A6RestoreBundle {
         /// Only the stream: the RAM disk without MobileKeyBag, which the initializer looks for before it touches Data. Not
         /// finding it, it halts the device cleanly with the stream written (keybagMissing).
         public var streamOnly = false
+        /// An explicit restore RAM disk (e.g., from a sibling entry via recipe.keybag_ramdisk_from); when nil,
+        /// found among `decrypted`'s `*-ramdisk.dmg` files.
+        public var ramdisk: URL?
         public init(decrypted: URL, initializer: URL) {
             self.decrypted = decrypted
             self.initializer = initializer
@@ -38,12 +41,18 @@ public enum A6RestoreBundle {
         log: (String) -> Void = { _ in }
     ) throws -> [A6GuestAssets.Asset]? {
         let dec = i.decrypted
-        let files = try FileManager.default.contentsOfDirectory(atPath: dec.path)
-            .filter { $0.hasSuffix("-ramdisk.dmg") }.sorted()
+        let files: [URL]
+        if let explicit = i.ramdisk {
+            files = [explicit]
+        } else {
+            files = try FileManager.default.contentsOfDirectory(atPath: dec.path)
+                .filter { $0.hasSuffix("-ramdisk.dmg") }.sorted()
+                .map { dec.appendingPathComponent($0) }
+        }
         // Update ramdisks can sort before restore ramdisks. Select the
         // original native restore service, never an arbitrary filename.
-        let restoreCandidates = try files.compactMap { name -> HFSPlusVolume? in
-            let candidate = try HFSPlusVolume(dec.appendingPathComponent(name))
+        let restoreCandidates = try files.compactMap { url -> HFSPlusVolume? in
+            let candidate = try HFSPlusVolume(url)
             guard (try? candidate.record(at: "usr/local/bin/restored_external")) != nil else { return nil }
             let hasJob =
                 (try? candidate.record(at: "System/Library/LaunchDaemons/com.apple.restored_external.plist")) != nil

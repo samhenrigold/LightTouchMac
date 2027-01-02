@@ -281,6 +281,27 @@ struct KBootTests {
         #expect(KBoot.ibootVersion(nil) == "iBoot-817.29" && KBoot.ibootVersion(Data("none".utf8)) == "iBoot-817.29")
     }
 
+    /// iOS 4.3's AppleS5L8940XI2CController computes minPeriod = 4_000_000 / (freq / 16_000) from clock slot 30 and
+    /// rejects any child with reg[1] < minPeriod; every 400 kHz I2C device (including AppleD1946PMU) has reg[1] = 2500.
+    @Test func a5I2CClockAdmits400kHzDevices() throws {
+        var source = try DeviceTree(Self.dtBlob)
+        try source.add("", "compatible", Data("K93AP\0iPad2,1\0AppleARM\0".utf8))
+        let image = try KBoot.build(
+            kernel: Self.kernel(at: 0x8000_0000),
+            deviceTree: source.data, identity: Self.placeholder)
+        let args = Int(image.bootArgsPA - image.loadPA)
+        let at = Int(Self.u32(image.image, args + 0x30) - image.loadPA)
+        let length = Int(Self.u32(image.image, args + 0x34))
+        let tree = try DeviceTree(image.image[at..<at + length])
+        let clocks = try #require(tree.value("arm-io", "clock-frequencies"))
+        let freq = Self.u32(clocks, 30 * 4)
+        let dividerBase = freq / 16_000
+        #expect(dividerBase > 0)
+        let minPeriodNs = 4_000_000 / dividerBase
+        let maxPeriodNs = 255_000_000 / dividerBase
+        #expect(minPeriodNs <= 2500 && maxPeriodNs >= 10_000)
+    }
+
     // Recorded digests: sha256 of `ipad1_kboot.py --identity ID [--ramdisk DEC/<UpdateRamDisk>-ramdisk.dmg] DEC OUT` at qemu-ios
     // ipad1 5e4ab3e6bf (enable-hsic=1), DEC = ipad1_fw.py's output, ID = UnitIdentity.synthesize("ipad1-7B500-default")
     // (IdentityTests' sha 4d3799...), whose die-id now follows ff331e1ef9's ECID-derived words, as the DT's

@@ -69,6 +69,10 @@ final class N42Board: Board {
         (version.split(separator: ".").first.flatMap { Int($0) } ?? 0) >= 7
     }
 
+    static func nandPartitionMajor(version: String) -> Int {
+        (version.split(separator: ".").first.flatMap { Int($0) } ?? 0) < 6 ? 0 : 1
+    }
+
     func check(_ c: Recipe.Context) throws {
         guard recipe.storage == "16g", recipe.boot ?? "kboot" == "kboot" else {
             throw FirmwareError(.unsupported, "\(c.e.id): storage \(recipe.storage), boot \(recipe.boot ?? "none")")
@@ -157,11 +161,14 @@ final class N42Board: Board {
         try A6RestoreStream.writeInitial(
             system: vols.system, data: vols.data, output: stream,
             layout: A6StorageLayout(sectorBytes: UInt64(phone.flash.sectorBytes)))
-        try A6NAND.create(at: c.nand, major: c.e.version.hasPrefix("5.") ? 0 : 1, chip: phone.flash)
+        try A6NAND.create(at: c.nand, major: Self.nandPartitionMajor(version: c.e.version), chip: phone.flash)
+        let sibling = try siblingRestoreRamdisk(c)
+        defer { if let sibling { try? fm.removeItem(at: sibling.url) } }
         var inputs = A6RestoreBundle.Inputs(
             decrypted: try c.decrypted(),
             initializer: c.o.guestTools.appendingPathComponent(Self.initializer)
         )
+        inputs.ramdisk = sibling?.url
         inputs.mobileGestalt = c.o.guestTools.appendingPathComponent(Self.mobileGestalt)
         inputs.factoryFormat = true
         inputs.dataSeed = vols.data
@@ -170,11 +177,30 @@ final class N42Board: Board {
         inputs.activationPlan = fm.fileExists(atPath: plan.path) ? plan : nil
         inputs.guestAssetsSystem = vols.system
         try A6RestoreBundle.write(inputs, work: work, identity: ident, log: c.log)
-        restoreRamdisk = "restore-ramdisk.hfs"
+        restoreRamdisk = sibling?.name ?? "restore-ramdisk.hfs"
         try bootImage(c, system: vols.system)
         try? fm.removeItem(at: vols.system)
         try? fm.removeItem(at: vols.data)
         try restoreBoot(c, stream: stream, nand: c.nand, done: Preparer.keybagDone)
+    }
+
+    /// The sibling entry's Restore ramdisk when this build has no public ramdisk key (`recipe.keybag_ramdisk_from`).
+    private func siblingRestoreRamdisk(_ c: Recipe.Context) throws -> (url: URL, name: String)? {
+        guard let from = c.recipe.keybagRamdiskFrom else { return nil }
+        guard let sib = c.o.sibling, sib.entry.id == from else {
+            throw FirmwareError(
+                .unsupported,
+                "\(c.e.id): the restore ramdisk comes from \(from); pass --sibling-entry/--sibling-ipsw for it"
+            )
+        }
+        guard let sibSHA1 = sib.entry.source.sha1 else {
+            throw FirmwareError(.unsupported, "\(sib.entry.id) pins no IPSW sha1")
+        }
+        let sibIPSW = try Preparer.pinnedCopy(sib.ipsw, sha1: sibSHA1, entry: sib.entry.id, into: c.work)
+        defer { try? FileManager.default.removeItem(at: sibIPSW) }
+        let rd = try Preparer.siblingRamdisk(sib.entry, ipsw: sibIPSW, work: c.work, preferRestore: true)
+        c.log("restore ramdisk: \(from):\(rd.lastPathComponent) (this build has no ramdisk key)")
+        return (rd, "\(from):\(rd.lastPathComponent)")
     }
 
     /// kboot.bin, the normal boot, whose kernel trusts the helpers staged in the System image `system` (and has a
@@ -201,8 +227,11 @@ final class N42Board: Board {
         options.allocatedOnly = true
         options.sectorBytes = phone.flash.sectorBytes
         try A6RestoreStream.writeDelta(base: empty, image: vols.system, output: stream, options: options)
+        let sibling = try siblingRestoreRamdisk(c)
+        defer { if let sibling { try? FileManager.default.removeItem(at: sibling.url) } }
         var inputs = A6RestoreBundle.Inputs(
             decrypted: try c.decrypted(), initializer: c.o.guestTools.appendingPathComponent(Self.initializer))
+        inputs.ramdisk = sibling?.url
         inputs.streamOnly = true
         inputs.guestAssetsSystem = vols.system
         try A6RestoreBundle.write(inputs, work: c.work, identity: ident.filled("the identity"), log: c.log)
