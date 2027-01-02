@@ -149,6 +149,13 @@ int ltm_recv_fd(int sock, char *byte, int *fd) {
     return 1;
 }
 
+static void pass_fd(posix_spawn_file_actions_t *fa, int src, int dst) {
+    if (src == dst)
+        posix_spawn_file_actions_addinherit_np(fa, dst);
+    else
+        posix_spawn_file_actions_adddup2(fa, src, dst);
+}
+
 pid_t ltm_spawn(const char *path, char *const argv[], char *const envp[], int in_fd, int out_fd, int link_fd,
                 int bridge_fd) {
     posix_spawn_file_actions_t fa;
@@ -156,20 +163,20 @@ pid_t ltm_spawn(const char *path, char *const argv[], char *const envp[], int in
     posix_spawn_file_actions_init(&fa);
     posix_spawnattr_init(&attr);
     if (in_fd >= 0)
-        posix_spawn_file_actions_adddup2(&fa, in_fd, 0);
+        pass_fd(&fa, in_fd, 0);
     else
         posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
     if (out_fd >= 0) {
-        posix_spawn_file_actions_adddup2(&fa, out_fd, 1);
-        posix_spawn_file_actions_adddup2(&fa, out_fd, 2);
+        pass_fd(&fa, out_fd, 1);
+        pass_fd(&fa, out_fd, 2);
     } else {
         posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
         posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
     }
     if (link_fd >= 0)
-        posix_spawn_file_actions_adddup2(&fa, link_fd, 3);
+        pass_fd(&fa, link_fd, 3);
     if (bridge_fd >= 0)
-        posix_spawn_file_actions_adddup2(&fa, bridge_fd, 4);
+        pass_fd(&fa, bridge_fd, 4);
     sigset_t all, none;
     sigfillset(&all);
     sigemptyset(&none);

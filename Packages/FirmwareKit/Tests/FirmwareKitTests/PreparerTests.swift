@@ -76,6 +76,27 @@ import Testing
         #expect(kids.allSatisfy { kill($0, 0) != 0 })
     }
 
+    /// A CLOEXEC descriptor whose parent number already equals its child number (e.g. N72Keybag's gdbstub listener on
+    /// fd 5) must stay open in the child under POSIX_SPAWN_CLOEXEC_DEFAULT.
+    @Test func spawnInheritsCloexecDescriptorAtItsOwnNumber() throws {
+        let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        try #require(fd >= 0)
+        defer { close(fd) }
+        try #require(fcntl(fd, F_SETFD, FD_CLOEXEC) == 0)
+        let out = Pipe()
+        let pid = try Preparer.spawn(
+            URL(fileURLWithPath: "/bin/sh"),
+            ["-c", "ls /dev/fd/\(fd) >/dev/null 2>&1"],
+            stdin: nil,
+            stdout: out.fileHandleForWriting.fileDescriptor,
+            inherit: [fd: fd]
+        )
+        try? out.fileHandleForWriting.close()
+        var status: Int32 = 0
+        while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
+        #expect(status == 0)
+    }
+
     struct Run {
         var lines: [[String: Any]]
         var status: Int32
