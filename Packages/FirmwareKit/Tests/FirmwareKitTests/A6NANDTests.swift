@@ -23,6 +23,15 @@ struct A6NANDTests {
         #expect(zip(ranges, ranges.dropFirst()).allSatisfy { $0.upperBound <= $1.lowerBound })
         #expect(ranges.last?.upperBound == chip.blocksPerCE)
     }
+    @Test func iOS4And5UsePartitionTableMajor0AndIOS6UsesMajor1() {
+        #expect(N42Board.nandPartitionMajor(version: "4.3") == 0)
+        #expect(N42Board.nandPartitionMajor(version: "4.3.5") == 0)
+        #expect(N42Board.nandPartitionMajor(version: "5.0") == 0)
+        #expect(N42Board.nandPartitionMajor(version: "5.1.1") == 0)
+        #expect(N42Board.nandPartitionMajor(version: "6.0") == 1)
+        #expect(N42Board.nandPartitionMajor(version: "9.3.5") == 1)
+    }
+
     @Test func createsErasedSparseBanksAndRefusesOverwrite() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { TemporaryTrees.remove(root) }

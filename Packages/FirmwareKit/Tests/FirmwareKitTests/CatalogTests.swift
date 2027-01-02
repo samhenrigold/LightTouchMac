@@ -49,4 +49,19 @@ struct CatalogTests {
             #expect(again == object as NSDictionary)
         }
     }
+
+    @Test func iPad2IOS4EntriesLinkSiblingRamdiskTo8F191() throws {
+        let base = try FirmwareEntry.load(id: "k93ap-8F191", fromCatalog: Oracle.catalog)
+        #expect(base.board == "k93ap" && base.productType == "iPad2,1" && base.version == "4.3")
+        #expect(base.keys["RestoreRamDisk"] != nil)
+        #expect(base.recipe?.keybagRamdiskFrom == nil)
+        for (id, version) in [
+            ("k93ap-8G4", "4.3.1"), ("k93ap-8H7", "4.3.2"), ("k93ap-8J2", "4.3.3"),
+            ("k93ap-8K2", "4.3.4"), ("k93ap-8L1", "4.3.5")
+        ] {
+            let entry = try FirmwareEntry.load(id: id, fromCatalog: Oracle.catalog)
+            #expect(entry.board == "k93ap" && entry.productType == "iPad2,1" && entry.version == version)
+            #expect(entry.recipe?.name == "k93" && entry.recipe?.keybagRamdiskFrom == "k93ap-8F191")
+        }
+    }
 }

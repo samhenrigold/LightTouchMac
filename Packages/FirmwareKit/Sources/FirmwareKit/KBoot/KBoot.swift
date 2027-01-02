@@ -82,10 +82,12 @@ public enum KBoot {
         return c
     }()
     /// The A5's slots by the names AppleS5L8940XIO gives them (10B329; iPhonEmu's docs/n94/hardware.md): the oscillator
-    /// (0) and the "nclk" ones at 24 MHz, the rest at the bus's 100. A real 4s's aren't known.
+    /// (0) and the "nclk" ones at 24 MHz, the rest at the bus's 100 (including slot 30, I2C's clock: iOS 4.3's
+    /// AppleS5L8940XI2CController computes minPeriod = 4_000_000 / (freq / 16_000), so 24 MHz gives 2666 ns and rejects
+    /// every 400 kHz / 2500 ns I2C child device). A real 4s's aren't known.
     static let n94Clocks: [UInt32] = {
         var c = [UInt32](repeating: periphHz, count: 64)
-        for i in [0, 30, 50, 51, 52, 53, 54] { c[i] = timebaseHz }
+        for i in [0, 50, 51, 52, 53, 54] { c[i] = timebaseHz }
         return c
     }()
     /// What iBoot fills the same on every A4 board: the iPad's 3.2.2 and 4.2.1 iBoots (817, 931) under the emulator,

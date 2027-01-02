@@ -308,11 +308,18 @@ public enum Preparer {
         return pid
     }
 
-    /// The sibling entry's restore ramdisk (Update, else Restore), decrypted with that entry's key into `work`.
-    static func siblingRamdisk(_ sib: FirmwareEntry, ipsw url: URL, work: URL) throws -> URL {
+    /// The sibling entry's restore ramdisk (Update, else Restore; or Restore first when `preferRestore`), decrypted
+    /// with that entry's key into `work`.
+    static func siblingRamdisk(
+        _ sib: FirmwareEntry, ipsw url: URL, work: URL, preferRestore: Bool = false
+    ) throws -> URL {
         let ipsw = IPSWArchive(url)
         let comp = try BuildComponents.load(ipsw, board: sib.board)
-        guard let path = comp["UpdateRamDisk"] ?? comp["RestoreRamDisk"] else {
+        guard
+            let path = preferRestore
+                ? (comp["RestoreRamDisk"] ?? comp["UpdateRamDisk"])
+                : (comp["UpdateRamDisk"] ?? comp["RestoreRamDisk"])
+        else {
             throw FirmwareError(.unsupported, "\(sib.id): no ramdisk")
         }
         let k = try sib.key(forPath: path)
