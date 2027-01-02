@@ -21,6 +21,46 @@ import Testing
         #expect(throws: FirmwareError.self) { try APM.hfsSlice(Data("xx".utf8) + map.dropFirst(2)) }
     }
 
+    @Test(arguments: ["H+", "HX"]) func extractsPartitionlessHFSFromUDIF(_ signature: String) throws {
+        try Oracle.withTemp { dir in
+            func be(_ value: UInt64, _ count: Int) -> Data {
+                Data((0..<count).reversed().map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) })
+            }
+            // Synthetic bare HFS+/HFSX volume (8 sectors = 4096 bytes) stored after a 2048-byte UDIF preamble so the
+            // outer .dmg does not carry the HFS magic at offset 1024 and must pass through UDIFReader.convertToRaw.
+            let sectors: UInt64 = 8
+            var volume = Data(count: Int(sectors * 512))
+            volume.replaceSubrange(1024..<1026, with: Data(signature.utf8))
+            volume.replaceSubrange(1026..<1028, with: be(signature == "HX" ? 5 : 4, 2))
+            volume.replaceSubrange(2048..<2056, with: Data("PAYLOAD!".utf8))
+
+            let dataForkOffset: UInt64 = 2048
+            var mish = Data("mish".utf8) + Data(count: 200 - 4)
+            mish.replaceSubrange(16..<24, with: be(sectors, 8))
+            mish += be(2, 4)  // 1 raw chunk + end marker
+            mish += be(1, 4) + be(0, 4) + be(0, 8) + be(sectors, 8) + be(0, 8) + be(UInt64(volume.count), 8)
+            mish += be(0xFFFF_FFFF, 4) + Data(count: 36)
+            let plist: [String: Any] = ["resource-fork": ["blkx": [["Name": "Whole Disk", "Data": mish]]]]
+            let xml = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+
+            var dmg = Data(count: Int(dataForkOffset))
+            dmg += volume
+            let xmlOffset = UInt64(dmg.count)
+            dmg += xml
+            var koly = Data("koly".utf8) + be(4, 4) + be(512, 4) + Data(count: 512 - 12)
+            koly.replaceSubrange(0x18..<0x20, with: be(dataForkOffset, 8))
+            koly.replaceSubrange(0xD8..<0xE8, with: be(xmlOffset, 8) + be(UInt64(xml.count), 8))
+            koly.replaceSubrange(0x1EC..<0x1F4, with: be(sectors, 8))
+            dmg += koly
+
+            let src = dir.appendingPathComponent("nonui.dmg")
+            let out = dir.appendingPathComponent("rootfs.img")
+            try dmg.write(to: src)
+            try UDIF.extractRootfs(dmg: src, to: out)
+            #expect(try Data(contentsOf: out) == volume)
+        }
+    }
+
 }
 
 /// UDIFReader against hdiutil convert -format UDTO (the oracle; test only), byte for byte over every partition

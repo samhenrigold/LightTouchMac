@@ -191,4 +191,27 @@ enum K48Oracle {
         }
     }
 
+    @Test func configureGraphicsJobSkipsMissingSpringBoardOnNonUISwitchBoard() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ltm-nonui-\(UUID().uuidString)")
+        defer { TemporaryTrees.remove(root) }
+        let v = MountedVolume(root: root)
+
+        // Neither SpringBoard nor SwitchBoard present: still fails.
+        #expect(throws: Error.self) { try SystemEdits.configureGraphicsJob(v, accelerated: true) }
+
+        // SwitchBoard present without SpringBoard (NonUI build): succeeds without creating SpringBoard.
+        let switchBoardJob = "System/Library/LaunchDaemons/com.apple.SwitchBoard.plist"
+        try SystemEdits.seedPlist(v, switchBoardJob) { $0["Label"] = "com.apple.SwitchBoard" }
+        try SystemEdits.configureGraphicsJob(v, accelerated: true)
+        #expect(!v.exists(SystemEdits.springBoardJob))
+        #expect(v.plist(at: switchBoardJob)?["Label"] as? String == "com.apple.SwitchBoard")
+
+        // When SpringBoard is present, configureGraphicsJob still edits it.
+        try SystemEdits.seedPlist(v, SystemEdits.springBoardJob) { $0["Label"] = "com.apple.SpringBoard" }
+        try SystemEdits.configureGraphicsJob(v, accelerated: true)
+        let sb = v.plist(at: SystemEdits.springBoardJob)
+        #expect((sb?["EnvironmentVariables"] as? [String: String])?["MBX2D_PAGE_FLIP"] == "0")
+        #expect(sb?["StandardOutPath"] as? String == "/dev/console")
+    }
+
 }

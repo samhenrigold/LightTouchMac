@@ -140,6 +140,7 @@ public enum SystemEdits {
     static let fstabRO = fstabRW.replacingOccurrences(of: "/ hfs rw 0", with: "/ hfs ro 0")
     static let daemons = "System/Library/LaunchDaemons"
     static let springBoardJob = daemons + "/com.apple.SpringBoard.plist"
+    static let switchBoardJob = daemons + "/com.apple.SwitchBoard.plist"
     static let msmJob = daemons + "/com.apple.mobile.storage_mounter.plist"
     /// The stock jobs that raise the USB "not supported" notice for a device nothing claims (the emulated keyboard):
     /// MobileStorageMounter through 4.x; 5.x moved it to USBDeviceArbitrator, LaunchBuddy's catch-all for IOUSBDevice;
@@ -679,10 +680,13 @@ public enum SystemEdits {
     }
 
     /// SpringBoard's launchd job, checked by label: `edit` gets its EnvironmentVariables and the job.
+    /// NonUI builds ship SwitchBoard instead of SpringBoard; skip the edit when SpringBoard is absent and SwitchBoard
+    /// is present.
     static func editSpringBoardJob(
         _ v: any VolumeFiles,
         _ edit: (NSMutableDictionary, NSMutableDictionary) throws -> Void
     ) throws {
+        guard v.exists(springBoardJob) || !v.exists(switchBoardJob) else { return }
         try editLaunchJob(v, path: springBoardJob, label: "com.apple.SpringBoard", edit)
     }
 
